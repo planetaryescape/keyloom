@@ -123,6 +123,7 @@ class KanataConnection {
  */
 class KanataChannel {
   private connection: KanataConnection | undefined;
+  private opening: Promise<KanataConnection> | undefined;
   private chain: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly endpoint: KanataEndpoint) {}
@@ -135,38 +136,50 @@ class KanataChannel {
 
   private async send(command: Json, reply: string, timeoutMs: number): Promise<Json> {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let timedOut = false;
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
+        timedOut = true;
         reject(new KanataConnectionError(`kanata did not answer ${reply} within ${timeoutMs} ms`));
         // A late answer would be read as the next request's, so the connection goes with the request that timed out.
         this.connection?.drop(undefined, true);
       }, timeoutMs);
     });
     try {
-      return await Promise.race([this.exchange(command, reply), timeout]);
+      return await Promise.race([this.exchange(command, reply, () => timedOut), timeout]);
     } finally {
       clearTimeout(timer);
     }
   }
 
-  private async exchange(command: Json, reply: string): Promise<Json> {
+  private async exchange(command: Json, reply: string, timedOut: () => boolean): Promise<Json> {
+    // A request that timed out while its connection opened is never sent: its caller was told it failed, and a late ReloadFile would
+    // reload a config the caller thinks wasn't loaded.
+    const gone = () => new KanataConnectionError(`kanata did not answer ${reply} in time`);
     const c = await this.live();
+    if (timedOut()) throw gone();
     try {
       return await c.ask(command, reply);
     } catch (err) {
       // kanata restarted while the connection sat idle, and its close hadn't arrived yet: one fresh connection, once.
       // A timeout never lands here: it settles `send` and leaves this exchange unanswered.
       if (!(err instanceof KanataConnectionError && c.answered > 0)) throw err;
-      return (await this.live()).ask(command, reply);
+      const fresh = await this.live();
+      if (timedOut()) throw gone();
+      return fresh.ask(command, reply);
     }
   }
 
-  private async live(): Promise<KanataConnection> {
-    if (this.connection && !this.connection.closed) return this.connection;
+  /** The open connection, or the one being opened: a request after a timeout waits for that open rather than starting a second one. */
+  private live(): Promise<KanataConnection> {
+    if (this.connection && !this.connection.closed) return Promise.resolve(this.connection);
     this.connection = undefined;
-    const c = await KanataConnection.open(this.endpoint);
-    this.connection = c;
-    return c;
+    this.opening ??= KanataConnection.open(this.endpoint)
+      .then((c) => (this.connection = c))
+      .finally(() => {
+        this.opening = undefined;
+      });
+    return this.opening;
   }
 }
 
