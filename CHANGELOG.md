@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.81.4](https://github.com/planetaryescape/keyloom/compare/v0.81.3...v0.81.4) (2026-11-29)
+
+
+### Bug Fixes
+
+* keep one connection to kanata and log only its errors ([3317e8e](https://github.com/planetaryescape/keyloom/commit/3317e8e498e208741fe4e08f9be109826feb583e))
+* keep one connection to kanata and log only its errors ([fa4c909](https://github.com/planetaryescape/keyloom/commit/fa4c9093044e7e94066a5a32c889f1ebee679deb))
+* never send a kanata request that timed out while connecting ([8bc1d85](https://github.com/planetaryescape/keyloom/commit/8bc1d8528524c42fa9233f3545a02755dcd03774))
+
 ## [0.81.3](https://github.com/planetaryescape/keyloom/compare/v0.81.2...v0.81.3) (2026-11-18)
 
 
