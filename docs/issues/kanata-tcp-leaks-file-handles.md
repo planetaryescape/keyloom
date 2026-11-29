@@ -33,4 +33,4 @@ The 4096 limit was in force (`launchctl procinfo` showed `maxfiles (soft) => 409
 
 D-667: keyloom now keeps one connection per port open and sends its requests over it, so the poll costs one descriptor in total. Test: `test/firmware/kanata/client.test.ts`. Against the old client, ten requests opened ten connections; now they open one.
 
-Status: fixed in keyloom by D-667. The plist limit stays, until a kanata release with the upstream fix is the minimum keyloom supports.
+Status: fixed in v0.81.4 by `fa4c909` and `8bc1d85` (PR #362, D-667). The plist limit stays, until a kanata release with the upstream fix is the minimum keyloom supports.

@@ -42,4 +42,4 @@ The cost: a home-row mod or the Space layer needs a 150 ms pause after typing. Q
 - The doctor doesn't flag a MacBook layout whose tap-hold profiles have no prior idle.
 - Not checked by typing on the keyboard. Only the simulator ran, and BK's report will confirm it.
 
-Status: fixed on BK's Mac by `rev_01M8KFPKBJSZPM3QSN4XB360JB`. The generator is unchanged; new layouts still get no prior idle unless asked.
+Status: fixed on BK's Mac by `rev_01M8KFPKBJSZPM3QSN4XB360JB`; the docs shipped in `433cf13`. The generator is unchanged; new layouts still get no prior idle unless asked.
