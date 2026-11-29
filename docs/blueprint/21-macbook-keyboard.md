@@ -90,6 +90,8 @@ Hold-tap profiles from QMK and ZMK boards become kanata ones with this table (D-
 
 The opposite-hand variants are written with `(timeout hold)` and `(same-hand tap)`: a key held past the time is a hold, as on QMK and ZMK, and a same-hand key makes it a tap.
 
+While a tap-hold key waits for its decision, kanata also holds back the release of the key typed just before it. macOS repeats a key from how long it stays down in the HID report, so with "Delay until repeat" at its shortest (225 ms), that letter can come out twice. `require-prior-idle-ms` stops it: a tap-hold key pressed straight after another key is a tap at once, and nothing waits. BK's MacBook layout uses 150 ms on its home-row mods and its Space layer ([issue](../issues/kanata-double-letters-with-short-repeat-delay.md), simulator evidence there).
+
 ## Built in rung 20
 
 The board, the key names, the generator, apply with verify and "Disable remapping", the setup doctor, the validator rule and the Karabiner import are built and tested against a fake kanata server and the real `kanata --check` (v1.12.0). A sync to the keyboard BK types on has since applied and verified (see the status line), but none of the spikes have a recorded result: S30 and S31 (the install and coexistence) are runbooks in [../research/spikes/S30.md](../research/spikes/S30.md) and [S31.md](../research/spikes/S31.md), and S32 and S36 (key capture) in [S32.md](../research/spikes/S32.md) and [S36.md](../research/spikes/S36.md).
