@@ -3512,3 +3512,20 @@ Each POST has its own MCP server, so a cancel notification arrives on a differen
 The server moved from `node:http` to `Bun.serve`. Under Bun 1.3.14, `node:http` reported no close event when a client disconnected during a call. `Request.signal` from `Bun.serve` aborted within a millisecond. `idleTimeout` is 0 so that a slow tool is not dropped after Bun's default 10 seconds.
 
 Checked with the Codex CLI 0.169.0: `initialize`, `notifications/initialized` and `tools/list` all succeed. A tool call from the real binary was not checked, because the account's Codex allowance had run out. The official MCP client completed a tool call.
+
+### D-667: keyloom keeps one connection to kanata's TCP port. Extends D-497. (2026-11-29, BK: "fix them")
+
+keyloom opened a new connection for every request to kanata and closed it after the answer. kanata 1.12.0 keeps a file descriptor for each client that disconnects, until a later broadcast to that client fails ([issue](../issues/kanata-tcp-leaks-file-handles.md)). Broadcasts only follow layer changes, so a MacBook keyboard nobody types on frees nothing. The sync engine reads the running kanata every 5 s with two requests (`readRunningKanata`). On BK's Mac (2026-11-29), kanata's highest descriptor rose by 2 every 5 s, and its descriptors went from 20 to 58 in four minutes. The daemon crashed on `TooManyOpenFiles` every 10,080 or so heartbeats of the driver's once-a-second status line, about 2.8 hours. That matches 4096 descriptors at two every 5 s.
+
+`kanataRequest` now keeps one connection per host and port, unref'd so a CLI command still exits, and sends requests one at a time because kanata's answers carry no request id. A request that times out takes the connection with it, so a late answer can't be read as the next request's. When a connection that has answered before closes before answering, the request is sent once more on a new connection, because kanata may have restarted while it sat idle. kanata 1.12.0 reads any number of requests on one connection (`src/tcp_server.rs` @ `02242ef`, the `for v in reader` loop).
+
+**Rejected:** polling kanata less often, which only slows the leak; building kanata from main, which has the upstream fix ([jtroo/kanata#2227](https://github.com/jtroo/kanata/pull/2227), merged 2026-10-25, `ac3fada`) but no release; and a higher open-file limit, which delays the crash too.
+
+### D-668: The kanata daemon logs standard error only. Refines D-498. (2026-11-29, BK: "fix them")
+
+The plist sent kanata's standard output and standard error to `/var/log/keyloom-kanata.log`. The Karabiner driver client inside kanata (`karabiner-driverkit` 0.3.1, `c_src/driverkit.cpp`) writes `virtual_hid_keyboard_ready true` to standard output about once a second. BK's log reached 97 MB and 3 million lines, almost all of them that line, and the last 40 lines that Show kanata's log reads (D-559's root `tail`) showed nothing else. launchd holds the file open, so newsyslog can't rotate it without a restart.
+
+Standard output now goes to `/dev/null`. kanata runs with `--quiet`, which logs errors only, and simplelog's mixed mode writes errors to standard error. Panics, and the error `main` returns when kanata can't open the keyboard, go there too. What is lost is the driver client's connect and disconnect lines. The doctor and the checklist read the driver's state another way.
+
+**Rejected:** a wrapper script that filters the line, because macOS would then grant Input Monitoring to the shell and not to kanata; and rotation, which can't work while launchd holds the file.
+

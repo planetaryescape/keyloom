@@ -51,7 +51,8 @@ Space stays a hold-layer key on the MacBook (D-234). When BK's thumb-layer keys 
   - keyloom never emits kanata's `cmd` action or `danger-enable-cmd`, because the daemon runs as root.
   - The daemon runs keyloom's root-owned copy of kanata, `/Library/Application Support/keyloom/kanata`, and setup refuses a kanata that accepts a `cmd` config (D-498). keyloom.kbd stays in the home folder, so a changed config can only remap keys.
 - **Setup doctor.** `keyloom doctor` reads the kanata and driver versions, the Input Monitoring and Accessibility state, the daemon, whether its kanata copy matches the kanata on PATH, and the port, and prints the one root command when one is needed. Upgrading Karabiner-Elements to 16.x replaces the driver with one kanata 1.12 can't use. The doctor says so before it happens.
-- **Open-file limit.** The plist raises the daemon's soft open-file limit from launchd's 256 to 4096. kanata 1.12.0 keeps a file descriptor for every TCP client that disconnects, and when it runs out its TCP thread panics and the whole process aborts until launchd restarts it ([issue](../issues/kanata-tcp-leaks-file-handles.md)). A daemon installed earlier keeps the old limit until it is reinstalled.
+- **Open-file limit.** The plist raises the daemon's soft open-file limit from launchd's 256 to 4096. kanata 1.12.0 keeps a file descriptor for every TCP client that disconnects, and when it runs out its TCP thread panics and the whole process aborts until launchd restarts it ([issue](../issues/kanata-tcp-leaks-file-handles.md)). A daemon installed earlier keeps the old limit until it is reinstalled. The limit only delays the crash: the sync engine reads kanata every 5 s, and at two connections a read the 4096 ran out about every 2.8 hours on BK's Mac. Since D-667, keyloom keeps one connection to kanata's port open and sends its requests over it one at a time, so the poll costs one descriptor in total.
+- **Log.** The daemon's log keeps standard error only: kanata's errors (it runs with `--quiet`) and panics. Standard output, where the Karabiner driver client writes a status line about once a second, goes to `/dev/null` (D-668). A daemon installed earlier keeps both until `keyloom remap setup` runs again.
 
 ## Copying the other boards' setup onto it
 
@@ -88,6 +89,8 @@ Hold-tap profiles from QMK and ZMK boards become kanata ones with this table (D-
 | QMK `RETRO_TAPPING`, ZMK `retro-tap`, any other trigger list | no kanata form: reported, not carried |
 
 The opposite-hand variants are written with `(timeout hold)` and `(same-hand tap)`: a key held past the time is a hold, as on QMK and ZMK, and a same-hand key makes it a tap.
+
+While a tap-hold key waits for its decision, kanata also holds back the release of the key typed just before it. macOS repeats a key from how long it stays down in the HID report, so with "Delay until repeat" at its shortest (225 ms), that letter can come out twice. `require-prior-idle-ms` stops it: a tap-hold key pressed straight after another key is a tap at once, and nothing waits. BK's MacBook layout uses 150 ms on its home-row mods and its Space layer ([issue](../issues/kanata-double-letters-with-short-repeat-delay.md), simulator evidence there).
 
 ## Built in rung 20
 
