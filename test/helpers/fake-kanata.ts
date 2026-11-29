@@ -8,6 +8,8 @@ export type FakeKanata = {
   /** The path of the file the fake is running, or undefined before the first reload. */
   running(): string | undefined;
   commands: Array<Record<string, unknown>>;
+  /** How many connections clients have opened, to show requests share one (D-667). */
+  opens(): number;
   /** Make the next ReloadFile answer `ok: false` and keep the old config, as kanata does for a file it can't parse. */
   rejectNextReload(): void;
   /** Make the next ReloadFile answer with the old config's layers (a reload that did not take). */
@@ -31,6 +33,7 @@ export function startFakeKanata(opts: { initialFile?: string; port?: number } = 
   let ignore = false;
   let error = false;
   const commands: Array<Record<string, unknown>> = [];
+  let opens = 0;
   if (opts.initialFile) {
     file = opts.initialFile;
     state = parseRunning(readFileSync(file, "utf8"));
@@ -40,6 +43,7 @@ export function startFakeKanata(opts: { initialFile?: string; port?: number } = 
     port: opts.port ?? 0,
     socket: {
       open(s) {
+        opens++;
         // kanata tells every client about layer changes; the client must skip what it didn't ask for.
         s.write(`${JSON.stringify({ LayerChange: { new: state.layers[0] ?? "base" } })}\n`);
       },
@@ -81,6 +85,7 @@ export function startFakeKanata(opts: { initialFile?: string; port?: number } = 
     port: server.port,
     running: () => file,
     commands,
+    opens: () => opens,
     rejectNextReload: () => { reject = true; },
     ignoreNextReload: () => { ignore = true; },
     errorNextReload: () => { error = true; },

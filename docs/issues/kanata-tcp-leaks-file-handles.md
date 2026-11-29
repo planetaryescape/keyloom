@@ -27,4 +27,10 @@ Upstream: [jtroo/kanata#2227](https://github.com/jtroo/kanata/pull/2227) (head `
 
 keyloom: `launchDaemonPlist` (`src/firmware/kanata/plist.ts`) raises the daemon's soft open-file limit to 4096, so the leak takes far longer to exhaust it. The daemon only picks up the limit when it is reinstalled. Run `keyloom remap setup`, then boot out the old daemon and bootstrap the new plist. The doctor's install command assumes no daemon is loaded, so it can't do the reinstall on its own. Remove the limit once a kanata release with the upstream fix is the minimum keyloom supports.
 
-Status: mitigated in keyloom by the plist limit; the root cause stays open until the upstream fix ships in a kanata release.
+## The limit wasn't enough (2026-11-29)
+
+The 4096 limit was in force (`launchctl procinfo` showed `maxfiles (soft) => 4096`), and kanata still crashed about every 2.8 hours. kanata's highest descriptor rose by 2 every 5 s, and its descriptors went from 20 to 58 in four minutes. Each new descriptor was a `CLOSE_WAIT` socket on port 5829. The sync engine in BK's running desktop server reads kanata every 5 s with two requests, a new connection each (`readRunningKanata`), and that is what reached 4096. The upstream fix merged on 2026-10-25 (`ac3fada`), but no kanata release has it yet.
+
+D-667: keyloom now keeps one connection per port open and sends its requests over it, so the poll costs one descriptor in total. Test: `test/firmware/kanata/client.test.ts`. Against the old client, ten requests opened ten connections; now they open one.
+
+Status: fixed in keyloom by D-667. The plist limit stays, until a kanata release with the upstream fix is the minimum keyloom supports.

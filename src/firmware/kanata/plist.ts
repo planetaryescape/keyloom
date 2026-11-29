@@ -13,6 +13,10 @@ export const ROOT_KANATA_PATH = `${ROOT_KANATA_DIR}/kanata`;
  * Where the daemon writes kanata's output. Setup creates it root:wheel 600 before the daemon starts (D-498): a reload error prints the
  * start of a file the config `include`s, and kanata reads as root, so a world-readable log would show any process the start of a root-only
  * file. launchd appends to an existing file and keeps its mode.
+ *
+ * Only standard error goes there (D-668). With `--quiet`, kanata logs errors alone, to standard error, and panics land there too. Standard
+ * output carried the Karabiner driver client's status, `virtual_hid_keyboard_ready true` about once a second: 97 MB in BK's log, with
+ * nothing to rotate it (launchd holds the file open, so newsyslog can't), and the last 40 lines that "Show kanata's log" reads were all it.
  */
 export const DAEMON_LOG_PATH = "/var/log/keyloom-kanata.log";
 
@@ -58,7 +62,7 @@ ${args.map((a) => `    <string>${xml(a)}</string>`).join("\n")}
     <integer>4096</integer>
   </dict>
   <key>StandardOutPath</key>
-  <string>${DAEMON_LOG_PATH}</string>
+  <string>/dev/null</string>
   <key>StandardErrorPath</key>
   <string>${DAEMON_LOG_PATH}</string>
 </dict>
