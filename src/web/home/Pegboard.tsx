@@ -75,6 +75,7 @@ export function Pegboard({ token, layouts, sync, flying, onOpen, onOpenById }: {
           {hung.map((layout) => {
             const detail = details.get(detailKey(layout));
             const tone = boardLight(sync.boards.find((candidate) => candidate.boardId === layout.boardId));
+            const boardName = boardDisplayName(detail?.board.name ?? layout.boardId);
             return (
               <li key={layout.boardId} className="peg-slot" data-flying={flying === layout.id ? "" : undefined}>
                 {detail === undefined ? (
@@ -98,8 +99,8 @@ export function Pegboard({ token, layouts, sync, flying, onOpen, onOpenById }: {
                   />
                 )}
                 <p className="peg-label">
-                  <span className="peg-name">{boardDisplayName(detail?.board.name ?? layout.boardId)}</span>
-                  <span className="peg-config">{layout.name}</span>
+                  <span className="peg-name">{boardName}</span>
+                  {sameName(layout.name, boardName) ? null : <span className="peg-config">{layout.name}</span>}
                   {tone === null ? null : (
                     <span className="peg-state" data-tone={tone}>
                       <i aria-hidden="true" />
@@ -230,4 +231,9 @@ function mergeSpans(spans: readonly { left: number; right: number }[]): { left: 
     else out.push({ ...span });
   }
   return out;
+}
+
+// A config named after its board ("MacBook" on the MacBook) would print the name twice under the board (R1-12).
+export function sameName(configName: string, boardName: string): boolean {
+  return configName.trim().toLowerCase() === boardName.trim().toLowerCase();
 }
