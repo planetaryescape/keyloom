@@ -319,6 +319,22 @@ export function Keyboard({
         <span className="keyboard-contact" aria-hidden="true" />
         <svg className="keyboard-case" aria-hidden="true" viewBox={`${canvas.minX} ${canvas.minY} ${canvas.width} ${canvas.height}`} data-surface={display?.surface ?? "slab"}>
           {generatedBody || physicalMaterials ? <defs><linearGradient id={`${caseId}-body`} x1="0" y1="0" x2={physicalMaterials ? "0.65" : "0.2"} y2="1"><stop offset="0" className="case-top-hi" /><stop offset="1" className="case-top-lo" /></linearGradient><pattern id={`${caseId}-grain`} width={0.035} height={0.035} patternUnits="userSpaceOnUse"><path d="M0,0.0175 H0.035" stroke="#603600" strokeOpacity="0.08" strokeWidth={0.007} /></pattern></defs> : null}
+          {/* Shared materials (D-674): every board's case is lit from above with a bright top edge, a display cover is glass, and a leg or
+              knob is turned metal. Bounding-box gradients, so one set lights any part of any board. */}
+          <defs>
+            <linearGradient id={`${caseId}-lit`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="mat-lit-hi" /><stop offset="1" className="mat-lit-lo" /></linearGradient>
+            <linearGradient id={`${caseId}-alu`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="mat-alu-hi" /><stop offset="1" className="mat-alu-lo" /></linearGradient>
+            <linearGradient id={`${caseId}-rim`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="mat-rim-hi" /><stop offset="0.45" className="mat-rim-lo" /></linearGradient>
+            <linearGradient id={`${caseId}-screen`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="mat-screen-hi" /><stop offset="1" className="mat-screen-lo" /></linearGradient>
+            <linearGradient id={`${caseId}-glass`} x1="0" y1="0" x2="1" y2="0.6">
+              <stop offset="0.28" stopColor="white" stopOpacity="0" />
+              <stop offset="0.4" stopColor="white" stopOpacity="0.13" />
+              <stop offset="0.5" stopColor="white" stopOpacity="0.04" />
+              <stop offset="0.56" stopColor="white" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id={`${caseId}-metal`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" className="mat-metal-hi" /><stop offset="0.48" className="mat-metal-hi" /><stop offset="0.52" className="mat-metal-lo" /><stop offset="1" className="mat-metal-lo" /></linearGradient>
+            <linearGradient id={`${caseId}-knob`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" className="mat-knob-hi" /><stop offset="0.48" className="mat-knob-hi" /><stop offset="0.52" className="mat-knob-lo" /><stop offset="1" className="mat-knob-lo" /></linearGradient>
+          </defs>
           {parts.some((part) => part.kind === "grille" || part.kind === "ball") ? (
             <defs>
               {/* A speaker grille's holes, as a pattern in key units: drawn one by one they would be a thousand paths. */}
@@ -355,8 +371,20 @@ export function Keyboard({
                 {physicalMaterials ? <path d={part.d} fill={`url(#${caseId}-reflection)`} /> : null}
                 <path className="case-ball-rim" d={part.d} />
               </g>
+            ) : part.kind === "body" || part.kind === "module" || part.kind === "plate" || part.kind === "deck" ? (
+              // A drawn case piece: its sidewall below, the top lit from above, and a bright edge where the light catches it (D-674).
+              <g key={i} data-hand={part.hand ?? undefined}>
+                <path className="case-edge" d={part.d} transform={`translate(0 ${part.kind === "deck" ? 0.1 : 0.08})`} />
+                <path className={`case-${part.kind}`} d={part.d} style={{ fill: `url(#${caseId}-${part.kind === "deck" ? "alu" : "lit"})` }} />
+                <path className="case-rimlight" d={part.d} style={{ stroke: `url(#${caseId}-rim)` }} />
+              </g>
+            ) : part.kind === "screen" ? (
+              <g key={i} data-hand={part.hand ?? undefined}>
+                <path className="case-screen" d={part.d} style={{ fill: `url(#${caseId}-screen)` }} />
+                <path className="case-glass" d={part.d} style={{ fill: `url(#${caseId}-glass)` }} />
+              </g>
             ) : (
-              <path key={i} className={`case-${part.kind}`} d={part.d} data-hand={part.hand ?? undefined} style={part.kind === "grille" ? { fill: `url(#${caseId}-grille)` } : undefined} />
+              <path key={i} className={`case-${part.kind}`} d={part.d} data-hand={part.hand ?? undefined} style={part.kind === "grille" ? { fill: `url(#${caseId}-grille)` } : part.kind === "leg" ? { fill: `url(#${caseId}-metal)` } : part.kind === "knob" ? { fill: `url(#${caseId}-knob)` } : undefined} />
             ),
           )}
           {(display?.statusLeds ?? []).map((led, i) => {

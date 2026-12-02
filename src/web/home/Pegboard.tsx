@@ -17,6 +17,9 @@ import "./pegboard.css";
 // picture keeps it the same board the editor shows, which is what lets it fly from the wall to the desk as one object (D-476).
 const STAGE_W = 1100;
 const STAGE_H = 520;
+// How much of its cell a board fills: the rest is the wall around it and room for the ledge under it.
+const FILL_W = 0.94;
+const FILL_H = 0.86;
 
 const NONE: ReadonlySet<number> = new Set();
 const noop = () => {};
@@ -139,10 +142,19 @@ function WallBoard({ detail, name, flying, onOpen }: { detail: LayoutDetail; nam
   useLayoutEffect(() => {
     const element = frame.current;
     if (element === null) return;
-    const fit = () => setScale(Math.min(element.clientWidth / STAGE_W, element.clientHeight / STAGE_H));
+    // Scaled by the board as drawn, not by the stage it is drawn in, so every board fills its cell on the wall (D-674): the editor's
+    // 58 px key cap leaves a small board far inside the stage.
+    const fit = () => {
+      const board = element.querySelector<HTMLElement>(".peg-stage .keyboard");
+      const width = board !== null && board.offsetWidth > 0 ? board.offsetWidth : STAGE_W;
+      const height = board !== null && board.offsetHeight > 0 ? board.offsetHeight : STAGE_H;
+      setScale(Math.min((element.clientWidth * FILL_W) / width, (element.clientHeight * FILL_H) / height, element.clientWidth / STAGE_W * 2));
+    };
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(element);
+    const board = element.querySelector(".peg-stage .keyboard");
+    if (board !== null) observer.observe(board);
     return () => observer.disconnect();
   }, []);
 
@@ -157,7 +169,7 @@ function WallBoard({ detail, name, flying, onOpen }: { detail: LayoutDetail; nam
       const rects = pieces.map((piece) => piece.getBoundingClientRect()).filter((rect) => rect.width > 0);
       const spans = rects.length === 0 ? [] : mergeSpans(rects.map((rect) => ({ left: rect.left - box.left, right: rect.right - box.left })));
       const bottom = Math.max(...rects.map((rect) => rect.bottom)) - box.top;
-      setLedges(spans.map((span) => ({ left: span.left + (span.right - span.left) * 0.14, width: (span.right - span.left) * 0.72, top: bottom - 6 })));
+      setLedges(spans.map((span) => ({ left: span.left + (span.right - span.left) * 0.14, width: (span.right - span.left) * 0.72, top: bottom - 2 })));
     };
     const frameId = requestAnimationFrame(measure);
     return () => cancelAnimationFrame(frameId);
