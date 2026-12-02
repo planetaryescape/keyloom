@@ -62,7 +62,7 @@ for (const phase of ["pending", "running", "request", "initial"] as const) test(
   else if (phase === "initial") r.loaded = false;
   else r.review!.ai.status = phase;
   const html = panel(r);
-  expect(html).toContain("Looking over your Synthetic");
+  expect(html).toContain("Looking over…");
   expect(html).toContain('role="status"');
   expect(html).not.toContain("looked over");
   expect(html).not.toContain("Previous finding");
@@ -123,4 +123,15 @@ for (const status of ["done", "failed", "unavailable"] as const) test(`${status}
   const html = panel(r);
   expect(html).toContain("Previous finding");
   expect(html).not.toContain('aria-busy="true"');
+});
+
+test("a config with no review has one primary action, with activity tests folded under it (D-670)", () => {
+  const r = populatedReview();
+  r.review = null;
+  const html = panel(r);
+  expect(html).toContain("Not looked over yet");
+  expect(html).not.toContain("looked over ·");
+  expect(html.match(/class="bar-apply"/g)).toHaveLength(1);
+  expect(html.indexOf("Look it over now")).toBeLessThan(html.indexOf("Also test typing tasks"));
+  expect(html).toMatch(/<details[^>]*><summary>Also test typing tasks<\/summary>/);
 });
