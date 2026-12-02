@@ -66,7 +66,7 @@
 }
 
 /* An approximate enclosure keeps the app's physical depth without inventing firmware geometry. */
-.case-edge { fill: var(--case-lo); stroke: var(--case-seam); stroke-width: 0.025; stroke-linejoin: round; }
+.case-edge, .case-side { fill: var(--case-lo); stroke: var(--case-seam); stroke-width: 0.025; stroke-linejoin: round; }
 .case-top-hi { stop-color: var(--case-hi); }
 .case-top-lo { stop-color: color-mix(in oklab, var(--case-hi) 35%, var(--case-lo)); }
 
@@ -1161,7 +1161,7 @@ button.cap[data-review="hint"]::before {
   box-shadow: 0 2px 0 #9b640f, 0 3px 2px rgb(70 40 0 / 0.5), inset 0 0 0 1px #b37c19, inset 0 0 0 3px rgb(255 225 143 / 0.6), inset 0 -5px 3px rgb(118 65 0 / 0.15);
 }
 .cap[data-profile="flat"][data-rotary] .cap-print { color: var(--legend); }
-.keyboard[data-materials] .case-edge { fill: color-mix(in srgb, var(--case-lo), #6b3500 28%); stroke: #9e640d; stroke-width: 0.025; }
+.keyboard[data-materials] .case-edge, .keyboard[data-materials] .case-side { fill: color-mix(in srgb, var(--case-lo), #6b3500 28%); stroke: #9e640d; stroke-width: 0.025; }
 .keyboard[data-materials] .case-body { stroke: color-mix(in srgb, var(--case-hi), white 35%); stroke-width: 0.035; }
 .keyboard[data-materials] .case-ball-socket { stroke: #9c6b18; stroke-width: 0.12; fill: #765221; }
 .keyboard[data-materials] .case-ball-rim { stroke: #060957; stroke-width: 0.03; }

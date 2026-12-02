@@ -374,7 +374,7 @@ export function Keyboard({
             ) : part.kind === "body" || part.kind === "module" || part.kind === "plate" || part.kind === "deck" ? (
               // A drawn case piece: its sidewall below, the top lit from above, and a bright edge where the light catches it (D-674).
               <g key={i} data-hand={part.hand ?? undefined}>
-                <path className="case-edge" d={part.d} transform={`translate(0 ${part.kind === "deck" ? 0.1 : 0.08})`} />
+                <path className="case-side" d={part.d} transform={`translate(0 ${part.kind === "deck" ? 0.1 : 0.08})`} />
                 <path className={`case-${part.kind}`} d={part.d} style={{ fill: `url(#${caseId}-${part.kind === "deck" ? "alu" : "lit"})` }} />
                 <path className="case-rimlight" d={part.d} style={{ stroke: `url(#${caseId}-rim)` }} />
               </g>
