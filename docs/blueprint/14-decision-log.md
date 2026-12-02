@@ -3576,7 +3576,7 @@ axe found two `aria-required-children` failures. While a layer is renamed, the s
 
 ### D-678: Under the outage banner, the page says the same thing as the banner. (2026-12-02, design loop round 1, R1-16 and R1-19)
 
-When keyloom restarted on a new link, the open key card still said "This page reconnects by itself when it is back" under a banner that said the link no longer works. The banner's state is now a context (`ServerGoneContext`). A failed check that could not reach keyloom says the restart words when the link was refused, with no Check again. The top bar's amber "Apply or reset the key you are editing first" note steps aside while the banner shows.
+When keyloom restarted on a new link, the open key card still said "This page reconnects by itself when it is back" under a banner that said the link no longer works. The banner's state is now a context (`ServerGoneContext`). A failed check that could not reach keyloom says the restart words when the link was refused, with no Check again. The top bar's amber "Apply or reset the key you are editing first" note steps aside while the banner shows, and so do the reasons under the More menu's Undo and Redo, which stay off.
 
 ### D-679: Small words and placement fixes from round 1. (2026-12-02, design loop round 1, R1-12, R1-14, R1-15, R1-17 and R1-18)
 

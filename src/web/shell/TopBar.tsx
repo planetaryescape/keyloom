@@ -100,6 +100,7 @@ export function TopBar({ onHome, boards, boardsAfter, sync, ask, undo, menu, onM
   // A phone keeps the board menu, the sync light, Ask and the menu; undo, redo and the theme move into the menu (P1 review).
   const phone = useMediaQuery(PHONE);
   const dark = theme === "dark" || (theme === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  const { gone } = useServerGoneState();
   return (
     <header className="topbar">
       <div className="topbar-start">
@@ -149,8 +150,8 @@ export function TopBar({ onHome, boards, boardsAfter, sync, ask, undo, menu, onM
               {undo === undefined ? null : (
                 <>
                   {/* A turned-off Undo or Redo says why under its label, as the config menu's items do (R1-14). */}
-                  {phone ? <Item icon={Undo2} label="Undo" hint="⌘Z" why={undoWhy(undo, undo.canUndo, "Nothing to undo yet.")} onSelect={() => { close(); undo.onUndo(); }} /> : null}
-                  <Item icon={Redo2} label="Redo" hint="⇧⌘Z" why={undoWhy(undo, undo.canRedo, "Nothing to redo. Redo puts back what Undo took away.")} onSelect={() => { close(); undo.onUndo(); }} />
+                  {phone ? <Item icon={Undo2} label="Undo" hint="⌘Z" disabled={undoOff(undo, undo.canUndo)} why={undoWhy(undo, undo.canUndo, "Nothing to undo yet.", gone)} onSelect={() => { close(); undo.onUndo(); }} /> : null}
+                  <Item icon={Redo2} label="Redo" hint="⇧⌘Z" disabled={undoOff(undo, undo.canRedo)} why={undoWhy(undo, undo.canRedo, "Nothing to redo. Redo puts back what Undo took away.", gone)} onSelect={() => { close(); undo.onUndo(); }} />
                   <div className="menu-separator" role="separator" />
                 </>
               )}
@@ -192,7 +193,14 @@ export function TopBar({ onHome, boards, boardsAfter, sync, ask, undo, menu, onM
   );
 }
 
-export function undoWhy({ busy, blockedReason }: Pick<UndoState, "busy" | "blockedReason">, can: boolean, nothing: string): string | null {
+/** Whether a More-menu Undo or Redo is off. Kept apart from its reason, which steps aside under the outage banner while the item stays off. */
+export function undoOff({ busy, blockedReason }: Pick<UndoState, "busy" | "blockedReason">, can: boolean): boolean {
+  return !can || busy || blockedReason !== null;
+}
+
+/** Why a More-menu Undo or Redo is off, or null. Nothing while keyloom is gone: the outage banner is the one message then (D-678). */
+export function undoWhy({ busy, blockedReason }: Pick<UndoState, "busy" | "blockedReason">, can: boolean, nothing: string, gone = false): string | null {
+  if (gone) return null;
   if (blockedReason !== null) return blockedReason;
   if (busy) return "Wait for the last change to finish.";
   return can ? null : nothing;
