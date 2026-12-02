@@ -121,7 +121,8 @@ export async function importQmkSource(files: SourceFiles, board: BoardDefinition
   const profilesUsed = new Set<string>();
   const layers = parsed.layers.map((args, li) => ({
     id: layerIds[li] as string,
-    name: !parsed.layerNames[li] ? `Layer ${li}` : displayName(parsed.layerNames[li] as string),
+    // Counted from 1, as the strip numbers layers and as Add names the next one (D-669).
+    name: !parsed.layerNames[li] ? `Layer ${li + 1}` : displayName(parsed.layerNames[li] as string),
     bindings: args.map((expr, position) => {
       const mapped = mapKey(expr, position, tapDanceCtx);
       counts[mapped.binding.kind]++;

@@ -196,8 +196,9 @@ export function renderLayerGrid(geometry: readonly GridKey[], layer: Layer, ctx:
   return renderCells(geometry, layer.bindings.map((b) => bindingLabel(b, ctx)), opts);
 }
 
+// Numbered from 1, as the strip and the agent's display numbers are (D-669); the id is what a change names.
 const layerHeading = (layer: Pick<Layer, "id" | "name">, index: number): string =>
-  layer.name === `Layer ${index}` ? `Layer ${index} (${layer.id})` : `Layer ${index}: ${layer.name} (${layer.id})`;
+  layer.name === `Layer ${index + 1}` ? `Layer ${index + 1} (${layer.id})` : `Layer ${index + 1}: ${layer.name} (${layer.id})`;
 
 /** Every layer, or one when `onlyLayerId` is given, each under a heading. */
 export function renderLayout(
