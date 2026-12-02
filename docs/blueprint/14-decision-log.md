@@ -3550,7 +3550,7 @@ A row shows the keyboard's name, how many configs it has and "Viewing" for the o
 
 ### D-672: Import doesn't ask what the board is for. (2026-12-02, design loop round 1, R1-07)
 
-The import screen asked for activities before a board was chosen. Board review asks the same question after import, where its answer is used. The import screen no longer asks it. Every import opens the new config's board review: from the header's Import, and from the import screen inside first run and Add a keyboard (`KeyboardWelcome`), which opened the config without it (PR #365 review).
+The import screen asked for activities before a board was chosen. Board review asks the same question after import, where its answer is used. The import screen no longer asks it. An import opens the new config's board review: from the header's Import, and from the import screen inside first run and Add a keyboard (`KeyboardWelcome`), which opened the config without it (PR #365 review). Opening the board again from the wall arrives without the review. In eight Chrome first-run imports of the Corne fixture on 2026-12-02, the review opened seven times. It didn't open on the first run, and the cause wasn't found.
 
 ### D-673: The MacBook keyboard says it needs a Mac when keyloom runs elsewhere. (2026-12-02, design loop round 1, R1-08 and R1-09)
 

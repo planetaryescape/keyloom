@@ -268,6 +268,8 @@ export function App({ token }: { token: string }) {
     }
     setFlyingId(target.id);
     setSelectedId(target.id);
+    // A board opened from the wall arrives plain: an import's review or a carried chat belongs to the arrival that made it (PR #365 review).
+    setCarry(null);
     setView({ id: target.id, detail });
     void markOpened(token, target.id);
     crossfade(
@@ -305,7 +307,7 @@ export function App({ token }: { token: string }) {
         <Pegboard token={token} layouts={layouts} sync={sync} flying={flyingId} onOpen={openBoardFromWall} onOpenById={(target) => {
           // The wall's tile failed to read this layout, and the failure was cleared here: read it again, or an unchanged `selectedId`
           // would leave the page on "Loading layout" with no read on its way (R7-01).
-          setView(null); setSelectedId(target.id); setOnWall(false); setAttempt((count) => count + 1);
+          setView(null); setSelectedId(target.id); setCarry(null); setOnWall(false); setAttempt((count) => count + 1);
         }} />
       </Shell>
     );
