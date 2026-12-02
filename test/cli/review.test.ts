@@ -50,7 +50,7 @@ describe("keyloom review", () => {
     const r = await withoutCredentials(() => cli(["review", "bk", "--run", "--format", "table", "--data-dir", dir]));
     expect(r.code).toBe(0);
     expect(r.out).toContain("bk: 1 hint");
-    expect(r.out).toContain("2 keys do nothing on Layer 0");
+    expect(r.out).toContain("2 keys do nothing on Layer 1");
     expect(r.out).toContain("keyloom's own look needs a model: No model provider is set up. Set ANTHROPIC_API_KEY or OPENROUTER_API_KEY, or sign in with `codex login`.");
     expect(r.out).toContain("6 layers, 72 keys and 8 combos checked");
   });
@@ -64,7 +64,7 @@ describe("keyloom review", () => {
     ]);
     const table = await cli(["review", "bk", "--run", "--format", "table", "--data-dir", dir], { model: anthropicModel(fake.client) });
     expect(table.out).toContain("bk: 1 suggestion, 1 hint");
-    expect(table.out).toMatch(/Suggestions\n {2}Change a key on Layer 0 {2}\(keyloom\)\n {4}Key 34 on Layer 0: Does nothing → Sends F17\./s);
+    expect(table.out).toMatch(/Suggestions\n {2}Change a key on Layer 1 {2}\(keyloom\)\n {4}Key 34 on Layer 1: Does nothing → Sends F17\./s);
     expect(table.out).toMatch(/Proposed change: cs_\w+\. See it with: keyloom change show cs_/);
     expect(table.out).toContain("keyloom looked it over.");
 

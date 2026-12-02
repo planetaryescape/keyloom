@@ -16,7 +16,7 @@ describe("BK's real Oryx export", () => {
     for (const [i, layer] of layout.layers.entries()) {
       expect(layer.bindings).toHaveLength(72);
       expect(layer.id).toBe(`layer-${i}`);
-      expect(layer.name).toBe(`Layer ${i}`);
+      expect(layer.name).toBe(`Layer ${i + 1}`);
     }
     expect(layout.boardId).toBe("zsa/moonlander");
     expect(layout.firmware).toBe("qmk");

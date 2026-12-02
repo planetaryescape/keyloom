@@ -58,7 +58,7 @@ describe("the staged colours", () => {
   });
 
   test("the history line names the layer and the colour", () => {
-    expect(lightingWords(layout, new Map([[NAV, { layer: [85, 255, 255] as [number, number, number], keys: { "1": [21, 255, 255] as [number, number, number], "2": [21, 255, 255] as [number, number, number] } }]]))).toEqual(["Layer 1 green with 2 keys coloured"]);
+    expect(lightingWords(layout, new Map([[NAV, { layer: [85, 255, 255] as [number, number, number], keys: { "1": [21, 255, 255] as [number, number, number], "2": [21, 255, 255] as [number, number, number] } }]]))).toEqual(["Layer 2 green with 2 keys coloured"]);
   });
 });
 

@@ -81,7 +81,7 @@ describe("Moonlander", () => {
     const [first, second] = text.split("\n\n");
     expect(first?.split("\n")).toHaveLength(7); // heading + 6 rows
     expect(second?.split("\n")[1]).toContain("▽");
-    expect(first?.split("\n")[0]).toBe("Layer 0: base (base)");
+    expect(first?.split("\n")[0]).toBe("Layer 1: base (base)");
     const rows = first?.split("\n").slice(1) ?? [];
     expect(rows[5]?.startsWith(" ".repeat(30))).toBe(true); // thumbs are indented under the inner columns
     expect(rows[0]?.match(/A/g)).toHaveLength(14);
@@ -93,8 +93,8 @@ describe("Moonlander", () => {
     const board = await moonlander();
     const layout = { layers: [layer("base", key("A")), layer("nav", key("B"))], macros: [] };
     const text = renderLayout(board.geometry.keys, layout, { onlyLayerId: "nav" });
-    expect(text).toContain("Layer 1");
-    expect(text).not.toContain("Layer 0");
+    expect(text).toContain("Layer 2: nav (nav)");
+    expect(text).not.toContain("base");
   });
 
   test("a layer with the wrong number of bindings is an error, not a misdrawn grid", async () => {
