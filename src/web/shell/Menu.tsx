@@ -34,9 +34,9 @@ export function Menu({ trigger, label, children, align = "start", triggerClassNa
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener("pointerdown", onPointer);
-    // Opening puts focus on the chosen item, or the first.
-    const items = root.current?.querySelectorAll<HTMLElement>(ITEM);
-    (root.current?.querySelector<HTMLElement>("[data-menu-focus]") ?? root.current?.querySelector<HTMLElement>('[role^="menuitem"][aria-checked="true"]') ?? items?.[0])?.focus();
+    // Opening puts focus on the chosen item, or the first one that is on: a disabled item can't take focus.
+    const first = [...(root.current?.querySelectorAll<HTMLElement>(ITEM) ?? [])].find((item) => !item.matches(":disabled"));
+    (root.current?.querySelector<HTMLElement>("[data-menu-focus]") ?? root.current?.querySelector<HTMLElement>('[role^="menuitem"][aria-checked="true"]') ?? first)?.focus();
     return () => document.removeEventListener("pointerdown", onPointer);
   }, [open]);
 
