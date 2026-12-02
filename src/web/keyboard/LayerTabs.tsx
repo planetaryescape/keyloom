@@ -132,9 +132,11 @@ export function LayerTabs({ layout, selectedId, onSelect, marked, reviewed, acti
     if (id !== null && actions !== undefined) actions.move(id, toIndex);
   }
 
+  const renaming = renamingId !== null && actions !== undefined && layers.some((layer) => layer.id === renamingId);
   return (
     <div className="layer-tabs-wrap">
-      <div ref={strip} className="layer-tabs" role="tablist" aria-label="Layers">
+      {/* While a name is being typed, the strip holds a form, which a tablist may not, so it is a plain group of buttons until then (R1-11). */}
+      <div ref={strip} className="layer-tabs" role={renaming ? "group" : "tablist"} aria-label="Layers">
         {layers.map((layer, index) => {
           const isSelected = layer.id === selectedId;
           const light = lights?.[index] ?? null;
@@ -166,8 +168,9 @@ export function LayerTabs({ layout, selectedId, onSelect, marked, reviewed, acti
                 tabs.current[index] = element;
               }}
               type="button"
-              role="tab"
-              aria-selected={isSelected}
+              role={renaming ? undefined : "tab"}
+              aria-selected={renaming ? undefined : isSelected}
+              aria-current={renaming && isSelected ? "true" : undefined}
               tabIndex={isSelected ? 0 : -1}
               className="layer-tab"
               data-dragging={dragId === layer.id}
@@ -175,7 +178,8 @@ export function LayerTabs({ layout, selectedId, onSelect, marked, reviewed, acti
               data-review={reviewed?.has(layer.id) ? "problem" : undefined}
               // The full name, since a narrow strip ends it in an ellipsis (D-338).
               title={isSelected && actions !== undefined ? `${niceLayerName(layer.name)}. Click again to rename. Right-click for the layer's actions.` : niceLayerName(layer.name)}
-              aria-label={also === null ? undefined : `${niceLayerName(layer.name)}, ${also}`}
+              aria-label={also === null ? niceLayerName(layer.name) : `${niceLayerName(layer.name)}, ${also}`}
+              aria-keyshortcuts={index < 9 ? String(index + 1) : undefined}
               draggable={draggable}
               onClick={() => (isSelected && actions !== undefined && actions.blockedReason === null ? onRenaming(layer.id) : onSelect(layer.id))}
               onContextMenu={(event) => {

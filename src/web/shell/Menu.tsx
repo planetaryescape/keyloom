@@ -1,5 +1,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
+// A dialog popup holds plain buttons marked data-menu-item, which keep the arrow keys without claiming the menuitem role (R1-11).
+const ITEM = '[role^="menuitem"], [data-menu-item]';
+
 interface MenuProps {
   /** The button's visible content. */
   trigger: ReactNode;
@@ -32,7 +35,7 @@ export function Menu({ trigger, label, children, align = "start", triggerClassNa
     };
     document.addEventListener("pointerdown", onPointer);
     // Opening puts focus on the chosen item, or the first.
-    const items = root.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]');
+    const items = root.current?.querySelectorAll<HTMLElement>(ITEM);
     (root.current?.querySelector<HTMLElement>("[data-menu-focus]") ?? root.current?.querySelector<HTMLElement>('[role^="menuitem"][aria-checked="true"]') ?? items?.[0])?.focus();
     return () => document.removeEventListener("pointerdown", onPointer);
   }, [open]);
@@ -44,7 +47,7 @@ export function Menu({ trigger, label, children, align = "start", triggerClassNa
       return;
     }
     if (event.target instanceof HTMLInputElement && (event.key === "Home" || event.key === "End")) return;
-    const items = [...(root.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)') ?? [])];
+    const items = [...(root.current?.querySelectorAll<HTMLElement>(ITEM) ?? [])].filter((item) => !item.matches(":disabled"));
     const at = items.findIndex((item) => item === document.activeElement);
     const target =
       event.key === "ArrowDown" ? items[(at + 1) % items.length]
