@@ -701,6 +701,8 @@ export const BoardSyncSchema = z.object({
   boardName: z.string().min(1),
   // A software remapper (the MacBook's keyboard): Apply writes a config and reloads it, with no build or flash (21). Absent on older senders.
   remapper: z.boolean().optional(),
+  // A remapper on a computer that isn't a Mac: its sync line says so and offers no steps (D-673). Absent on older senders.
+  needsMac: z.boolean().optional(),
   layoutId: z.string().min(1),
   layoutName: z.string().min(1),
   headRevisionId: z.string().min(1),

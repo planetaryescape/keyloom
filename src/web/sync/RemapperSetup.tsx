@@ -4,6 +4,7 @@ import type { RemapperSetupResponse } from "../../api/system-remapper.ts";
 import { UnexpectedWayOut } from "../shell/UnexpectedWayOut.tsx";
 import { type PageFailure, pageFailure, wayOutFor } from "../shell/unexpected.ts";
 import type { SyncApi } from "./useSync.ts";
+import { NEEDS_MAC } from "./words.ts";
 import { CopyCommand } from "../shell/CopyCommand.tsx";
 import { type SetupActionId, type SetupFailure, type SetupStep, attentionSteps, recheckAfter, setupFailure, setupSteps, setupWaiting } from "./remapper-words.ts";
 
@@ -143,6 +144,8 @@ export function RemapperSetup({ sync, boardId, mode = "setup" }: { sync: SyncApi
       )}
     </div>
   );
+  // kanata's MacBook setup runs on macOS only, so on another computer no step could finish (D-673).
+  if (load.kind === "ready" && load.status.platform !== "darwin") return mode === "attention" ? null : <p className="sync-setup-status">{NEEDS_MAC.detail}</p>;
   if (mode === "attention") {
     if (load.kind === "error") return readFailed;
     if (load.kind !== "ready") return null;

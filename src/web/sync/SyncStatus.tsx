@@ -104,7 +104,7 @@ function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRe
             {line.second === undefined ? null : <ActionItem action={line.second} primary={false} onPress={(a) => press(a, close)} />}
             {line.third === undefined ? null : <ActionItem action={line.third} primary={false} onPress={(a) => press(a, close)} />}
             {paneProblem === null ? null : <p className="sync-note sync-note-problem" role="alert">{paneProblem}</p>}
-            {board.remapper === true ? <RemapperSetup sync={sync} boardId={board.boardId} mode={remapperDown ? "setup" : "attention"} /> : null}
+            {board.remapper === true && board.needsMac !== true ? <RemapperSetup sync={sync} boardId={board.boardId} mode={remapperDown ? "setup" : "attention"} /> : null}
             {board.auto.proven ? (
               <button type="button" role="menuitem" className="menu-item" onClick={() => { close(); void sync.setPaused(board.boardId, !board.auto.paused); }}>
                 {board.auto.paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}

@@ -342,6 +342,16 @@ describe("a software remapper (the MacBook's keyboard)", () => {
     expect(off.detail).not.toContain("keyloom doctor");
   });
 
+  test("on a computer that isn't a Mac it says the MacBook keyboard needs one, with no step to take (D-673)", () => {
+    for (const state of [{ kind: "not_connected" }, { kind: "in_sync" }] as const) {
+      const line = syncLine(mac(state, { needsMac: true }), "lay_1");
+      expect(line.detail).toStartWith("The MacBook keyboard needs keyloom running on a Mac.");
+      expect(line.detail).toContain("this computer");
+      expect(line.action).toBeNull();
+      expect(line.label).not.toContain("kanata");
+    }
+  });
+
   test("remapping off is its own state, and its action turns remapping back on", () => {
     expect(syncLine(mac({ kind: "behind", changes: null, why: "remapping_off", error: null }), "lay_1")).toMatchObject({ label: "Remapping is off", action: { id: "sync_now", label: "Turn remapping on" } });
   });

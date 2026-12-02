@@ -484,3 +484,14 @@ describe("auto-apply", () => {
     expect(readFileSync(world.paths.kbd, "utf8")).toBe(before);
   });
 });
+
+describe("a MacBook keyboard on a computer that isn't a Mac (D-673)", () => {
+  test("its view says it needs a Mac; on a Mac, or in a fake that names no platform, it doesn't", () => {
+    const world = make();
+    expect(world.engine().views().find((v) => v.boardId === MAC)?.needsMac).toBeUndefined();
+    world.deps.platform = "linux";
+    expect(world.engine().views().find((v) => v.boardId === MAC)?.needsMac).toBe(true);
+    world.deps.platform = "darwin";
+    expect(world.engine().views().find((v) => v.boardId === MAC)?.needsMac).toBeUndefined();
+  });
+});
