@@ -171,14 +171,14 @@ export function LayerTabs({ layout, selectedId, onSelect, marked, reviewed, acti
               role={renaming ? undefined : "tab"}
               aria-selected={renaming ? undefined : isSelected}
               aria-current={renaming && isSelected ? "true" : undefined}
-              tabIndex={isSelected ? 0 : -1}
+              tabIndex={renaming || isSelected ? 0 : -1}
               className="layer-tab"
               data-dragging={dragId === layer.id}
               data-drop={dragId !== null && overIndex === index && dragId !== layer.id}
               data-review={reviewed?.has(layer.id) ? "problem" : undefined}
               // The full name, since a narrow strip ends it in an ellipsis (D-338).
               title={isSelected && actions !== undefined ? `${niceLayerName(layer.name)}. Click again to rename. Right-click for the layer's actions.` : niceLayerName(layer.name)}
-              aria-label={also === null ? niceLayerName(layer.name) : `${niceLayerName(layer.name)}, ${also}`}
+              aria-label={[niceLayerName(layer.name), also, marked?.has(layer.id) && !isSelected ? "has keys in the proposal" : null].filter((part) => part !== null).join(", ")}
               aria-keyshortcuts={index < 9 ? String(index + 1) : undefined}
               draggable={draggable}
               onClick={() => (isSelected && actions !== undefined && actions.blockedReason === null ? onRenaming(layer.id) : onSelect(layer.id))}
@@ -221,12 +221,7 @@ export function LayerTabs({ layout, selectedId, onSelect, marked, reviewed, acti
                 )}
                 {index < 9 ? <span className="layer-tab-key" aria-hidden="true">{index + 1}</span> : null}
               </span>
-              {marked?.has(layer.id) && !isSelected ? (
-                <>
-                  <span className="layer-tab-mark" aria-hidden="true" />
-                  <span className="sr-only"> (has keys in the proposal)</span>
-                </>
-              ) : null}
+              {marked?.has(layer.id) && !isSelected ? <span className="layer-tab-mark" aria-hidden="true" /> : null}
             </button>
           );
         })}

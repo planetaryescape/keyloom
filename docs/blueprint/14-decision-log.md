@@ -3572,7 +3572,7 @@ On a turned thumb cap, "Layer 3" and its hold line printed over each other. A ca
 
 ### D-677: The layer strip and the sync popover use roles that hold their content. (2026-12-02, design loop round 1, R1-11 and R1-13)
 
-axe found two `aria-required-children` failures. While a layer is renamed, the strip holds a form, which a tablist may not. The strip is now a group of plain buttons until the rename ends, with `aria-current` on the chosen layer. The sync popover holds words, a checklist and buttons, so it is a dialog, not a menu. Its buttons carry `data-menu-item` in place of `role="menuitem"`, and `Menu` moves the arrow keys over both. A layer tab's accessible name is its layer name, and its digit shortcut is `aria-keyshortcuts`.
+axe found two `aria-required-children` failures. While a layer is renamed, the strip holds a form, which a tablist may not. The strip is now a group of plain buttons until the rename ends, with `aria-current` on the chosen layer. Each of those buttons is in the tab order while the group shows, because the tablist's one roving tab stop sat on the button the form replaced. The sync popover holds words, a checklist and buttons, so it is a dialog, not a menu. Its buttons carry `data-menu-item` in place of `role="menuitem"`, and `Menu` moves the arrow keys over both and opens on the first one that is on. A layer tab's accessible name starts with its layer name. It adds which other layers turn it on, when any do, and "has keys in the proposal" on a layer the previewed proposal changes. Its digit shortcut is `aria-keyshortcuts`.
 
 ### D-678: Under the outage banner, the page says the same thing as the banner. (2026-12-02, design loop round 1, R1-16 and R1-19)
 
