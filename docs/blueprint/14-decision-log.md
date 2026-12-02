@@ -3554,7 +3554,7 @@ The import screen asked for activities before a board was chosen. Board review a
 
 ### D-673: The MacBook keyboard says it needs a Mac when keyloom runs elsewhere. (2026-12-02, design loop round 1, R1-08 and R1-09)
 
-On Linux or Windows, the MacBook board's sync line showed kanata steps that can't run there. The sync engine now reads the server's platform (`SyncDeps.platform`) and marks a remapper board `needsMac` when the server isn't macOS. The sync line then says "Needs a Mac", in a neutral tone, with no action. The popover says "The MacBook keyboard needs keyloom running on a Mac. You can still read and edit its layout on this computer." The kanata checklist, auto-apply and Disable remapping don't show. The layout stays readable and editable. Copy that meant "this computer" (the typing lab's) says "this computer", not "this Mac".
+On Linux or Windows, the MacBook board's sync line showed kanata steps that can't run there. The sync engine now reads the server's platform (`SyncDeps.platform`) and marks a remapper board `needsMac` when the server isn't macOS. The sync line then says "Needs a Mac", in a neutral tone, with no action. The popover says "The MacBook keyboard needs keyloom running on a Mac. You can still read and edit its layout on this computer." The kanata checklist, auto-apply and Disable remapping don't show. The put-on dialog says the same line in place of "kanata isn't running" and its steps (`PutOnKanataSetup`), and keeps Put it on off. The layout stays readable and editable. Copy that meant "this computer" (the typing lab's) says "this computer", not "this Mac".
 
 ### D-674: Boards render with material. Extends D-277. (2026-12-02, design loop round 1, R1-10)
 

@@ -18,6 +18,23 @@ const stepRuns = (step: SetupStep, busy: string | null) => busy !== null && step
 const INSTALL_POLL_MS = 1500;
 
 /**
+ * The put-on dialog's kanata block while kanata isn't running: what is missing and the checklist that fixes it. Off a Mac no step could
+ * finish, so it says the one thing that is true there (D-673).
+ */
+export function PutOnKanataSetup({ sync, boardId, configName, waitsForKanata }: { sync: SyncApi; boardId: string; configName: string; waitsForKanata: boolean }) {
+  if (sync.boards.find((board) => board.boardId === boardId)?.needsMac === true) {
+    return <div className="config-problem" role="status"><p>{NEEDS_MAC.detail}</p></div>;
+  }
+  return (
+    <div className="config-problem" role="status">
+      <p>kanata isn't running, so keyloom can't load {configName} yet.</p>
+      <p className="config-problem-detail">{waitsForKanata ? "Finish these steps. Put it on comes back when keyloom sees kanata running." : "Finish these steps, then put it on again."}</p>
+      <RemapperSetup sync={sync} boardId={boardId} mode="setup" />
+    </div>
+  );
+}
+
+/**
  * What kanata still needs, read from the doctor, with a button for each step (D-493). Each finished step reads the machine again, so
  * the list follows what is true; the pill says kanata is running only when the sync engine sees it answer.
  *

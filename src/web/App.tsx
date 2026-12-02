@@ -31,7 +31,7 @@ import { useConfigs } from "./configs/useConfigs.ts";
 import { ConfirmDialog } from "./configs/ConfigDialogs.tsx";
 import { type GoBackRefusal, type MismatchAction, goBackRefusal, lookupFailedWords, mismatchActionOff, mismatchUnexpected } from "./shell/mismatch-words.ts";
 import { refusalProblem } from "./sync/useSyncToasts.ts";
-import { RemapperSetup } from "./sync/RemapperSetup.tsx";
+import { PutOnKanataSetup } from "./sync/RemapperSetup.tsx";
 import type { FindingRepairDraft } from "../api/review.ts";
 
 // `gone` is a layout that isn't there (404), which no Try again brings back (R1-08); `waiting` is a keyloom that stopped answering,
@@ -619,13 +619,7 @@ function MismatchState({ token, sync, summary, kanata, problem, fixable, onHome,
           configs.reload();
         }}
         blocked={kanataDown}
-        extra={showSetup ? (
-          <div className="config-problem" role="status">
-            <p>kanata isn't running, so keyloom can't load {other.name} yet.</p>
-            <p className="config-problem-detail">{kanataDown ? "Finish these steps. Put it on comes back when keyloom sees kanata running." : "Finish these steps, then put it on again."}</p>
-            <RemapperSetup sync={sync} boardId={summary.boardId} mode="setup" />
-          </div>
-        ) : null}
+        extra={showSetup ? <PutOnKanataSetup sync={sync} boardId={summary.boardId} configName={other.name} waitsForKanata={kanataDown} /> : null}
         // This page has none of the refusals' fixes, so their button opens the config being put on, whose page has Build and flash and
         // Replace it. Not keyboard status: a config that isn't on the keyboard opens that on the keyboard's config, which is this page.
         // kanata not running is fixed here, by the setup above.
