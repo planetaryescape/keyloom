@@ -11,7 +11,7 @@ import { rememberShape } from "./shell/shape.ts";
 import { ErrorState } from "./shell/States.tsx";
 import { UnexpectedWayOut } from "./shell/UnexpectedWayOut.tsx";
 import { type PageFailure, failsAgain, pageFailure, unexpectedWayOut } from "./shell/unexpected.ts";
-import { RestartAdvice, ServerGoneBanner, useServerGone } from "./shell/ServerGone.tsx";
+import { RestartAdvice, ServerGoneBanner, ServerGoneContext, useServerGone } from "./shell/ServerGone.tsx";
 import { buildQuestion } from "./release/build-failure-words.ts";
 import { ReleaseHost, type ReleaseHandle } from "./release/ReleaseHost.tsx";
 import type { ReleaseStatus } from "./release/status.ts";
@@ -91,6 +91,7 @@ export function App({ token }: { token: string }) {
   // Said once for the whole page while keyloom is gone; when it is back, everything on screen is read again (D-494).
   const gone = useServerGone(sync.live, () => setAttempt((count) => count + 1));
   const banner = gone ? <ServerGoneBanner tokenRejected={sync.tokenRejected} /> : null;
+  const connection = useMemo(() => ({ gone, tokenRejected: gone && sync.tokenRejected }), [gone, sync.tokenRejected]);
   // Every board keyloom knows, for the silhouettes in the board switcher. Without it the switcher shows a plain keyboard icon.
   const [boardChoices, setBoardChoices] = useState<BoardChoice[]>([]);
   // Whether the list was read, so first run says it is reading or that it couldn't, never "No supported board matches" (R6-04).
@@ -190,10 +191,10 @@ export function App({ token }: { token: string }) {
       </div>
     </div>
   );
-  const wrap = (page: ReactNode) => <>{banner}{readNotice}{page}{managing ? <KeyboardCollection token={token} choices={boardChoices}
+  const wrap = (page: ReactNode) => <ServerGoneContext.Provider value={connection}>{banner}{readNotice}{page}{managing ? <KeyboardCollection token={token} choices={boardChoices}
     active={layouts?.find((layout) => layout.id === selectedId)?.boardId ?? null} onChanged={reload} initiallyRemoved={manageRemoved}
     onClose={() => setManaging(false)} onAdd={controls.onAddKeyboard}
-    onSetUp={(board) => { setManaging(false); setImporting(false); setSetupBoard(board); setAdding(true); }} /> : null}</>;
+    onSetUp={(board) => { setManaging(false); setImporting(false); setSetupBoard(board); setAdding(true); }} /> : null}</ServerGoneContext.Provider>;
 
   if (listError !== null && layouts === null) {
     return wrap(

@@ -3,6 +3,7 @@ import type { Slot } from "../../layout/change.ts";
 import type { Layout } from "../../layout/schema.ts";
 import type { Issue, ValidationResult } from "../../validation/result.ts";
 import { Reminders } from "../decisions/Reminders.tsx";
+import { RestartAdvice, useServerGoneState } from "../shell/ServerGone.tsx";
 import { UnexpectedWayOut } from "../shell/UnexpectedWayOut.tsx";
 import { type PageFailure, wayOutFor } from "../shell/unexpected.ts";
 import { functionLabel } from "./function-label.ts";
@@ -125,6 +126,7 @@ export function CheckWayOut({ token, failure, onRecheck }: { token: string | und
 // warnings don't, and a clean pass says so rather than staying silent.
 export function Validation({ token, layout, slot, idleNote, state, onRecheck, showMoves = true, hideLost = false, onShowLatest }: Props) {
   const goneWords = useLayoutGoneWords();
+  const { tokenRejected } = useServerGoneState();
   let body;
   if (state.status === "idle") {
     body = (
@@ -139,6 +141,16 @@ export function Validation({ token, layout, slot, idleNote, state, onRecheck, sh
         <LoaderCircle size={16} className="spin" aria-hidden="true" />
         Checking this change
       </p>
+    );
+  } else if (state.status === "error" && tokenRejected && (state.code === "unreachable" || state.code === "token")) {
+    // keyloom came back on a new link: the banner says so, and a check under it can't pass, so the card says the same (R1-16).
+    body = (
+      <div role="alert">
+        <p className="validation-note validation-note-error">
+          <CircleX size={16} aria-hidden="true" />
+          <span><RestartAdvice lead="keyloom restarted, so this page's link no longer works." /></span>
+        </p>
+      </div>
     );
   } else if (state.status === "error") {
     body = (

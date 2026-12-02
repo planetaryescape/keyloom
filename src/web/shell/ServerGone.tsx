@@ -1,5 +1,5 @@
 import { LoaderCircle, Unplug } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { CopyCommand } from "./CopyCommand.tsx";
 import { SERVER_GONE_AFTER_MS, initialConnection, inDesktopApp, nextConnection, restartAdvice, serverGone } from "./server-gone.ts";
 
@@ -30,6 +30,16 @@ export function useServerGone(live: boolean, onBack: () => void): boolean {
     }
   }, [gone, connection.downSince]);
   return gone;
+}
+
+/**
+ * Whether the banner is up and why, for the parts of the page that would otherwise say something older or louder under it (R1-16,
+ * R1-19): a key card's failed check names the restart the banner names, and the top bar's undo note steps aside.
+ */
+export const ServerGoneContext = createContext({ gone: false, tokenRejected: false });
+
+export function useServerGoneState(): { gone: boolean; tokenRejected: boolean } {
+  return useContext(ServerGoneContext);
 }
 
 /** One slim line across the top of the page while keyloom is gone; it goes by itself when keyloom answers again. */
