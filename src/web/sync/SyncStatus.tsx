@@ -106,6 +106,8 @@ function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRe
             {line.third === undefined ? null : <ActionItem action={line.third} primary={false} onPress={(a) => press(a, close)} />}
             {paneProblem === null ? null : <p className="sync-note sync-note-problem" role="alert">{paneProblem}</p>}
             {board.remapper === true && board.needsMac !== true ? <RemapperSetup sync={sync} boardId={board.boardId} mode={remapperDown ? "setup" : "attention"} /> : null}
+            {/* Off a Mac the MacBook can't sync at all, so it has no auto-apply to show or explain (D-673). */}
+            {board.needsMac === true ? null : <>
             {board.auto.proven ? (
               <button type="button" data-menu-item className="menu-item" onClick={() => { close(); void sync.setPaused(board.boardId, !board.auto.paused); }}>
                 {board.auto.paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
@@ -132,8 +134,9 @@ function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRe
                 <span className="menu-item-label">I held it and kanata stopped</span>
               </button>
             ) : null}
-            <div className="menu-separator" role="separator" />
-            {board.remapper === true ? (
+            </>}
+            {board.needsMac === true ? null : <div className="menu-separator" role="separator" />}
+            {board.needsMac === true ? null : board.remapper === true ? (
               // Reloads the identity map, so the MacBook types plainly again. Needs no sudo. With kanata stopped the keyboard already types
               // plainly, and the reload would be refused, so it isn't offered.
               (board.state.kind === "behind" && board.state.why === "remapping_off") || board.state.kind === "not_connected" ? null : (
