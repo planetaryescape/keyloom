@@ -19,7 +19,7 @@ test("off a Mac, the put-on dialog says the MacBook needs a Mac, with no kanata 
   expect(html).not.toContain("Finish these steps");
 });
 
-test("on a Mac with kanata stopped, it says so and offers the checklist", () => {
+test("with kanata stopped and the board not marked needsMac, it says so and offers the checklist", () => {
   const html = block(false);
   expect(html).toContain("kanata isn't running, so keyloom can't load Travel yet.");
   expect(html).toContain("Finish these steps. Put it on comes back when keyloom sees kanata running.");
