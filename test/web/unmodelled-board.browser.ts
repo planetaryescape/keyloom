@@ -32,16 +32,10 @@ try {
           if(board.querySelectorAll('.case-edge').length!==${keyboard === "split" && width !== 390 ? 2 : 1}) throw Error('wrong case topology');
           const body=board.querySelector('.case-body'), fill=getComputedStyle(body).fill;
           if(!fill.includes('url(') || !board.querySelector('.case-top-hi')) throw Error('missing case shading');
-          const box=board.getBoundingClientRect(), scrolls=${keyboard === "compact" && width === 390};
-          if(box.left<0 || (!scrolls && box.right>innerWidth+1) || box.top<0 || box.bottom>innerHeight+1) throw Error('board outside stage: '+JSON.stringify(box));
+          const box=board.getBoundingClientRect();
+          if(box.left<0 || box.right>innerWidth+1 || box.top<0 || box.bottom>innerHeight+1) throw Error('board outside stage: '+JSON.stringify(box));
           if(document.scrollingElement.scrollWidth>innerWidth+1) throw Error('horizontal page overflow');
-          if(scrolls) {
-            const well=board.closest('.keyboard-well');
-            if(well.dataset.overflowing!=='true' || well.scrollWidth<=well.clientWidth) throw Error('wide one-piece board must scroll inside its stage');
-            well.scrollLeft=well.scrollWidth;
-            if(caps.at(-1).getBoundingClientRect().right>innerWidth+1 || !well.scrollLeft) throw Error('last key is unreachable');
-            well.scrollLeft=0;
-          } else for(const cap of caps) {const box=cap.getBoundingClientRect(); if(box.left<0 || box.right>innerWidth+1 || box.bottom>innerHeight+1) throw Error('key outside stage');}
+          for(const cap of caps) {const box=cap.getBoundingClientRect(); if(box.left<0 || box.right>innerWidth+1 || box.bottom>innerHeight+1) throw Error('key outside stage');}
           window.unmodelledGeometry=caps.map(cap=>[cap.dataset.keyIndex,cap.style.left,cap.style.top,cap.style.width,cap.style.height,cap.style.transform]);
         })()`);
         if (evidence) browser("screenshot", `${evidence}/${keyboard}-${width}-${height}-${theme}.png`);
