@@ -32,7 +32,7 @@ describe("the rung 1 demo", () => {
 
     const show = await cli(["layout", "show", "synchronized", "--data-dir", dir], { tty: true });
     expect(show.code).toBe(0);
-    for (let i = 0; i < 6; i++) expect(show.out).toContain(`Layer ${i} (layer-${i})`);
+    for (let i = 0; i < 6; i++) expect(show.out).toContain(`Layer ${i + 1} (layer-${i})`);
     const base = show.out.split("\n\n")[1] ?? ""; // [0] is the layout header line
     expect(base).toContain("S/⌥");
     expect(base).toContain("TD0");
@@ -64,7 +64,7 @@ describe("the rung 1 demo", () => {
     expect(imp.code).toBe(0);
     const show = await run("layout", "show", "synchronized", "--format", "table");
     expect(show.code).toBe(0);
-    expect(show.out).toContain("Layer 5 (layer-5)");
+    expect(show.out).toContain("Layer 6 (layer-5)");
   }, SLOW_RUNNER_MS);
 
   test("concurrent imports from separate processes all land with distinct names", async () => {
@@ -120,10 +120,10 @@ describe("layout show", () => {
   test("--layer picks a layer by index, id or name, in both formats", async () => {
     const dir = tempDir();
     await cli(["import", "--board", "zsa/moonlander", FIXTURE_DIR, "--data-dir", dir]);
-    for (const l of ["3", "layer-3", "Layer 3"]) {
+    for (const l of ["3", "layer-3", "Layer 4"]) {
       const r = await cli(["layout", "show", "synchronized", "--layer", l, "--format", "table", "--data-dir", dir]);
-      expect(r.out).toContain("Layer 3 (layer-3)");
-      expect(r.out).not.toContain("Layer 2 (");
+      expect(r.out).toContain("Layer 4 (layer-3)");
+      expect(r.out).not.toContain("Layer 3 (");
     }
     const j = json(await cli(["layout", "show", "synchronized", "--layer", "3", "--data-dir", dir]));
     expect(j.layout.layers.map((l: { id: string }) => l.id)).toEqual(["layer-3"]);

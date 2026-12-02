@@ -10,8 +10,8 @@ const name = (position: number) => keyName(board.definition, layout, { layerId: 
 
 describe("a key named as a person names it (D-279)", () => {
   test("by what it prints, its finger and row, and its layer, never a number", () => {
-    expect(name(30)).toBe("S hold ⌥ (left ring, home row, Layer 0)");
-    expect(name(31)).toBe("D (left middle, home row, Layer 0)");
+    expect(name(30)).toBe("S hold ⌥ (left ring, home row, Layer 1)");
+    expect(name(31)).toBe("D (left middle, home row, Layer 1)");
     for (let p = 0; p < board.definition.keyCount; p++) expect(name(p)).not.toMatch(/\bkey \d/);
   });
 

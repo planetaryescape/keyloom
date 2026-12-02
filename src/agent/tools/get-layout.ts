@@ -83,7 +83,7 @@ export const getLayoutTool = (ports: AgentPorts) =>
         const index = snapshot.document.layers.indexOf(layer);
         const grid = renderLayerGrid(snapshot.board.geometry.keys, layer, ctx).join("\n");
         return [
-          `## Layer ${index}: ${layer.name} (id: ${layer.id})`,
+          layer.name === `Layer ${index + 1}` ? `## ${layer.name} (id: ${layer.id})` : `## Layer ${index + 1}: ${layer.name} (id: ${layer.id})`,
           grid,
           "Positions (for ops only; to BK, name a key by its legend and place, as in brackets, never by number):",
           positionTable(snapshot, layer),

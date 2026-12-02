@@ -25,9 +25,9 @@ const script: ScriptStep[] = [
   question,
   { blocks: [{ tool: "get_layout", input: { layers: ["layer-2"] } }, { tool: "find_function", input: { function: "mod:LALT" } }] },
   (seen) => {
-    expect(seen.toolResults[0]).toContain("Layer 2");
+    expect(seen.toolResults[0]).toContain("## Layer 3 (id: layer-2)");
     expect(seen.toolResults[1]).toContain("hold half of hold-tap");
-    expect(seen.toolResults[1]).toContain(`layer-0 (Layer 0) position ${S_POSITION}`);
+    expect(seen.toolResults[1]).toContain(`layer-0 (Layer 1) position ${S_POSITION}`);
     expect(seen.toolResults[1]).toContain("No key produces it as a plain press");
     return { blocks: [{ tool: "propose_changes", input: { alternatives: [alt("Bad key", [bad])] } }] };
   },

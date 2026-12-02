@@ -415,7 +415,7 @@ describe("the copy report", () => {
       expect(report).toMatchObject({ kind: "transfer", sourceBoard: "Moonlander", destinationBoard: "Glove80" });
       expect(report.mappedCount).toBeGreaterThan(0);
       expect(report.skippedCount).toBe(report.skipped.length);
-      expect(report.layers?.map((layer) => layer.source)).toContain("Layer 0");
+      expect(report.layers?.map((layer) => layer.source)).toContain("Layer 1");
 
       // A second reply in the copy's conversation is about the adaptation, not the copy: the card stays on the first.
       const answered = await answerAgentRun(app, child.id, "report-answer", { toolUseId: "target-question", text: "Inner thumb" }, { model: scripted(layoutId) });

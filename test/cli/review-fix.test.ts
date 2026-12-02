@@ -58,7 +58,7 @@ describe("keyloom review fix", () => {
     expect(output).toMatchObject({ schema_version: 1, finding_id: finding.id });
     expect(output.request).toContain("Please investigate this board-review finding and propose a repair for it only");
     expect(output.request).toContain("blank (left index, home row");
-    expect(output.request).toContain("Layer 0");
+    expect(output.request).toContain("Layer 1");
     expect(output.request).toContain("Marked scope:");
     expect(output.request).not.toContain("{key:");
     expect(fake.requests).toHaveLength(0);
