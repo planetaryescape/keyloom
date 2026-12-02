@@ -14,7 +14,7 @@ const block = (needsMac: boolean) =>
 
 test("off a Mac, the put-on dialog says the MacBook needs a Mac, with no kanata steps", () => {
   const html = block(true);
-  expect(html).toContain(NEEDS_MAC.detail);
+  expect(html).toContain(NEEDS_MAC.detail ?? "missing words");
   expect(html).not.toContain("kanata isn't running");
   expect(html).not.toContain("Finish these steps");
 });
