@@ -87,7 +87,8 @@ function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRe
         {(close) => (
           <>
             {/* The sync sheet (P4): the state in words with its light, why, and the one thing to do as the only filled button. */}
-            <div className="sync-detail">
+            {/* Off a Mac the popover is only words, so they take the focus it opens with, where a screen reader reads them (D-673). */}
+            <div className="sync-detail" {...(board.needsMac === true ? { tabIndex: -1, "data-menu-focus": true } : {})}>
               <span className="sync-detail-board">{board.boardName}</span>
               <span className="sync-detail-state">
                 <i className="sync-light" data-tone={lightFor(board, line)} aria-hidden="true" />
