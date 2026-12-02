@@ -326,6 +326,10 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
             <button type="button" className="sheet-action" disabled={r.stale || !sourceChecked} aria-pressed={pinnedId === c.changeSetId} onClick={() => onPin(c)}>{pinnedId === c.changeSetId ? "On the board" : "Show it on the board"}</button>
           )}
           <button type="button" className="sheet-action" disabled={r.busy || r.stale} onClick={() => void r.dismiss(item.id)}>Not this</button>
+          {/* A suggestion that can't be checked against this config has a way on besides Not this: a fresh look (R1-15). A stale review offers it once, below. */}
+          {sourceChecked || r.stale || (changes === undefined && proposals === null) ? null : (
+            <button type="button" className="sheet-action" disabled={r.busy} onClick={() => void r.run(true)}>Look it over again</button>
+          )}
           {c === undefined ? null : (
             <button
               type="button"
