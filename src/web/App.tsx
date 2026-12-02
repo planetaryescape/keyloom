@@ -497,7 +497,9 @@ function MismatchState({ token, sync, summary, kanata, problem, fixable, onHome,
   // A put-on to a MacBook whose kanata isn't running is refused (R4 residual 1). While the sync engine reads kanata as not running, the
   // dialog shows kanata's setup in place of the confirm. A refusal the page hadn't seen coming shows the setup too, but keeps the confirm:
   // kanata may have started again before the page heard it stopped, and the confirm then works (#290 review).
-  const kanataDown = kanata && sync.boards.find((b) => b.boardId === summary.boardId)?.state.kind === "not_connected";
+  const kanataBoard = kanata ? sync.boards.find((b) => b.boardId === summary.boardId) : undefined;
+  // Off a Mac kanata can't run here at all (D-673), so the confirm stays off whatever the sync line last read.
+  const kanataDown = kanataBoard !== undefined && (kanataBoard.state.kind === "not_connected" || kanataBoard.needsMac === true);
   const [kanataRefused, setKanataRefused] = useState(false);
   useEffect(() => {
     if (!kanataDown) setKanataRefused(false);
