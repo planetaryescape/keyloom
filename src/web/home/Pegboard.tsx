@@ -20,6 +20,9 @@ const STAGE_H = 520;
 // How much of its cell a board fills: the rest is the wall around it and room for the ledge under it.
 const FILL_W = 0.94;
 const FILL_H = 0.86;
+// How far past the whole stage's scale a small board may grow: a macropad drawn at the editor's 58 px caps would otherwise fill its cell
+// with keys several times a keyboard's. No shipped board reaches it (D-674).
+const MAX_GROW = 2;
 
 const NONE: ReadonlySet<number> = new Set();
 const noop = () => {};
@@ -149,7 +152,7 @@ function WallBoard({ detail, name, flying, onOpen }: { detail: LayoutDetail; nam
       const board = element.querySelector<HTMLElement>(".peg-stage .keyboard");
       const width = board !== null && board.offsetWidth > 0 ? board.offsetWidth : STAGE_W;
       const height = board !== null && board.offsetHeight > 0 ? board.offsetHeight : STAGE_H;
-      setScale(Math.min((element.clientWidth * FILL_W) / width, (element.clientHeight * FILL_H) / height, element.clientWidth / STAGE_W * 2));
+      setScale(Math.min((element.clientWidth * FILL_W) / width, (element.clientHeight * FILL_H) / height, (element.clientWidth / STAGE_W) * MAX_GROW));
     };
     fit();
     const observer = new ResizeObserver(fit);
