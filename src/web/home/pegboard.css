@@ -13,6 +13,9 @@
   padding: var(--space-6) var(--space-4);
   box-sizing: border-box;
   perspective: 1200px;
+  /* A board's stage is wider than its cell once the board, not the stage, sets the scale (D-674). Clip keeps that off the page's width,
+     which on a phone would widen the layout viewport and abort the flight to the desk; unlike hidden, it keeps the 3D tilt. */
+  overflow-x: clip;
 }
 
 /* The Pegboard panel: tonal textured surface matching room colors, with SKÅDIS slot grid */
