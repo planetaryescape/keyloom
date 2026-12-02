@@ -15,7 +15,6 @@ import { acceptsFile, firstFreeName, guideFor, importCommand, importIntro, offer
 import { Silhouette } from "../shell/TopBar.tsx";
 import { RetryOrRestart, UnexpectedWayOut } from "../shell/UnexpectedWayOut.tsx";
 import { type PageFailure, failsAgain, pageFailure } from "../shell/unexpected.ts";
-import { ActivityChoices } from "../review/WorkloadTests.tsx";
 import type { ReviewActivity } from "../../api/review.ts";
 import "../review/review.css";
 import "./import.css";
@@ -51,7 +50,6 @@ export function ImportScreen({ token, onImported, onStartedBlank, onBack, backLa
   const [showAll, setShowAll] = useState(false);
   const shown = boards.status === "ready" ? cardsFor(boards.boards, showAll ? null : only) : [];
   const [attempt, setAttempt] = useState(0);
-  const [activities, setActivities] = useState<ReviewActivity[]>([]);
   // Several cards can hold the screen at once (one uploading, one showing its note): the screen is held while any of them holds it, so one
   // card letting go never releases another's (PR #319 CodeRabbit).
   const holders = useRef(new Set<string>());
@@ -85,13 +83,8 @@ export function ImportScreen({ token, onImported, onStartedBlank, onBack, backLa
         <h1 id="import-title">{first ? "Bring in your first layout" : "Import a layout"}</h1>
         {boards.status === "ready" ? <p>{importIntro(shown)}</p> : null}
       </header>
-      {/* Tests replay a firmware build, so they are offered only beside a QMK or ZMK card; the MacBook's kanata has none (R6-25). */}
-      {shown.some((board) => board.firmware !== "kanata") ? (
-        <div className="br-workloads">
-          <ActivityChoices value={activities} onChange={setActivities} />
-          <p className="muted">Optional, for keyboards with QMK or ZMK firmware: test short US-ANSI samples after import and independently check suggestions. Needs Docker, may download firmware, and can take several minutes. Tests never flash your keyboard.</p>
-        </div>
-      ) : null}
+      {/* What the board is for is asked after the layout is in, by the board review (D-672): before a board is chosen it only competes
+          with the one thing this screen needs. */}
       {boards.status === "loading" ? (
         <p className="loading" role="status"><LoaderCircle size={14} className="spin" aria-hidden="true" /> Loading the boards…</p>
       ) : boards.status === "error" ? (
@@ -101,7 +94,7 @@ export function ImportScreen({ token, onImported, onStartedBlank, onBack, backLa
           <ul className="board-cards" aria-label="Supported keyboards">
             {shown.map((board) => (
               <li key={board.id}>
-                <BoardCard board={board} boards={boards.boards} token={token} onImported={onImported} onStartedBlank={onStartedBlank} activities={activities} onHold={onHold === undefined ? undefined : holdFor(board.id)} />
+                <BoardCard board={board} boards={boards.boards} token={token} onImported={onImported} onStartedBlank={onStartedBlank} onHold={onHold === undefined ? undefined : holdFor(board.id)} />
               </li>
             ))}
           </ul>
@@ -143,9 +136,9 @@ function inOrder(boards: readonly BoardChoice[]): BoardChoice[] {
   return [...boards].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
 }
 
-/** One board's card. `activities`: what is ticked above the cards, unfiltered, because Import it as … can send the file to a board that takes tests (#299 review). */
-export function BoardCard({ board, boards, token, onImported, onStartedBlank, activities, onHold }: {
-  board: BoardChoice; boards: readonly BoardChoice[]; token: string; onImported: (result: ImportResponse) => void; onStartedBlank: (layoutId: string) => void; activities: ReviewActivity[];
+/** One board's card. `activities`: the tests to remember, unfiltered, because Import it as … can send the file to a board that takes tests (#299 review). */
+export function BoardCard({ board, boards, token, onImported, onStartedBlank, activities = [], onHold }: {
+  board: BoardChoice; boards: readonly BoardChoice[]; token: string; onImported: (result: ImportResponse) => void; onStartedBlank: (layoutId: string) => void; activities?: ReviewActivity[];
   onHold?: ((holding: boolean) => void) | undefined;
 }) {
   const guide = guideFor(board);
