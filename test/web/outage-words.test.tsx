@@ -23,7 +23,8 @@ test("a key card's lost check names the restart once keyloom is back on a new li
   expect(down).toContain("reconnects by itself");
   expect(down).toContain("Check again");
   const restarted = card({ gone: true, tokenRejected: true });
-  expect(restarted).toContain("keyloom restarted, so this page&#x27;s link no longer works.");
+  expect(restarted).toContain("keyloom restarted, so this page&#x27;s link no longer works. Open keyloom again from the app, or open the new link its terminal printed.");
+  expect(restarted).not.toContain("keyloom serve");
   expect(restarted).not.toContain("reconnects by itself");
   expect(restarted).not.toContain("Check again");
 });

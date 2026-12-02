@@ -3,7 +3,8 @@ import type { Slot } from "../../layout/change.ts";
 import type { Layout } from "../../layout/schema.ts";
 import type { Issue, ValidationResult } from "../../validation/result.ts";
 import { Reminders } from "../decisions/Reminders.tsx";
-import { RestartAdvice, useServerGoneState } from "../shell/ServerGone.tsx";
+import { LINK_REFUSED, newLinkAdvice, useServerGoneState } from "../shell/ServerGone.tsx";
+import { inDesktopApp } from "../shell/server-gone.ts";
 import { UnexpectedWayOut } from "../shell/UnexpectedWayOut.tsx";
 import { type PageFailure, wayOutFor } from "../shell/unexpected.ts";
 import { functionLabel } from "./function-label.ts";
@@ -148,7 +149,7 @@ export function Validation({ token, layout, slot, idleNote, state, onRecheck, sh
       <div role="alert">
         <p className="validation-note validation-note-error">
           <CircleX size={16} aria-hidden="true" />
-          <span><RestartAdvice lead="keyloom restarted, so this page's link no longer works." /></span>
+          <span>{LINK_REFUSED} {newLinkAdvice(inDesktopApp())}</span>
         </p>
       </div>
     );
