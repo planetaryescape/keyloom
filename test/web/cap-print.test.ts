@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { listBoards } from "../../src/boards/registry.ts";
 import { defaultShortLabel } from "../../src/layout/legend.ts";
 import { canvasAround } from "../../src/web/keyboard/canvas.ts";
 import { caseParts } from "../../src/web/keyboard/case-shape.ts";
-import { CAP_INSET, CONDENSED_EM, HOLD_SIZE, LEGEND_FLOOR_PX, fitLegend, isCondensed, planPrint, textEm } from "../../src/web/keyboard/fit.ts";
+import { CAP_INSET, CONDENSED_EM, HOLD_SIZE, LEGEND_FLOOR_PX, PRINT_FACE, fitLegend, isCondensed, planPrint, printBoxes, textEm } from "../../src/web/keyboard/fit.ts";
 import { applyDisplayRotation } from "../../src/web/keyboard/geometry.ts";
 import { printBoxOf } from "../../src/web/keyboard/Keyboard.tsx";
 import { MIN_UNIT } from "../../src/web/keyboard/useFitUnit.ts";
@@ -48,6 +49,18 @@ function overprints(): string[] {
   }
   return failures;
 }
+
+// PR #365 review: the front's band was 0.185 u tall, so at a 30 px key a 10 px front was clipped. The band now grows to the front's line,
+// in keyboard.css and in the plan, whose front then sits wholly on the cap above its bottom inset.
+test("a front at the legend floor fits its band at a phone's key size and keeps its place at full size", () => {
+  const css = readFileSync(new URL("../../src/web/keyboard/keyboard.css", import.meta.url), "utf8");
+  expect(css).toMatch(/\.cap-front \{[^}]*height: max\(1em, calc\(var\(--u\) \* 0\.185\)\);/);
+  const small = printBoxes(0.4, 10 / 30, 0.91);
+  expect(small.frontBox?.bottom).toBeCloseTo(0.91 - PRINT_FACE.sculpted.frontBottom, 9);
+  expect(small.frontBox?.top).toBeCloseTo(0.91 - PRINT_FACE.sculpted.frontBottom - 10 / 30, 9);
+  const full = printBoxes(0.4, HOLD_SIZE.max, 0.91);
+  expect(((full.frontBox?.top ?? 0) + (full.frontBox?.bottom ?? 0)) / 2).toBeCloseTo(0.91 - PRINT_FACE.sculpted.frontBottom - PRINT_FACE.sculpted.frontHeight / 2, 9);
+});
 
 describe("a cap's tap and front never overprint", () => {
   test("on every key of every shipped board, at every drawn size", () => {

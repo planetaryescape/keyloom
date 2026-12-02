@@ -121,13 +121,16 @@ export type PrintPlan = {
   frontBox: LineBox | null;
 };
 
-/** The tap's line box, centred on the top face, and the front's, centred on its band (keyboard.css: `.cap-face` is a centred grid). */
+/**
+ * The tap's line box, centred on the top face, and the front's, centred on its band (keyboard.css: `.cap-face` is a centred grid). The
+ * band is never shorter than the front's own line, as in keyboard.css, so a front that would be clipped sits higher and the plan sees it.
+ */
 export function printBoxes(tapSize: number, frontSize: number | null, height: number, surface: PrintSurface = "sculpted"): { tapBox: LineBox; frontBox: LineBox | null } {
   const face = PRINT_FACE[surface];
   const middle = (face.top + height - face.bottom) / 2;
   const tapBox = { top: middle - tapSize / 2, bottom: middle + tapSize / 2 };
   if (frontSize === null) return { tapBox, frontBox: null };
-  const band = height - face.frontBottom - face.frontHeight / 2;
+  const band = height - face.frontBottom - Math.max(face.frontHeight, frontSize) / 2;
   return { tapBox, frontBox: { top: band - frontSize / 2, bottom: band + frontSize / 2 } };
 }
 

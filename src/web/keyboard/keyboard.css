@@ -365,7 +365,8 @@
   bottom: calc(var(--u) * 0.012);
   left: 0;
   display: flex;
-  height: calc(var(--u) * 0.185);
+  /* Never shorter than its own line, so a small phone key's 10 px floor isn't clipped (fit.ts printBoxes models the same band). */
+  height: max(1em, calc(var(--u) * 0.185));
   align-items: center;
   justify-content: center;
   gap: calc(var(--u) * 0.05);
