@@ -218,9 +218,14 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* 0. The seat: where a sculpted cap sits in the case, a soft shade on the plate around its base (D-674). */
-.keyboard[data-surface]:not([data-surface="deck"]) .cap:not([data-shaped="true"]):not([data-profile="flat"])::before {
-  content: "";
+/* 0. The seat: where a sculpted cap sits in the case, a soft shade on the plate around its base (D-674). Its own element, because the cap's
+   ::before carries the review, lab and compare markers. */
+.cap-seat {
+  display: none;
+}
+
+.keyboard[data-surface]:not([data-surface="deck"]) .cap:not([data-shaped="true"]):not([data-profile="flat"]) > .cap-seat {
+  display: block;
   position: absolute;
   inset: calc(var(--u) * -0.025) calc(var(--u) * -0.02) calc(var(--u) * -0.045);
   border-radius: calc(var(--u) * 0.16);

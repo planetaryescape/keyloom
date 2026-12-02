@@ -202,6 +202,7 @@ export function Cap({
   const bleedPad = unit * 0.03;
   const children = (
     <>
+      <span className="cap-seat" aria-hidden="true" />
       <span className="cap-bleed" aria-hidden="true">
         {shape === undefined ? null : <span className="cap-bleed-shape" style={{ clipPath: clip(0, 0, shape.w + 2 * bleedPad, shape.h + 2 * bleedPad, unit * 0.16) }} />}
       </span>
