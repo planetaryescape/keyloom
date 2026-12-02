@@ -399,6 +399,8 @@ export function Keyboard({
               unit={unit}
               floorPx={legendFloor}
               width={geometryKey.w}
+              height={geometryKey.h}
+              surface={display?.surface === "deck" ? "deck" : "sculpted"}
               {...(shapes?.[String(index)]?.outline === undefined ? {} : { shape: { outline: shapes[String(index)]?.outline ?? [], w: (rect.width - gap) * unit, h: (rect.height - gap) * unit } })}
               // The Moonlander's thumbs tilt a little and read fine; the Glove80's fan out to 60 degrees.
               {...(Math.abs(rect.rotate) > UPRIGHT_ABOVE_DEG ? { legendTurn: -rect.rotate, ...uprightBox(rect) } : {})}
@@ -488,6 +490,13 @@ function overrideLegend(override: { tap: string; hold?: string; short?: string }
 export function tapWidth(key: GeometryKey, canvas: Bounds): number {
   const rect = keyRect(key, canvas);
   return Math.abs(rect.rotate) > UPRIGHT_ABOVE_DEG ? (uprightBox(rect).printBox?.w ?? key.w) : key.w;
+}
+
+/** The box a key's print is fitted in, in key units: its cap's body, or a steeply turned cap's upright box. */
+export function printBoxOf(key: GeometryKey, canvas: Bounds): { w: number; h: number } {
+  const rect = keyRect(key, canvas);
+  const upright = Math.abs(rect.rotate) > UPRIGHT_ABOVE_DEG ? uprightBox(rect).printBox : undefined;
+  return upright ?? { w: key.w, h: key.h - GAP };
 }
 
 function uprightBox(rect: KeyRect): { printBox?: { w: number; h: number } } {

@@ -3,13 +3,14 @@ import { animate } from "motion";
 import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode, type Ref } from "react";
 import type { Legend } from "../../layout/legend.ts";
 import type { KeycapColour } from "../../boards/schema.ts";
-import { CAP_INSET, fitLegend, HOLD_SIZE, isCondensed, tapRange } from "./fit.ts";
+import { defaultShortLabel } from "../../layout/legend.ts";
+import { CAP_INSET, fitLegend, HOLD_SIZE, isCondensed, planPrint, tapRange, type MeasureLegend, type PrintSurface } from "./fit.ts";
 import { FRONT_INSET, frontWords, type FrontMode } from "./front-words.ts";
 import { measureText } from "./measure.ts";
 import { roundedPath } from "./case-shape.ts";
 
 export type Tone = Legend["kind"];
-type CapLegend = Pick<Legend, "tap" | "hold" | "double" | "tapHold">;
+type CapLegend = Pick<Legend, "tap" | "hold" | "double" | "tapHold"> & { kind?: Legend["kind"] };
 
 interface CapProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style"> {
   tone: Tone;
@@ -30,6 +31,10 @@ interface CapProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style"
   printBox?: { w: number; h: number };
   /** A safe rectangle inside a curved control, in fractions of the drawn box. */
   printArea?: { x: number; y: number; w: number; h: number } | undefined;
+  /** Key height in units, for fitting the tap above the front print. */
+  height?: number;
+  /** Where the hold prints: on a sculpted cap's skirt, or on a laptop key's face. */
+  surface?: PrintSurface;
   /** Physical contours already include their gaps. */
   gap?: number;
   /** The key's LED colour on this layer as a hex: it bleeds onto the plate under the cap and tints the skirt (D-263). */
@@ -78,6 +83,9 @@ function frontFits(text: string, width: number, px: { unit: number; floor?: numb
   return measured <= (width - FRONT_INSET) * px.unit;
 }
 
+// A tap measured the way .cap-tap draws it: 480 weight, or 500 at the condensed width.
+const measureTap: MeasureLegend = (text, sizePx, condensed) => measureText(text, `${condensed ? "500 condensed" : "480"} ${sizePx}px "Instrument Sans"`);
+
 function shortenToFit(text: string | null, width: number, px: { unit: number; floor?: number }): string | null {
   if (text === null || frontFits(text, width, px)) return text;
   const words = text.split(" ");
@@ -89,7 +97,7 @@ function shortenToFit(text: string | null, width: number, px: { unit: number; fl
 }
 
 /** The printing on one cap: the tap on the top face, the hold (or a tap dance's double tap) printed on the front skirt. */
-function Print({ legend, compactTap, unit, width, floorPx, reach, breakable, symbols, className }: { legend: CapLegend; compactTap?: string | undefined; unit: number; width: number; floorPx: number | undefined; reach: string | null | undefined; breakable: boolean; symbols: FrontMode; className: string }) {
+function Print({ legend, compactTap, unit, width, height, surface, short, floorPx, reach, breakable, symbols, className }: { legend: CapLegend; compactTap?: string | undefined; unit: number; width: number; height: number | null; surface: PrintSurface; short: string | undefined; floorPx: number | undefined; reach: string | null | undefined; breakable: boolean; symbols: FrontMode; className: string }) {
   const printRef = useRef<HTMLSpanElement>(null);
   const [detail, setDetail] = useState(false);
   const [compactFits, setCompactFits] = useState(false);
@@ -129,21 +137,27 @@ function Print({ legend, compactTap, unit, width, floorPx, reach, breakable, sym
   const withDot = front === null || reach === undefined ? null : fitLegend(front, width - DOT_UNITS, HOLD_SIZE, { unit, ...floor }, true);
   const showDot = withDot !== null && withDot.fits;
   const frontSize = front === null ? 0 : (showDot && withDot !== null ? withDot : fitLegend(front, width, HOLD_SIZE, { unit, ...floor }, true)).size;
-  const stretch = isCondensed(legend.tap) ? "condensed" : undefined;
+  // A tap that can't sit on one line above the front takes its short form, then prints alone (R1-01, D-676). Advanced view's firmware
+  // names and flat controls have their own fallbacks (D-603, D-609).
+  const plan = breakable || height === null ? null : planPrint({ tap: legend.tap, short }, front === null ? null : frontSize, { w: width, h: height }, { unit, ...floor }, surface, measureTap);
+  const tapText = plan?.tap ?? legend.tap;
+  const tapSize = plan?.fit.size ?? tap.size;
+  const showFront = front !== null && (plan === null || plan.front);
+  const stretch = isCondensed(tapText) ? "condensed" : undefined;
   return (
     <span ref={printRef} className={className} data-detail={detail} data-firmware={breakable}>
       <span className="cap-face">
         {breakable && compactTap !== undefined ? <span className="cap-tap cap-compact-probe" data-stretch={isCondensed(compactTap) ? "condensed" : undefined} style={{ fontSize: compactFit.size * unit }} aria-hidden="true">{withSpaceMark(compactTap)}</span> : null}
         {detail ? <span className="cap-detail" style={compactFits ? { fontSize: compactFit.size * unit } : undefined} data-stretch={isCondensed(compactTap ?? "") ? "condensed" : undefined} aria-hidden="true">{compactFits && compactTap !== undefined ? withSpaceMark(compactTap) : "…"}</span> : null}
         {legend.tap === "" ? null : (
-          <span className="cap-tap" data-stretch={stretch} style={{ fontSize: tap.size * unit }}>
-            {breakable ? breakAtSeams(legend.tap) : withSpaceMark(legend.tap)}
+          <span className="cap-tap" data-stretch={stretch} data-one-line={plan?.fit.fits === true || undefined} style={{ fontSize: tapSize * unit }}>
+            {breakable ? breakAtSeams(legend.tap) : withSpaceMark(tapText)}
           </span>
         )}
         {corner === null ? null : <span className="cap-corner">{withSpaceMark(corner)}</span>}
         {legend.tapHold === true ? <span className="cap-corner cap-corner-start" aria-hidden="true">tap+hold</span> : null}
       </span>
-      {front === null ? null : (
+      {front === null || !showFront ? null : (
         <span className="cap-front" style={{ fontSize: frontSize * unit }}>
           {reach === undefined || !showDot ? null : <i className="cap-dot" data-unlit={reach === null} style={reach === null ? undefined : ({ "--dot": reach } as CSSProperties)} />}
           {breakable ? breakAtSeams(front) : withSpaceMark(front)}
@@ -157,7 +171,7 @@ function Print({ legend, compactTap, unit, width, floorPx, reach, breakable, sym
 // the legends printed on the top and the front. Kind is not drawn at rest; Inspect tints the face by kind (D-264). The selection,
 // draft and remembered marks are each their own element so they can show together.
 export function Cap({
-  tone, legend, compactTap, unit, floorPx, width, as = "button", legendTurn, printBox, printArea, gap = 0.09, keycap, led, reach, outgoing = null,
+  tone, legend, compactTap, unit, floorPx, width, height = 1, surface = "sculpted", as = "button", legendTurn, printBox, printArea, gap = 0.09, keycap, led, reach, outgoing = null,
   rippleMs = 0, frontMode = "both", pressed, pending = false, remembered = false, breakable = false, shape, style, ...rest
 }: CapProps) {
   const body = useRef<HTMLSpanElement>(null);
@@ -174,7 +188,7 @@ export function Cap({
 
   const turn = legendTurn === undefined ? undefined : ({ "--turn": `${legendTurn}deg`, ...(printBox === undefined ? {} : { "--print-w": `${printBox.w * unit}px`, "--print-h": `${printBox.h * unit}px` }) } as CSSProperties);
   const print = (value: CapLegend, className: string) => (
-    <Print legend={value} compactTap={value === legend ? compactTap : undefined} unit={unit} width={printArea === undefined ? (printBox?.w ?? width) : (width - gap) * printArea.w + CAP_INSET} floorPx={floorPx} reach={reach} breakable={breakable} symbols={frontMode} className={className} />
+    <Print legend={value} compactTap={value === legend ? compactTap : undefined} unit={unit} width={printArea === undefined ? (printBox?.w ?? width) : (width - gap) * printArea.w + CAP_INSET} height={printArea === undefined ? (printBox?.h ?? height - gap) : null} surface={surface} short={(value.kind ?? tone) === "layer" ? defaultShortLabel(value.tap) : undefined} floorPx={floorPx} reach={reach} breakable={breakable} symbols={frontMode} className={className} />
   );
   const selected = rest["aria-pressed"] === true;
   const source = breakable ? [legend.tap, legend.hold, legend.double].filter((text) => text !== undefined).join(" / ") : null;

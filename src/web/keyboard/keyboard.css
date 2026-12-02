@@ -275,6 +275,11 @@
 }
 
 /* Advanced names keep their full source in the tooltip and key card. A plain tap replaces a print that cannot fit. */
+/* A plain tap that fits one line stays on it, so it never wraps down into the front print (D-676). */
+.cap-tap[data-one-line="true"] {
+  white-space: nowrap;
+}
+
 .cap-print[data-firmware="true"] .cap-tap {
   line-height: 1.2;
 }

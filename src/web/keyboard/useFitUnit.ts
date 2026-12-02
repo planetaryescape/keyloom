@@ -13,6 +13,9 @@ const MAX_UNIT = 58;
 // so it fits the stage's width down to this size instead of scrolling: on a 390 px phone a split board shows a whole half, and the
 // MacBook's 17-unit deck shows whole (R8-02).
 const MIN_UNIT_PREVIEW = 16;
+// A phone's editor fits a split board's half, or a one-piece board, to the stage's width, with keys under a fingertip's 44 px where it
+// has to (D-675): never under 20 px, the smallest key whose top face (0.67u, 13 px) still holds one line at the phone's 10 px floor.
+const MIN_UNIT_PHONE_EDIT = 20;
 
 /** The smallest key the board is drawn at for this pointer: a fingertip's 44 px, or 34 px with a mouse. */
 export function minUnit(): number {
@@ -63,4 +66,4 @@ export function fitUnit(board: FitInput, available: { width: number; height: num
   return { unit, overflowing: board.width * unit > available.width + 1 || board.height * unit > available.height + 1 };
 }
 
-export const MIN_UNIT = { touch: MIN_UNIT_TOUCH, mouse: MIN_UNIT_MOUSE, preview: MIN_UNIT_PREVIEW } as const;
+export const MIN_UNIT = { touch: MIN_UNIT_TOUCH, mouse: MIN_UNIT_MOUSE, preview: MIN_UNIT_PREVIEW, phoneEdit: MIN_UNIT_PHONE_EDIT } as const;
