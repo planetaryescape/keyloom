@@ -35,7 +35,8 @@ export function KeyboardWelcome({ token, choices, boardsRead = "ready", boardsFa
   /** A keyboard whose Set up was pressed in Your keyboards: its setup card opens, and `onSetupOpened` says so (R8-06). */
   setup?: { id: string; name: string } | null; onSetupOpened?: () => void;
   sync: SyncApi; sources: readonly PutSource[];
-  onMade: (id: string, proposals?: boolean) => void; onManage: (removed?: boolean) => void; onBack?: (() => void) | undefined; collectionVersion?: number;
+  /** `review`: an import, which opens its board review, where the person says what the board is for (D-672). */
+  onMade: (id: string, arrival?: { proposals?: boolean; review?: boolean }) => void; onManage: (removed?: boolean) => void; onBack?: (() => void) | undefined; collectionVersion?: number;
   /** The import screen's hold (R11-01): App keeps this screen up while an import's note is still to show. */
   onImportHold?: ((holding: boolean) => void) | undefined;
   /** App's memory of the cards already shown or put off, so the editor doesn't open them again (R10-08). */
@@ -78,7 +79,7 @@ export function KeyboardWelcome({ token, choices, boardsRead = "ready", boardsFa
     return () => window.clearTimeout(timer);
   }, [query, firmwareSearch, search, collection]);
   // The import screen's way back names this screen, and its title is a first layout's on a first run (R6-25).
-  if (importing !== null) return <ImportScreen token={token} onImported={(result) => onMade(result.layoutId)} onStartedBlank={onMade} onBack={() => setImporting(null)} backLabel="Back to choosing a keyboard" first={sources.length === 0} only={importing.board} onHold={onImportHold} />;
+  if (importing !== null) return <ImportScreen token={token} onImported={(result) => onMade(result.layoutId, { review: true })} onStartedBlank={onMade} onBack={() => setImporting(null)} backLabel="Back to choosing a keyboard" first={sources.length === 0} only={importing.board} onHold={onImportHold} />;
   const targetId = flow.step.kind === "put" ? flow.step.boardId : null;
   const chosenId = flow.step.kind === "put" || flow.step.kind === "setup" ? flow.step.boardId : null;
   const chosen = choices.find((board) => board.id === chosenId)?.firmware ?? null;
@@ -130,7 +131,7 @@ export function KeyboardWelcome({ token, choices, boardsRead = "ready", boardsFa
           {contribution}
         </div> : null}
       </section>
-      {panel ? <aside className="onboarding-panel"><NewBoardPanel flow={flow} sources={sources} onMade={(id) => onMade(id, flow.step.kind === "put" && flow.step.source !== null)} onImport={(board) => setImporting({ board })} /><button type="button" className="sheet-action" onClick={() => setImporting({ board: targetId })}>Import an existing keymap instead</button></aside> : null}
+      {panel ? <aside className="onboarding-panel"><NewBoardPanel flow={flow} sources={sources} onMade={(id) => onMade(id, { proposals: flow.step.kind === "put" && flow.step.source !== null })} onImport={(board) => setImporting({ board })} /><button type="button" className="sheet-action" onClick={() => setImporting({ board: targetId })}>Import an existing keymap instead</button></aside> : null}
     </div>
     {flow.step.kind === "idle" ? null : contribution}
   </div>;
