@@ -118,7 +118,7 @@ export const getLayoutTool = (ports: AgentPorts) =>
         conditionalLayersText(snapshot.document),
         profilesText(snapshot.document, snapshot.board),
         "Legend: ⌥ Option/Alt, ⌘ Command/GUI, ⌃ Ctrl, ⇧ Shift; an r prefix means the right-hand modifier; a/b means tap a, hold b; ▽ transparent; MO/TO/TG layer keys.",
-        LAYER_KEY_NOTE,
+        ...(snapshot.document.layers.length > 1 ? [LAYER_KEY_NOTE] : []),
         ...sections,
       ].join("\n\n");
     },
