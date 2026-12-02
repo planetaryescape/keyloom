@@ -54,7 +54,7 @@ function overprints(): string[] {
 // in keyboard.css and in the plan, whose front then sits wholly on the cap above its bottom inset.
 test("a front at the legend floor fits its band at a phone's key size and keeps its place at full size", () => {
   const css = readFileSync(new URL("../../src/web/keyboard/keyboard.css", import.meta.url), "utf8");
-  expect(css).toMatch(/\.cap-front \{[^}]*height: max\(1em, calc\(var\(--u\) \* 0\.185\)\);/);
+  expect(css).toMatch(/^\.cap-front \{[^}]*height: max\(1em, calc\(var\(--u\) \* 0\.185\)\);/m);
   const small = printBoxes(0.4, 10 / 30, 0.91);
   expect(small.frontBox?.bottom).toBeCloseTo(0.91 - PRINT_FACE.sculpted.frontBottom, 9);
   expect(small.frontBox?.top).toBeCloseTo(0.91 - PRINT_FACE.sculpted.frontBottom - 10 / 30, 9);
