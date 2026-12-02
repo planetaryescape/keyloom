@@ -13,15 +13,16 @@
   padding: var(--space-6) var(--space-4);
   box-sizing: border-box;
   perspective: 1200px;
-  /* A board's stage is wider than its cell once the board, not the stage, sets the scale (D-674). Clip keeps that off the page's width,
-     which on a phone would widen the layout viewport and abort the flight to the desk; unlike hidden, it keeps the 3D tilt. */
-  overflow-x: clip;
 }
 
 /* The Pegboard panel: tonal textured surface matching room colors, with SKÅDIS slot grid */
 .pegboard {
   view-transition-name: pegboard-wall;
   position: relative;
+  /* A board's stage is wider than its cell once the board, not the stage, sets the scale (D-674). The wall clips it, so the page keeps
+     its width: a wider page on a phone widens the layout viewport and aborts the flight to the desk. Not on the room, whose perspective
+     a clip breaks tapping on the tilted boards in Chrome. */
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
   align-items: center;
