@@ -54,6 +54,10 @@ test("persisted profiles fold choices, show verified coverage and retain unavail
   expect(html).toContain("no route within supported subset");
   expect(html).toContain("Turn off tests");
   expect(html).toContain("<details");
+  // The results show outside the folded choices, so the caveat that qualifies them does too (PR #365 review).
+  const folded = html.slice(html.indexOf("<details"), html.indexOf("</details>"));
+  expect(folded).not.toContain("not a whole-layout score");
+  expect(html.slice(html.indexOf("</details>"))).toContain("not a whole-layout score");
 });
 
 test("suggestion results show baseline to candidate costs without making up missing numbers", () => {

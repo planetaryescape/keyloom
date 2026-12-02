@@ -66,7 +66,7 @@ const PRIORITY_LABEL: Record<PriorityFact["priorityKind"], string> = {
   willing_to_relearn: "willing to relearn: can move",
 };
 
-/** What BK has told keyloom matters (08). Keys are named by legend and place ("⌫ (left pinky, home row, Layer 0)"), so the agent repeats them that way (D-279). */
+/** What BK has told keyloom matters (08). Keys are named by legend and place ("⌫ (left pinky, home row, Layer 1)"), so the agent repeats them that way (D-279). */
 export function prioritiesContext(priorities: readonly PriorityFact[], document: Layout, board: Board): string {
   const header = "# What BK has told you matters";
   if (priorities.length === 0) return `${header}\nNothing recorded yet. Ask before you guess what must stay put or what he barely uses.`;
@@ -88,7 +88,7 @@ const STATUS_LABEL: Record<ChoiceFact["status"], string> = {
 
 const MAX_KEYS_LISTED = 8;
 
-/** "⌃← (left red thumb key, Layer 0)", by legend and place (D-279), and at most a handful so one big rearrangement does not flood the prompt. */
+/** "⌃← (left red thumb key, Layer 1)", by legend and place (D-279), and at most a handful so one big rearrangement does not flood the prompt. */
 function keysText(slots: readonly { layerId: string; position: number }[], document: Layout, board: Board): string {
   const named = slots.slice(0, MAX_KEYS_LISTED).map((s) => keyName(board.definition, document, s, { geometry: board.geometry }));
   return slots.length > MAX_KEYS_LISTED ? `${named.join(", ")} and ${slots.length - MAX_KEYS_LISTED} more` : named.join(", ");
@@ -132,7 +132,7 @@ export function assembleSystemPrompt(
 }
 
 /**
- * "Selected on Layer 0 (layer id layer-0): S hold ⌥ (left ring, home row) at position 30; D (left middle, home row) at position 31":
+ * "Selected on Layer 1 (layer id layer-0): S hold ⌥ (left ring, home row) at position 30; D (left middle, home row) at position 31":
  * each user message carries the selection made when it was sent (D-012). The name is how the agent speaks of the key; the position is
  * only for ops (D-279). The header ends at the first blank line.
  */

@@ -29,6 +29,11 @@ export function setUserBoards(list: readonly Board[]): void {
   userBoards = new Map(list.filter((b) => !boards.has(b.definition.id)).map((b) => [b.definition.id, b]));
 }
 
+/** Whether a board is in keyloom's own catalogue (`boards/`), not one derived from a keyboard on the person's desk. */
+export function isShippedBoard(id: string): boolean {
+  return boards.has(id);
+}
+
 export function listBoards(): Board[] {
   return [...boards.values(), ...userBoards.values()];
 }

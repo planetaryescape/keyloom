@@ -107,10 +107,11 @@ import { rereadToast } from "./editor/reread-toast.ts";
 import { afterApply } from "./release/flash-words.ts";
 import { reachWords } from "./light/reach-words.ts";
 import { HalfSwitcher, type Half } from "./shell/HalfSwitcher.tsx";
+import { MIN_UNIT } from "./keyboard/useFitUnit.ts";
 import { sheetHeight, type SheetSize } from "./shell/sheet.ts";
 import { Shortcuts } from "./shell/Shortcuts.tsx";
 import { SidePanel, type PanelMode } from "./shell/SidePanel.tsx";
-import { readStored, writeStored } from "./shell/storage.ts";
+import { ADVANCED_KEY, readStored, writeStored } from "./shell/storage.ts";
 import { Toasts, useToasts } from "./shell/Toasts.tsx";
 import { NARROW, PHONE, useMediaQuery } from "./shell/useMediaQuery.ts";
 import type { SyncApi } from "./sync/useSync.ts";
@@ -168,7 +169,6 @@ export type Arrival = { layerName: string | null; chatOpen: boolean; thread: Car
 type Editing = { layerId: string; position: number; focus: boolean; resume?: Draft };
 const CLEAN: DraftState = { binding: null, dirty: false, after: null };
 const NONE: ReadonlySet<number> = new Set();
-const ADVANCED_KEY = "keyloom.advanced";
 const INSPECT_KEY = "keyloom.inspect";
 const SHOW_COMBOS_KEY = "keyloom.showCombos";
 
@@ -416,8 +416,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const [sheet, setSheet] = useState<SheetSize>("half");
   const [half, setHalf] = useState<Half>("left");
   const viewportHeight = useViewportHeight();
-  // A one-piece board (a 60%, a laptop) stays whole on a phone, scrolling sideways when its keys would be too small to fit: its drawn
-  // case can't be cut between the hands, and half of it isn't a board anyone has (D-351).
+  // A one-piece board (a 60%, a laptop) stays whole on a phone, fitted to the width: its drawn case can't be cut between the hands, and
+  // half of it isn't a board anyone has (D-351, D-675).
   const splitBoard = !isOnePiece(board, keys);
   const shownHalf = phone && splitBoard ? half : null;
 
@@ -2209,6 +2209,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             onHover={setHovered}
             onPress={press}
             half={shownHalf}
+            // A phone fits the half, or a one-piece board, whole: keys go under a fingertip's 44 px as far as that needs (D-675).
+            {...(phone ? { fitMin: MIN_UNIT.phoneEdit } : {})}
             onSwipe={(direction) => setHalf(direction === "left" ? "right" : "left")}
             comboLines={comboLines}
             comboHovered={hoverCombo}

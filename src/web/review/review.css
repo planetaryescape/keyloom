@@ -82,6 +82,9 @@
 }
 
 .br-head h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin: 0;
   font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
@@ -113,6 +116,8 @@
 }
 
 .br-workloads { margin-top: var(--space-3); }
+.br-workloads > details > summary { color: var(--ink); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.br-workloads > details[open] > summary { margin-bottom: var(--space-2); }
 .br-workloads p, .br-test-results { color: var(--ink-2); font-size: var(--text-xs); line-height: 1.55; }
 .br-activities { min-width: 0; margin: 0; padding: 0; border: 0; }
 .br-activities legend { margin-bottom: var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
@@ -370,13 +375,6 @@
   flex: none;
   margin-top: 2px;
   color: var(--ok);
-}
-
-.br-ai-coming {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
 }
 
 .br-ai-missing {

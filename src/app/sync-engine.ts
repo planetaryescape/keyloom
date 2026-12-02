@@ -88,6 +88,8 @@ export type BoardSyncView = {
   boardName: string;
   /** A software remapper (the MacBook's keyboard): applying writes a config and reloads it, with no build or flash. */
   remapper: boolean;
+  /** A remapper on a computer that isn't a Mac: kanata's MacBook setup can't run here (D-673). Present only when true. */
+  needsMac?: true;
   /** The config on this keyboard (D-300): the one the engine keeps it on, which changes only when BK puts another on. */
   layoutId: string;
   layoutName: string;
@@ -526,7 +528,9 @@ export class SyncEngine {
     const bs = getBoardSync(this.app.db, b.boardId);
     const last = lastSyncOfBoard(this.app.db, b.boardId);
     return {
-      boardId: b.boardId, boardName: b.boardName, remapper: isRemapper(b.boardId), layoutId: b.layout.id, layoutName: b.layout.name, headRevisionId: b.layout.headRevisionId,
+      boardId: b.boardId, boardName: b.boardName, remapper: isRemapper(b.boardId),
+      ...(isRemapper(b.boardId) && this.deps.platform !== undefined && this.deps.platform !== "darwin" ? { needsMac: true as const } : {}),
+      layoutId: b.layout.id, layoutName: b.layout.name, headRevisionId: b.layout.headRevisionId,
       reviewDeviceKey: JSON.stringify(b.reading.state === "keyloom" ? { ...b.reading, keys: [...b.reading.keys].sort(), missingHalves: [...(b.reading.missingHalves ?? [])].sort() } : b.reading),
       otherLayouts: b.layouts.filter((l) => l.id !== b.layout.id && l.archivedAt === null).length, state,
       // Read only where the line reads it (a failed apply with no count), so the views built every tick don't ask the database for every board.

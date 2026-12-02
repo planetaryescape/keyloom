@@ -91,8 +91,8 @@ describe("a provider fixed by KEYLOOM_PROVIDER or --provider", () => {
   test("the setup lists only the locked provider, and says why", () => {
     expect(setupProviders(lockedTo("codex")).map((p) => p.id)).toEqual(["codex"]);
     expect(setupProviders(lockedTo("openrouter"), ["anthropic"]).map((p) => p.id)).toEqual(["openrouter"]);
-    expect(lockWords(lockedTo("codex"))).toBe("keyloom was started with KEYLOOM_PROVIDER, so only Codex answers.");
-    expect(lockWords(lockedTo("anthropic", { lockedBy: "--provider" }))).toBe("keyloom was started with --provider, so only Anthropic answers.");
+    expect(lockWords(lockedTo("codex"))).toBe("This keyloom uses Codex only.");
+    expect(lockWords(lockedTo("anthropic", { lockedBy: "--provider" }))).toBe("This keyloom uses Anthropic only.");
   });
 
   test("with no lock, every provider (or the ones asked for) and no lock words", () => {

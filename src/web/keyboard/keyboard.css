@@ -66,9 +66,36 @@
 }
 
 /* An approximate enclosure keeps the app's physical depth without inventing firmware geometry. */
-.case-edge { fill: var(--case-lo); stroke: var(--case-seam); stroke-width: 0.025; stroke-linejoin: round; }
+.case-edge, .case-side { fill: var(--case-lo); stroke: var(--case-seam); stroke-width: 0.025; stroke-linejoin: round; }
 .case-top-hi { stop-color: var(--case-hi); }
 .case-top-lo { stop-color: color-mix(in oklab, var(--case-hi) 35%, var(--case-lo)); }
+
+/* Shared materials (D-674): the stops of Keyboard.tsx's gradients, from the room's and the colourway's own tokens. */
+.mat-lit-hi { stop-color: var(--case-hi); }
+.mat-lit-lo { stop-color: color-mix(in oklab, var(--case-hi) 30%, var(--case-lo)); }
+.mat-alu-hi { stop-color: color-mix(in oklab, var(--alu-hi), white 12%); }
+.mat-alu-lo { stop-color: var(--alu-lo); }
+.mat-rim-hi { stop-color: var(--case-rim); }
+.mat-rim-lo { stop-color: transparent; }
+.mat-screen-hi { stop-color: color-mix(in oklab, var(--screen), white 13%); }
+.mat-screen-lo { stop-color: var(--screen); }
+.mat-metal-hi { stop-color: color-mix(in oklab, var(--leg), white 26%); }
+.mat-metal-lo { stop-color: color-mix(in oklab, var(--leg), black 14%); }
+.mat-knob-hi { stop-color: color-mix(in oklab, var(--knob), white 24%); }
+.mat-knob-lo { stop-color: color-mix(in oklab, var(--knob), black 16%); }
+
+/* The edge where the light from above catches the case: 1 px at any zoom. */
+.case-rimlight {
+  fill: none;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+
+/* A display cover's reflection, over its dark glass. */
+.case-glass {
+  pointer-events: none;
+}
 
 /* The case's status LEDs (display.statusLeds): dark until a layer with a light is on, then that light. */
 .case-led {
@@ -118,7 +145,7 @@
 .case-screen {
   fill: var(--screen);
   stroke: var(--screen-rim);
-  stroke-width: 0.014;
+  stroke-width: 0.03;
 }
 
 /* A laptop's speaker grille (filled with the holes pattern in Keyboard.tsx) and its fingerprint key. */
@@ -189,6 +216,22 @@
   text-align: center;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* 0. The seat: where a sculpted cap sits in the case, a soft shade on the plate around its base (D-674). Its own element, because the cap's
+   ::before carries the review, lab and compare markers. */
+.cap-seat {
+  display: none;
+}
+
+.keyboard[data-surface]:not([data-surface="deck"]) .cap:not([data-shaped="true"]):not([data-profile="flat"]) > .cap-seat {
+  display: block;
+  position: absolute;
+  inset: calc(var(--u) * -0.025) calc(var(--u) * -0.02) calc(var(--u) * -0.045);
+  border-radius: calc(var(--u) * 0.16);
+  background: var(--well);
+  filter: blur(calc(var(--u) * 0.035));
+  pointer-events: none;
 }
 
 /* 1. The LED's bleed: its colour blurred onto the plate around the cap, the way backlight spills past a keycap. */
@@ -275,6 +318,11 @@
 }
 
 /* Advanced names keep their full source in the tooltip and key card. A plain tap replaces a print that cannot fit. */
+/* A plain tap that fits one line stays on it, so it never wraps down into the front print (D-676). */
+.cap-tap[data-one-line="true"] {
+  white-space: nowrap;
+}
+
 .cap-print[data-firmware="true"] .cap-tap {
   line-height: 1.2;
 }
@@ -317,7 +365,8 @@
   bottom: calc(var(--u) * 0.012);
   left: 0;
   display: flex;
-  height: calc(var(--u) * 0.185);
+  /* Never shorter than its own line, so a small phone key's 10 px floor isn't clipped (fit.ts printBoxes models the same band). */
+  height: max(1em, calc(var(--u) * 0.185));
   align-items: center;
   justify-content: center;
   gap: calc(var(--u) * 0.05);
@@ -1118,7 +1167,7 @@ button.cap[data-review="hint"]::before {
   box-shadow: 0 2px 0 #9b640f, 0 3px 2px rgb(70 40 0 / 0.5), inset 0 0 0 1px #b37c19, inset 0 0 0 3px rgb(255 225 143 / 0.6), inset 0 -5px 3px rgb(118 65 0 / 0.15);
 }
 .cap[data-profile="flat"][data-rotary] .cap-print { color: var(--legend); }
-.keyboard[data-materials] .case-edge { fill: color-mix(in srgb, var(--case-lo), #6b3500 28%); stroke: #9e640d; stroke-width: 0.025; }
+.keyboard[data-materials] .case-edge, .keyboard[data-materials] .case-side { fill: color-mix(in srgb, var(--case-lo), #6b3500 28%); stroke: #9e640d; stroke-width: 0.025; }
 .keyboard[data-materials] .case-body { stroke: color-mix(in srgb, var(--case-hi), white 35%); stroke-width: 0.035; }
 .keyboard[data-materials] .case-ball-socket { stroke: #9c6b18; stroke-width: 0.12; fill: #765221; }
 .keyboard[data-materials] .case-ball-rim { stroke: #060957; stroke-width: 0.03; }

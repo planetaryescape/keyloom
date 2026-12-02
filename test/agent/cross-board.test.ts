@@ -12,6 +12,7 @@ import { fakeAnthropic } from "../helpers/fake-anthropic.ts";
 import { draft } from "../helpers/ops.ts";
 import { tempDir } from "../helpers/tmp.ts";
 import { TEMPLATE_FIXTURE } from "../helpers/zmk.ts";
+import { LAYER_KEY_NOTE } from "../../src/layout/render-grid.ts";
 
 async function twoBoards() {
   const app = openApp({ dataDir: tempDir() });
@@ -60,6 +61,10 @@ describe("the agent sees every layout", () => {
     const own = await tools(glove.layoutId).run("get_layout", { layers: ["0"] });
     expect(own).toContain("Layout my-glove80");
     expect(own).not.toContain("READ-ONLY");
+    // A number picks the firmware index, which the layer keys print; the heading counts from 1, and the note says which is which.
+    expect(own).toMatch(/\n## Layer 1[: ]/);
+    expect(own).toContain(LAYER_KEY_NOTE);
+    expect(await tools(glove.layoutId).run("get_layout", { layers: ["1"] })).toMatch(/\n## Layer 2[: ]/);
   });
 
   test("an unknown layout name is an error the agent can read, and its own name is not 'another layout'", async () => {
@@ -198,11 +203,11 @@ describe("copying behaviours across boards", () => {
   test("a layer key whose layer has no counterpart is skipped with the layer's name", async () => {
     const { app, moon, glove, tools } = await twoBoards();
     const source = getLayout(app, moon.layoutId).document;
-    // The quote key holds Layer 2 (layer-tap), and the Glove80 template has no layer that does the same job.
+    // The quote key holds layer-2, named Layer 3 (layer-tap), and the Glove80 template has no layer that does the same job.
     const key = (source.layers[0]?.bindings ?? []).findIndex((b) => b.kind === "holdTap" && "layerId" in b.hold && b.hold.layerId === "layer-2");
     expect(key).toBeGreaterThanOrEqual(0);
     const text = await tools(glove.layoutId).run("map_keys", { from: "my-moonlander", fromLayer: "layer-0", toLayer: "0", carry: "behaviours", positions: [key] });
-    expect(text).toContain("switches to the Layer 2 layer, and the target has no layer that does the same job");
+    expect(text).toContain("switches to the Layer 3 layer, and the target has no layer that does the same job");
   });
 
   test("native code is never copied across", async () => {

@@ -98,6 +98,7 @@ test("unknown native source stays verbatim and unverified, with preview and Appl
   expect(html).not.toContain('"kind":"');
   expect(html).toMatch(/class="bar-apply" disabled=""[^>]*>Apply/);
   expect(html).toMatch(/class="sheet-action" disabled=""[^>]*>Show it on the board/);
+  expect(html).toMatch(/<button type="button" class="sheet-action">Look it over again<\/button>/);
 });
 
 test("valid sensor edits are explicitly incomplete, with no source-checked claim or Apply", () => {

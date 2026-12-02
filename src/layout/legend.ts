@@ -19,6 +19,11 @@ export type Legend = {
   double?: string;
   /** A tap dance with a tapped-then-held slot: the cap draws a cluster of dots. */
   tapHold?: true;
+  /**
+   * A layer key's shorter tap ("L3" for "Layer 3"), which a cap prints when the full tap can't sit above its front (D-676). A layer
+   * with its own short label has none: the tap already is the short form its owner chose.
+   */
+  short?: string;
 };
 
 // Only keys whose symbol or short word is better known than their name. Everything else keeps the shared label. These are what a
@@ -140,12 +145,17 @@ export function bindingLegend(binding: Binding, ctx: GridContext): Legend {
         tap: binding.tap.macroId ? (ctx.macros.find((m) => m.id === binding.tap.macroId)?.name ?? "M") : capText(binding.tap.code, binding.tap.mods),
         hold: "mods" in binding.hold ? capMods(binding.hold.mods) : layerLegend(binding.hold.layerId, ctx),
       };
-    case "layer":
+    case "layer": {
+      const tap = layerLegend(binding.layerId, ctx);
+      const custom = ctx.layers.find((layer) => layer.id === binding.layerId)?.shortLabel !== undefined;
+      const short = custom ? undefined : defaultShortLabel(tap);
       return {
         kind: "layer",
-        tap: layerLegend(binding.layerId, ctx),
+        tap,
         hold: LAYER_ACTION_WORD[binding.action],
+        ...(short === undefined || short.length >= tap.length ? {} : { short }),
       };
+    }
     case "macro": {
       const index = ctx.macros.findIndex((macro) => macro.id === binding.macroId);
       // The play mark on the cap says it is a macro, so no second word competes for the width.

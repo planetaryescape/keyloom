@@ -38,7 +38,7 @@ describe("the agent remembers why", () => {
       (seen) => {
         const system = String(seen.body.system);
         expect(system).toContain("# What was decided earlier, and why");
-        expect(system).toMatch(/\[hypothesis: not tested yet, open to revision\] \S+ \(left pinky, bottom row, outer, Layer 0\)\./);
+        expect(system).toMatch(/\[hypothesis: not tested yet, open to revision\] \S+ \(left pinky, bottom row, outer, Layer 1\)\./);
         expect(system).toContain(`Why: ${REASON}.`);
         expect(system).toContain("Applies to: app Figma; shortcuts with the left hand.");
         expect(system).toContain(choiceId);

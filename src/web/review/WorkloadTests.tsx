@@ -69,11 +69,18 @@ export function WorkloadTests({ token, firmware, activities, evidence, busy, onR
     {/* Test and review waits for a choice; the line says so (R6-24). */}
     {selected.length === 0 ? <p id="br-activities-why" className="muted">Choose at least one activity to test.</p> : null}
   </>;
+  // The caveat stays beside the results it qualifies, so it shows whenever they do.
+  const caveat = <p>These are selected routes, not a whole-layout score or a prediction of speed or comfort.</p>;
+  // Optional, so it sits under the review's one primary action, folded (D-670).
   return <section className="br-workloads" aria-label="Activity tests">
-    {activities.length ? <details className="br-test-results"><summary>Activity tests · {activities.map((id) => REVIEW_ACTIVITY_LABELS[id]).join(", ")}</summary>{choices}</details> : choices}
+    <details className="br-test-results">
+      <summary>{activities.length ? `Activity tests · ${activities.map((id) => REVIEW_ACTIVITY_LABELS[id]).join(", ")}` : "Also test typing tasks"}</summary>
+      {choices}
+      {evidence ? null : <p>{activities.length ? "Selected activities will be tested when this config is reviewed." : "No activities assumed. Choose the samples that matter to you."}</p>}
+      {evidence ? null : caveat}
+    </details>
     {testsNeedDocker(evidence) ? <NeedsDocker token={token} busy={busy} onRetry={() => onRun(activities)} words={TESTS_NEED_DOCKER} />
-      : evidence ? <BaselineResults evidence={evidence} active={busy} /> : <p>{activities.length ? "Selected activities will be tested when this config is reviewed." : "No activities assumed. Choose the samples that matter to you."}</p>}
-    <p>These are selected routes, not a whole-layout score or a prediction of speed or comfort.</p>
+      : evidence ? <><BaselineResults evidence={evidence} active={busy} />{caveat}</> : null}
   </section>;
 }
 

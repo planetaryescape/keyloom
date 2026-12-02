@@ -62,6 +62,7 @@
 .onboarding-waiting { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0 0; }
 .onboarding-panel .nb-panel { position: relative; width: 100%; height: auto; }
 .onboarding-contribution a { color: var(--ink); }
+.onboarding-choices .onboarding-contribution { max-width: 72ch; margin: var(--space-4) 0 0; font-size: var(--text-sm); }
 /* "Manage keyboards" in the sentence reads at the sentence's size (R1-30). */
 .onboarding-contribution .link-button { color: var(--ink); font-size: inherit; }
 @media (max-width: 900px) {

@@ -130,7 +130,7 @@ describe("keyloom chat resolves what a reply names", () => {
     expect(Math.ceil(marker.length / 2)).toBeGreaterThan("{key:".length);
     expect(marker.slice(0, Math.ceil(marker.length / 2))).not.toContain("}");
     // Every marker reads as a name: no braces in the reply the reader sees.
-    expect(r.out).toContain(`Saved on ${other.name} and S hold ⌥ on the Layer 2 layer, and Plain Option on layer 2 is on the board.`);
+    expect(r.out).toContain(`Saved on ${other.name} and S hold ⌥ on the Layer 3 layer, and Plain Option on layer 2 is on the board.`);
     expect(r.out.split("conversation ")[0]).not.toContain("{");
     // One line per reference that has a command, and nothing for the layer or the key.
     expect(r.out.match(/to open it: keyloom config use \S+/g)).toEqual([`to open it: keyloom config use ${other.id}`]);

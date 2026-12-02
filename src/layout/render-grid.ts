@@ -196,8 +196,12 @@ export function renderLayerGrid(geometry: readonly GridKey[], layer: Layer, ctx:
   return renderCells(geometry, layer.bindings.map((b) => bindingLabel(b, ctx)), opts);
 }
 
+/** Headings count layers from 1 (D-669); a layer key names the firmware index, as MO(1) does in QMK, so the grid says which is which. */
+export const LAYER_KEY_NOTE = "Layer keys (MO, TG, TO, OSL, and L in a hold) give a layer's index, counted from 0: MO1 turns on Layer 2.";
+
+// Numbered from 1, as the strip and the agent's display numbers are (D-669); the id is what a change names.
 const layerHeading = (layer: Pick<Layer, "id" | "name">, index: number): string =>
-  layer.name === `Layer ${index}` ? `Layer ${index} (${layer.id})` : `Layer ${index}: ${layer.name} (${layer.id})`;
+  layer.name === `Layer ${index + 1}` ? `Layer ${index + 1} (${layer.id})` : `Layer ${index + 1}: ${layer.name} (${layer.id})`;
 
 /** Every layer, or one when `onlyLayerId` is given, each under a heading. */
 export function renderLayout(
@@ -210,6 +214,7 @@ export function renderLayout(
     .map((layer, i) => ({ layer, i }))
     .filter(({ layer }) => opts.onlyLayerId === undefined || layer.id === opts.onlyLayerId)
     .map(({ layer, i }) => [layerHeading(layer, i), ...renderLayerGrid(geometry, layer, ctx, opts)].join("\n"))
+    .concat(layout.layers.length > 1 ? [LAYER_KEY_NOTE] : [])
     .concat(layout.tapDances?.length ? [["Tap dances:", ...tapDanceLegend(layout.tapDances, ctx).map((l) => `  ${l}`)].join("\n")] : [])
     .join("\n\n");
 }

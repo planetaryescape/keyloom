@@ -35,7 +35,8 @@ export function KeyboardWelcome({ token, choices, boardsRead = "ready", boardsFa
   /** A keyboard whose Set up was pressed in Your keyboards: its setup card opens, and `onSetupOpened` says so (R8-06). */
   setup?: { id: string; name: string } | null; onSetupOpened?: () => void;
   sync: SyncApi; sources: readonly PutSource[];
-  onMade: (id: string, proposals?: boolean) => void; onManage: (removed?: boolean) => void; onBack?: (() => void) | undefined; collectionVersion?: number;
+  /** `review`: an import, which opens its board review, where the person says what the board is for (D-672). */
+  onMade: (id: string, arrival?: { proposals?: boolean; review?: boolean }) => void; onManage: (removed?: boolean) => void; onBack?: (() => void) | undefined; collectionVersion?: number;
   /** The import screen's hold (R11-01): App keeps this screen up while an import's note is still to show. */
   onImportHold?: ((holding: boolean) => void) | undefined;
   /** App's memory of the cards already shown or put off, so the editor doesn't open them again (R10-08). */
@@ -78,7 +79,7 @@ export function KeyboardWelcome({ token, choices, boardsRead = "ready", boardsFa
     return () => window.clearTimeout(timer);
   }, [query, firmwareSearch, search, collection]);
   // The import screen's way back names this screen, and its title is a first layout's on a first run (R6-25).
-  if (importing !== null) return <ImportScreen token={token} onImported={(result) => onMade(result.layoutId)} onStartedBlank={onMade} onBack={() => setImporting(null)} backLabel="Back to choosing a keyboard" first={sources.length === 0} only={importing.board} onHold={onImportHold} />;
+  if (importing !== null) return <ImportScreen token={token} onImported={(result) => onMade(result.layoutId, { review: true })} onStartedBlank={onMade} onBack={() => setImporting(null)} backLabel="Back to choosing a keyboard" first={sources.length === 0} only={importing.board} onHold={onImportHold} />;
   const targetId = flow.step.kind === "put" ? flow.step.boardId : null;
   const chosenId = flow.step.kind === "put" || flow.step.kind === "setup" ? flow.step.boardId : null;
   const chosen = choices.find((board) => board.id === chosenId)?.firmware ?? null;
@@ -97,8 +98,11 @@ export function KeyboardWelcome({ token, choices, boardsRead = "ready", boardsFa
   const panel = flow.step.kind === "confirm" || flow.step.kind === "review" || flow.step.kind === "put";
   const rows = choices.filter((board) => `${board.name} ${board.vendor} ${board.id}`.toLowerCase().includes(query.trim().toLowerCase()));
   const note = catalogueNote(boardsRead, collection !== null ? "ready" : collectionProblem !== null ? "failed" : "loading", rows.length, firmwareSearch);
+  // Words for someone who isn't a developer (R1-30): the app prepares the folder; the guide is for whoever takes it further. While the list
+  // shows, the line sits under it, and its Manage keyboards stands in for the header's on first run, where there is nothing else to manage (R1-17).
+  const contribution = <p className="onboarding-contribution">No drawing of your keyboard&rsquo;s case yet? Its keys still show. To share your keyboard with keyloom, <button type="button" className="link-button" onClick={() => onManage()}>Manage keyboards</button> prepares it as a download. <a href={CONTRIBUTION_GUIDE} target="_blank" rel="noopener">The contribution guide</a> says what happens next.</p>;
   return <div className="keyboard-welcome">
-    <header><div>{onBack ? <button className="sheet-action" type="button" onClick={onBack}><ArrowLeft size={14} />Back to your keyboard</button> : null}<h1>{sources.length === 0 ? "Your first keyboard" : "Add a keyboard"}</h1><p>{welcomeLead(chosen, flow.step.kind === "idle")}</p></div><button type="button" className="sheet-action" onClick={() => onManage()}>Manage keyboards</button></header>
+    <header><div>{onBack ? <button className="sheet-action" type="button" onClick={onBack}><ArrowLeft size={14} />Back to your keyboard</button> : null}<h1>{sources.length === 0 ? "Your first keyboard" : "Add a keyboard"}</h1><p>{welcomeLead(chosen, flow.step.kind === "idle")}</p></div>{sources.length === 0 ? null : <button type="button" className="sheet-action" onClick={() => onManage()}>Manage keyboards</button>}</header>
     <div className="onboarding-workbench" data-panel={panel || undefined}>
       <section className="onboarding-stage" aria-label="Keyboard setup">
         {drawn && panel ? <><NewBoardKeyboard board={drawn} display={display} mode={flow.step.kind === "review" ? "review" : flow.step.kind === "put" ? "put" : "confirm"} homeRow={flow.step.kind === "confirm" || flow.step.kind === "review" ? flow.step.homeRow ?? flow.preview?.guessedHomeRow ?? null : null} mapped={flow.putPreview} placed={placed} onPickRow={flow.setHomeRow} half={shownHalf} onSwipe={shownHalf === null ? undefined : (direction) => setHalf(direction === "left" ? "right" : "left")} />{split ? <div className="onboarding-halves"><button type="button" className="sheet-action" aria-pressed={half === "left"} onClick={() => setHalf("left")}>Left</button><button type="button" className="sheet-action" aria-pressed={half === "right"} onClick={() => setHalf("right")}>Right</button></div> : null}</> : null}
@@ -124,12 +128,12 @@ export function KeyboardWelcome({ token, choices, boardsRead = "ready", boardsFa
           <FlowProblem flow={flow} />
           {firmwareSearch && flow.searchProblem !== null ? <SearchFailed flow={flow} /> : null}
           <p className="nb-note">Already have a keymap? <button type="button" className="sheet-action" onClick={() => setImporting({ board: null })}>Import a layout</button></p>
+          {contribution}
         </div> : null}
       </section>
-      {panel ? <aside className="onboarding-panel"><NewBoardPanel flow={flow} sources={sources} onMade={(id) => onMade(id, flow.step.kind === "put" && flow.step.source !== null)} onImport={(board) => setImporting({ board })} /><button type="button" className="sheet-action" onClick={() => setImporting({ board: targetId })}>Import an existing keymap instead</button></aside> : null}
+      {panel ? <aside className="onboarding-panel"><NewBoardPanel flow={flow} sources={sources} onMade={(id) => onMade(id, { proposals: flow.step.kind === "put" && flow.step.source !== null })} onImport={(board) => setImporting({ board })} /><button type="button" className="sheet-action" onClick={() => setImporting({ board: targetId })}>Import an existing keymap instead</button></aside> : null}
     </div>
-    {/* Words for someone who isn't a developer (R1-30): the app prepares the folder; the guide is for whoever takes it further. */}
-    <p className="onboarding-contribution">No drawing of your keyboard&rsquo;s case yet? Its keys still show. To share your keyboard with keyloom, <button type="button" className="link-button" onClick={() => onManage()}>Manage keyboards</button> prepares it as a download. <a href={CONTRIBUTION_GUIDE} target="_blank" rel="noopener">The contribution guide</a> says what happens next.</p>
+    {flow.step.kind === "idle" ? null : contribution}
   </div>;
 }
 

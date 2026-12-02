@@ -1,4 +1,4 @@
-import { listBoards } from "../boards/registry.ts";
+import { isShippedBoard, listBoards } from "../boards/registry.ts";
 import { getBoardConfig, setArchivedAt, setBoardConfig } from "../persistence/configs.ts";
 import { listLayoutRows } from "../persistence/layouts.ts";
 import { removedKeyboards, setKeyboardRemoved } from "../persistence/keyboard-collection.ts";
@@ -11,6 +11,8 @@ import { firmwareBusy } from "./firmware.ts";
 
 export type CollectionKeyboard = {
   boardId: string; name: string; removedAt: number | null; layoutId: string | null; configCount: number; paused: boolean; modelled: boolean;
+  /** In keyloom's own catalogue, so there is nothing to contribute (D-671). */
+  builtIn: boolean;
 };
 
 export function listSetupLayouts(app: App) {
@@ -29,7 +31,7 @@ export function listKeyboardCollection(app: App): CollectionKeyboard[] {
     const selected = getBoardConfig(app.db, board.id);
     const layout = own.find((l) => l.id === selected && l.archivedAt === null) ?? live[0] ?? own[0];
     return [{ boardId: board.id, name: board.name, removedAt: removed.get(board.id) ?? (own.length > 0 && live.length === 0 ? Math.max(...own.map((l) => l.archivedAt ?? 0)) : null),
-      layoutId: layout?.id ?? null, configCount: own.length, paused: getBoardSync(app.db, board.id).paused, modelled: (board.display?.case?.length ?? 0) > 0 }];
+      layoutId: layout?.id ?? null, configCount: own.length, paused: getBoardSync(app.db, board.id).paused, modelled: (board.display?.case?.length ?? 0) > 0, builtIn: isShippedBoard(board.id) }];
   }).sort((a, b) => a.name.localeCompare(b.name) || a.boardId.localeCompare(b.boardId));
 }
 

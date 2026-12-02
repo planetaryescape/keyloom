@@ -100,8 +100,12 @@ function openFailedBuild(board: BoardSync): SyncAction & { id: "open_release" } 
   return { id: "open_release", label: "Build and flash…", ...(buildId === undefined ? {} : { buildId }) };
 }
 
+/** The one state of the MacBook keyboard when keyloom isn't running on a Mac (D-673): no steps, because none can finish here. */
+export const NEEDS_MAC: SyncLine = { label: "Needs a Mac", short: "Needs a Mac", detail: "The MacBook keyboard needs keyloom running on a Mac. You can still read and edit its layout on this computer.", tone: "neutral", action: null };
+
 /** `selectedLayoutId` is the layout on screen: a keyboard that runs another layout of the same board says so. */
 export function syncLine(board: BoardSync, selectedLayoutId: string | null): SyncLine {
+  if (board.needsMac === true) return NEEDS_MAC;
   const name = board.boardName;
   const s = board.state;
   const other = selectedLayoutId !== null && selectedLayoutId !== board.layoutId;

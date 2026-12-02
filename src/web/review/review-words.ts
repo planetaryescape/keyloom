@@ -4,6 +4,7 @@ import type { ChatProviderStatus } from "../../api/http.ts";
 import type { BoardReview } from "../../api/review.ts";
 import type { ReviewItem } from "../../validation/review-item.ts";
 import { CONFIG_GONE } from "../history/useVersions.ts";
+import { formatWhen } from "../history/words.ts";
 import { type PageFailure, pageFailure, wayOutFor } from "../shell/unexpected.ts";
 
 /** A message as a sentence that ends in a full stop. */
@@ -200,4 +201,37 @@ export function reviewLoadProblem(failure: PageFailure, status: number): ReviewL
 export function switchFailure(providerName: string, error: unknown): PageFailure {
   const failure = pageFailure(error, "");
   return { ...failure, message: `keyloom couldn't switch to ${providerName}.${failure.message.trim() === "" ? "" : ` ${sentence(failure.message)}`}` };
+}
+
+const TRIGGER: Record<BoardReview["trigger"], string> = { connect: "when the keyboard connected", apply: "after your change", import: "when it was imported", manual: "when you asked" };
+
+/** When a review was made, in a headline: "just now", "today at 14:02", "Mon 10:00". */
+export function reviewWhen(checkedAt: number, now: number): string {
+  return formatWhen(checkedAt, now).replace(/^Just now$/, "just now").replace(/^(Today|Yesterday) /, (_, day: string) => `${day.toLowerCase()} at `);
+}
+
+export type ReviewHeadlineState =
+  | { kind: "unavailable" }
+  | { kind: "looking" }
+  | { kind: "none" }
+  | { kind: "stale"; reason: string | null }
+  | { kind: "done"; trigger: BoardReview["trigger"]; checkedAt: number };
+
+/**
+ * The board review's headline and its one lead sentence (D-670). The headline names the state as it is, so a config nobody has looked
+ * at never reads "looked over" (R1-02).
+ */
+export function reviewHeadline(state: ReviewHeadlineState, configName: string, now: number): { title: string; lead: string } {
+  switch (state.kind) {
+    case "unavailable":
+      return { title: "Review unavailable", lead: "The last results are withheld until this config's review can be read." };
+    case "looking":
+      return { title: "Looking over…", lead: `Checking ${configName}; nothing is applied to your layout or sent to the keyboard.` };
+    case "none":
+      return { title: "Not looked over yet", lead: `keyloom checks ${configName} for problems and suggestions; nothing changes until you apply one.` };
+    case "stale":
+      return { title: "Review out of date", lead: state.reason ?? "These checks cover an earlier version; run a fresh review before using its suggestions." };
+    case "done":
+      return { title: `Looked over ${reviewWhen(state.checkedAt, now)}`, lead: `keyloom checked ${configName}'s source ${TRIGGER[state.trigger]}, not the firmware on the keyboard, and looks again after each change.` };
+  }
 }

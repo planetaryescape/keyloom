@@ -4,6 +4,7 @@ import type { RemapperSetupResponse } from "../../api/system-remapper.ts";
 import { UnexpectedWayOut } from "../shell/UnexpectedWayOut.tsx";
 import { type PageFailure, pageFailure, wayOutFor } from "../shell/unexpected.ts";
 import type { SyncApi } from "./useSync.ts";
+import { NEEDS_MAC } from "./words.ts";
 import { CopyCommand } from "../shell/CopyCommand.tsx";
 import { type SetupActionId, type SetupFailure, type SetupStep, attentionSteps, recheckAfter, setupFailure, setupSteps, setupWaiting } from "./remapper-words.ts";
 
@@ -15,6 +16,23 @@ const actionKey = (id: SetupActionId) => (id.kind === "open_settings" ? `pane:${
 const stepRuns = (step: SetupStep, busy: string | null) => busy !== null && step.actions.some((action) => actionKey(action.id) === busy);
 // Often enough that Homebrew's lines read as progress, not so often that a long install floods the server.
 const INSTALL_POLL_MS = 1500;
+
+/**
+ * The put-on dialog's kanata block while kanata isn't running: what is missing and the checklist that fixes it. Off a Mac no step could
+ * finish, so it says the one thing that is true there (D-673).
+ */
+export function PutOnKanataSetup({ sync, boardId, configName, waitsForKanata }: { sync: SyncApi; boardId: string; configName: string; waitsForKanata: boolean }) {
+  if (sync.boards.find((board) => board.boardId === boardId)?.needsMac === true) {
+    return <div className="config-problem" role="status"><p>{NEEDS_MAC.detail}</p></div>;
+  }
+  return (
+    <div className="config-problem" role="status">
+      <p>kanata isn't running, so keyloom can't load {configName} yet.</p>
+      <p className="config-problem-detail">{waitsForKanata ? "Finish these steps. Put it on comes back when keyloom sees kanata running." : "Finish these steps, then put it on again."}</p>
+      <RemapperSetup sync={sync} boardId={boardId} mode="setup" />
+    </div>
+  );
+}
 
 /**
  * What kanata still needs, read from the doctor, with a button for each step (D-493). Each finished step reads the machine again, so
@@ -143,6 +161,8 @@ export function RemapperSetup({ sync, boardId, mode = "setup" }: { sync: SyncApi
       )}
     </div>
   );
+  // kanata's MacBook setup runs on macOS only, so on another computer no step could finish (D-673).
+  if (load.kind === "ready" && load.status.platform !== "darwin") return mode === "attention" ? null : <p className="sync-setup-status">{NEEDS_MAC.detail}</p>;
   if (mode === "attention") {
     if (load.kind === "error") return readFailed;
     if (load.kind !== "ready") return null;

@@ -11,7 +11,7 @@ import { rememberShape } from "./shell/shape.ts";
 import { ErrorState } from "./shell/States.tsx";
 import { UnexpectedWayOut } from "./shell/UnexpectedWayOut.tsx";
 import { type PageFailure, failsAgain, pageFailure, unexpectedWayOut } from "./shell/unexpected.ts";
-import { RestartAdvice, ServerGoneBanner, useServerGone } from "./shell/ServerGone.tsx";
+import { RestartAdvice, ServerGoneBanner, ServerGoneContext, useServerGone } from "./shell/ServerGone.tsx";
 import { buildQuestion } from "./release/build-failure-words.ts";
 import { ReleaseHost, type ReleaseHandle } from "./release/ReleaseHost.tsx";
 import type { ReleaseStatus } from "./release/status.ts";
@@ -31,7 +31,7 @@ import { useConfigs } from "./configs/useConfigs.ts";
 import { ConfirmDialog } from "./configs/ConfigDialogs.tsx";
 import { type GoBackRefusal, type MismatchAction, goBackRefusal, lookupFailedWords, mismatchActionOff, mismatchUnexpected } from "./shell/mismatch-words.ts";
 import { refusalProblem } from "./sync/useSyncToasts.ts";
-import { RemapperSetup } from "./sync/RemapperSetup.tsx";
+import { PutOnKanataSetup } from "./sync/RemapperSetup.tsx";
 import type { FindingRepairDraft } from "../api/review.ts";
 
 // `gone` is a layout that isn't there (404), which no Try again brings back (R1-08); `waiting` is a keyloom that stopped answering,
@@ -91,6 +91,7 @@ export function App({ token }: { token: string }) {
   // Said once for the whole page while keyloom is gone; when it is back, everything on screen is read again (D-494).
   const gone = useServerGone(sync.live, () => setAttempt((count) => count + 1));
   const banner = gone ? <ServerGoneBanner tokenRejected={sync.tokenRejected} /> : null;
+  const connection = useMemo(() => ({ gone, tokenRejected: gone && sync.tokenRejected }), [gone, sync.tokenRejected]);
   // Every board keyloom knows, for the silhouettes in the board switcher. Without it the switcher shows a plain keyboard icon.
   const [boardChoices, setBoardChoices] = useState<BoardChoice[]>([]);
   // Whether the list was read, so first run says it is reading or that it couldn't, never "No supported board matches" (R6-04).
@@ -190,10 +191,10 @@ export function App({ token }: { token: string }) {
       </div>
     </div>
   );
-  const wrap = (page: ReactNode) => <>{banner}{readNotice}{page}{managing ? <KeyboardCollection token={token} choices={boardChoices}
+  const wrap = (page: ReactNode) => <ServerGoneContext.Provider value={connection}>{banner}{readNotice}{page}{managing ? <KeyboardCollection token={token} choices={boardChoices}
     active={layouts?.find((layout) => layout.id === selectedId)?.boardId ?? null} onChanged={reload} initiallyRemoved={manageRemoved}
     onClose={() => setManaging(false)} onAdd={controls.onAddKeyboard}
-    onSetUp={(board) => { setManaging(false); setImporting(false); setSetupBoard(board); setAdding(true); }} /> : null}</>;
+    onSetUp={(board) => { setManaging(false); setImporting(false); setSetupBoard(board); setAdding(true); }} /> : null}</ServerGoneContext.Provider>;
 
   if (listError !== null && layouts === null) {
     return wrap(
@@ -231,7 +232,7 @@ export function App({ token }: { token: string }) {
           setup={setupBoard} onSetupOpened={() => setSetupBoard(null)} sync={sync} sources={layouts.map((layout) => ({ id: layout.id, name: layout.name, boardId: layout.boardId,
           boardName: boardChoices.find((b) => b.id === layout.boardId)?.name ?? layout.boardId, note: null }))}
           onImportHold={setImportHold}
-          onMade={(id, proposals = false) => { setAdding(false); setImportHold(false); setImporting(false); setLayouts(null); setView(null); setCarry({ id, layerName: null, chatOpen: false, thread: null, proposals }); reload(id); }}
+          onMade={(id, { proposals = false, review = false } = {}) => { setAdding(false); setImportHold(false); setImporting(false); setLayouts(null); setView(null); setCarry({ id, layerName: null, chatOpen: false, thread: null, proposals, review }); reload(id); }}
           onManage={(removed = false) => { setManageRemoved(removed); setManaging(true); }} onBack={layouts.length === 0 ? undefined : () => setAdding(false)} cardMemory={cardMemory} />
       </Shell>
     );
@@ -267,6 +268,8 @@ export function App({ token }: { token: string }) {
     }
     setFlyingId(target.id);
     setSelectedId(target.id);
+    // A board opened from the wall arrives plain: an import's review or a carried chat belongs to the arrival that made it (PR #365 review).
+    setCarry(null);
     setView({ id: target.id, detail });
     void markOpened(token, target.id);
     crossfade(
@@ -304,7 +307,7 @@ export function App({ token }: { token: string }) {
         <Pegboard token={token} layouts={layouts} sync={sync} flying={flyingId} onOpen={openBoardFromWall} onOpenById={(target) => {
           // The wall's tile failed to read this layout, and the failure was cleared here: read it again, or an unchanged `selectedId`
           // would leave the page on "Loading layout" with no read on its way (R7-01).
-          setView(null); setSelectedId(target.id); setOnWall(false); setAttempt((count) => count + 1);
+          setView(null); setSelectedId(target.id); setCarry(null); setOnWall(false); setAttempt((count) => count + 1);
         }} />
       </Shell>
     );
@@ -496,7 +499,9 @@ function MismatchState({ token, sync, summary, kanata, problem, fixable, onHome,
   // A put-on to a MacBook whose kanata isn't running is refused (R4 residual 1). While the sync engine reads kanata as not running, the
   // dialog shows kanata's setup in place of the confirm. A refusal the page hadn't seen coming shows the setup too, but keeps the confirm:
   // kanata may have started again before the page heard it stopped, and the confirm then works (#290 review).
-  const kanataDown = kanata && sync.boards.find((b) => b.boardId === summary.boardId)?.state.kind === "not_connected";
+  const kanataBoard = kanata ? sync.boards.find((b) => b.boardId === summary.boardId) : undefined;
+  // Off a Mac kanata can't run here at all (D-673), so the confirm stays off whatever the sync line last read.
+  const kanataDown = kanataBoard !== undefined && (kanataBoard.state.kind === "not_connected" || kanataBoard.needsMac === true);
   const [kanataRefused, setKanataRefused] = useState(false);
   useEffect(() => {
     if (!kanataDown) setKanataRefused(false);
@@ -618,13 +623,7 @@ function MismatchState({ token, sync, summary, kanata, problem, fixable, onHome,
           configs.reload();
         }}
         blocked={kanataDown}
-        extra={showSetup ? (
-          <div className="config-problem" role="status">
-            <p>kanata isn't running, so keyloom can't load {other.name} yet.</p>
-            <p className="config-problem-detail">{kanataDown ? "Finish these steps. Put it on comes back when keyloom sees kanata running." : "Finish these steps, then put it on again."}</p>
-            <RemapperSetup sync={sync} boardId={summary.boardId} mode="setup" />
-          </div>
-        ) : null}
+        extra={showSetup ? <PutOnKanataSetup sync={sync} boardId={summary.boardId} configName={other.name} waitsForKanata={kanataDown} /> : null}
         // This page has none of the refusals' fixes, so their button opens the config being put on, whose page has Build and flash and
         // Replace it. Not keyboard status: a config that isn't on the keyboard opens that on the keyboard's config, which is this page.
         // kanata not running is fixed here, by the setup above.

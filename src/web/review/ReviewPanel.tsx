@@ -12,7 +12,6 @@ import type { ProposalChanges } from "../../validation/proposal-changes.ts";
 import type { FixedItem, ReviewItem } from "../../validation/review-item.ts";
 import { describeKey } from "../../layout/describe.ts";
 import { layerName } from "../chat/proposal-facts.ts";
-import { formatWhen } from "../history/words.ts";
 import { MiniCap } from "../shell/Sheet.tsx";
 import { RestartKeyloom } from "../shell/RestartKeyloom.tsx";
 import { RetryOrRestart, UnexpectedWayOut } from "../shell/UnexpectedWayOut.tsx";
@@ -24,7 +23,7 @@ import { activeProviderReady, offersPicker } from "../chat/provider-ready.ts";
 import { useProviderStatus } from "../chat/useProviderStatus.ts";
 import { CREDITS_PAGES, PROVIDER_NAMES } from "../chat/setup-words.ts";
 import { chooseProvider } from "../chat/api-chat.ts";
-import { APPLIED_NOT_SHOWN, type ApplyFailure, aiMissingWords, appliedNotShown, applyFailureWords, failedProvider, fixesFor, grouped, markerWords, placeOf, placeWords, segments, switchFailure, switchTargets } from "./review-words.ts";
+import { APPLIED_NOT_SHOWN, type ApplyFailure, aiMissingWords, appliedNotShown, applyFailureWords, failedProvider, fixesFor, grouped, markerWords, placeOf, placeWords, reviewHeadline, segments, switchFailure, switchTargets } from "./review-words.ts";
 import { type Review, asFailure } from "./useReview.ts";
 import { SuggestionTestResults, WorkloadTests } from "./WorkloadTests.tsx";
 import "./review.css";
@@ -151,7 +150,6 @@ function bodyOf(item: ReviewItem, rows: Rows): string {
   return item.keys.length === 1 ? `It's ${where}. Pressing it types nothing.` : `${where[0]?.toUpperCase()}${where.slice(1)}. Pressing them types nothing.`;
 }
 
-const TRIGGER: Record<BoardReview["trigger"], string> = { connect: "when it connected", apply: "after your change", import: "when it was imported", manual: "when you asked" };
 
 // The board review in the side column (D-340): Problems, then Suggestions, then Hints, in plain words with keys as caps. Every action is
 // a visible button. A suggestion is a ready proposal: pin it to see it on the board, apply it, or say not this.
@@ -250,16 +248,17 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
   const running = review?.ai.status === "running";
   const testing = running && (review.workload?.status === "pending" || review.workload?.status === "running");
 
+  const headline = reviewHeadline(
+    readFailed ? { kind: "unavailable" } : loading ? { kind: "looking" } : review === null ? { kind: "none" } : r.stale ? { kind: "stale", reason: review.freshness?.reason ?? null } : { kind: "done", trigger: review.trigger, checkedAt: review.checkedAt },
+    configName,
+    now,
+  );
   const head = (
     <header className="br-head">
       <div>
-        <p className="br-eyebrow"><FileText size={13} aria-hidden="true" />
-          {readFailed ? "Review unavailable" : loading ? "Looking over this config" : review === null ? "Not looked over yet" : r.stale ? "Review out of date" : `keyloom looked it over · ${TRIGGER[review.trigger]}, ${formatWhen(review.checkedAt, now).replace(/^(Today|Yesterday|Just now)/, (w) => w.toLowerCase())}`}
-        </p>
-        <h2>{readFailed ? `Your ${boardName}, review unavailable` : loading ? `Looking over your ${boardName}` : `Your ${boardName}, looked over`}</h2>
-        <p className="br-lead">
-          {readFailed ? "The last results are withheld until this config's review can be read." : loading ? `Checking ${configName}. Findings and suggestions will appear when this review finishes.` : r.stale ? review?.freshness?.reason ?? "These checks cover an earlier version. Run a fresh review before using suggestions." : `Source checks for ${configName}. It looks again after changes and reconnects; this is not a readback of the keyboard's full firmware.`}
-        </p>
+        <p className="br-eyebrow"><FileText size={13} aria-hidden="true" />Board review · {boardName}</p>
+        <h2>{loading && !readFailed ? <LoaderCircle size={18} className="spin" aria-hidden="true" /> : null}{headline.title}</h2>
+        <p className="br-lead" {...(loading && !readFailed ? { role: "status" } : {})}>{headline.lead}</p>
       </div>
       <button type="button" className="sheet-close" aria-label="Close the review" onClick={onClose}><X size={16} aria-hidden="true" /></button>
     </header>
@@ -269,8 +268,6 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
     <section className="br-panel" aria-label="Board review" aria-busy={!readFailed}>
       {head}
       <div className="br-body">
-        {readFailed ? null : <p className="br-quiet br-ai-coming" role="status"><LoaderCircle size={13} className="spin" aria-hidden="true" />Looking over this config…</p>}
-        <p className="br-quiet">Nothing is applied to your layout or sent to the keyboard.</p>
         {running && !readFailed ? (
           <div className="br-actions br-actions-start">
             <button type="button" className="sheet-action" disabled={r.stopping} onClick={() => void r.stop()}>{r.stopping ? <LoaderCircle size={12} className="spin" aria-hidden="true" /> : <Square size={12} aria-hidden="true" />}{r.stopping ? "Stopping" : testing ? "Stop testing" : "Stop the review"}</button>
@@ -286,9 +283,8 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
       <section className="br-panel" aria-label="Board review">
         {head}
         <div className="br-body">
-          {workloadTests}
-          <p className="br-quiet">keyloom looks a config over when its keyboard connects and after each change. This one hasn't had a look yet.</p>
           <div className="br-actions br-actions-start"><button type="button" className="bar-apply" disabled={r.busy} onClick={() => void r.run()}>{r.busy ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : null}Look it over now</button></div>
+          {workloadTests}
           {problem}
         </div>
       </section>
@@ -330,6 +326,10 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
             <button type="button" className="sheet-action" disabled={r.stale || !sourceChecked} aria-pressed={pinnedId === c.changeSetId} onClick={() => onPin(c)}>{pinnedId === c.changeSetId ? "On the board" : "Show it on the board"}</button>
           )}
           <button type="button" className="sheet-action" disabled={r.busy || r.stale} onClick={() => void r.dismiss(item.id)}>Not this</button>
+          {/* A suggestion that can't be checked against this config has a way on besides Not this: a fresh look (R1-15). A stale review offers it once, below. */}
+          {sourceChecked || r.stale || (changes === undefined && proposals === null) ? null : (
+            <button type="button" className="sheet-action" disabled={r.busy} onClick={() => void r.run(true)}>Look it over again</button>
+          )}
           {c === undefined ? null : (
             <button
               type="button"

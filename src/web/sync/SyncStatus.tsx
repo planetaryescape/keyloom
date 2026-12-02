@@ -73,6 +73,7 @@ function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRe
       <Menu
         label={`${board.boardName} sync: ${line.label}`}
         align="end"
+        popupRole="dialog"
         triggerClassName="sync-pill"
         trigger={
           <span className="sync-pill-body" data-tone={line.tone}>
@@ -86,7 +87,8 @@ function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRe
         {(close) => (
           <>
             {/* The sync sheet (P4): the state in words with its light, why, and the one thing to do as the only filled button. */}
-            <div className="sync-detail">
+            {/* Off a Mac the popover is only words, so they take the focus it opens with, where a screen reader reads them (D-673). */}
+            <div className="sync-detail" {...(board.needsMac === true ? { tabIndex: -1, "data-menu-focus": true } : {})}>
               <span className="sync-detail-board">{board.boardName}</span>
               <span className="sync-detail-state">
                 <i className="sync-light" data-tone={lightFor(board, line)} aria-hidden="true" />
@@ -104,16 +106,18 @@ function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRe
             {line.second === undefined ? null : <ActionItem action={line.second} primary={false} onPress={(a) => press(a, close)} />}
             {line.third === undefined ? null : <ActionItem action={line.third} primary={false} onPress={(a) => press(a, close)} />}
             {paneProblem === null ? null : <p className="sync-note sync-note-problem" role="alert">{paneProblem}</p>}
-            {board.remapper === true ? <RemapperSetup sync={sync} boardId={board.boardId} mode={remapperDown ? "setup" : "attention"} /> : null}
+            {board.remapper === true && board.needsMac !== true ? <RemapperSetup sync={sync} boardId={board.boardId} mode={remapperDown ? "setup" : "attention"} /> : null}
+            {/* Off a Mac the MacBook can't sync at all, so it has no auto-apply to show or explain (D-673). */}
+            {board.needsMac === true ? null : <>
             {board.auto.proven ? (
-              <button type="button" role="menuitem" className="menu-item" onClick={() => { close(); void sync.setPaused(board.boardId, !board.auto.paused); }}>
+              <button type="button" data-menu-item className="menu-item" onClick={() => { close(); void sync.setPaused(board.boardId, !board.auto.paused); }}>
                 {board.auto.paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
                 <span className="menu-item-label">{board.auto.paused ? `Resume ${auto.name.toLowerCase()}` : `Pause ${auto.name.toLowerCase()}`}</span>
               </button>
             ) : null}
             <button
               type="button"
-              role="menuitem"
+              data-menu-item
               aria-label={`${auto.name} ${auto.on ? "is on. Turn it off" : board.auto.paused ? "is paused. Turn it off" : "is off. Turn it on"}`}
               className="menu-item"
               disabled={!auto.canTurnOn && !auto.on}
@@ -126,24 +130,25 @@ function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRe
             {auto.exitChord ? (
               // Offered only after keyloom saw kanata run its config, and recorded only while kanata isn't answering, so it stands for the
               // chord having worked (R1-18, D-509). The note above says why it isn't there otherwise.
-              <button type="button" role="menuitem" className="menu-item" onClick={() => { close(); void sync.confirmExitChord(board.boardId); }}>
+              <button type="button" data-menu-item className="menu-item" onClick={() => { close(); void sync.confirmExitChord(board.boardId); }}>
                 <ShieldCheck size={14} aria-hidden="true" />
                 <span className="menu-item-label">I held it and kanata stopped</span>
               </button>
             ) : null}
-            <div className="menu-separator" role="separator" />
-            {board.remapper === true ? (
+            </>}
+            {board.needsMac === true ? null : <div className="menu-separator" role="separator" />}
+            {board.needsMac === true ? null : board.remapper === true ? (
               // Reloads the identity map, so the MacBook types plainly again. Needs no sudo. With kanata stopped the keyboard already types
               // plainly, and the reload would be refused, so it isn't offered.
               (board.state.kind === "behind" && board.state.why === "remapping_off") || board.state.kind === "not_connected" ? null : (
-                <button type="button" role="menuitem" className="menu-item" onClick={() => { close(); void sync.disableRemapping(board.boardId); }}>
+                <button type="button" data-menu-item className="menu-item" onClick={() => { close(); void sync.disableRemapping(board.boardId); }}>
                   <KeyboardOff size={14} aria-hidden="true" />
                   <span className="menu-item-label">Disable remapping</span>
                 </button>
               )
             ) : line.action?.id === "open_release" ? null : (
               // The line's own button opens Build and flash when that is the way on, so it isn't listed twice.
-              <button type="button" role="menuitem" className="menu-item" onClick={() => { close(); onOpenRelease(); }}>
+              <button type="button" data-menu-item className="menu-item" onClick={() => { close(); onOpenRelease(); }}>
                 <Hammer size={14} aria-hidden="true" />
                 <span className="menu-item-label">Build and flash…</span>
               </button>
@@ -159,7 +164,7 @@ function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRe
 function ActionItem({ action, primary, onPress }: { action: SyncAction; primary: boolean; onPress: (action: SyncAction) => void }) {
   const Icon = action.id === "open_release" ? Hammer : action.id === "open_settings" ? Settings : action.id === "undo_change" ? Undo2 : action.id === "open_history" ? History : RefreshCw;
   return (
-    <button type="button" role="menuitem" className={primary ? "menu-item sync-primary" : "menu-item"} onClick={() => onPress(action)}>
+    <button type="button" data-menu-item className={primary ? "menu-item sync-primary" : "menu-item"} onClick={() => onPress(action)}>
       <Icon size={14} aria-hidden="true" />
       <span className="menu-item-label">{action.label}</span>
     </button>

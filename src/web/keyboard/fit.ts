@@ -97,3 +97,96 @@ export function fitLegend(text: string, keyWidth: number, range: { max: number; 
 export function tapsFit(taps: readonly { text: string; width: number }[], px: { unit: number; floor: number }): boolean {
   return taps.every(({ text, width }) => fitLegend(text, width, tapRange(text), px, isCondensed(text)).fits);
 }
+
+/**
+ * Where a cap's print sits, in key units, measured on the cap's body (keyboard.css): the top face's insets and the front line's
+ * distance from the bottom and its height. A sculpted cap prints its hold on the skirt; a laptop deck prints it on the face.
+ */
+export const PRINT_FACE = {
+  sculpted: { top: 0.04, bottom: 0.2, frontBottom: 0.012, frontHeight: 0.185 },
+  deck: { top: 0.02, bottom: 0.045, frontBottom: 0.06, frontHeight: 0.185 },
+} as const;
+export type PrintSurface = keyof typeof PRINT_FACE;
+
+/** A legend's line box, in key units from the top of the print box. */
+export type LineBox = { top: number; bottom: number };
+
+export type PrintPlan = {
+  /** What the top face prints: the tap, its short form, or the tap alone when the front had to go. */
+  tap: string;
+  fit: LegendFit;
+  /** Whether the front line (the hold, or a tap dance's double tap) is printed. */
+  front: boolean;
+  tapBox: LineBox;
+  frontBox: LineBox | null;
+};
+
+/**
+ * The tap's line box, centred on the top face, and the front's, centred on its band (keyboard.css: `.cap-face` is a centred grid). The
+ * band is never shorter than the front's own line, as in keyboard.css, so a front that would be clipped sits higher and the plan sees it.
+ */
+export function printBoxes(tapSize: number, frontSize: number | null, height: number, surface: PrintSurface = "sculpted"): { tapBox: LineBox; frontBox: LineBox | null } {
+  const face = PRINT_FACE[surface];
+  const middle = (face.top + height - face.bottom) / 2;
+  const tapBox = { top: middle - tapSize / 2, bottom: middle + tapSize / 2 };
+  if (frontSize === null) return { tapBox, frontBox: null };
+  const band = height - face.frontBottom - Math.max(face.frontHeight, frontSize) / 2;
+  return { tapBox, frontBox: { top: band - frontSize / 2, bottom: band + frontSize / 2 } };
+}
+
+/** A legend's width in px at a size, measured in the loaded font; null where there is no canvas, so the estimate is used. */
+export type MeasureLegend = (text: string, sizePx: number, condensed: boolean) => number | null;
+
+/**
+ * What a cap prints so its tap and front never overprint (R1-01, D-676): the tap on one line above the front, stepping its size down to
+ * the floor if that clears the front, else the tap's short form above the front, else the tap alone. The full name stays in the cap's
+ * tooltip and accessible name (D-603). `box` is the print box in key units: the cap's own, or a steeply turned cap's upright box.
+ * `frontSize` is the front line's size, or null for a cap with none. `measure` gives real widths in the browser, since the estimate errs
+ * wide and would shorten words that fit.
+ */
+export function planPrint(
+  legend: { tap: string; short?: string | undefined },
+  frontSize: number | null,
+  box: { w: number; h: number },
+  px: { unit: number; floor?: number },
+  surface: PrintSurface = "sculpted",
+  measure?: MeasureLegend,
+): PrintPlan {
+  const floor = (px.floor ?? LEGEND_FLOOR_PX) / px.unit;
+  const free = box.w - CAP_INSET;
+  const width = (text: string, size: number): number => {
+    const condensed = isCondensed(text);
+    const measured = measure?.(text, size * px.unit, condensed);
+    return measured === null || measured === undefined ? textEm(text) * (condensed ? CONDENSED_EM : 1) * size : measured / px.unit;
+  };
+  // The largest size up to the legend's own, never under the floor, at which the whole legend sits on one line: a plain legend can wrap
+  // at its spaces, so all of it must fit, not only its widest piece.
+  const oneLine = (text: string): LegendFit => {
+    const range = tapRange(text);
+    const min = Math.max(range.min, floor);
+    const max = Math.max(min, fitLegend(text, Number.POSITIVE_INFINITY, range).size);
+    const atMax = width(text, max);
+    if (atMax <= free + 1e-9) return { size: max, fits: true };
+    const size = (max * free) / atMax;
+    return size >= min - 1e-9 ? { size: Math.max(size, min), fits: width(text, Math.max(size, min)) <= free + 1e-6 } : { size: min, fits: false };
+  };
+  const plan = (tap: string, fit: LegendFit, front: boolean): PrintPlan => ({ tap, fit, front, ...printBoxes(fit.size, front ? frontSize : null, box.h, surface) });
+  // A tap that fits but reaches into the front steps down, as far as the floor, until it clears.
+  const stacked = (tap: string): PrintPlan | null => {
+    const fit = oneLine(tap);
+    if (!fit.fits) return null;
+    const first = plan(tap, fit, true);
+    if (first.frontBox === null || first.tapBox.bottom <= first.frontBox.top + 1e-9) return first;
+    const clear = 2 * (first.frontBox.top - (first.tapBox.top + first.tapBox.bottom) / 2);
+    const min = Math.max(tapRange(tap).min, floor);
+    return clear >= min - 1e-9 ? plan(tap, { size: Math.max(min, Math.min(fit.size, clear)), fits: true }, true) : null;
+  };
+  const full = oneLine(legend.tap);
+  if (frontSize === null || legend.tap === "") return plan(legend.tap, full, false);
+  const short = legend.short === undefined || legend.short === legend.tap ? null : legend.short;
+  const kept = stacked(legend.tap) ?? (short === null ? null : stacked(short));
+  if (kept !== null) return kept;
+  if (full.fits || short === null) return plan(legend.tap, full, false);
+  const alone = oneLine(short);
+  return alone.fits ? plan(short, alone, false) : plan(legend.tap, full, false);
+}

@@ -32,6 +32,8 @@ export type RemapperDeps = {
 export type SyncDeps = {
   /** Present when a software-remapper board can be synced; the default implementation is the kanata use cases (21). */
   remapper?: RemapperDeps;
+  /** The computer keyloom runs on. The MacBook keyboard's kanata runs on macOS only (D-673). Absent in fakes, which act as a Mac. */
+  platform?: NodeJS.Platform;
   readKeyboards(): Promise<Map<string, KeyboardReading>>;
   /**
    * The keyboards on USB, known and unknown, from the devices the last `readKeyboards` saw (D-336): the new-keyboard card and the
@@ -54,6 +56,7 @@ const message = (err: unknown): string => (err instanceof Error ? err.message : 
 export function appSyncDeps(app: App, opts: DefaultDepsOptions = {}): SyncDeps {
   let devices: UsbDevice[] = [];
   return {
+    platform: process.platform,
     readKeyboards: () => readKeyboards(opts.handsFree ?? {}, (seen) => {
       devices = seen;
     }),

@@ -6,6 +6,7 @@ import { isGone, request, failure } from "../api-write.ts";
 import { Silhouette } from "../shell/TopBar.tsx";
 import { RetryOrRestart } from "../shell/UnexpectedWayOut.tsx";
 import { type PageFailure, pageFailure } from "../shell/unexpected.ts";
+import { ADVANCED_KEY, readStored } from "../shell/storage.ts";
 import "./collection.css";
 
 const GUIDE = "https://github.com/planetaryescape/keyloom/blob/main/CONTRIBUTING.md";
@@ -20,6 +21,8 @@ export function KeyboardCollection({ token, choices, active, onChanged, onClose,
   const dialog = useRef<HTMLDialogElement>(null);
   const [items, setItems] = useState<CollectionKeyboard[] | null>(null);
   const [query, setQuery] = useState("");
+  // Board IDs are plumbing: they show only in Advanced view (D-671).
+  const [advanced] = useState(() => readStored(ADVANCED_KEY) === "1");
   const [removed, setRemoved] = useState(initiallyRemoved);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -112,20 +115,21 @@ export function KeyboardCollection({ token, choices, active, onChanged, onClose,
         const choice = choices.find((c) => c.id === keyboard.boardId);
         const wayIn = rowWayIn(keyboard, onSetUp !== undefined);
         return <section className="collection-keyboard" key={keyboard.boardId} aria-label={keyboard.name}>
-          <div className="collection-identity">{choice?.keys ? <Silhouette keys={choice.keys} display={choice.display} width={42} height={24} /> : <KeyboardIcon size={24} aria-hidden="true" />}<div><h3>{keyboard.name}</h3><p>{keyboard.configCount} config{keyboard.configCount === 1 ? "" : "s"} · {keyboard.modelled ? "Crafted case" : "Approximate case"}{keyboard.boardId === active ? " · Viewing" : ""}</p><small>{keyboard.boardId}</small></div></div>
+          <div className="collection-identity">{choice?.keys ? <Silhouette keys={choice.keys} display={choice.display} width={42} height={24} /> : <KeyboardIcon size={24} aria-hidden="true" />}<div><h3>{keyboard.name}</h3><p>{keyboard.configCount} config{keyboard.configCount === 1 ? "" : "s"}{keyboard.boardId === active ? " · Viewing" : ""}</p>{advanced ? <small>{keyboard.boardId}</small> : null}</div></div>
           <div className="collection-actions">
             {removed ? <button type="button" className="sheet-action" disabled={busy !== null} onClick={() => void change(keyboard, "restore")}>Restore {keyboard.name}</button> : <>
               {wayIn === "open" ? <button type="button" className="sheet-action" onClick={() => { onChanged(keyboard.layoutId ?? undefined); onClose(); }}>Open</button>
                 : wayIn === "set_up" ? <button type="button" className="sheet-action" onClick={() => onSetUp?.({ id: keyboard.boardId, name: keyboard.name })}><Plus size={13} aria-hidden="true" />Set up</button> : null}
               <button type="button" className="sheet-action" disabled={busy !== null} onClick={() => setConfirm(keyboard.boardId)}>Remove from setup…</button>
             </>}
-            <button type="button" className="sheet-action" disabled={busy !== null} onClick={() => void download(keyboard)}><Download size={13} aria-hidden="true" />Prepare contribution</button>
+            {/* A board keyloom already ships has nothing to contribute; one derived from a keyboard on the desk does (D-671). */}
+            {keyboard.builtIn === true ? null : <button type="button" className="sheet-action" disabled={busy !== null} onClick={() => void download(keyboard)}><Download size={13} aria-hidden="true" />Prepare contribution</button>}
           </div>
           {confirm === keyboard.boardId ? <div className="collection-confirm"><p>Remove {keyboard.name} from your setup? Automatic syncing stops. Every config and its history stays recoverable under Removed. This does not change the keyboard's firmware or disable running software remapping.</p><div><button type="button" className="sheet-action" disabled={busy !== null} onClick={() => setConfirm(null)}>Cancel</button><button type="button" className="bar-apply" disabled={busy !== null} onClick={() => void change(keyboard, "remove")}>Remove keyboard</button></div></div> : null}
         </section>;
       })}
     </div>
-    <footer className="collection-foot"><div><a href={GUIDE} target="_blank" rel="noopener">Share a keyboard with keyloom</a><p>Prepare contribution, beside a keyboard above, downloads it as a folder to send. The guide says what happens next.</p></div><button className="bar-apply" type="button" onClick={onAdd}><Plus size={14} aria-hidden="true" />Add keyboard</button></footer>
+    <footer className="collection-foot"><div><a href={GUIDE} target="_blank" rel="noopener">Share a keyboard with keyloom</a></div><button className="bar-apply" type="button" onClick={onAdd}><Plus size={14} aria-hidden="true" />Add keyboard</button></footer>
   </dialog>;
 }
 

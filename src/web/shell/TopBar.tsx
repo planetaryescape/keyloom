@@ -9,6 +9,7 @@ import pkg from "../../../package.json" with { type: "json" };
 import { GithubMark } from "./GithubMark.tsx";
 import { Menu } from "./Menu.tsx";
 import { useTheme, type ThemeChoice } from "./theme.ts";
+import { useServerGoneState } from "./ServerGone.tsx";
 import "./topbar.css";
 
 /** A board in the switcher: one the person has a layout for, and the tone of its keyboard's light if it is connected. */
@@ -99,6 +100,7 @@ export function TopBar({ onHome, boards, boardsAfter, sync, ask, undo, menu, onM
   // A phone keeps the board menu, the sync light, Ask and the menu; undo, redo and the theme move into the menu (P1 review).
   const phone = useMediaQuery(PHONE);
   const dark = theme === "dark" || (theme === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  const { gone } = useServerGoneState();
   return (
     <header className="topbar">
       <div className="topbar-start">
@@ -147,10 +149,9 @@ export function TopBar({ onHome, boards, boardsAfter, sync, ask, undo, menu, onM
               {onManageKeyboards === undefined ? null : <Item icon={KeyboardIcon} label="Keyboards…" onSelect={() => { close(); onManageKeyboards(); }} />}
               {undo === undefined ? null : (
                 <>
-                  {phone ? <Item icon={Undo2} label="Undo" hint="⌘Z" disabled={!undo.canUndo || undo.busy || undo.blockedReason !== null} onSelect={() => { close(); undo.onUndo(); }} /> : null}
-                  <Item icon={Redo2} label="Redo" hint="⇧⌘Z" disabled={!undo.canRedo || undo.busy || undo.blockedReason !== null} onSelect={() => { close(); undo.onUndo(); }} />
-                  {/* On a phone the menu is the only place Undo shows, so its reason sits beside it (R4-17). */}
-                  {phone && undo.blockedReason !== null ? <p className="menu-note">{undo.blockedReason}</p> : null}
+                  {/* A turned-off Undo or Redo says why under its label, as the config menu's items do (R1-14). */}
+                  {phone ? <Item icon={Undo2} label="Undo" hint="⌘Z" disabled={undoOff(undo, undo.canUndo)} why={undoWhy(undo, undo.canUndo, "Nothing to undo yet.", gone)} onSelect={() => { close(); undo.onUndo(); }} /> : null}
+                  <Item icon={Redo2} label="Redo" hint="⇧⌘Z" disabled={undoOff(undo, undo.canRedo)} why={undoWhy(undo, undo.canRedo, "Nothing to redo. Redo puts back what Undo took away.", gone)} onSelect={() => { close(); undo.onUndo(); }} />
                   <div className="menu-separator" role="separator" />
                 </>
               )}
@@ -192,11 +193,27 @@ export function TopBar({ onHome, boards, boardsAfter, sync, ask, undo, menu, onM
   );
 }
 
-function Item({ icon: Icon, label, hint, checked, disabled = false, role = "menuitem", onSelect }: { icon: typeof Sun; label: string; hint?: string; checked?: boolean; disabled?: boolean; role?: "menuitem" | "menuitemradio" | "menuitemcheckbox"; onSelect: () => void }) {
+/** Whether a More-menu Undo or Redo is off. Kept apart from its reason, which steps aside under the outage banner while the item stays off. */
+export function undoOff({ busy, blockedReason }: Pick<UndoState, "busy" | "blockedReason">, can: boolean): boolean {
+  return !can || busy || blockedReason !== null;
+}
+
+/** Why a More-menu Undo or Redo is off, or null. Nothing while keyloom is gone: the outage banner is the one message then (D-678). */
+export function undoWhy({ busy, blockedReason }: Pick<UndoState, "busy" | "blockedReason">, can: boolean, nothing: string, gone = false): string | null {
+  if (gone) return null;
+  if (blockedReason !== null) return blockedReason;
+  if (busy) return "Wait for the last change to finish.";
+  return can ? null : nothing;
+}
+
+function Item({ icon: Icon, label, hint, checked, disabled = false, why = null, role = "menuitem", onSelect }: { icon: typeof Sun; label: string; hint?: string; checked?: boolean; disabled?: boolean; why?: string | null; role?: "menuitem" | "menuitemradio" | "menuitemcheckbox"; onSelect: () => void }) {
   return (
-    <button type="button" role={role} aria-checked={role === "menuitem" ? undefined : checked === true} className="menu-item" disabled={disabled} onClick={onSelect}>
+    <button type="button" role={role} aria-checked={role === "menuitem" ? undefined : checked === true} className="menu-item" disabled={disabled || why !== null} onClick={onSelect}>
       <Icon size={14} aria-hidden="true" />
-      <span className="menu-item-label">{label}</span>
+      <span className="menu-item-label">
+        {label}
+        {why === null ? null : <span className="menu-item-sub">{why}</span>}
+      </span>
       {hint === undefined ? null : <kbd className="menu-hint">{hint}</kbd>}
       {checked === true ? <Check size={14} aria-hidden="true" /> : null}
     </button>
@@ -209,7 +226,9 @@ function UndoButtons({ canUndo, canRedo, busy, blockedReason, summary, onUndo }:
   const blocked = busy || blockedReason !== null;
   // The reason is said under the button while it applies, as the toolbar does, not only in a hover title (R4-17). It also holds back Redo
   // in the More menu, so it shows whenever either has something to do (#290 review).
-  const why = blockedReason !== null && (canUndo || canRedo);
+  // The outage banner is the one message while keyloom is gone, so the note steps aside under it (R1-19).
+  const { gone } = useServerGoneState();
+  const why = blockedReason !== null && (canUndo || canRedo) && !gone;
   return (
     <span className="toolbar-undo">
       <button type="button" className="topbar-icon" aria-label="Undo" aria-describedby={why ? "topbar-undo-why" : undefined} title={blockedReason ?? (canUndo ? `Undo: ${summary} (⌘Z)` : "Nothing to undo")} disabled={!canUndo || blocked} onClick={onUndo}>

@@ -114,10 +114,10 @@ type LockFields = Pick<ChatProviderStatus, "lockedBy" | "active">;
 /** The provider every message goes to when --provider or KEYLOOM_PROVIDER fixes it (R2-04); null when the picker decides. */
 export const lockedProvider = (status: LockFields): ProviderId | null => (status.lockedBy === null ? null : status.active?.provider ?? null);
 
-/** Why only one provider is offered, or null when nothing is locked. */
+/** Why only one provider is offered, or null when nothing is locked. It names no CLI flag or variable, which the web page can't change (R1-18). */
 export function lockWords(status: LockFields): string | null {
   const locked = lockedProvider(status);
-  return locked === null || status.lockedBy === null ? null : `keyloom was started with ${status.lockedBy}, so only ${PROVIDER_NAMES[locked]} answers.`;
+  return locked === null || status.lockedBy === null ? null : `This keyloom uses ${PROVIDER_NAMES[locked]} only.`;
 }
 
 /** The providers a setup list shows: only the locked one when there is a lock, else `only` (or every provider). */

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { capabilityLine } from "../../boards/capabilities.ts";
 import { keyName, keyPlace } from "../../boards/key-names.ts";
 import { conditionalLayerName } from "../../layout/conditional-layers.ts";
-import { type GridContext, bindingLabel, renderLayerGrid } from "../../layout/render-grid.ts";
+import { type GridContext, LAYER_KEY_NOTE, bindingLabel, renderLayerGrid } from "../../layout/render-grid.ts";
 import type { Layer } from "../../layout/schema.ts";
 import type { AgentPorts, LayoutSnapshot } from "../ports.ts";
 import { defineTool } from "./define.ts";
@@ -13,7 +13,7 @@ import { tapDanceSlots } from "../../layout/functions.ts";
 
 const InputSchema = z.object({
   layout: z.string().min(1).optional().describe("Another layout's id or name from list_layouts, to read it. Omit for this conversation's layout. Read-only: you cannot propose changes to another layout."),
-  layers: z.array(z.string()).optional().describe("Layer ids, names or indexes. Omit for every layer."),
+  layers: z.array(z.string()).optional().describe("Layer ids, names or firmware indexes (firmwareIndex, counted from 0, not the display number in the headings). Omit for every layer."),
 });
 
 function pickLayers(snapshot: LayoutSnapshot, wanted: string[] | undefined): Layer[] {
@@ -83,7 +83,7 @@ export const getLayoutTool = (ports: AgentPorts) =>
         const index = snapshot.document.layers.indexOf(layer);
         const grid = renderLayerGrid(snapshot.board.geometry.keys, layer, ctx).join("\n");
         return [
-          `## Layer ${index}: ${layer.name} (id: ${layer.id})`,
+          layer.name === `Layer ${index + 1}` ? `## ${layer.name} (id: ${layer.id})` : `## Layer ${index + 1}: ${layer.name} (id: ${layer.id})`,
           grid,
           "Positions (for ops only; to BK, name a key by its legend and place, as in brackets, never by number):",
           positionTable(snapshot, layer),
@@ -118,6 +118,7 @@ export const getLayoutTool = (ports: AgentPorts) =>
         conditionalLayersText(snapshot.document),
         profilesText(snapshot.document, snapshot.board),
         "Legend: ⌥ Option/Alt, ⌘ Command/GUI, ⌃ Ctrl, ⇧ Shift; an r prefix means the right-hand modifier; a/b means tap a, hold b; ▽ transparent; MO/TO/TG layer keys.",
+        ...(snapshot.document.layers.length > 1 ? [LAYER_KEY_NOTE] : []),
         ...sections,
       ].join("\n\n");
     },

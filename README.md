@@ -20,7 +20,7 @@ The CLI equivalent is `keyloom agent replan <config> --proposal <id> --draft --f
 - Keep several configs per board, with a version history you can go back to.
 - Use the typing lab. It records you typing, measures each finger, and tests home-row-mod timings on the recording.
 - Plug in a new keyboard and put your config on it.
-- Choose activity tests during import or new-board copying, then see measured before/after costs on review suggestions. Tests need Docker on macOS or Linux and a QMK or ZMK config; Windows and the MacBook's Kanata config are not supported yet. Tests never flash a keyboard.
+- Choose activity tests in the board review that opens after an import, or during new-board copying, then see measured before/after costs on review suggestions. Tests need Docker on macOS or Linux and a QMK or ZMK config; Windows and the MacBook's Kanata config are not supported yet. Tests never flash a keyboard.
 - Reviews preserve existing custom actions and distinguish source checks from firmware-test coverage. Reconnecting a keyboard, even at the same config revision, or automatically refreshing an outdated review while the active keyboard is connected starts a fresh analysis on your chosen provider; normal provider charges apply to both. Unfinished reviews withhold result controls. [Review freshness and limits](docs/blueprint/27-board-review.md).
 
 ## The main screens

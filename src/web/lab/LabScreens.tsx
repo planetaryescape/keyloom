@@ -57,9 +57,9 @@ function StartCard({ lab, boardName, phone, onClose, fixes }: { lab: Lab; boardN
         <button type="button" className="sheet-close" aria-label="Close the typing lab" onClick={onClose}><X size={16} aria-hidden="true" /></button>
       </header>
       {canRecord ? (
-        <p className="lab-lead">Type a passage for two to five minutes. keyloom listens to your {boardName} only while this screen is open, then shows what your hands do, finger by finger, and fixes it has tried on your typing. Nothing leaves your Mac.</p>
+        <p className="lab-lead">Type a passage for two to five minutes. keyloom listens to your {boardName} only while this screen is open, then shows what your hands do, finger by finger, and fixes it has tried on your typing. Nothing leaves this computer.</p>
       ) : (
-        <p className="lab-lead">{phone ? "Typing lab needs a keyboard plugged into this Mac. Here you can read past sessions." : lab.canRecord.why}</p>
+        <p className="lab-lead">{phone ? "Typing lab needs a keyboard plugged into the computer keyloom runs on. Here you can read past sessions." : lab.canRecord.why}</p>
       )}
       {canRecord ? (
         <>

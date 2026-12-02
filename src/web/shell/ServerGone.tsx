@@ -1,5 +1,5 @@
 import { LoaderCircle, Unplug } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { CopyCommand } from "./CopyCommand.tsx";
 import { SERVER_GONE_AFTER_MS, initialConnection, inDesktopApp, nextConnection, restartAdvice, serverGone } from "./server-gone.ts";
 
@@ -32,6 +32,23 @@ export function useServerGone(live: boolean, onBack: () => void): boolean {
   return gone;
 }
 
+/**
+ * Whether the banner is up and why, for the parts of the page that would otherwise say something older or louder under it (R1-16,
+ * R1-19): a key card's failed check names the restart the banner names, and the top bar's undo note steps aside.
+ */
+export const ServerGoneContext = createContext({ gone: false, tokenRejected: false });
+
+export function useServerGoneState(): { gone: boolean; tokenRejected: boolean } {
+  return useContext(ServerGoneContext);
+}
+
+export const LINK_REFUSED = "keyloom restarted, so this page's link no longer works.";
+
+/** What to do once keyloom is back on a new link: it is running, so the way on is its new link, not another start. */
+export function newLinkAdvice(desktop: boolean): string {
+  return desktop ? "Quit keyloom and open it again." : "Open keyloom again from the app, or open the new link its terminal printed.";
+}
+
 /** One slim line across the top of the page while keyloom is gone; it goes by itself when keyloom answers again. */
 export function ServerGoneBanner({ tokenRejected }: { tokenRejected: boolean }) {
   const desktop = inDesktopApp();
@@ -40,9 +57,9 @@ export function ServerGoneBanner({ tokenRejected }: { tokenRejected: boolean }) 
     <div className="server-gone" role="status">
       {tokenRejected ? <Unplug size={14} aria-hidden="true" /> : <LoaderCircle size={14} className="spin" aria-hidden="true" />}
       <span className="server-gone-text">
-        <strong>{tokenRejected ? "keyloom restarted, so this page's link no longer works." : "keyloom stopped answering. Reconnecting…"}</strong>
+        <strong>{tokenRejected ? LINK_REFUSED : "keyloom stopped answering. Reconnecting…"}</strong>
         <span>
-          {tokenRejected ? (desktop ? " Quit keyloom and open it again." : " Open keyloom again from the app, or open the new link its terminal printed.") : ` If you closed it: ${advice.app}`}
+          {tokenRejected ? ` ${newLinkAdvice(desktop)}` : ` If you closed it: ${advice.app}`}
           {!tokenRejected && advice.terminal !== null ? ` ${advice.terminal}` : null}
         </span>
       </span>

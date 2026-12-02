@@ -6,6 +6,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  /* Safe, so a wall taller than a phone's screen starts at its top rather than above it. */
+  justify-content: safe center;
   min-height: 100vh;
   min-height: 100dvh;
   width: 100%;
@@ -18,6 +20,10 @@
 .pegboard {
   view-transition-name: pegboard-wall;
   position: relative;
+  /* A board's stage is wider than its cell once the board, not the stage, sets the scale (D-674). The wall clips it, so the page keeps
+     its width: a wider page on a phone widens the layout viewport and aborts the flight to the desk. Not on the room, whose perspective
+     a clip breaks tapping on the tilted boards in Chrome. */
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
   align-items: center;

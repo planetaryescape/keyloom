@@ -35,7 +35,7 @@ A tailor watches you move, then adjusts the cut. The lab measures in the open, s
 
 | Moment | Feel | Interaction |
 |---|---|---|
-| Starting | Like stepping onto a scale: calm, private | A short line: "keyloom will listen to this keyboard while this screen is open. Nothing leaves your Mac." A visible recording light on the board |
+| Starting | Like stepping onto a scale: calm, private | A short line: "keyloom will listen to this keyboard while this screen is open. Nothing leaves this computer." A visible recording light on the board |
 | Typing | Unhurried; the text matters, not a timer | The passage sits above the board; keys light as pressed; no score while typing |
 | The read-out | "Oh, that's why" | Two or three findings in words ("Your S→D rolls overlap by 40 ms; that's when Option fires"). The board shows per-finger speed as a quiet heat |
 | Proof | Confidence before changing anything | "Try the fix" replays the session through the new settings, then shows before and after counts and the misfires that went away |

@@ -59,6 +59,17 @@ describe("bindingLegend", () => {
     expect(bindingLegend({ kind: "layer", action: "to", layerId: "base" }, ctx).hold).toBe("go to");
   });
 
+  // PR #365 review: the cap made its short form from the tap, so a layer's own short label was cased or cut again ("a-b" became "AB").
+  test("a layer key's short form shortens its name, never the short label its owner chose", () => {
+    const layers = [{ id: "l3", name: "Layer 3" }, { id: "sym", name: "Symbols" }, { id: "nav", name: "Nav" }, { id: "ab", name: "Arrows", shortLabel: "a-b" }];
+    const short = (layerId: string) => bindingLegend({ kind: "layer", action: "momentary", layerId }, { layers, macros: [] }).short;
+    expect(short("l3")).toBe("L3");
+    expect(short("sym")).toBe("SYM");
+    expect(short("nav")).toBeUndefined();
+    expect(short("ab")).toBeUndefined();
+    expect(bindingLegend({ kind: "layer", action: "momentary", layerId: "ab" }, { layers, macros: [] }).tap).toBe("a-b");
+  });
+
   test("a macro prints the first word of its name, and what it sends when the name is only the firmware's slot (D-270)", () => {
     const sends = { ...ctx, macros: [...ctx.macros, { id: "shot", name: "ST_MACRO_0", steps: [{ op: "tap" as const, code: "N4", mods: ["LSFT" as const, "LGUI" as const] }] }] };
     expect(bindingLegend({ kind: "macro", macroId: "copy" }, ctx)).toEqual({ kind: "macro", tap: "Copy" });
