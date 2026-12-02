@@ -3529,3 +3529,57 @@ Standard output now goes to `/dev/null`. kanata runs with `--quiet`, which logs 
 
 **Rejected:** a wrapper script that filters the line, because macOS would then grant Input Monitoring to the shell and not to kanata; and rotation, which can't work while launchd holds the file.
 
+
+### D-669: Unnamed layers count from 1. (2026-12-02, design loop round 1, R1-04; called by the orchestrator for BK)
+
+The QMK importer named an unnamed layer `Layer ${index}`, so a Moonlander from Oryx opened on "Layer 0" while its layer tabs showed the shortcut 1. People count layers from 1. The importer now names an unnamed layer `Layer ${index + 1}` (`src/firmware/qmk/import.ts`). The ZMK and Karabiner importers already take a name from the file, so they don't change. The grid headings in `layout show` and the agent's `get_layout` count from 1 and keep the layer id beside the name, as in "Layer 1 (layer-0)". Layer ids don't change, and saved layouts are not renamed.
+
+The CLI's `--layer <index>` stays 0-based, because it matches the layer id (`--layer 3` is `layer-3`, named "Layer 4"). A name still works: `--layer "Layer 4"`.
+
+**Rejected:** renaming saved layouts, which would rewrite names people may have chosen; and 0-based names with 1-based tabs, the mismatch this fixes.
+
+### D-670: The board review headline says the review's real state, with one primary action. (2026-12-02, design loop round 1, R1-02 and R1-05)
+
+The panel opened on "Board review" and a paragraph about what a review could do, whatever state it was in. The head is now an eyebrow ("Board review · Moonlander"), a headline and one lead sentence (`reviewHeadline` in `src/web/review/review-words.ts`). The headline is "Not looked over yet", "Looking over…", "Looked over <when>", "Review out of date" or "Review unavailable". Before the first review, "Look it over now" is the only filled button. Activity tests sit under it in a closed disclosure, "Also test typing tasks".
+
+### D-671: The Keyboards dialog shows people words, not board ids. (2026-12-02, design loop round 1, R1-06)
+
+A row shows the keyboard's name, how many configs it has and "Viewing" for the one on screen. The board id shows only in Advanced view. "Prepare contribution" shows only for a board that isn't in keyloom's catalogue (`isShippedBoard` in `src/boards/registry.ts`, sent as `builtIn`), because a catalogue board is already in keyloom. The footer keeps one line that links the contribution guide.
+
+### D-672: Import doesn't ask what the board is for. (2026-12-02, design loop round 1, R1-07)
+
+The import screen asked for activities before a board was chosen. Board review asks the same question after import, where its answer is used. The import screen no longer asks it.
+
+### D-673: The MacBook keyboard says it needs a Mac when keyloom runs elsewhere. (2026-12-02, design loop round 1, R1-08 and R1-09)
+
+On Linux or Windows, the MacBook board's sync line showed kanata steps that can't run there. The sync engine now reads the server's platform (`SyncDeps.platform`) and marks a remapper board `needsMac` when the server isn't macOS. The sync line then says "Needs a Mac", in a neutral tone, with no action. The popover says "The MacBook keyboard needs keyloom running on a Mac. You can still read and edit its layout on this computer." The kanata checklist doesn't show. The layout stays readable and editable. Copy that meant "this computer" (the typing lab's) says "this computer", not "this Mac".
+
+### D-674: Boards render with material. Extends D-277. (2026-12-02, design loop round 1, R1-10)
+
+The cases were flat fills. Every board now gets the same shared SVG defs: a top-lit case gradient, a case edge drawn under the body, a 1 px rim highlight (`vector-effect: non-scaling-stroke`), a soft inner shadow where caps sit, OLED covers as dark glass with a faint diagonal reflection, and two-tone metal for tenting legs and knobs. The colours come from theme tokens, so both themes and both colourways (D-262, D-395) follow. No board has its own render code; the parts come from `display` data as before. On the pegboard, each board scales up to fill its cell and sits on its ledge (D-478, D-485). Reduced motion is unchanged.
+
+### D-675: On a phone, a split board shows one whole half and a one-piece board fits the width. Refines D-351. (2026-12-02, design loop round 1, R1-03)
+
+At 390 px, a Moonlander half lost its thumb cluster off the edge, and a one-piece board scrolled. The phone editor now fits the board to the width with a smaller cap floor, `MIN_UNIT.phoneEdit` = 20 px (`src/web/keyboard/useFitUnit.ts`). That is below the 44 px touch target. The floor is set only as low as the widest board needs: the MacBook fits at about 21 px. A cap is still a target with its full drawn size, and the 10 px legend floor holds, because legends that don't fit fall back to a shorter form (D-676). A split board still shows one half at a time with its Left and Right switch.
+
+**Rejected:** scrolling sideways, which hid keys and fought the swipe between halves; and a 44 px floor, which can't fit a half or the MacBook at 390 px.
+
+### D-676: A cap's tap and hold legends never overprint. (2026-12-02, design loop round 1, R1-01)
+
+On a turned thumb cap, "Layer 3" and its hold line printed over each other. A cap's legend now comes from a plan (`planPrint` in `src/web/keyboard/fit.ts`). The plan measures the text in the browser and uses the width estimate elsewhere. It tries, in order: the full tap on one line, stepping down toward the legend floor until it clears the front line; then the short form above the front ("Layer 3" becomes "L3"); then the tap alone, with the front hidden. The print box depends on the cap's surface (sculpted or deck) and its height. `test/web/cap-print.test.ts` checks every key of every board at every unit from 20 to 58 px for overlap, width and the floor.
+
+### D-677: The layer strip and the sync popover use roles that hold their content. (2026-12-02, design loop round 1, R1-11 and R1-13)
+
+axe found two `aria-required-children` failures. While a layer is renamed, the strip holds a form, which a tablist may not. The strip is now a group of plain buttons until the rename ends, with `aria-current` on the chosen layer. The sync popover holds words, a checklist and buttons, so it is a dialog, not a menu. Its buttons carry `data-menu-item` in place of `role="menuitem"`, and `Menu` moves the arrow keys over both. A layer tab's accessible name is its layer name, and its digit shortcut is `aria-keyshortcuts`.
+
+### D-678: Under the outage banner, the page says the same thing as the banner. (2026-12-02, design loop round 1, R1-16 and R1-19)
+
+When keyloom restarted on a new link, the open key card still said "This page reconnects by itself when it is back" under a banner that said the link no longer works. The banner's state is now a context (`ServerGoneContext`). A failed check that could not reach keyloom says the restart words when the link was refused, with no Check again. The top bar's amber "Apply or reset the key you are editing first" note steps aside while the banner shows.
+
+### D-679: Small words and placement fixes from round 1. (2026-12-02, design loop round 1, R1-12, R1-14, R1-15, R1-17 and R1-18)
+
+- A pegboard caption shows the config name only when it differs from the board's name.
+- Disabled Undo and Redo in the More menu say why under their label ("Nothing to redo. Redo puts back what Undo took away.", a busy change, or the draft's reason).
+- A review suggestion that can't be checked against this config offers "Look it over again" beside "Not this".
+- First run has no "Manage keyboards" button beside the title, since there is nothing to manage yet. The contribution sentence, which links Manage keyboards, sits under the keyboard list.
+- Chat setup says "This keyloom uses Anthropic only." when the provider is fixed. It doesn't name `--provider` or `KEYLOOM_PROVIDER`, which the page can't change.
