@@ -1,5 +1,52 @@
 # Changelog
 
+## [0.82.0](https://github.com/planetaryescape/keyloom/compare/v0.81.4...v0.82.0) (2026-12-02)
+
+
+### Features
+
+* boards render with lit cases, glass covers and metal legs, and fill the pegboard ([19e0315](https://github.com/planetaryescape/keyloom/commit/19e031549321a20729784d65632c78e2d83928ae))
+
+
+### Bug Fixes
+
+* a board opened from the wall doesn't reopen its import's review ([e82b801](https://github.com/planetaryescape/keyloom/commit/e82b801a90726ab1acc0ffd10507631233e829c8))
+* a cap's front band is never shorter than its line ([2bc38f3](https://github.com/planetaryescape/keyloom/commit/2bc38f3a8e1c9f47f248e1f736bdd86fd5a51ce8))
+* a key card under a refused link gives the banner's way on ([4400b48](https://github.com/planetaryescape/keyloom/commit/4400b486ae71f197c4f7e09bcefce3357014ecd8))
+* a layer's own short label is its cap's short form ([23842db](https://github.com/planetaryescape/keyloom/commit/23842db20bcbbb42f46781e53ff9d8098a28b2de))
+* a popup opens on its first item that is on ([26c98e0](https://github.com/planetaryescape/keyloom/commit/26c98e0dd7360fd18bc07e2d2f7bcdb081c5bc12))
+* an import from keyboard setup opens its board review ([f5a9140](https://github.com/planetaryescape/keyloom/commit/f5a91405e7098501a6279eff6574bf360de8d92c))
+* an unchecked review suggestion offers a fresh look ([8264bb6](https://github.com/planetaryescape/keyloom/commit/8264bb63a784fe18625632146e91178ff0fbe38d))
+* board review headline names its real state, with one primary action ([a3a2aa8](https://github.com/planetaryescape/keyloom/commit/a3a2aa82785b24b4dd2367112d27b90f01172d40))
+* chat setup names the locked provider without a CLI flag ([9bf7010](https://github.com/planetaryescape/keyloom/commit/9bf70107f2bf0f3c6a13a58366ee9e4c02f726e5))
+* count layers from 1 in the agent's layout headings and tests ([98ebd61](https://github.com/planetaryescape/keyloom/commit/98ebd61638fc4f1ee9301241eef730cb7aa2c6ea))
+* design loop round 1 (R1-01 to R1-19) ([3667de3](https://github.com/planetaryescape/keyloom/commit/3667de3cfe66728457744736c25f9966fafdda72))
+* drawn case sides keep their own class, and the menu sub-line uses a spacing token ([197a051](https://github.com/planetaryescape/keyloom/commit/197a0519198d28c1c731dfdb0fbd19cc01f3bd7e))
+* first-run keyboard list keeps its links beside the cards ([affb5e3](https://github.com/planetaryescape/keyloom/commit/affb5e367efd627c0bdeca1c82eb62f04cd97d35))
+* get_layout explains layer-key numbering only with more than one layer ([29967ac](https://github.com/planetaryescape/keyloom/commit/29967acae1e1d296d258c1541222c4be3ebe4981))
+* import no longer asks what the board is for before a board is chosen ([818389c](https://github.com/planetaryescape/keyloom/commit/818389cc422d99da09fb0d7df61511f6d3060ab6))
+* imported and listed layers count from 1 ([cc90edf](https://github.com/planetaryescape/keyloom/commit/cc90edfe7f574ad63854af04f52349910418ae7b))
+* keyboards dialog hides board IDs and contribution for catalogue boards ([fb998e9](https://github.com/planetaryescape/keyloom/commit/fb998e9c1464142e2968d99f3733f3156b7015de))
+* layer grids say their layer keys count from 0 ([8475ebe](https://github.com/planetaryescape/keyloom/commit/8475ebe5f23e9859e1eddf199b60557da458a1dc))
+* layer tabs and the sync popover use roles axe accepts ([09ac7a7](https://github.com/planetaryescape/keyloom/commit/09ac7a776b560caa026e830e5d5df020ce904188))
+* MacBook keyboard says it needs a Mac when keyloom runs elsewhere ([1ab93ed](https://github.com/planetaryescape/keyloom/commit/1ab93edb314bb616a11a0b9397cda0fe9c1d8771))
+* outage words agree, and disabled Undo and Redo say why ([ceb213c](https://github.com/planetaryescape/keyloom/commit/ceb213c55cf5c57d5c68b49cfd319309ab0f2912))
+* pegboard caption names the config only when it differs from the board ([6a74d2d](https://github.com/planetaryescape/keyloom/commit/6a74d2df60aa7cf5eed336f60d71220cd6e117ef))
+* pegboard stages never widen a phone's page ([6e31b9b](https://github.com/planetaryescape/keyloom/commit/6e31b9b344e7856cc03e6f69c61d5df05b19c20f))
+* phone fits a whole half or a one-piece board to the screen width ([9c671b5](https://github.com/planetaryescape/keyloom/commit/9c671b5ba9f547012a74de54d80ddab963b90e04))
+* Put it on stays off for the MacBook off a Mac ([d8f3533](https://github.com/planetaryescape/keyloom/commit/d8f35331f3ca229a8e1dbaad6a6c86a85a140f11))
+* renaming a layer keeps the other layers tabbable and names marked layers ([919fe07](https://github.com/planetaryescape/keyloom/commit/919fe076ed601fc2976a66cfe7ef4ffae8cb1039))
+* stacked tap and hold legends never overprint on a cap ([e585a59](https://github.com/planetaryescape/keyloom/commit/e585a59b6afcb218d5809a6802aa295c059e6a85))
+* the activity tests' caveat shows beside their results ([b9d96db](https://github.com/planetaryescape/keyloom/commit/b9d96db7947fe4ba8352682286cc8d8061b89927))
+* the cap seat no longer hides review, lab and compare markers ([58c7c49](https://github.com/planetaryescape/keyloom/commit/58c7c492de8281b4ac272bcfcbb003fba7be351f))
+* the MacBook's popover off a Mac shows no auto-apply steps ([30e643f](https://github.com/planetaryescape/keyloom/commit/30e643f87ea323c568a2cfb1b09affaffdc2973f))
+* the More menu's undo reasons step aside under the outage banner ([f9cf111](https://github.com/planetaryescape/keyloom/commit/f9cf1112703d870b94f878b83d0595be6d4ff5a9))
+* the Needs a Mac popover opens with focus on its words ([dbd7662](https://github.com/planetaryescape/keyloom/commit/dbd7662e3f279884f708cccb11d4852fecab6925))
+* the pegboard wall centres where safe centring is unsupported ([9d35eec](https://github.com/planetaryescape/keyloom/commit/9d35eec729be2c8894c5efb97c6aac05ea9a4660))
+* the put-on dialog says the MacBook needs a Mac off a Mac ([9810e0b](https://github.com/planetaryescape/keyloom/commit/9810e0b591550b1cce76b0c1dc836728df59193f))
+* the wall, not the room, clips pegboard stages so tilted boards stay tappable ([2dca605](https://github.com/planetaryescape/keyloom/commit/2dca6059a4550f61d91722e772c32978d1c2e7e8))
+* typing lab says this computer, not Mac ([5ed9af4](https://github.com/planetaryescape/keyloom/commit/5ed9af461dd2c8caf6629f90a1f8f60caa21ee4f))
+
 ## [0.81.4](https://github.com/planetaryescape/keyloom/compare/v0.81.3...v0.81.4) (2026-11-29)
 
 
