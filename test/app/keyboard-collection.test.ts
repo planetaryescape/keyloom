@@ -9,6 +9,13 @@ import { STYLE_FIXTURE } from "../helpers/zmk.ts";
 import { claimSync, findSync, newSyncId } from "../../src/persistence/syncs.ts";
 
 describe("a recoverable keyboard collection", () => {
+  test("a board from keyloom's catalogue is built in, so it offers no contribution (D-671)", () => {
+    const app = openApp({ dataDir: tempDir() });
+    try {
+      newConfig(app, { name: "Synthetic", from: "blank", board: "foostan/corne" });
+      expect(listKeyboardCollection(app).find((k) => k.boardId === "foostan/corne")?.builtIn).toBe(true);
+    } finally { app.db.close(); }
+  });
   test("removal and restore are idempotent, unknown keyboards do not change the collection", () => {
     const app = openApp({ dataDir: tempDir() });
     try {

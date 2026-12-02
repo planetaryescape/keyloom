@@ -25,6 +25,8 @@ export type DetectResponse = z.infer<typeof DetectResponseSchema>;
 export const CollectionKeyboardSchema = z.object({
   boardId: z.string(), name: z.string(), removedAt: z.number().nullable(), layoutId: z.string().nullable(),
   configCount: z.number().int().nonnegative(), paused: z.boolean(), modelled: z.boolean(),
+  // Absent from an older server: the row then keeps its contribution action.
+  builtIn: z.boolean().optional(),
 });
 export type CollectionKeyboard = z.infer<typeof CollectionKeyboardSchema>;
 export const CollectionResponseSchema = z.object({ keyboards: z.array(CollectionKeyboardSchema) });

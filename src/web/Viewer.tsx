@@ -111,7 +111,7 @@ import { MIN_UNIT } from "./keyboard/useFitUnit.ts";
 import { sheetHeight, type SheetSize } from "./shell/sheet.ts";
 import { Shortcuts } from "./shell/Shortcuts.tsx";
 import { SidePanel, type PanelMode } from "./shell/SidePanel.tsx";
-import { readStored, writeStored } from "./shell/storage.ts";
+import { ADVANCED_KEY, readStored, writeStored } from "./shell/storage.ts";
 import { Toasts, useToasts } from "./shell/Toasts.tsx";
 import { NARROW, PHONE, useMediaQuery } from "./shell/useMediaQuery.ts";
 import type { SyncApi } from "./sync/useSync.ts";
@@ -169,7 +169,6 @@ export type Arrival = { layerName: string | null; chatOpen: boolean; thread: Car
 type Editing = { layerId: string; position: number; focus: boolean; resume?: Draft };
 const CLEAN: DraftState = { binding: null, dirty: false, after: null };
 const NONE: ReadonlySet<number> = new Set();
-const ADVANCED_KEY = "keyloom.advanced";
 const INSPECT_KEY = "keyloom.inspect";
 const SHOW_COMBOS_KEY = "keyloom.showCombos";
 
