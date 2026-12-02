@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bindingLabel, renderCells, renderLayout, rowsOf, shortKeyLabel } from "../../src/layout/render-grid.ts";
+import { LAYER_KEY_NOTE, bindingLabel, renderCells, renderLayout, rowsOf, shortKeyLabel } from "../../src/layout/render-grid.ts";
 import type { Layer, Layout } from "../../src/layout/schema.ts";
 import { moonlander } from "../helpers/board.ts";
 
@@ -87,6 +87,13 @@ describe("Moonlander", () => {
     expect(rows[0]?.match(/A/g)).toHaveLength(14);
     expect(rows[3]?.match(/A/g)).toHaveLength(12);
     expect(rows[5]?.match(/A/g)).toHaveLength(6);
+  });
+
+  test("a layout with layer keys says the keys count from 0 while the headings count from 1", async () => {
+    const board = await moonlander();
+    const two = renderLayout(board.geometry.keys, { layers: [layer("base", key("A")), layer("nav", key("B"))], macros: [] });
+    expect(two.split("\n\n")).toContain(LAYER_KEY_NOTE);
+    expect(renderLayout(board.geometry.keys, { layers: [layer("base", key("A"))], macros: [] })).not.toContain(LAYER_KEY_NOTE);
   });
 
   test("a single layer can be chosen", async () => {

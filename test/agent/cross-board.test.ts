@@ -12,6 +12,7 @@ import { fakeAnthropic } from "../helpers/fake-anthropic.ts";
 import { draft } from "../helpers/ops.ts";
 import { tempDir } from "../helpers/tmp.ts";
 import { TEMPLATE_FIXTURE } from "../helpers/zmk.ts";
+import { LAYER_KEY_NOTE } from "../../src/layout/render-grid.ts";
 
 async function twoBoards() {
   const app = openApp({ dataDir: tempDir() });
@@ -60,6 +61,10 @@ describe("the agent sees every layout", () => {
     const own = await tools(glove.layoutId).run("get_layout", { layers: ["0"] });
     expect(own).toContain("Layout my-glove80");
     expect(own).not.toContain("READ-ONLY");
+    // A number picks the firmware index, which the layer keys print; the heading counts from 1, and the note says which is which.
+    expect(own).toMatch(/\n## Layer 1[: ]/);
+    expect(own).toContain(LAYER_KEY_NOTE);
+    expect(await tools(glove.layoutId).run("get_layout", { layers: ["1"] })).toMatch(/\n## Layer 2[: ]/);
   });
 
   test("an unknown layout name is an error the agent can read, and its own name is not 'another layout'", async () => {

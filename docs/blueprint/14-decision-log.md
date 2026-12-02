@@ -3536,6 +3536,8 @@ The QMK importer named an unnamed layer `Layer ${index}`, so a Moonlander from O
 
 The CLI's `--layer <index>` stays 0-based, because it matches the layer id (`--layer 3` is `layer-3`, named "Layer 4"). A name still works: `--layer "Layer 4"`.
 
+Layer keys in those grids keep the firmware index (`MO1`, `TG2`, the `L1` in `SPC/L1`), as QMK's `MO(1)` does and as the labels ZMK imports keep (`Enter/OSL2`). Renumbering only keyloom's own labels would print two numberings in one grid. So every grid with more than one layer says so in a line: "Layer keys (MO, TG, TO, OSL, and L in a hold) give a layer's index, counted from 0: MO1 turns on Layer 2." (`LAYER_KEY_NOTE` in `src/layout/render-grid.ts`). A number in `get_layout`'s `layers` input is that index too, as `--layer` is (PR #365 review).
+
 **Rejected:** renaming saved layouts, which would rewrite names people may have chosen; and 0-based names with 1-based tabs, the mismatch this fixes.
 
 ### D-670: The board review headline says the review's real state, with one primary action. (2026-12-02, design loop round 1, R1-02 and R1-05)
