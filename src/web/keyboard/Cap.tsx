@@ -93,7 +93,9 @@ function shortenToFit(text: string | null, width: number, px: { unit: number; fl
   const last = words.at(-1) ?? text;
   const short = last.length > 4 ? last.slice(0, 3) : last;
   const candidate = [...words.slice(0, -1), short].join(" ");
-  return frontFits(candidate, width, px) ? candidate : short;
+  if (frontFits(candidate, width, px)) return candidate;
+  // A numbered layer keeps its letter, so "Layer 1" is "L1", not a bare "1".
+  return /^layer\s+\d+$/i.test(text) ? defaultShortLabel(text) : short;
 }
 
 /** The printing on one cap: the tap on the top face, the hold (or a tap dance's double tap) printed on the front skirt. */
