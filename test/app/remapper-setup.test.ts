@@ -199,6 +199,10 @@ describe("quoting", () => {
       writeFileSync(join(bin, name), `#!/bin/sh\necho "${name} $*" >> '${log}'\n${failing}${program === null ? "exit 0" : `exec ${program} "$@"`}\n`);
       chmodSync(join(bin, name), 0o755);
     }
+    if (process.platform === "linux" && !Bun.which("shasum", { PATH: "/usr/bin:/bin" })) {
+      const shasum = join(bin, "shasum");
+      writeFileSync(shasum, '#!/bin/sh\n[ "$#" -eq 3 ] && [ "$1" = -a ] && [ "$2" = 256 ] || exit 2\nexec sha256sum -- "$3"\n', { mode: 0o755 });
+    }
     const source = writeFakeKanataBinary(tempDir());
     const sha256 = (await fileSha256(source))!;
     if (opts.swap) writeFileSync(source, "#!/bin/sh\necho swapped\n");

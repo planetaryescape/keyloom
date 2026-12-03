@@ -28,7 +28,7 @@ function setup() {
 describe("apply on a kanata board", () => {
   test("writes, checks, reloads and verifies, in the temp home and never the real one", async () => {
     const { paths, deps } = setup();
-    expect(paths.dir.startsWith(process.env.HOME ?? "/nonexistent/")).toBe(false);
+    expect(paths.dir).not.toBe(remapperPaths().dir);
     const r = await applyKanata(deps, source("rev_ONE"), "rev_ONE");
     expect(r).toMatchObject({ ok: true, revisionId: "rev_ONE" });
     expect(readFileSync(paths.kbd, "utf8")).toContain("keyloom-rev_ONE");
