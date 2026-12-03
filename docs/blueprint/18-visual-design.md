@@ -1,6 +1,6 @@
 # 18: Visual and interaction design
 
-Status: built where [23](23-design-concept.md) didn't replace it: the legend floor, the words, the states, keyboard use and the 1440 and 390 screenshot gate (rungs 14 to P5, 2026-10-16). Design loop round 1 (2026-12-02) changed the phone fit (D-675), the legend plan (D-676) and the outage words (D-678). Round 2 (2026-12-03) splits a one-piece board on a phone when its keys would fall under 24 px (D-681) and moves focus into menus and sheets as they open (D-682). Round 3 (2026-12-03) gives small touching keys one shared touch target with a chooser (D-687). Proposed 2026-10-15 against origin/main at `65cc12a` (v0.10.1).
+Status: built where [23](23-design-concept.md) didn't replace it: the legend floor, the words, the states, keyboard use and the 1440 and 390 screenshot gate (rungs 14 to P5, 2026-10-16). Design loop round 1 (2026-12-02) changed the phone fit (D-675), the legend plan (D-676) and the outage words (D-678). Round 2 (2026-12-03) splits a one-piece board on a phone when its keys would fall under 24 px (D-681) and moves focus into menus and sheets as they open (D-682). Round 3 (2026-12-03) gives small touching keys one shared touch target with a chooser (D-687), makes a blocked proposal's way forward its primary action (D-688) and puts a disabled key card Apply's reason beside it (D-689). Proposed 2026-10-15 against origin/main at `65cc12a` (v0.10.1).
 
 **Partly replaced on 2026-10-16 by [23](23-design-concept.md) (D-260).** These rules no longer hold: kind shown by fill and shape at rest (D-264), one blue accent (D-263), no gradients or glow (D-263), Inter (D-261), trays (D-266), the toolbar row, the permanent side panel and the bottom chat bar (D-260). The rest of this chapter (legend floor, words, states, keyboard use, the 1440 and 390 screenshot gate) still holds.
 
@@ -163,7 +163,7 @@ The reconnect banner keeps its text readable at phone widths. Its copy command s
 | First open | An instruction row and card on every visit | One tip on the board that can be dismissed: "Click a key to change it. Press ⌘K to ask keyloom." It shows until dismissed |
 | No API key | Revealed only after the first send | The chat drawer says so before anything is typed, with the existing copyable command |
 | Board behind | "Build and flash", with no sign the board is out of date | The sync state in the header ([17](17-keyboard-sync.md)) |
-| Disabled actions | The reason is only in a `title` tooltip | The reason as visible helper text under the control |
+| Disabled actions | The reason is only in a `title` tooltip | The reason as visible helper text beside or under the control. The key card's Apply has its short reason beside it on one line, linking to the full explanation (D-689). A chat proposal that can't apply has no disabled Apply: its way forward takes Apply's place (D-688) |
 | Loading | Spinners | Skeleton caps in the board's shape on first load. Spinners only inside buttons |
 
 ## Phones and narrow windows
