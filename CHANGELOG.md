@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.83.2](https://github.com/planetaryescape/keyloom/compare/v0.83.1...v0.83.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* plain review provenance words, a lead without the possessive name, and the helper flake issue ([a7c0a46](https://github.com/planetaryescape/keyloom/commit/a7c0a4638d5667874473cc579b5593fcdd49ff44))
+* the board review names who found a finding in plain words, and its lead says this config ([39ca570](https://github.com/planetaryescape/keyloom/commit/39ca570a7829f97f8dbdfa2c2b489cf9e57736f2))
+
 ## [0.83.1](https://github.com/planetaryescape/keyloom/compare/v0.83.0...v0.83.1) (2026-12-03)
 
 
