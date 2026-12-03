@@ -67,20 +67,20 @@ try {
     click("Missing layer"); b("wait", "--text", "F17 on removed target layer");
     for (const compact of [false, true]) {
       if (compact) click("Use compact card");
-      check(JSON.parse(e("[...document.querySelectorAll('.proposal button')].find(b=>b.textContent.trim().startsWith('Apply')).disabled")), "current-invalid Apply enabled");
-      check(JSON.parse(e("document.querySelector('.proposal').textContent.includes('Plan a revised proposal')")), "current-invalid recovery absent");
+      check(JSON.parse(e("[...document.querySelectorAll('.proposal button')].every(b=>!b.textContent.trim().startsWith('Apply'))")), "current-invalid proposal still offers Apply");
+      check(JSON.parse(e("[...document.querySelectorAll('.proposal button')].some(b=>b.textContent.trim()==='Plan a revised proposal'&&!b.disabled)")), "current-invalid recovery absent");
     }
     for (const full of [false, true]) {
       click("Native confirmation"); if (full) click("Use full card");
       e("[...document.querySelectorAll('.proposal button')].find(b=>b.textContent.trim().startsWith('Apply')).click()"); b("wait", '[role="alertdialog"]');
       check(!JSON.parse(e("[...document.querySelectorAll('.proposal button')].find(b=>b.textContent.trim().startsWith('Replace and apply')).disabled")), "valid native confirmation blocked");
       click("Advance synthetic head");
-      b("wait", "--fn", "[...document.querySelectorAll('.proposal button')].find(b=>b.textContent.trim().startsWith('Replace and apply')).disabled");
-      e("[...document.querySelectorAll('.proposal button')].find(b=>b.textContent.trim().startsWith('Replace and apply')).click()");
+      b("wait", "--fn", "[...document.querySelectorAll('.proposal button')].some(b=>b.textContent.trim()==='Plan a revised proposal')");
+      check(JSON.parse(e("[...document.querySelectorAll('.proposal button')].every(b=>!b.textContent.trim().startsWith('Replace and apply'))")), "invalidated confirmation still offers Replace and apply");
       check(JSON.parse(e("document.querySelector('output').textContent")) === "0", "known-invalid confirmation called Apply handler");
-      b("screenshot", `${evidence}/correction-${full ? "full" : "compact"}-confirmation-disabled.png`);
+      b("screenshot", `${evidence}/correction-${full ? "full" : "compact"}-confirmation-replaced.png`);
     }
-    await Bun.write(`${evidence}/correction-mounted-cards.json`, JSON.stringify({ result: "PASS", session, checks: ["actual applied addLayer has no replay errors compact/full", "actual removed target layer disables Apply compact/full", "valid native confirmation remains available", "actual head change disables already-open confirmation compact/full", "disabled confirmation never calls Apply handler"] }, null, 2));
+    await Bun.write(`${evidence}/correction-mounted-cards.json`, JSON.stringify({ result: "PASS", session, checks: ["actual applied addLayer has no replay errors compact/full", "actual removed target layer replaces Apply with the revision compact/full", "valid native confirmation remains available", "actual head change replaces an open confirmation with the revision compact/full", "disabled confirmation never calls Apply handler"] }, null, 2));
   }
   console.log(`PASS correction ${mode} mounted proof`);
 } catch (error) { console.error(String(error)); console.error(b("snapshot", "-i")); throw error; }

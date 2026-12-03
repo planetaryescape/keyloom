@@ -228,3 +228,17 @@
   margin: 0;
   font-size: var(--text-sm);
 }
+
+/* A proposal that can't apply and can't be revised says so where Apply was (D-688). */
+.proposal-unrevisable {
+  max-width: 34ch;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+/* The refusal's way forward, in Apply's place and style (D-688). */
+.proposal-problem .proposal-plan {
+  align-self: flex-start;
+  margin-top: var(--space-2);
+}

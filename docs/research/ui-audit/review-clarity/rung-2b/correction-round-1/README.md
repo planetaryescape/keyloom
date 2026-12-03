@@ -40,7 +40,7 @@ The card fixture uses actual persisted proposals, validated edits and saved revi
 
 - A successful non-idempotent `addLayer` has no false replay error in compact/full history.
 - A saved-valid proposal's target layer is actually removed through validated `applyOps`; compact/full Apply is disabled while recovery remains visible. The folded-line case is covered by SSR over the same domain condition.
-- A valid imported-native replacement opens confirmation normally. A real conflicting edit advances its head to F20 while that same card remains mounted. Compact/full confirmation becomes disabled and cannot call the Apply handler. See [mounted receipt](correction-mounted-cards.json) and the two `confirmation-disabled` captures.
+- A valid imported-native replacement opens confirmation normally. A real conflicting edit advances its head to F20 while that same card remains mounted. Compact/full confirmation becomes disabled and cannot call the Apply handler. See [mounted receipt](correction-mounted-cards.json) and the two `confirmation-disabled` captures. Superseded by D-688: an invalidated proposal now closes the confirmation and offers Plan a revised proposal; `proposal-recovery-corrections.browser.ts` writes `correction-*-confirmation-replaced.png` for that state. The captures here record this round.
 
 The isolated card captures demonstrate state and controls, not the full App's styling. Two rejected fixture setups were corrected before this pass: replacing the unique layer-entry native removed reachability; replacing only one copy of a native correctly counted it as preserved elsewhere. Neither setup failure was counted as a product defect or a passed proof.
 

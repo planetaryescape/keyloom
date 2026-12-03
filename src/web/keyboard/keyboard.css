@@ -818,6 +818,73 @@ button.cap[data-dragging="true"] {
   }
 }
 
+/* ---------- shared touch targets (D-687) ---------- */
+
+/* Keys under 24 px that touch share one target on a touch screen; tapping it opens a chooser with a full-size button per key. */
+.touch-group {
+  position: absolute;
+  z-index: 6;
+  border-radius: calc(var(--radius-sm) + 2px);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* A mouse on a touch screen presses the key under it, not the shared target. */
+.touch-group[data-mouse-over="true"] {
+  pointer-events: none;
+}
+
+/* Two rings, so the open group shows on a light case and on a laptop's black keys alike. */
+.touch-group[data-open="true"] {
+  box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-focus);
+}
+
+.touch-chooser {
+  position: absolute;
+  z-index: 30;
+  display: grid;
+  min-width: 176px;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-text);
+}
+
+.touch-chooser-key {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.touch-chooser-key:hover,
+.touch-chooser-key:focus-visible {
+  background: var(--color-accent-bg);
+}
+
+.touch-chooser-cap {
+  display: inline-grid;
+  min-width: 32px;
+  height: 32px;
+  place-items: center;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-panel);
+  font-weight: var(--weight-semibold);
+}
+
 /* ---------- proposal arrows ---------- */
 
 .move-arrows {

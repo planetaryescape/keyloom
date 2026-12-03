@@ -111,7 +111,7 @@ test("actual applied non-idempotent addLayer history uses its saved validation i
   } finally { app.db.close(); }
 });
 
-test("a saved-valid proposal whose target layer was actually removed disables every Apply variant", async () => {
+test("a saved-valid proposal whose target layer was actually removed offers no Apply, and plans a revision in its place (D-688)", async () => {
   const app = openApp({ dataDir: tempDir() });
   try {
     const { layoutId } = await importLayout(app, { board: "zsa/moonlander", source: FIXTURE_DIR });
@@ -128,7 +128,11 @@ test("a saved-valid proposal whose target layer was actually removed disables ev
     for (const variant of [{ compact: true }, { compact: true, line: true }, { compact: false }]) {
       const html = renderToStaticMarkup(createElement(ProposalCard, { ...props, ...variant, proposal: card, layout: after.document, board: after.board.definition }));
       const apply = html.match(/<button[^>]*>(?:Apply(?:<|$))[\s\S]*?<\/button>/)?.[0];
-      expect(html).toContain("Plan a revised proposal"); expect(apply).toBeDefined(); expect(apply).toContain('disabled=""');
+      const plan = html.match(/<button[^>]*>Plan a revised proposal<\/button>/)?.[0];
+      expect(apply).toBeUndefined(); expect(plan).toBeDefined();
+      expect(plan).toContain(variant.compact ? 'class="bar-apply"' : 'class="button button-primary"'); expect(plan).not.toContain("disabled");
+      const toggle = html.indexOf(variant.compact ? ">Show it<" : "Show on keyboard");
+      expect(toggle).toBeGreaterThan(-1); expect(html.indexOf("Plan a revised proposal")).toBeGreaterThan(toggle);
     }
   } finally { app.db.close(); }
 });

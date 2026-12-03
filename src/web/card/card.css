@@ -1151,6 +1151,44 @@
   margin-right: auto;
 }
 
+/* Why Apply is off, beside it at every size; as a link, it brings the full explanation into view (D-689). */
+.card-foot-row .card-foot-why-short {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-xs);
+  text-align: right;
+  text-wrap: balance;
+}
+
+/* One line; a second only when a long Apply label leaves no room beside it, never a cut word. */
+.card-foot-row .card-foot-why-short {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.card-foot-row button.card-foot-why-short {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.card-foot-row button.card-foot-why-short:hover {
+  color: var(--ink);
+}
+
+.card-explanation:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .card-reason input {
   margin-top: 0;
 }

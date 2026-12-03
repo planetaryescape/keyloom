@@ -5,9 +5,11 @@ import type { KeyDescription } from "../../layout/describe.ts";
 import { Cap } from "./Cap.tsx";
 import { ComboLines, type ComboLine } from "./ComboLines.tsx";
 import { MoveArrows } from "./MoveArrows.tsx";
+import { TouchChooser } from "./TouchChooser.tsx";
+import { touchGroups } from "./touch-groups.ts";
 import { LEGEND_FLOOR_PX, tapsFit } from "./fit.ts";
 import { useKeyDrag } from "./useKeyDrag.ts";
-import { PHONE, useMediaQuery } from "../shell/useMediaQuery.ts";
+import { COARSE, PHONE, useMediaQuery } from "../shell/useMediaQuery.ts";
 import { GAP, canvasAround } from "./canvas.ts";
 import { caseParts } from "./case-shape.ts";
 import { frontMode, WIDEST_WITH_SYMBOL, WIDEST_WORD } from "./front-words.ts";
@@ -262,6 +264,15 @@ export function Keyboard({
   const short = shortTaps.length > 0 && !tapsFit(shortTaps, { unit, floor: legendFloor });
   // Shift-, Cmd- or Ctrl-click adds a key to the selection. The focus that the press causes must not move the open panel to that key first.
   const extendNext = useRef(false);
+  // On a touch screen, keys under 24 px that touch share one target that opens a chooser (D-687); a mouse and the keyboard reach each key.
+  const coarse = useMediaQuery(COARSE);
+  const groups = coarse ? touchGroups(keys, canvas, unit, display, visible) : [];
+  const choose = (index: number) => {
+    extendNext.current = false;
+    buttons.current[index]?.focus({ preventScroll: true });
+    onSelect(index);
+    onPress(index, "pointer");
+  };
   // A phone shows one hand, so a combo is drawn only when all its keys are on it.
   const visibleLines = visible === null ? comboLines : comboLines.filter((line) => line.positions.every((position) => visible.has(position)));
   useImperativeHandle(
@@ -487,6 +498,18 @@ export function Keyboard({
           );
         })}
         <MoveArrows keys={keys} canvas={canvas} unit={unit} arrows={arrows} />
+        {groups.length === 0 ? null : (
+          <TouchChooser
+            groups={groups}
+            board={{ width: canvas.width * unit, height: canvas.height * unit }}
+            describe={(index) => {
+              const description = descriptions[index];
+              if (description === undefined || description === null) return null;
+              return { legend: overrideLegend(legendOverrides?.[index], short)?.tap ?? description.legend.tap, headline: description.headline };
+            }}
+            onChoose={choose}
+          />
+        )}
         <ComboLines keys={keys} canvas={canvas} unit={unit} lines={visibleLines} hovered={comboHovered} onHover={(id) => onComboHover?.(id)} onOpen={(id) => onComboOpen?.(id)} labels={comboLabels} />
       </div>
       {drag === null ? null : (

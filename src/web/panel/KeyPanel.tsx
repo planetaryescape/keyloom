@@ -189,6 +189,7 @@ export function KeyPanel(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // The handle outlives renders, so it calls through a ref to the latest apply and closePicker.
+  const explanation = useRef<HTMLDivElement>(null);
   const latest = useRef({ apply: () => {}, closePicker: (): boolean => false, snapshot: (): Draft | null => null });
   useImperativeHandle(handle, () => ({ apply: () => latest.current.apply(), closePicker: () => latest.current.closePicker(), snapshot: () => latest.current.snapshot() }), []);
 
@@ -406,15 +407,36 @@ export function KeyPanel(props: Props) {
   const ctx = { layers: drawn.layers, macros: drawn.macros, tapDances: drawn.tapDances, passthrough: drawn.passthrough };
   const shownLegend = bindingLegend(binding ?? draftBinding ?? original, ctx);
   const shownTone = (binding ?? draftBinding ?? original).kind;
+  const unplaced = lostNow.length > 0 && lostNow.every((row) => drops.has(row.lost.function) || placements.some((p) => p.function === row.lost.function)) === false;
   const whyNot = ((): string | null => {
     if (binding === null) return dirty ? (incomplete ?? "This is the same as the key now.") : null;
     if (check.state.status === "checking") return "Checking the change.";
+    // The check couldn't run, so nothing says whether the change is safe; the card says why and offers a way out (D-689).
+    if (check.state.status === "error") return check.state.stale ? "Waiting for the latest version." : "Couldn't check this change, so it can't be applied yet. Why is shown above.";
     if (result === null || result.ok) return null;
     // A check against an older head: the latest version is on its way, and the draft is checked again on it (R8-13).
     if (result.errors.some((issue) => issue.code === "stale_base")) return "Waiting for the latest version.";
-    const unplaced = lostNow.length > 0 && lostNow.every((row) => drops.has(row.lost.function) || placements.some((p) => p.function === row.lost.function)) === false;
     return unplaced ? `Drop ${lostNow.map((row) => functionName(row.lost.function, layout)).join(" and ")} or put it somewhere first.` : "Fix the problems above first.";
   })();
+  // The reason Apply is off, on one line beside it at every size; the full explanation stays in the card, a tap away (D-689).
+  const whyShort = ((): string | null => {
+    if (whyNot === null) return null;
+    if (binding === null) return dirty ? incomplete : null;
+    if (check.state.status === "checking") return "Checking the change…";
+    if (check.state.status === "error") return check.state.stale ? "Waiting for the latest version" : "Couldn't check this change";
+    if (result?.errors.some((issue) => issue.code === "stale_base")) return "Waiting for the latest version";
+    return unplaced ? "Place or drop what it replaces" : "Fix the problems above";
+  })();
+  // A function the change would lose is explained, with its Place and Drop, in the lost list; anything else in the validator's block. The
+  // lost rows belong to the last finished check, so a check still running or one that failed points at nothing or at its error.
+  const lostExplains = unplaced && check.state.status === "done";
+  const explained = binding !== null && (lostExplains || check.state.status === "error" || (check.state.status === "done" && !check.state.result.ok));
+  const showExplanation = () => {
+    const lost = lostExplains ? root.current?.querySelector<HTMLElement>(".lost") : null;
+    const target = lost ?? explanation.current;
+    target?.scrollIntoView({ block: "nearest" });
+    (lost?.querySelector<HTMLElement>("button") ?? explanation.current)?.focus({ preventScroll: true });
+  };
 
   const holdText = holdSlotText(draft, layout);
   const selectedTap = new Set(selectedIdsFor("tap", draft));
@@ -794,7 +816,9 @@ export function KeyPanel(props: Props) {
         )}
         {/* Only what needs saying: problems, warnings, or a check that couldn't run. A clean change says nothing; Apply is enough. */}
         {binding === null || !(check.state.status === "error" || (check.state.status === "done" && (!check.state.result.ok || check.state.result.warnings.length > 0))) ? null : (
-          <Validation token={token} layout={layout} slot={slot} idleNote="" state={check.state} onRecheck={check.recheck} hideLost {...(onShowLatest === undefined ? {} : { onShowLatest })} />
+          <div ref={explanation} className="card-explanation" tabIndex={-1}>
+            <Validation token={token} layout={layout} slot={slot} idleNote="" state={check.state} onRecheck={check.recheck} hideLost {...(onShowLatest === undefined ? {} : { onShowLatest })} />
+          </div>
         )}
         {binding === null || !(reasonOpen || reason !== "") ? null : (
           <div className="card-reason">
@@ -806,14 +830,14 @@ export function KeyPanel(props: Props) {
 
       {showFoot ? (
         <footer className="card-foot">
-          {confirmingNative || blocked || applyError !== null || (whyNot !== null && binding !== null) ? (
+          {confirmingNative || blocked || applyError !== null ? (
             <p className="card-foot-note" role={applyError !== null || confirmingNative ? "alert" : undefined}>
               <TriangleAlert size={14} aria-hidden="true" />
               {confirmingNative
                 ? "keyloom can't edit this key's custom behaviour. Replacing it removes that behaviour."
                 : blocked
                   ? "Apply or discard this change before editing another key."
-                  : (applyError ?? whyNot)}
+                  : applyError}
             </p>
           ) : null}
           {applyError === null || unexpectedWayOut(applyCode, false) === null ? null : <div className="card-foot-way-out"><UnexpectedWayOut token={token} code={applyCode} primary={false} /></div>}
@@ -831,7 +855,13 @@ export function KeyPanel(props: Props) {
             >
               Discard
             </button>
-            {binding === null || reasonOpen || reason !== "" ? <span /> : (
+            {whyShort !== null ? (
+              explained ? (
+                <button type="button" className="link-button card-foot-why-short" title={whyNot ?? undefined} onClick={showExplanation}>{whyShort}</button>
+              ) : (
+                <span className="card-foot-why-short" title={whyNot ?? undefined}>{whyShort}</span>
+              )
+            ) : binding === null || reasonOpen || reason !== "" ? <span /> : (
               <button type="button" className="link-button card-reason-link" onClick={() => setReasonOpen(true)}>
                 Add a reason
               </button>
@@ -842,8 +872,8 @@ export function KeyPanel(props: Props) {
               {applying ? null : <kbd aria-hidden="true">↵</kbd>}
             </button>
           </div>
-          {/* The note above already shows the reason once a binding exists; before that, it shows here, beside the disabled Apply (R1-26). */}
-          {whyNot === null ? null : <span id="apply-why" className={binding === null ? "card-foot-why" : "sr-only"}>{whyNot}</span>}
+          {/* The row beside Apply shows the short reason; a reason with no short form shows here in full (R1-26, D-689). */}
+          {whyNot === null ? null : <span id="apply-why" className={whyShort === null ? "card-foot-why" : "sr-only"}>{whyNot}</span>}
         </footer>
       ) : null}
     </section>

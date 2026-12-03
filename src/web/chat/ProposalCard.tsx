@@ -49,6 +49,7 @@ interface Props {
 }
 
 const MAX_ROWS = 6;
+const UNREVISABLE = "keyloom can't apply this proposal or plan a revision of it.";
 
 // One alternative from the agent. The same card serves a fresh proposal, an applied one and a
 // superseded sibling, so the choice reads the same whichever you look at.
@@ -72,7 +73,13 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
   const canApply = open && !applying && proposal.validation.ok && currentValidation.ok && failure?.stale !== true && failure?.closed !== true && way?.apply !== false;
   const recoveryReasons = failure?.reasons.length ? failure.reasons : validationReasons(effectiveValidation.errors, layout);
   const recoverable = proposal.status === "proposed" && failure?.closed !== true && (failure?.stale === true || recoveryReasons.length > 0);
-  const recovery = recoverable ? <button type="button" className="bar-link" onClick={() => onAskAgain(proposal, recoveryReasons.length ? recoveryReasons : [failure?.message ?? "The proposal no longer applies cleanly.", `Proposal targets: ${proposal.validation.diff.changed.map((slot) => keyIn(layout, slot)).join("; ") || "no key target recorded"}.`])}>Plan a revised proposal</button> : null;
+  const planRevision = () => onAskAgain(proposal, recoveryReasons.length ? recoveryReasons : [failure?.message ?? "The proposal no longer applies cleanly.", `Proposal targets: ${proposal.validation.diff.changed.map((slot) => keyIn(layout, slot)).join("; ") || "no key target recorded"}.`]);
+  // A proposal that can't apply puts its way forward where Apply was, in Apply's style; one that can't be revised either says so (D-688).
+  const blocked = open && !applying && !canApply;
+  // A confirmation is for a proposal that can still apply; one the layout invalidated shows its way forward instead.
+  const confirmingNow = confirming && !blocked;
+  // Apply is still on after a refusal it may repeat, so the revision sits beside the failure as a secondary action.
+  const revisionLink = recoverable && !blocked ? <button type="button" className="bar-link" onClick={planRevision}>Plan a revised proposal</button> : null;
   const [justApplied, setJustApplied] = useState(false);
   const outcome = useRef<HTMLDivElement>(null);
   const natives = useMemo(() => replacedNatives(layout, proposal), [layout, proposal]);
@@ -102,6 +109,9 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
   useEffect(() => {
     if (justApplied) outcome.current?.focus();
   }, [justApplied]);
+  useEffect(() => {
+    if (blocked) setConfirming(false);
+  }, [blocked]);
 
   async function apply() {
     if (!canApply) return;
@@ -175,19 +185,27 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
           ) : open ? (
             <>
               {/* onPin toggles: Not this takes it off the board, and Show it puts it back, so a lone proposal (no tabs) is never stuck off it. */}
-              <button type="button" className="bar-link" onClick={() => (confirming ? setConfirming(false) : onPin(proposal))}>
-                {confirming ? "Keep it" : pinned ? "Not this" : "Show it"}
+              <button type="button" className="bar-link" onClick={() => (confirmingNow ? setConfirming(false) : onPin(proposal))}>
+                {confirmingNow ? "Keep it" : pinned ? "Not this" : "Show it"}
               </button>
-              <button
-                type="button"
-                className="bar-apply"
-                disabled={!canApply}
-                onClick={requestApply}
-              >
-                {applying ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : null}
-                {confirming ? "Replace and apply" : "Apply"}
-                {applying ? null : <kbd aria-hidden="true">↵</kbd>}
-              </button>
+              {blocked ? (
+                recoverable ? (
+                  <button type="button" className="bar-apply" onClick={planRevision}>Plan a revised proposal</button>
+                ) : (
+                  <span className="proposal-unrevisable">{UNREVISABLE}</span>
+                )
+              ) : (
+                <button
+                  type="button"
+                  className="bar-apply"
+                  disabled={!canApply}
+                  onClick={requestApply}
+                >
+                  {applying ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : null}
+                  {confirmingNow ? "Replace and apply" : "Apply"}
+                  {applying ? null : <kbd aria-hidden="true">↵</kbd>}
+                </button>
+              )}
             </>
           ) : null}
     </>
@@ -201,8 +219,8 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
         {failure === null ? null : <span className="proposal-line-problem" role="alert">{failure.message}</span>}
         {readAgainButton}
         {restart}
-        {recovery}
-        {confirming ? <span className="proposal-line-problem" role="alert">Replaces {natives.length === 1 ? "a custom key" : `${natives.length} custom keys`} keyloom can&apos;t write back; Undo restores it.</span> : null}
+        {revisionLink}
+        {confirmingNow ? <span className="proposal-line-problem" role="alert">Replaces {natives.length === 1 ? "a custom key" : `${natives.length} custom keys`} keyloom can&apos;t write back; Undo restores it.</span> : null}
         <span className="proposal-bar-gap" />
         {actions}
       </article>
@@ -224,7 +242,7 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
   }
 
   if (compact) {
-    const confirmBlock = confirming ? (
+    const confirmBlock = confirmingNow ? (
       <div className="proposal-confirm" role="alertdialog" aria-labelledby={`${titleId}-confirm`}>
         <p id={`${titleId}-confirm`}>
           <TriangleAlert size={16} aria-hidden="true" />
@@ -259,13 +277,12 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
             <div>
               <p>{failure.message}</p>
               {readAgainButton}
-              {recovery}
+              {revisionLink}
               {restart === null ? null : <div className="unexpected-actions">{restart}</div>}
             </div>
           </div>
         )}
         <ProposalDetails chips={chips} rest={rest} gains={gains} costs={costs} remembers={proposal.decisionDraft === null || !open ? null : proposal.decisionDraft.reason} />
-        {failure === null ? recovery : null}
         <div className="proposal-bar-foot">
           <span className="proposal-bar-gap" />
           {actions}
@@ -342,7 +359,7 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
       <Validation layout={layout} idleNote="" state={{ status: "done", result: effectiveValidation }} onRecheck={() => {}} showMoves={false} />
 
       {open ? (
-        confirming ? (
+        confirmingNow ? (
           <div className="proposal-confirm" role="alertdialog" aria-labelledby={`${titleId}-confirm`}>
             <p id={`${titleId}-confirm`}>
               <TriangleAlert size={16} aria-hidden="true" />
@@ -365,15 +382,23 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
               {pinned ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
               {pinned ? "Stop previewing" : "Show on keyboard"}
             </button>
-            <button
-              type="button"
-              className="button button-primary"
-              disabled={!canApply}
-              onClick={requestApply}
-            >
-              {applying ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : null}
-              Apply
-            </button>
+            {blocked ? (
+              recoverable ? (
+                <button type="button" className="button button-primary" onClick={planRevision}>Plan a revised proposal</button>
+              ) : (
+                <span className="proposal-unrevisable">{UNREVISABLE}</span>
+              )
+            ) : (
+              <button
+                type="button"
+                className="button button-primary"
+                disabled={!canApply}
+                onClick={requestApply}
+              >
+                {applying ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : null}
+                Apply
+              </button>
+            )}
           </div>
         )
       ) : null}
@@ -384,13 +409,11 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
           <div>
             <p>{failure.message}</p>
             {readAgainButton}
-            {recovery}
+            {revisionLink}
             {restart === null ? null : <div className="unexpected-actions">{restart}</div>}
           </div>
         </div>
       )}
-
-      {failure === null ? recovery : null}
 
       {justApplied && proposal.status === "applied" ? (
         <div className="proposal-next" ref={outcome} tabIndex={-1}>

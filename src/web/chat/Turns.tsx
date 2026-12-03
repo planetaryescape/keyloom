@@ -323,7 +323,7 @@ export function AssistantMessage({ turn, layout, board, pinnedId, onPreview, onP
         return null;
       })}
       <ConfigCardList presentation={turn.presentation} cards={configCards} />
-      {refusalRecovery === undefined ? null : <div className="proposal-problem"><div><p>The proposed change was refused by validation. No replacement proposal was recorded for this reply.</p>{refusalRecovery.reasons.map((reason) => <p key={reason}>{reason}</p>)}<button type="button" className="bar-link" onClick={refusalRecovery.onPlan}>Plan a revised proposal</button></div></div>}
+      {refusalRecovery === undefined ? null : <div className="proposal-problem"><div><p>The proposed change was refused by validation. No replacement proposal was recorded for this reply.</p>{refusalRecovery.reasons.map((reason) => <p key={reason}>{reason}</p>)}<button type="button" className={compact ? "bar-apply proposal-plan" : "button button-primary proposal-plan"} onClick={refusalRecovery.onPlan}>Plan a revised proposal</button></div></div>}
       {turn.phase === "stopped" ? <p className="msg-note">Stopped. Configs or proposals prepared before Stop may remain.</p> : null}
       {ending === undefined || turn.phase !== "done" ? null : <p className="msg-note">{ending}</p>}
       {turn.ending === "context_full" && turn.phase === "done" && onNewConversation !== undefined ? (

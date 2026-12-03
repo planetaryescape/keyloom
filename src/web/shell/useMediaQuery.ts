@@ -17,3 +17,5 @@ export function useMediaQuery(query: string): boolean {
 export const NARROW = "(max-width: 900px)";
 /** At or under the width where a split board shows one half at a time. */
 export const PHONE = "(max-width: 600px)";
+/** A touch screen is the main pointer, so small keys share a target (D-687). */
+export const COARSE = "(pointer: coarse)";
