@@ -123,7 +123,7 @@ Always visible without asking: which board and layout, which layer and how to re
 
 - **Primary:** the board and its light.
 - **Secondary:** the layer's name and how to reach it; the strip; the sync line.
-- **Hidden until asked:** key kinds in three hues (cyan for hold-taps, blue for layer keys, violet for macros; none amber, green or red, D-680), inherited legends, combo lines (Inspect, ⌥I); firmware names (Advanced view); History, Library, Combos, Settings, Build and flash, shortcuts, theme choice (the menu); selection actions (only once keys are selected).
+- **Hidden until asked:** key kinds in three hues (cyan for hold-taps and tap dances, blue for layer keys, violet for macros; none amber, green or red, D-680), inherited legends, combo lines (Inspect, ⌥I); firmware names (Advanced view); History, Library, Combos, Settings, Build and flash, shortcuts, theme choice (the menu); selection actions (only once keys are selected).
 - **Left off on purpose:** the permanent side panel and its layout summary (the board says it), the toolbar row (each item opens rarely), kind fills at rest (colour carried nothing and made the board a chart), trays (a tray says widget, a case says keyboard), the bottom chat bar (chat is an action, not a strip), the instruction rows.
 
 ## Taste references

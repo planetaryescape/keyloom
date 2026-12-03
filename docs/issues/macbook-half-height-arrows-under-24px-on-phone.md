@@ -6,7 +6,10 @@ On a 390 px phone the MacBook now shows two halves (D-681). Its keys draw at 30 
 
 WCAG 2.2 SC 2.5.8 asks for 24 by 24 px, or enough space that a 24 px circle on each small target touches no other target. For the arrows that needs a unit of 58.5 px for the size, or 48 px for the spacing. The right half fits at 38 px.
 
-Ways on, not chosen yet:
+## Chosen direction for round 3
+
+On touch, adjacent keys under 24 px share one target of at least 24 px. That target opens a small chooser that names each key. Round 3 of the design loop builds this in its own PR.
+
+Not chosen:
 - Let the down arrow's hit area reach into the deck below it. The up arrow has the right Shift directly above it, so it can't grow.
 - Show the arrow cluster as a third view on a phone.
-- Treat the arrows' drawn size as essential (the exception in 2.5.8) and say so.
