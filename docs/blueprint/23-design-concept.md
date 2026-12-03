@@ -1,6 +1,6 @@
 # 23: Design concept: the keyboard under the light
 
-Status: adopted, 2026-10-16 (D-260). BK approved the comps: "Yes, build it". Design loop round 1 (2026-12-02) gave the boards lit cases, glass covers and metal legs, and made pegboard boards fill their cells (D-674); the review panel's head names its state (D-670). This chapter replaces the rules in [18](18-visual-design.md) that it contradicts; each replacement is a decision in [14](14-decision-log.md) (D-260 to D-269). Behaviour stays in the domain chapters ([16](16-key-editor.md), [17](17-keyboard-sync.md), [20](20-cross-board.md), [21](21-macbook-keyboard.md), [22](22-new-keyboard.md)); this says how it should be experienced.
+Status: adopted, 2026-10-16 (D-260). BK approved the comps: "Yes, build it". Design loop round 1 (2026-12-02) gave the boards lit cases, glass covers and metal legs, and made pegboard boards fill their cells (D-674); the review panel's head names its state (D-670). Round 2 (2026-12-03) took amber out of Inspect: hold-taps are cyan (D-680). This chapter replaces the rules in [18](18-visual-design.md) that it contradicts; each replacement is a decision in [14](14-decision-log.md) (D-260 to D-269). Behaviour stays in the domain chapters ([16](16-key-editor.md), [17](17-keyboard-sync.md), [20](20-cross-board.md), [21](21-macbook-keyboard.md), [22](22-new-keyboard.md)); this says how it should be experienced.
 
 Why it exists: BK judged the v0.19 UI twice. "It looks like a weekend project, it lacks polish, it doens't look like something that had a design team." Then: "It just feels busy", and "it's like if you describe functionality and someone just makes a thing that does exactly what you asked behaviourally and no more". The comps that this chapter adopts are in `.orchestrate/keyloom-2026-10-15/evidence/concept/` (concept.md, a-k HTML comps, shots/, motion/).
 
@@ -123,7 +123,7 @@ Always visible without asking: which board and layout, which layer and how to re
 
 - **Primary:** the board and its light.
 - **Secondary:** the layer's name and how to reach it; the strip; the sync line.
-- **Hidden until asked:** key kinds in three hues, inherited legends, combo lines (Inspect, ⌥I); firmware names (Advanced view); History, Library, Combos, Settings, Build and flash, shortcuts, theme choice (the menu); selection actions (only once keys are selected).
+- **Hidden until asked:** key kinds in three hues (cyan for hold-taps, blue for layer keys, violet for macros; none amber, green or red, D-680), inherited legends, combo lines (Inspect, ⌥I); firmware names (Advanced view); History, Library, Combos, Settings, Build and flash, shortcuts, theme choice (the menu); selection actions (only once keys are selected).
 - **Left off on purpose:** the permanent side panel and its layout summary (the board says it), the toolbar row (each item opens rarely), kind fills at rest (colour carried nothing and made the board a chart), trays (a tray says widget, a case says keyboard), the bottom chat bar (chat is an action, not a strip), the instruction rows.
 
 ## Taste references
