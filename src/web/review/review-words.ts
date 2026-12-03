@@ -60,6 +60,8 @@ export function grouped(review: BoardReview): { problems: ReviewItem[]; suggesti
   };
 }
 
+export const foundBy = (source: ReviewItem["source"]): string => (source === "check" ? "Found by a check" : "Found by the model");
+
 /** The suggestions that fix an item, so they sit under it. */
 export const fixesFor = (review: BoardReview, id: string): ReviewItem[] => shownItems(review).filter((i) => i.kind === "suggestion" && i.fixes.includes(id));
 
@@ -232,6 +234,6 @@ export function reviewHeadline(state: ReviewHeadlineState, configName: string, n
     case "stale":
       return { title: "Review out of date", lead: state.reason ?? "These checks cover an earlier version; run a fresh review before using its suggestions." };
     case "done":
-      return { title: `Looked over ${reviewWhen(state.checkedAt, now)}`, lead: `keyloom checked ${configName}'s source ${TRIGGER[state.trigger]}, not the firmware on the keyboard, and looks again after each change.` };
+      return { title: `Looked over ${reviewWhen(state.checkedAt, now)}`, lead: `keyloom checked this config's source ${TRIGGER[state.trigger]}, not the firmware on the keyboard, and looks again after each change.` };
   }
 }
