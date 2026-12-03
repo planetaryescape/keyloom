@@ -34,7 +34,7 @@ afterEach(() => {
 
 async function board() {
   const calls: string[] = [];
-  await mount(
+  const node = () => (
     <Keyboard
       keys={keys}
       hands={{ left: [0], right: [1, 2] }}
@@ -48,12 +48,18 @@ async function board() {
       onSelect={(index) => calls.push(`select ${index}`)}
       onHover={() => {}}
       onPress={(index, via, extend) => calls.push(`press ${index} ${via} ${extend ?? false}`)}
-    />,
+    />
   );
-  return calls;
+  const { render } = await mount(node());
+  return Object.assign(calls, { rerender: () => render(node()) });
 }
 
 const target = () => document.querySelector<HTMLElement>("[data-touch-group]");
+const pointer = (type: string, at: EventTarget | null = target()) => at?.dispatchEvent(new window.PointerEvent(type === "over" ? "pointerover" : "pointerdown", { bubbles: true, pointerType: type === "over" ? "mouse" : type }));
+const tap = async (type = "touch") => act(async () => {
+  pointer(type);
+  target()?.click();
+});
 const choice = (name: string) => [...document.querySelectorAll<HTMLButtonElement>(".touch-chooser button")].find((b) => b.getAttribute("aria-label")?.endsWith(name));
 
 test("the two small keys share one target, hidden from assistive technology, and each keeps its own button", async () => {
@@ -65,16 +71,16 @@ test("the two small keys share one target, hidden from assistive technology, and
 
 test("tapping the target opens a chooser naming each key, top first, with focus on the first", async () => {
   await board();
-  await act(async () => target()?.click());
+  await tap();
   const buttons = [...document.querySelectorAll<HTMLButtonElement>(".touch-chooser button")];
   expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Key 2. Sends Up", "Key 3. Sends Down"]);
   expect(buttons.map((b) => b.textContent)).toEqual(["↑Sends Up", "↓Sends Down"]);
-  expect(document.activeElement).toBe(buttons[0] as HTMLButtonElement);
+  expect(document.activeElement === buttons[0]).toBe(true);
 });
 
 test("choosing a key selects and presses it as a direct tap does, and closes the chooser", async () => {
   const calls = await board();
-  await act(async () => target()?.click());
+  await tap();
   await act(async () => choice("Sends Down")?.click());
   expect(calls.filter((call) => call.startsWith("press"))).toEqual(["press 2 pointer false"]);
   expect(calls).toContain("select 2");
@@ -84,12 +90,12 @@ test("choosing a key selects and presses it as a direct tap does, and closes the
 
 test("Escape and a tap outside close the chooser without choosing", async () => {
   const calls = await board();
-  await act(async () => target()?.click());
+  await tap();
   await act(async () => {
     document.querySelector(".touch-chooser")?.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   });
   expect(document.querySelector(".touch-chooser")).toBeNull();
-  await act(async () => target()?.click());
+  await tap();
   await act(async () => {
     document.body.dispatchEvent(new window.PointerEvent("pointerdown", { bubbles: true }));
   });
@@ -101,4 +107,41 @@ test("with a mouse the keys stay separate targets", async () => {
   coarse = false;
   await board();
   expect(document.querySelector("[data-touch-group]")).toBeNull();
+});
+
+test("the chooser keeps focus on the key the person reached when the board draws again", async () => {
+  const calls = await board();
+  await tap();
+  choice("Sends Down")?.focus();
+  await calls.rerender();
+  expect(document.activeElement === choice("Sends Down")).toBe(true);
+});
+
+test("Escape puts focus back on the first key of the group when nothing else held it", async () => {
+  await board();
+  await tap();
+  await act(async () => {
+    document.querySelector(".touch-chooser")?.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  expect(document.activeElement === document.querySelector('[data-key-index="1"]')).toBe(true);
+});
+
+test("a pen opens the chooser as a finger does", async () => {
+  await board();
+  await tap("pen");
+  expect(document.querySelector(".touch-chooser")).not.toBeNull();
+});
+
+test("a mouse on a touch screen passes through the shared target to each key, and a finger brings the target back", async () => {
+  const calls = await board();
+  await act(async () => pointer("over"));
+  expect(target()?.dataset.mouseOver).toBe("true");
+  await tap("mouse");
+  expect(document.querySelector(".touch-chooser")).toBeNull();
+  await act(async () => document.querySelector<HTMLButtonElement>('[data-key-index="2"]')?.click());
+  expect(calls.filter((call) => call.startsWith("press"))).toEqual(["press 2 pointer false"]);
+  await act(async () => pointer("touch", document.body));
+  expect(target()?.dataset.mouseOver).toBe("false");
+  await tap();
+  expect(document.querySelector(".touch-chooser")).not.toBeNull();
 });

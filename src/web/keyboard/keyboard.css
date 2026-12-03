@@ -830,6 +830,11 @@ button.cap[data-dragging="true"] {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* A mouse on a touch screen presses the key under it, not the shared target. */
+.touch-group[data-mouse-over="true"] {
+  pointer-events: none;
+}
+
 /* Two rings, so the open group shows on a light case and on a laptop's black keys alike. */
 .touch-group[data-open="true"] {
   box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-focus);

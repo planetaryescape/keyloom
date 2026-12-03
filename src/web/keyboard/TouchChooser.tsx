@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import type { TouchGroup } from "./touch-groups.ts";
 
 export interface ChooserKey {
@@ -21,15 +21,21 @@ const GAP_PX = 6;
 /**
  * On a touch screen, keys too small to tap one by one share one target, which opens a chooser with a full-size button per key (D-687).
  * The targets are hidden from assistive technology: each key keeps its own button on the board, which a screen reader and the keyboard use.
+ * Only a finger or a pen opens the chooser. A mouse on a touch screen reaches each key itself: the targets let it through while it is over
+ * them.
  */
 export function TouchChooser({ groups, describe, board, onChoose }: TouchChooserProps) {
   const [open, setOpen] = useState<string | null>(null);
   const chooser = useRef<HTMLDivElement>(null);
-  const opener = useRef<Element | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const pointer = useRef("");
+  const [mouseOver, setMouseOver] = useState(false);
   const group = groups.find((g) => g.keys.join() === open) ?? null;
+  // The board rebuilds its groups on every render, so focus follows the open group's keys, not the object.
+  const openId = group === null ? null : open;
 
   useEffect(() => {
-    if (group === null) return;
+    if (openId === null) return;
     const onPointer = (event: PointerEvent) => {
       const target = event.target as Element | null;
       if (chooser.current?.contains(target) || target?.closest?.("[data-touch-group]")) return;
@@ -38,13 +44,49 @@ export function TouchChooser({ groups, describe, board, onChoose }: TouchChooser
     document.addEventListener("pointerdown", onPointer);
     chooser.current?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
     return () => document.removeEventListener("pointerdown", onPointer);
-  }, [group]);
+  }, [openId]);
+
+  useEffect(() => {
+    if (!mouseOver) return;
+    const onMove = (event: PointerEvent) => {
+      if (event.pointerType === "mouse" && overTarget(event.clientX, event.clientY)) return;
+      setMouseOver(false);
+    };
+    const onDown = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") setMouseOver(false);
+    };
+    document.addEventListener("pointermove", onMove);
+    document.addEventListener("pointerdown", onDown, true);
+    return () => {
+      document.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerdown", onDown, true);
+    };
+  }, [mouseOver]);
+
+  function close() {
+    const first = group === null ? null : chooser.current?.parentElement?.querySelector<HTMLElement>(`[data-key-index="${group.keys[0]}"]`);
+    setOpen(null);
+    const back = opener.current !== null && opener.current.isConnected && opener.current !== document.body ? opener.current : first;
+    back?.focus({ preventScroll: true });
+  }
+
+  // A mouse press that reached a target before the mouse moved over it goes on to the key under it.
+  function passToKey(event: MouseEvent<HTMLDivElement>) {
+    const target = event.currentTarget;
+    target.style.pointerEvents = "none";
+    const cap = document.elementFromPoint?.(event.clientX, event.clientY)?.closest<HTMLElement>("[data-key-index]") ?? null;
+    target.style.pointerEvents = "";
+    setMouseOver(true);
+    if (cap === null) return;
+    const extend = event.shiftKey || event.metaKey || event.ctrlKey;
+    if (!extend) cap.focus({ preventScroll: true });
+    cap.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true, clientX: event.clientX, clientY: event.clientY, shiftKey: event.shiftKey, metaKey: event.metaKey, ctrlKey: event.ctrlKey }));
+  }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "Escape") {
       event.stopPropagation();
-      setOpen(null);
-      if (opener.current instanceof HTMLElement && opener.current.isConnected) opener.current.focus({ preventScroll: true });
+      close();
       return;
     }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -63,15 +105,29 @@ export function TouchChooser({ groups, describe, board, onChoose }: TouchChooser
           className="touch-group"
           data-touch-group=""
           data-open={g.keys.join() === open}
+          data-mouse-over={mouseOver}
           aria-hidden="true"
           style={{ left: g.box.left, top: g.box.top, width: g.box.width, height: g.box.height }}
+          onPointerOver={(event) => {
+            if (event.pointerType === "mouse") setMouseOver(true);
+          }}
+          onPointerDown={(event) => {
+            pointer.current = event.pointerType;
+            // Read before the press moves focus, and only from outside a chooser, so Escape has somewhere to go back to.
+            if (open === null) opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          }}
           onClick={(event) => {
             event.stopPropagation();
+            const via = pointer.current;
+            pointer.current = "";
+            if (via !== "touch" && via !== "pen") {
+              if (via === "mouse") passToKey(event);
+              return;
+            }
             if (g.keys.join() === open) {
               setOpen(null);
               return;
             }
-            opener.current = document.activeElement;
             setOpen(g.keys.join());
           }}
         />
@@ -101,6 +157,13 @@ export function TouchChooser({ groups, describe, board, onChoose }: TouchChooser
       )}
     </>
   );
+}
+
+function overTarget(x: number, y: number): boolean {
+  return [...document.querySelectorAll("[data-touch-group]")].some((target) => {
+    const box = target.getBoundingClientRect();
+    return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+  });
 }
 
 function place(group: TouchGroup, board: { width: number; height: number }): CSSProperties {
