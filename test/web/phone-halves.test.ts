@@ -55,6 +55,21 @@ describe("centreHalves", () => {
   });
 });
 
+test("a one-column board splits by position, so neither phone half is empty and its keys reach 24 px (D-681)", () => {
+  const keys = Array.from({ length: 30 }, (_, y) => ({ x: 0, y, w: 1, h: 1, r: 0, rx: 0, ry: 0 }));
+  const board = { hands: { left: keys.slice(0, 15).map((_, p) => p), right: keys.slice(15).map((_, p) => p + 15) }, display: { case: [] } };
+  const hands = phoneHalves(board, keys, PHONE_STAGE);
+  if (hands === null) throw new Error("the column drew whole");
+  expect(hands.left).toEqual(board.hands.left);
+  expect(hands.right).toEqual(board.hands.right);
+  for (const half of ["left", "right"] as const) {
+    const shown = keys.filter((_, p) => hands[half].includes(p));
+    const { unit, overflowing } = fitUnit(canvasAround(shown, caseParts(keys, hands, board.display, half)), PHONE_STAGE, MIN_UNIT.phoneEdit);
+    expect(overflowing).toBe(false);
+    expect(smallestKeyPx(shown, unit)).toBeGreaterThanOrEqual(PHONE_TARGET_PX);
+  }
+});
+
 test("an unmeasured stage keeps a one-piece board whole", () => {
   const keys = [0, 1, 2].map((x) => ({ x, y: 0, w: 1, h: 1, r: 0, rx: 0, ry: 0 }));
   expect(phoneHalves({ hands: { left: [0], right: [1, 2] }, display: { case: [] } }, keys, { width: 0, height: 0 })).toBeNull();

@@ -1,4 +1,5 @@
 import { isOnePiece } from "../../boards/one-piece.ts";
+import { positionHalves } from "../../boards/position-halves.ts";
 import type { BoardDefinition, GeometryKey } from "../../boards/schema.ts";
 import { GAP, canvasAround } from "./canvas.ts";
 import { caseParts } from "./case-shape.ts";
@@ -17,7 +18,7 @@ export function centreHalves(keys: readonly GeometryKey[]): Hands {
   const left: number[] = [];
   const right: number[] = [];
   keys.forEach((key, position) => (centre(key) < middle ? left : right).push(position));
-  return { left, right };
+  return left.length === 0 || right.length === 0 ? positionHalves(keys.length) : { left, right };
 }
 
 export function smallestKeyPx(keys: readonly GeometryKey[], unit: number): number {
