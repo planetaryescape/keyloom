@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.83.3](https://github.com/planetaryescape/keyloom/compare/v0.83.2...v0.83.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* the CLI footer trims a model reason before it adds a full stop, as the web does ([41c78ff](https://github.com/planetaryescape/keyloom/commit/41c78ff240d28140d99940300819a6058598062c))
+* the CLI review footer ends with one full stop when the model's reason has its own ([f61eec7](https://github.com/planetaryescape/keyloom/commit/f61eec794cbac332a06356e8a14abf06f7e42dc4))
+* the CLI review footer ends with one full stop when the model's reason has its own ([ed06677](https://github.com/planetaryescape/keyloom/commit/ed0667753a7bc01c9079cfa2117de083a8b7d23c))
+
 ## [0.83.2](https://github.com/planetaryescape/keyloom/compare/v0.83.1...v0.83.2) (2026-12-03)
 
 
