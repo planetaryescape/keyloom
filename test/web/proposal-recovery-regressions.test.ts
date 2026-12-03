@@ -131,7 +131,8 @@ test("a saved-valid proposal whose target layer was actually removed offers no A
       const plan = html.match(/<button[^>]*>Plan a revised proposal<\/button>/)?.[0];
       expect(apply).toBeUndefined(); expect(plan).toBeDefined();
       expect(plan).toContain(variant.compact ? 'class="bar-apply"' : 'class="button button-primary"'); expect(plan).not.toContain("disabled");
-      expect(html.indexOf("Plan a revised proposal")).toBeGreaterThan(html.indexOf(variant.compact ? "Not this" : "Show on keyboard"));
+      const toggle = html.indexOf(variant.compact ? ">Show it<" : "Show on keyboard");
+      expect(toggle).toBeGreaterThan(-1); expect(html.indexOf("Plan a revised proposal")).toBeGreaterThan(toggle);
     }
   } finally { app.db.close(); }
 });
