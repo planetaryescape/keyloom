@@ -1151,6 +1151,36 @@
   margin-right: auto;
 }
 
+/* Why Apply is off, on one line beside it at every size; as a link, it brings the full explanation into view (D-689). */
+.card-foot-row .card-foot-why-short {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-xs);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-foot-row button.card-foot-why-short {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.card-foot-row button.card-foot-why-short:hover {
+  color: var(--ink);
+}
+
+.card-explanation:focus {
+  outline: none;
+}
+
 .card-reason input {
   margin-top: 0;
 }
