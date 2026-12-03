@@ -14,6 +14,7 @@ import { helloSchema, identitySchema, MAX_FRAME, requestSchema, responseSchema }
 import { launchHelper } from "../../../src/firmware/toolchain/device-helper/spawn.ts";
 import corpus from "../../fixtures/device-helper/requests.json";
 import canonical from "../../../native/device-helper/protocol/v1.schema.json";
+import { SLOW_RUNNER_MS } from "../../helpers/timeouts.ts";
 import { tempDir } from "../../helpers/tmp.ts";
 
 const bytes = new TextEncoder().encode("synthetic executable bytes");
@@ -109,10 +110,11 @@ test.skipIf(process.platform !== "win32")("Windows extraction uses an exe and re
   expect(() => extractHelper(bytes, manifest(), "0.45.0", base)).toThrow("integrity_error");
 }, 60_000);
 
-function synthetic(mode = "valid") {
+function synthetic(mode = "valid", announceReady = false) {
   const script = join(tempDir(), "child.ts");
   writeFileSync(script, `
 const mode = ${JSON.stringify(mode)};
+if (${announceReady}) process.stdout.write(Uint8Array.of(1));
 let pending = "";
 for await (const chunk of Bun.stdin.stream()) {
   pending += new TextDecoder().decode(chunk);
@@ -199,15 +201,38 @@ test("a synchronous launcher failure is classified as no child", async () => {
   await expect(owner.shutdown()).resolves.toBeUndefined();
 });
 
-test("parallel independent handshakes accept fragmented/reordered metadata without prototype pollution", async () => {
-  for (const mode of ["fragment", "order", "proto"]) {
-    const fake = synthetic(mode);
-    const results = await Promise.all(Array.from({ length: 8 }, () => diagnoseHelper("/synthetic", manifest(), fake.launch)));
-    expect(results.every((r) => r.capabilities.length === 0)).toBe(true);
-    expect(fake.children.every((p) => p.exitCode === 0)).toBe(true);
-    expect(Object.hasOwn(Object.prototype, "polluted")).toBe(false);
-  }
-});
+for (const mode of ["fragment", "order", "proto"]) {
+  test(`parallel independent handshakes accept ${mode} metadata without prototype pollution`, async () => {
+    const { children, launch } = synthetic(mode, true);
+    const stopChildren = () => {
+      for (const child of children) {
+        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+      }
+    };
+    const startupTimeout = setTimeout(stopChildren, 10_000);
+    try {
+      Array.from({ length: 8 }, launch);
+      await Promise.all(children.map(async (child) => {
+        const reader = child.stdout.getReader();
+        try {
+          const { value } = await reader.read();
+          expect(value).toEqual(Uint8Array.of(1));
+        } finally {
+          reader.releaseLock();
+        }
+      }));
+      clearTimeout(startupTimeout);
+      const results = await Promise.all(children.map((child) => diagnoseHelper("/synthetic", manifest(), () => child)));
+      expect(results.every((r) => r.capabilities.length === 0)).toBe(true);
+      expect(children.every((p) => p.exitCode === 0)).toBe(true);
+      expect(Object.hasOwn(Object.prototype, "polluted")).toBe(false);
+    } finally {
+      clearTimeout(startupTimeout);
+      stopChildren();
+      await Promise.all(children.map((child) => child.exited));
+    }
+  }, SLOW_RUNNER_MS);
+}
 
 for (const [mode, code] of [
   ["version", "version_mismatch"], ["caps", "protocol_error"], ["stale", "protocol_error"],
