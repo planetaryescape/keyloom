@@ -85,7 +85,7 @@ for (const variant of [{ compact: true, line: true }, { compact: true }, { compa
   });
 }
 
-test("an open native-binding confirmation gives way to the revision when the layout invalidates the proposal", async () => {
+for (const compact of [true, false]) test(`an open native-binding confirmation gives way to the revision when the layout invalidates the proposal (${compact ? "compact" : "full"})`, async () => {
   const { app, layoutId, board } = await openProposal();
   try {
     const before = getLayout(app, layoutId);
@@ -96,20 +96,17 @@ test("an open native-binding confirmation gives way to the revision when the lay
     const after = getLayout(app, layoutId).document;
     const card = toCard(findChangeSet(app.db, proposal.id)!);
     expect(evaluate(board, after, card.ops).result.ok).toBe(false);
-    for (const compact of [true, false]) {
-      const node = (layout: typeof after) => (
-        <ProposalCard proposal={card} layout={layout} board={board} pinned onPreview={() => {}} onPin={() => {}} onOpenRelease={() => {}} onAskAgain={() => {}} onApply={async () => {}} compact={compact} />
-      );
-      const { render } = await mount(node(before.document));
-      await pressApply();
-      expect(document.body.textContent).toContain("Replace and apply");
-      await render(node(after));
-      expect(document.body.textContent).not.toContain("Replace and apply");
-      expect(document.querySelector('[role="alertdialog"]')).toBeNull();
-      expect(button("Plan a revised proposal")?.className).toBe(compact ? "bar-apply" : "button button-primary");
-      expect(button("Keep it")).toBeUndefined();
-      document.body.innerHTML = "";
-    }
+    const node = (layout: typeof after) => (
+      <ProposalCard proposal={card} layout={layout} board={board} pinned onPreview={() => {}} onPin={() => {}} onOpenRelease={() => {}} onAskAgain={() => {}} onApply={async () => {}} compact={compact} />
+    );
+    const { render } = await mount(node(before.document));
+    await pressApply();
+    expect(document.body.textContent).toContain("Replace and apply");
+    await render(node(after));
+    expect(document.body.textContent).not.toContain("Replace and apply");
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(button("Plan a revised proposal")?.className).toBe(compact ? "bar-apply" : "button button-primary");
+    expect(button("Keep it")).toBeUndefined();
   } finally {
     app.db.close();
   }
