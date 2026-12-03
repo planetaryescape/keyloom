@@ -2,7 +2,7 @@
 
 Found in design loop round 4 (R4-03), 2026-12-03.
 
-Status: fixed in `b225685d`. The test waits for eight synthetic helpers to report readiness before it starts their parallel exchanges.
+Status: mitigated in `b225685d`. The test waits for eight synthetic helpers to report readiness before it starts their parallel exchanges. Verified on Linux with an injected 2.3 s startup delay, on Hume (28 tests, all three parallel modes under 1 s), and on the Apple Silicon runner in [run 47170456913](https://github.com/planetaryescape/keyloom/actions/runs/47170456913). The original Mac delay's cause was not observed.
 
 `test/firmware/toolchain/device-helper.test.ts`, "parallel independent handshakes accept fragmented/reordered metadata without prototype pollution", fails now and then in the `device-helper (macos-15, aarch64-apple-darwin, bun-darwin-arm64)` job. The job name says macos-15, but runs started by BK go to the self-hosted `keyloom-builder` runner (`.github/workflows/ci.yml`, the job's `runs-on`). All four attempts below ran on `bk-m3max-keyloom` (labels `self-hosted, macOS, ARM64, keyloom-builder`).
 
