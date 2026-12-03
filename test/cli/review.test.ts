@@ -36,6 +36,19 @@ describe("keyloom review", () => {
     } finally { w.app.db.close(); }
   });
 
+  test("the footer ends a model reason with one full stop, whether or not the reason has its own", () => {
+    const w = groundedWorld();
+    try {
+      createReview(w.app, w.layoutId, "manual");
+      const view = showReview(w.app, w.layoutId);
+      for (const reason of ["Set a key.", "Set a key. ", "Set a key"]) {
+        view.review!.ai = { ...view.review!.ai, status: "unavailable", reason };
+        const footer = reviewText(w.app, view, "Fixture").split("\n").at(-1)!;
+        expect(footer).toEndWith("keyloom's own look needs a model: Set a key.");
+      }
+    } finally { w.app.db.close(); }
+  });
+
   test("before any review it says how to make one", async () => {
     const { dir } = await optionOptionApp();
     const r = await cli(["review", "bk", "--format", "table", "--data-dir", dir]);
@@ -52,6 +65,7 @@ describe("keyloom review", () => {
     expect(r.out).toContain("bk: 1 hint");
     expect(r.out).toContain("2 keys do nothing on Layer 1");
     expect(r.out).toContain("keyloom's own look needs a model: No model provider is set up. Set ANTHROPIC_API_KEY or OPENROUTER_API_KEY, or sign in with `codex login`.");
+    expect(r.out).not.toContain("`codex login`..");
     expect(r.out).toContain("6 layers, 72 keys and 8 combos checked");
   });
 

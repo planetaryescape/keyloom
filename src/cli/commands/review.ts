@@ -28,6 +28,8 @@ export const viewJson = (v: ReviewView) => ({ layout_id: v.layoutId, head_revisi
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+const sentence = (text: string): string => text.trim().replace(/([^.!?])$/, "$1.");
+
 const AI_WORDS: Record<BoardReview["ai"]["status"], string> = {
   pending: "keyloom's own look has not started", running: "keyloom is still looking", done: "keyloom looked it over",
   unavailable: "keyloom's own look needs a model", failed: "keyloom's own look did not finish",
@@ -69,7 +71,7 @@ export function reviewText(app: Parameters<typeof reviewWords>[0], v: ReviewView
       "Selected US-ANSI tasks only; not speed or comfort. Nothing applied."] : []),
     ...(r.fixed.length === 0 ? [] : ["", "Fixed since the last look", ...r.fixed.map((f) => `  ${words(f.title)}`)]),
     "",
-    `${checked}. ${AI_WORDS[r.ai.status]}${r.ai.reason ? `: ${r.ai.reason}` : ""}.${hidden > 0 ? ` ${count(hidden, "hidden item")}.` : ""}`,
+    `${checked}. ${sentence(`${AI_WORDS[r.ai.status]}${r.ai.reason ? `: ${r.ai.reason}` : ""}`)}${hidden > 0 ? ` ${count(hidden, "hidden item")}.` : ""}`,
   ].join("\n");
 }
 
