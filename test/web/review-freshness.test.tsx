@@ -46,6 +46,16 @@ function panel(review: Review, ops: import("../../src/layout/change.ts").ChangeO
   }));
 }
 
+test("each row names who found it in plain words (D-690)", () => {
+  const r = populatedReview();
+  r.justFixed = [{ id: "gone", source: "agent", kind: "problem", severity: "warning", code: "gone", title: "Fixed finding", body: "Fixed", keys: [], layers: [], proposalId: null, fixes: [], dismissedAt: null, fixedSince: "rev" }];
+  const html = panel(r);
+  expect(html).toContain('<span class="br-src">Found by a check</span>');
+  expect(html).toContain('<span class="br-src">Suggested by the model</span>');
+  expect(html).toContain('<span class="br-src">Found by the model</span>');
+  expect(html).not.toMatch(/class="br-src">(Check|keyloom)</);
+});
+
 test("invalid linked proposal withholds both the body and source-checked evidence claim", () => {
   const html = panel(populatedReview(), [{ op: "removeLayer", layerId: "missing" }]);
   expect(html).toContain("change unavailable or invalid for this version");

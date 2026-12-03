@@ -23,7 +23,7 @@ import { activeProviderReady, offersPicker } from "../chat/provider-ready.ts";
 import { useProviderStatus } from "../chat/useProviderStatus.ts";
 import { CREDITS_PAGES, PROVIDER_NAMES } from "../chat/setup-words.ts";
 import { chooseProvider } from "../chat/api-chat.ts";
-import { APPLIED_NOT_SHOWN, type ApplyFailure, aiMissingWords, appliedNotShown, applyFailureWords, failedProvider, fixesFor, grouped, markerWords, placeOf, placeWords, reviewHeadline, segments, switchFailure, switchTargets } from "./review-words.ts";
+import { APPLIED_NOT_SHOWN, type ApplyFailure, aiMissingWords, appliedNotShown, applyFailureWords, failedProvider, fixesFor, foundBy, grouped, markerWords, placeOf, placeWords, reviewHeadline, segments, switchFailure, switchTargets } from "./review-words.ts";
 import { type Review, asFailure } from "./useReview.ts";
 import { SuggestionTestResults, WorkloadTests } from "./WorkloadTests.tsx";
 import "./review.css";
@@ -320,7 +320,7 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
           {b.checks.map((check) => <p key={check.name}><ReviewText text={check.name} layout={layout} rows={rows} />: {check.status}{check.reason ? ` — ${check.reason}` : ""}</p>)}
           {b.limitations.map((limit) => <p key={limit}>{limit}</p>)}
         </details>)}
-        <div className="br-meta"><span className="br-src">keyloom</span>{sourceChecked ? <span>source checked</span> : changes === undefined ? <span>{proposalsFailed ? "change not read" : "change unavailable or invalid for this version"}</span> : <span>comparison incomplete</span>}</div>
+        <div className="br-meta"><span className="br-src">Suggested by the model</span>{sourceChecked ? <span>source checked</span> : changes === undefined ? <span>{proposalsFailed ? "change not read" : "change unavailable or invalid for this version"}</span> : <span>comparison incomplete</span>}</div>
         <div className="br-actions">
           {c === undefined ? null : (
             <button type="button" className="sheet-action" disabled={r.stale || !sourceChecked} aria-pressed={pinnedId === c.changeSetId} onClick={() => onPin(c)}>{pinnedId === c.changeSetId ? "On the board" : "Show it on the board"}</button>
@@ -372,7 +372,7 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
         <h4><i className="br-kind" data-kind={item.kind} aria-hidden="true" /><ReviewText text={item.title} layout={layout} rows={rows} /></h4>
         <p><ReviewText text={bodyOf(item, rows)} layout={layout} rows={rows} /></p>
         <div className="br-meta">
-          {item.source === "check" ? <span className="br-src">Check</span> : <span className="br-src">keyloom</span>}
+          <span className="br-src">{foundBy(item.source)}</span>
           {item.layers.length > 0 ? <span>marked on the strip</span> : item.keys.length > 0 ? <span>{item.keys.length === 1 ? "its key is marked on the board" : "its keys are marked on the board"}</span> : null}
         </div>
         <div className="br-actions">
@@ -396,7 +396,7 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
     <article key={`fixed:${item.id}`} className="br-item" data-kind="fixed">
       <h4><CircleCheck size={14} className="br-tick" aria-hidden="true" /> <ReviewText text={item.title} layout={layout} rows={rows} /></h4>
       <p>Fixed by your change.</p>
-      <div className="br-meta"><span className="br-src">{item.source === "check" ? "Check" : "keyloom"}</span><span>just now</span></div>
+      <div className="br-meta"><span className="br-src">{foundBy(item.source)}</span><span>just now</span></div>
     </article>
   );
 

@@ -24,6 +24,8 @@ test("a finished look names when it happened", () => {
   expect(reviewHeadline({ kind: "done", trigger: "apply", checkedAt: now - 10_000 }, "Synchronized", now).title).toBe("Looked over just now");
   const { lead } = reviewHeadline({ kind: "done", trigger: "apply", checkedAt: now }, "Synchronized", now);
   expect(lead).toContain("after your change");
+  expect(lead).toContain("checked this config's source");
+  expect(lead).not.toContain("Synchronized's");
   oneSentence(lead);
 });
 
