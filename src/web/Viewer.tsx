@@ -106,6 +106,7 @@ import { rereadToast } from "./editor/reread-toast.ts";
 import { afterApply } from "./release/flash-words.ts";
 import { reachWords } from "./light/reach-words.ts";
 import { HalfSwitcher, type Half } from "./shell/HalfSwitcher.tsx";
+import { useFocusOnOpen } from "./shell/useFocusOnOpen.ts";
 import { MIN_UNIT } from "./keyboard/useFitUnit.ts";
 import { phoneHalves } from "./keyboard/phone-halves.ts";
 import { sheetHeight, type SheetSize } from "./shell/sheet.ts";
@@ -480,6 +481,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const reviewOpen = sidebar === "review";
   const setReviewOpen = sidebarSetter("review");
   const reviewShown = reviewOpen && !newBoardPanel && !labPanelShown;
+  const reviewRoot = useRef<HTMLDivElement>(null);
+  useFocusOnOpen(reviewRoot, reviewShown ? "review" : null);
   const reviewSuggestionIds = useMemo(
     () => new Set((boardReview.review?.items ?? []).flatMap((i) => (i.proposalId === null ? [] : [i.proposalId]))),
     [boardReview.review],
@@ -1389,6 +1392,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
         else if (libraryOpen) setLibraryOpen(false);
         else if (settingsOpen) setSettingsOpen(false);
         else if (combosOpen) setCombosOpen(false);
+        else if (reviewOpen) setReviewOpen(false);
         else if (chatSelection !== null) setChatSelection(null);
         return;
       }
@@ -2476,7 +2480,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             <NewBoardPanel flow={newBoard} sources={putSources} onMade={openMadeConfig} onImport={importForBoard} />
           </div>
         ) : reviewShown ? (
-          <div className={narrow ? "lab-sheet br-sheet" : "nb-column"}>
+          <div ref={reviewRoot} className={narrow ? "lab-sheet br-sheet" : "nb-column"}>
             <ReviewPanel
               token={token}
               review={boardReview}
