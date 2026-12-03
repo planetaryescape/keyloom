@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.83.0](https://github.com/planetaryescape/keyloom/compare/v0.82.0...v0.83.0) (2026-12-03)
+
+
+### Features
+
+* a one-piece board shows in halves on a phone when its keys would fall under 24 px ([27d9fc0](https://github.com/planetaryescape/keyloom/commit/27d9fc094c51fae2ad92dcbf3ee2de0cf8c4d698))
+
+
+### Bug Fixes
+
+* a cap keeps its layer dot when its legend has to shorten or drop the front ([62096bc](https://github.com/planetaryescape/keyloom/commit/62096bc431a7320c327a04fa2dd1d1ee8f6c758e))
+* a cap's front keeps room for the layer dot's real 5 px and gap ([e9d7f58](https://github.com/planetaryescape/keyloom/commit/e9d7f5801a2aa4ca2170f581cfe45ddfaa0ec362))
+* a one-column board splits by key position, so a phone never shows an empty half ([1c9af5c](https://github.com/planetaryescape/keyloom/commit/1c9af5cbd2c136a8c4575d0f525be8b88a865304))
+* an unnamed layer's tab doesn't repeat its number as the shortcut digit ([bc79205](https://github.com/planetaryescape/keyloom/commit/bc79205179fa5a046c99a5765a6b6e566bed53ee))
+* Inspect tints hold-taps cyan, not amber, and the MacBook's black caps take dark tints ([90e4d1f](https://github.com/planetaryescape/keyloom/commit/90e4d1ff0092f73c33778039475c454c0b414b42))
+* layout show --help says --layer's number counts from 1 ([3b11bd8](https://github.com/planetaryescape/keyloom/commit/3b11bd84b14602636fb050d00dcf460c48e9a7ff))
+* menus open on their first item and right sheets take focus to their heading ([e62916e](https://github.com/planetaryescape/keyloom/commit/e62916ed7b187de6a36c810b8d9d5abd16526c7d))
+* off a Mac, the MacBook import card asks for a copy of karabiner.json instead of reading this Mac ([d930493](https://github.com/planetaryescape/keyloom/commit/d930493fcf5ee84a7f63f12d460363a669f399f4))
+* sync status says the MacBook needs a Mac, and kanata's states, as the web does ([4263281](https://github.com/planetaryescape/keyloom/commit/42632810f5514b5961130e13e2a813b4527810e9))
+* the CLI's --layer counts layers from 1, as their names do ([39773b9](https://github.com/planetaryescape/keyloom/commit/39773b9df65e198ee19936f8867bf022abce408b))
+* the layer dot decision measures the words, and a dropped front puts the dot in the face's corner ([94618c0](https://github.com/planetaryescape/keyloom/commit/94618c041bc96983c2ef59e2b99c682c4e6a37fa))
+
 ## [0.82.0](https://github.com/planetaryescape/keyloom/compare/v0.81.4...v0.82.0) (2026-12-02)
 
 
