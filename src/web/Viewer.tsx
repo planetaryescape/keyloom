@@ -2,7 +2,6 @@ import { Eye, MousePointerClick, RefreshCw, Repeat2, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { AgentView, ViewResult } from "../api/open-view.ts";
 import type { OpenRequestedView } from "./chat/useChat.ts";
-import { isOnePiece } from "../boards/one-piece.ts";
 import type { GeometryKey } from "../boards/schema.ts";
 import type { Binding, Layout } from "../layout/schema.ts";
 import type { ChangeOp, Slot } from "../layout/change.ts";
@@ -108,6 +107,7 @@ import { afterApply } from "./release/flash-words.ts";
 import { reachWords } from "./light/reach-words.ts";
 import { HalfSwitcher, type Half } from "./shell/HalfSwitcher.tsx";
 import { MIN_UNIT } from "./keyboard/useFitUnit.ts";
+import { phoneHalves } from "./keyboard/phone-halves.ts";
 import { sheetHeight, type SheetSize } from "./shell/sheet.ts";
 import { Shortcuts } from "./shell/Shortcuts.tsx";
 import { SidePanel, type PanelMode } from "./shell/SidePanel.tsx";
@@ -416,10 +416,11 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const [sheet, setSheet] = useState<SheetSize>("half");
   const [half, setHalf] = useState<Half>("left");
   const viewportHeight = useViewportHeight();
-  // A one-piece board (a 60%, a laptop) stays whole on a phone, fitted to the width: its drawn case can't be cut between the hands, and
-  // half of it isn't a board anyone has (D-351, D-675).
-  const splitBoard = !isOnePiece(board, keys);
-  const shownHalf = phone && splitBoard ? half : null;
+  // A split board shows one hand at a time on a phone; a one-piece board stays whole only while its smallest key keeps 24 px, else it
+  // shows its two halves cut at the centre column (D-681).
+  const [stage, setStage] = useState({ width: 0, height: 0 });
+  const phoneHands = useMemo(() => (phone ? phoneHalves(board, keys, stage) : null), [phone, board, keys, stage]);
+  const shownHalf = phoneHands === null ? null : half;
 
   const headIndex = Math.max(
     0,
@@ -781,10 +782,10 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
 
   // A key on the hand that isn't showing can't be edited from view, so the board turns to its hand.
   useEffect(() => {
-    if (editing === null || !phone) return;
-    if (board.hands.left.includes(editing.position)) setHalf("left");
-    else if (board.hands.right.includes(editing.position)) setHalf("right");
-  }, [editing?.position, editing?.layerId, phone, board.hands]);
+    if (editing === null || phoneHands === null) return;
+    if (phoneHands.left.includes(editing.position)) setHalf("left");
+    else if (phoneHands.right.includes(editing.position)) setHalf("right");
+  }, [editing?.position, editing?.layerId, phoneHands]);
 
   // The key being edited stays above the sheet that opens over the lower part of the screen.
   useEffect(() => {
@@ -2148,7 +2149,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 {waitingCount === 1 ? "1 proposal waiting" : `${waitingCount} proposals waiting`} · Show
               </button>
             ))}
-            aside={shownHalf === null ? null : <HalfSwitcher value={half} onChange={setHalf} hands={board.hands} />}
+            aside={phoneHands === null ? null : <HalfSwitcher value={half} onChange={setHalf} hands={phoneHands} />}
           />
           <SelectionBar
             count={chatSelection?.positions.length ?? 0}
@@ -2184,7 +2185,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             colourway={tonesOf(colourway, board.display?.colourways)}
             keys={keys}
             keycaps={board.display?.keycaps}
-            hands={board.hands}
+            hands={phoneHands ?? board.hands}
             descriptions={descriptions}
             fingers={board.fingers}
             layerName={layer.name}
@@ -2210,7 +2211,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             onPress={press}
             half={shownHalf}
             // A phone fits the half, or a one-piece board, whole: keys go under a fingertip's 44 px as far as that needs (D-675).
-            {...(phone ? { fitMin: MIN_UNIT.phoneEdit } : {})}
+            {...(phone ? { fitMin: MIN_UNIT.phoneEdit, onStage: setStage } : {})}
             onSwipe={(direction) => setHalf(direction === "left" ? "right" : "left")}
             comboLines={comboLines}
             comboHovered={hoverCombo}

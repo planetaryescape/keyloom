@@ -6,6 +6,8 @@ import { boardBounds, type Bounds } from "./geometry.ts";
 
 // The margin leaves room for the case, which reaches past the keys, and for its shadow.
 export const MARGIN = 0.6;
+// Space between neighbouring caps, in key units.
+export const GAP = 0.09;
 const CASE_MARGIN = 0.3;
 
 /** `keys` are the keys on show (one hand on a phone's split view), `parts` the case drawn under them. */

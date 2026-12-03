@@ -1,11 +1,9 @@
-import type { BoardDefinition } from "../../boards/schema.ts";
-
 export type Half = "left" | "right";
 
 interface Props {
   value: Half;
   onChange: (half: Half) => void;
-  hands: BoardDefinition["hands"];
+  hands: { left: readonly number[]; right: readonly number[] };
 }
 
 // On a phone a split board shows one hand at a time (18#phones). A radio group gives the two halves the same

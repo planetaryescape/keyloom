@@ -4,14 +4,15 @@ import { listBoards } from "../../src/boards/registry.ts";
 import { canvasAround } from "../../src/web/keyboard/canvas.ts";
 import { caseParts } from "../../src/web/keyboard/case-shape.ts";
 import { applyDisplayRotation } from "../../src/web/keyboard/geometry.ts";
+import { phoneHalves } from "../../src/web/keyboard/phone-halves.ts";
 import { MIN_UNIT, fitUnit } from "../../src/web/keyboard/useFitUnit.ts";
 
 // Every shipped board, sized the way the editor sizes it, in the room the editor's stage gives it. The stage sizes are the
 // .keyboard-well's content box measured in the demo editor (test/helpers/demo-sync.ts) at each window size, with no panel open; a
 // change to the shell's layout that moves them should update this table.
 //
-// The phone row uses the editor's phone floor (D-675): a split board's half, thumb cluster included, and a one-piece board fit the width
-// whole under either pointer, with keys under 44 px only as far as that needs.
+// The phone row uses the editor's phone floor (D-675) and its choice of view (D-681): a split board's half, thumb cluster included, and a
+// one-piece board whole or in halves fit the width under either pointer, with keys under 44 px only as far as that needs.
 const STAGES = [
   { window: "1440x900", width: 1376, height: 545, min: MIN_UNIT.mouse, phone: false },
   { window: "1280x577", width: 1216, height: 356, min: MIN_UNIT.mouse, phone: false },
@@ -34,12 +35,12 @@ describe("every shipped board fits the editor's stage", () => {
     });
 
     for (const stage of STAGES) {
-      // A phone shows a split board one hand at a time and a one-piece board whole, as the editor does (D-351).
-      const views = stage.phone && !onePiece ? (["left", "right"] as const) : ([null] as const);
+      const hands = stage.phone ? phoneHalves(d, keys, stage) : null;
+      const views = hands === null ? ([null] as const) : (["left", "right"] as const);
       for (const half of views) {
         test(`${d.id} at ${stage.window}${half === null ? "" : `, ${half} hand`}`, () => {
-          const shown = half === null ? keys : keys.filter((_, p) => d.hands[half].includes(p));
-          const canvas = canvasAround(shown, caseParts(keys, d.hands, d.display, half));
+          const shown = half === null || hands === null ? keys : keys.filter((_, p) => hands[half].includes(p));
+          const canvas = canvasAround(shown, caseParts(keys, hands ?? d.hands, d.display, half));
           const { unit, overflowing } = fitUnit(canvas, stage, stage.min);
           expect(canvas.height * unit).toBeLessThanOrEqual(stage.height + 1);
           expect(overflowing).toBe(false);

@@ -36,6 +36,7 @@ export function useFitUnit({ width, height }: FitInput, min?: number): {
   unit: number;
   /** True when the board is wider or taller than the stage, so the stage scrolls it. */
   overflowing: boolean;
+  available: { width: number; height: number };
 } {
   const ref = useRef<HTMLDivElement | null>(null);
   const [available, setAvailable] = useState({ width: 0, height: 0 });
@@ -55,7 +56,7 @@ export function useFitUnit({ width, height }: FitInput, min?: number): {
     return () => observer.disconnect();
   }, []);
 
-  return { ref, ...fitUnit({ width, height }, available, min ?? minUnit()) };
+  return { ref, available, ...fitUnit({ width, height }, available, min ?? minUnit()) };
 }
 
 /** px per key unit for a board of `board` key units in a stage of `available` px, never under `min`; pure, for the stage-fit test. */
