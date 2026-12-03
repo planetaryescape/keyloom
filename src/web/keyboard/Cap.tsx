@@ -133,13 +133,12 @@ function Print({ legend, compactTap, unit, width, height, surface, short, floorP
   // edge (P3 review: "…mbers").
   const front = breakable ? (holdText ?? doubleText) : shortenToFit(holdText ?? doubleText, width, { unit, ...floor });
   const corner = holdText !== null && doubleText !== null ? doubleText : null;
-  // The layer dot takes about 0.12u beside the words. When the words and the dot don't both fit, the words take their short form beside
-  // the dot (D-686); only when that doesn't fit either does the dot go, since a cut-off word says nothing (hotfix v0.22.1).
-  const DOT_UNITS = 0.12;
   const DOT_PX = 5;
-  const besideDot = (text: string) => fitLegend(text, width - DOT_UNITS, HOLD_SIZE, { unit, ...floor }, true);
-  const fitsBesideDot = (text: string) => frontFits(text, width - DOT_UNITS, { unit, ...floor });
-  const shortBesideDot = breakable || front === null || reach === undefined || fitsBesideDot(front) ? null : shortenToFit(front, width - DOT_UNITS, { unit, ...floor });
+  const DOT_GAP_UNITS = 0.05;
+  const dotRoom = DOT_PX / unit + DOT_GAP_UNITS;
+  const besideDot = (text: string) => fitLegend(text, width - dotRoom, HOLD_SIZE, { unit, ...floor }, true);
+  const fitsBesideDot = (text: string) => frontFits(text, width - dotRoom, { unit, ...floor });
+  const shortBesideDot = breakable || front === null || reach === undefined || fitsBesideDot(front) ? null : shortenToFit(front, width - dotRoom, { unit, ...floor });
   const dotted = front === null || reach === undefined ? null : fitsBesideDot(front) ? front : shortBesideDot !== null && fitsBesideDot(shortBesideDot) ? shortBesideDot : null;
   const printed = dotted ?? front;
   const showDot = dotted !== null;
