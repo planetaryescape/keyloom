@@ -166,4 +166,13 @@ describe("sync status words", () => {
     expect(line).toBe("not seen yet: keyloom sees it once keyloom's firmware is on it; `keyloom build`, then `keyloom flash`, puts it on");
     expect(describeSync({ state: { kind: "not_connected" }, remapper: false } as never)).toBe("not connected");
   });
+
+  test("the MacBook keyboard says the web's words: needs a Mac first, then kanata's states (D-685)", () => {
+    const mac = { boardName: "MacBook", remapper: true } as const;
+    expect(describeSync({ ...mac, needsMac: true, state: { kind: "not_connected" } } as never)).toBe("needs a Mac: the MacBook keyboard needs keyloom running on a Mac. You can still read and edit its layout on this computer.");
+    expect(describeSync({ ...mac, needsMac: true, state: { kind: "in_sync" } } as never)).toStartWith("needs a Mac");
+    expect(describeSync({ ...mac, state: { kind: "not_connected" } } as never)).toBe("kanata isn't running: until kanata runs, your MacBook keyboard types plainly");
+    expect(describeSync({ ...mac, state: { kind: "syncing", step: "verifying" } } as never)).toBe("checking kanata loaded it");
+    expect(describeSync({ ...mac, state: { kind: "not_keyloom", detail: "keyloom.kbd has no keyloom header" } } as never)).toBe("kanata runs a config keyloom didn't write (keyloom.kbd has no keyloom header); keyloom never replaces it by itself");
+  });
 });
