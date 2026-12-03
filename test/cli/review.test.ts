@@ -52,6 +52,7 @@ describe("keyloom review", () => {
     expect(r.out).toContain("bk: 1 hint");
     expect(r.out).toContain("2 keys do nothing on Layer 1");
     expect(r.out).toContain("keyloom's own look needs a model: No model provider is set up. Set ANTHROPIC_API_KEY or OPENROUTER_API_KEY, or sign in with `codex login`.");
+    expect(r.out).not.toContain("`codex login`..");
     expect(r.out).toContain("6 layers, 72 keys and 8 combos checked");
   });
 
