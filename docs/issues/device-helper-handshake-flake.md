@@ -13,7 +13,7 @@ The test starts 8 synthetic helpers at once (`synthetic` in the same file, each 
 | [47098487423](https://github.com/planetaryescape/keyloom/actions/runs/47098487423) | `2b8bbcc0` (release PR, dispatched) | 1 | Failed: `HelperFailure: timeout` (2013.52 ms). |
 | 47098487423 | `2b8bbcc0` | 2 | Passed on rerun. |
 
-Run 47081027218 did not pass on rerun. The next pushes to the same branch, `c6d9ddf5` (run 47092996229) and `f109d74a` (run 47096543298), passed, and neither changed the device helper or its tests. In every failure, every other test in the job passed, the job's other platforms passed, and no change touched the helper. So the failure follows the runner, not the code.
+Run 47081027218 did not pass on rerun. The next pushes to the same branch, `c6d9ddf5` (run 47092996229) and `f109d74a` (run 47096543298), passed, and neither changed the device helper or its tests. In every failure, every other test in the job passed, the job's other platforms passed, and no change touched the helper. So the failures correlate with this runner. That is a hypothesis, not a cause: the same runner passed on rerun, and an intermittent helper defect that shows only on this platform is not ruled out.
 
 Not observed: what else ran on the Mac at those times, or how long each child took to start. The logs don't record either.
 
