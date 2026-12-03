@@ -426,10 +426,13 @@ export function KeyPanel(props: Props) {
     if (result?.errors.some((issue) => issue.code === "stale_base")) return "Waiting for the latest version";
     return unplaced ? "Place or drop what it replaces" : "Fix the problems above";
   })();
-  const explained = binding !== null && (check.state.status === "error" || (check.state.status === "done" && !check.state.result.ok));
+  // A function the change would lose is explained, with its Place and Drop, in the lost list; anything else in the validator's block.
+  const explained = binding !== null && (unplaced || check.state.status === "error" || (check.state.status === "done" && !check.state.result.ok));
   const showExplanation = () => {
-    explanation.current?.scrollIntoView({ block: "nearest" });
-    explanation.current?.focus({ preventScroll: true });
+    const lost = unplaced ? root.current?.querySelector<HTMLElement>(".lost") : null;
+    const target = lost ?? explanation.current;
+    target?.scrollIntoView({ block: "nearest" });
+    (lost?.querySelector<HTMLElement>("button") ?? explanation.current)?.focus({ preventScroll: true });
   };
 
   const holdText = holdSlotText(draft, layout);

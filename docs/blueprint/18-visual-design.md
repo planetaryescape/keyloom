@@ -163,7 +163,7 @@ The reconnect banner keeps its text readable at phone widths. Its copy command s
 | First open | An instruction row and card on every visit | One tip on the board that can be dismissed: "Click a key to change it. Press ⌘K to ask keyloom." It shows until dismissed |
 | No API key | Revealed only after the first send | The chat drawer says so before anything is typed, with the existing copyable command |
 | Board behind | "Build and flash", with no sign the board is out of date | The sync state in the header ([17](17-keyboard-sync.md)) |
-| Disabled actions | The reason is only in a `title` tooltip | The reason as visible helper text beside or under the control. The key card's Apply has its short reason beside it on one line, linking to the full explanation (D-689). A chat proposal that can't apply has no disabled Apply: its way forward takes Apply's place (D-688) |
+| Disabled actions | The reason is only in a `title` tooltip | The reason as visible helper text beside or under the control. The key card's Apply has its short reason beside it, linking to the full explanation (D-689). A chat proposal that can't apply has no disabled Apply: its way forward takes Apply's place (D-688) |
 | Loading | Spinners | Skeleton caps in the board's shape on first load. Spinners only inside buttons |
 
 ## Phones and narrow windows
