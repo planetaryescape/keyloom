@@ -136,9 +136,11 @@ function Print({ legend, compactTap, unit, width, height, surface, short, floorP
   // The layer dot takes about 0.12u beside the words. When the words and the dot don't both fit, the words take their short form beside
   // the dot (D-686); only when that doesn't fit either does the dot go, since a cut-off word says nothing (hotfix v0.22.1).
   const DOT_UNITS = 0.12;
+  const DOT_PX = 5;
   const besideDot = (text: string) => fitLegend(text, width - DOT_UNITS, HOLD_SIZE, { unit, ...floor }, true);
-  const shortBesideDot = breakable || front === null || reach === undefined || besideDot(front).fits ? null : shortenToFit(front, width - DOT_UNITS, { unit, ...floor });
-  const dotted = front === null || reach === undefined ? null : besideDot(front).fits ? front : shortBesideDot !== null && besideDot(shortBesideDot).fits ? shortBesideDot : null;
+  const fitsBesideDot = (text: string) => frontFits(text, width - DOT_UNITS, { unit, ...floor });
+  const shortBesideDot = breakable || front === null || reach === undefined || fitsBesideDot(front) ? null : shortenToFit(front, width - DOT_UNITS, { unit, ...floor });
+  const dotted = front === null || reach === undefined ? null : fitsBesideDot(front) ? front : shortBesideDot !== null && fitsBesideDot(shortBesideDot) ? shortBesideDot : null;
   const printed = dotted ?? front;
   const showDot = dotted !== null;
   const frontSize = printed === null ? 0 : (showDot ? besideDot(printed) : fitLegend(printed, width, HOLD_SIZE, { unit, ...floor }, true)).size;
@@ -150,7 +152,9 @@ function Print({ legend, compactTap, unit, width, height, surface, short, floorP
   const showFront = printed !== null && (plan === null || plan.front);
   const stretch = isCondensed(tapText) ? "condensed" : undefined;
   const dot = reach === undefined ? null : <i className="cap-dot" data-unlit={reach === null} style={reach === null ? undefined : ({ "--dot": reach } as CSSProperties)} />;
-  const dotOnFace = dot !== null && printed !== null && !showFront && legend.tap !== "" && fitLegend(tapText, width - DOT_UNITS, tapRange(tapText), { unit, ...floor }, isCondensed(tapText)).fits;
+  const tapPx = measureTap(tapText, tapSize * unit, isCondensed(tapText)) ?? fitLegend(tapText, Number.POSITIVE_INFINITY, tapRange(tapText)).size * unit * [...tapText].length;
+  const dotOnFace = dot !== null && printed !== null && !showFront && legend.tap !== "" && height !== null
+    && ((width * unit - tapPx) / 2 >= DOT_PX + 2 || ((height - tapSize) * unit) / 2 >= DOT_PX);
   return (
     <span ref={printRef} className={className} data-detail={detail} data-firmware={breakable}>
       <span className="cap-face">
@@ -158,10 +162,10 @@ function Print({ legend, compactTap, unit, width, height, surface, short, floorP
         {detail ? <span className="cap-detail" style={compactFits ? { fontSize: compactFit.size * unit } : undefined} data-stretch={isCondensed(compactTap ?? "") ? "condensed" : undefined} aria-hidden="true">{compactFits && compactTap !== undefined ? withSpaceMark(compactTap) : "…"}</span> : null}
         {legend.tap === "" ? null : (
           <span className="cap-tap" data-stretch={stretch} data-one-line={plan?.fit.fits === true || undefined} style={{ fontSize: tapSize * unit }}>
-            {dotOnFace ? dot : null}
             {breakable ? breakAtSeams(legend.tap) : withSpaceMark(tapText)}
           </span>
         )}
+        {dotOnFace ? dot : null}
         {corner === null ? null : <span className="cap-corner">{withSpaceMark(corner)}</span>}
         {legend.tapHold === true ? <span className="cap-corner cap-corner-start" aria-hidden="true">tap+hold</span> : null}
       </span>

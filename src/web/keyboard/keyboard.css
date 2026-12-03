@@ -416,10 +416,10 @@
   box-shadow: none;
 }
 
-.cap-tap > .cap-dot {
-  display: inline-block;
-  margin-right: 0.25em;
-  vertical-align: 0.2em;
+.cap-face > .cap-dot {
+  position: absolute;
+  top: calc(var(--u) * 0.03);
+  left: calc(var(--u) * 0.03);
 }
 
 /* U+2423, drawn so it matches the legend's weight in any font. */

@@ -11,10 +11,10 @@ test("a layer name too long to sit beside the dot takes its short form and keeps
   expect(html).toContain('<span class="cap-front"><i class="cap-dot" data-unlit="false"></i>L2</span>');
 });
 
-test("a cap whose front is dropped for its tap carries the dot on the top face (D-686)", () => {
+test("a cap whose front is dropped for its tap carries the dot in the top face's corner (D-686)", () => {
   const html = print({ tap: "Layer 4", hold: "hold", kind: "layer", short: "L4" }, 24, 1.25);
   expect(html).not.toContain("cap-front");
-  expect(html).toContain('<span class="cap-tap" data-one-line="true"><i class="cap-dot" data-unlit="false"></i>L4</span>');
+  expect(html).toContain('<span class="cap-tap" data-one-line="true">L4</span><i class="cap-dot" data-unlit="false"></i>');
 });
 
 test("a front that fits beside the dot is printed whole", () => {
