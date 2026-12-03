@@ -420,16 +420,19 @@ export function KeyPanel(props: Props) {
   })();
   // The reason Apply is off, on one line beside it at every size; the full explanation stays in the card, a tap away (D-689).
   const whyShort = ((): string | null => {
-    if (binding === null || whyNot === null) return null;
+    if (whyNot === null) return null;
+    if (binding === null) return dirty ? incomplete : null;
     if (check.state.status === "checking") return "Checking the change…";
     if (check.state.status === "error") return check.state.stale ? "Waiting for the latest version" : "Couldn't check this change";
     if (result?.errors.some((issue) => issue.code === "stale_base")) return "Waiting for the latest version";
     return unplaced ? "Place or drop what it replaces" : "Fix the problems above";
   })();
-  // A function the change would lose is explained, with its Place and Drop, in the lost list; anything else in the validator's block.
-  const explained = binding !== null && (unplaced || check.state.status === "error" || (check.state.status === "done" && !check.state.result.ok));
+  // A function the change would lose is explained, with its Place and Drop, in the lost list; anything else in the validator's block. The
+  // lost rows belong to the last finished check, so a check still running or one that failed points at nothing or at its error.
+  const lostExplains = unplaced && check.state.status === "done";
+  const explained = binding !== null && (lostExplains || check.state.status === "error" || (check.state.status === "done" && !check.state.result.ok));
   const showExplanation = () => {
-    const lost = unplaced ? root.current?.querySelector<HTMLElement>(".lost") : null;
+    const lost = lostExplains ? root.current?.querySelector<HTMLElement>(".lost") : null;
     const target = lost ?? explanation.current;
     target?.scrollIntoView({ block: "nearest" });
     (lost?.querySelector<HTMLElement>("button") ?? explanation.current)?.focus({ preventScroll: true });
@@ -869,8 +872,8 @@ export function KeyPanel(props: Props) {
               {applying ? null : <kbd aria-hidden="true">↵</kbd>}
             </button>
           </div>
-          {/* The note above already shows the reason once a binding exists; before that, it shows here, beside the disabled Apply (R1-26). */}
-          {whyNot === null ? null : <span id="apply-why" className={binding === null ? "card-foot-why" : "sr-only"}>{whyNot}</span>}
+          {/* The row beside Apply shows the short reason; a reason with no short form shows here in full (R1-26, D-689). */}
+          {whyNot === null ? null : <span id="apply-why" className={whyShort === null ? "card-foot-why" : "sr-only"}>{whyNot}</span>}
         </footer>
       ) : null}
     </section>
