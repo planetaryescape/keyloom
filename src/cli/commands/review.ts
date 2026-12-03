@@ -28,7 +28,7 @@ export const viewJson = (v: ReviewView) => ({ layout_id: v.layoutId, head_revisi
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-const sentence = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`);
+const sentence = (text: string): string => text.trim().replace(/([^.!?])$/, "$1.");
 
 const AI_WORDS: Record<BoardReview["ai"]["status"], string> = {
   pending: "keyloom's own look has not started", running: "keyloom is still looking", done: "keyloom looked it over",
