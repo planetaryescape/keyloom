@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.83.1](https://github.com/planetaryescape/keyloom/compare/v0.83.0...v0.83.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* a chat proposal that can't apply offers Plan a revised proposal as its primary action ([85709f1](https://github.com/planetaryescape/keyloom/commit/85709f1da74fe28591ce331318c150fc3fcbebbb))
+* a key card whose Apply is off says why beside it at every size ([a86cfe9](https://github.com/planetaryescape/keyloom/commit/a86cfe9000d40bf56b48d2d3b12eba805068cdbd))
+* a refused proposal that can still apply offers the revision beside Apply, and an invalidated confirmation gives way to it ([8e6074d](https://github.com/planetaryescape/keyloom/commit/8e6074da6adaf63e74f90479a0039c436f76c84d))
+* design loop round 3: touch targets for the MacBook arrows, and blocked actions show their way forward ([4b4a69f](https://github.com/planetaryescape/keyloom/commit/4b4a69fef91be40d4a7070c11b14aeeadf538d33))
+* on a touch screen the MacBook's small arrows share one target that opens a chooser ([6d539f1](https://github.com/planetaryescape/keyloom/commit/6d539f1720f747f534a4e965f8772f5c474b2596))
+* the key card's reason beside Apply never cuts a word and links a lost function to its list ([2e271af](https://github.com/planetaryescape/keyloom/commit/2e271af6b411af847eb2064bd5335cdd82306bd7))
+* the key card's short reason links to the current error while a check runs or fails, names an incomplete draft's gap, and keeps a visible focus ([e3bbc99](https://github.com/planetaryescape/keyloom/commit/e3bbc9938d5b8b7b3151f8eb7e849e57607d3a95))
+* the touch chooser keeps focus across a redraw, restores it on Escape, and opens only for a finger or a pen ([9bd4828](https://github.com/planetaryescape/keyloom/commit/9bd4828b837e801a95b7d6cf49e7a5a80a849cb8))
+
 ## [0.83.0](https://github.com/planetaryescape/keyloom/compare/v0.82.0...v0.83.0) (2026-12-03)
 
 
