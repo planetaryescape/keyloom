@@ -150,7 +150,7 @@ export function buildProgram(io: Io, state: { exitCode: number; dataDir: string;
     .command("show")
     .description("print every layer as a grid shaped like the keyboard, or the IR with --format json")
     .argument("<layout>", "layout ID or name")
-    .option("--layer <layer>", "only this layer: its number counted from 1 as the names count, its ID (layer-0) or its name")
+    .option("--layer <layer>", "only this layer: its number (counted from 1), its ID (for example, layer-0) or its name")
     .option("--rev <revision>", "a revision ID instead of the head")
     .action(async (ref: string, opts: { layer?: string; rev?: string }) => {
       const view = await withApp((app) => getLayout(app, ref, opts.rev));
