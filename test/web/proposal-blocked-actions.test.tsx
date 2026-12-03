@@ -4,6 +4,7 @@ import { expect, test } from "bun:test";
 import { applyOps, getLayout, importLayout, openApp, proposeChange } from "../../src/app/index.ts";
 import { toCard } from "../../src/app/proposal-card.ts";
 import { findChangeSet } from "../../src/persistence/change-sets.ts";
+import { evaluate } from "../../src/validation/validate.ts";
 import { ApiError } from "../../src/web/api.ts";
 import { UNREADABLE_WORDS } from "../../src/web/shell/unexpected.ts";
 import { ProposalCard } from "../../src/web/chat/ProposalCard.tsx";
@@ -58,6 +59,61 @@ for (const compact of [true, false]) {
     }
   });
 }
+
+for (const variant of [{ compact: true, line: true }, { compact: true }, { compact: false }]) {
+  test(`${variant.compact ? (variant.line ? "the folded line" : "the bar's card") : "the full card"}: a server refusal for validation keeps Apply and offers the revision beside it`, async () => {
+    const { app, layout, board, card } = await openProposal();
+    try {
+      const refusal = evaluate(board, layout, setKey(33, "F17", "missing")).result;
+      expect(refusal.ok).toBe(false);
+      const asked: string[] = [];
+      await mount(
+        <ProposalCard proposal={card} layout={layout} board={board} pinned onPreview={() => {}} onPin={() => {}} onOpenRelease={() => {}} {...variant}
+          onApply={async () => { throw new ApiError(409, "1 validation error", { code: "validation_failed", validation: refusal }); }}
+          onAskAgain={(_, reasons) => asked.push(...reasons)} />,
+      );
+      await pressApply();
+      expect(applyButton()?.disabled).toBe(false);
+      const plan = button("Plan a revised proposal");
+      expect(plan?.className).toBe("bar-link");
+      expect([...document.querySelectorAll("button")].filter((b) => b.textContent === "Plan a revised proposal")).toHaveLength(1);
+      await press("Plan a revised proposal");
+      expect(asked.length).toBeGreaterThan(0);
+    } finally {
+      app.db.close();
+    }
+  });
+}
+
+test("an open native-binding confirmation gives way to the revision when the layout invalidates the proposal", async () => {
+  const { app, layoutId, board } = await openProposal();
+  try {
+    const before = getLayout(app, layoutId);
+    const ops = before.document.layers.flatMap((layer) => layer.bindings.flatMap((binding, position) => binding.kind === "native" && binding.source === "OSM(MOD_LSFT)" ? setKey(position, "F17", layer.id) : []));
+    expect(ops.length).toBeGreaterThan(0);
+    const proposal = proposeChange(app, layoutId, { source: "agent", title: "Replace the custom key", explanation: "Replace it deliberately.", ops });
+    applyOps(app, layoutId, { baseRevisionId: before.revision.id, ops: setKey(57, "F20"), summary: "Advance the target" });
+    const after = getLayout(app, layoutId).document;
+    const card = toCard(findChangeSet(app.db, proposal.id)!);
+    expect(evaluate(board, after, card.ops).result.ok).toBe(false);
+    for (const compact of [true, false]) {
+      const node = (layout: typeof after) => (
+        <ProposalCard proposal={card} layout={layout} board={board} pinned onPreview={() => {}} onPin={() => {}} onOpenRelease={() => {}} onAskAgain={() => {}} onApply={async () => {}} compact={compact} />
+      );
+      const { render } = await mount(node(before.document));
+      await pressApply();
+      expect(document.body.textContent).toContain("Replace and apply");
+      await render(node(after));
+      expect(document.body.textContent).not.toContain("Replace and apply");
+      expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+      expect(button("Plan a revised proposal")?.className).toBe(compact ? "bar-apply" : "button button-primary");
+      expect(button("Keep it")).toBeUndefined();
+      document.body.innerHTML = "";
+    }
+  } finally {
+    app.db.close();
+  }
+});
 
 test("a proposal set aside elsewhere can't be revised: the card says so and offers only Not this", async () => {
   const { app, layout, board, card } = await openProposal();

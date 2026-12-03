@@ -76,6 +76,10 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
   const planRevision = () => onAskAgain(proposal, recoveryReasons.length ? recoveryReasons : [failure?.message ?? "The proposal no longer applies cleanly.", `Proposal targets: ${proposal.validation.diff.changed.map((slot) => keyIn(layout, slot)).join("; ") || "no key target recorded"}.`]);
   // A proposal that can't apply puts its way forward where Apply was, in Apply's style; one that can't be revised either says so (D-688).
   const blocked = open && !applying && !canApply;
+  // A confirmation is for a proposal that can still apply; one the layout invalidated shows its way forward instead.
+  const confirmingNow = confirming && !blocked;
+  // Apply is still on after a refusal it may repeat, so the revision sits beside the failure as a secondary action.
+  const revisionLink = recoverable && !blocked ? <button type="button" className="bar-link" onClick={planRevision}>Plan a revised proposal</button> : null;
   const [justApplied, setJustApplied] = useState(false);
   const outcome = useRef<HTMLDivElement>(null);
   const natives = useMemo(() => replacedNatives(layout, proposal), [layout, proposal]);
@@ -105,6 +109,9 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
   useEffect(() => {
     if (justApplied) outcome.current?.focus();
   }, [justApplied]);
+  useEffect(() => {
+    if (blocked) setConfirming(false);
+  }, [blocked]);
 
   async function apply() {
     if (!canApply) return;
@@ -178,8 +185,8 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
           ) : open ? (
             <>
               {/* onPin toggles: Not this takes it off the board, and Show it puts it back, so a lone proposal (no tabs) is never stuck off it. */}
-              <button type="button" className="bar-link" onClick={() => (confirming ? setConfirming(false) : onPin(proposal))}>
-                {confirming ? "Keep it" : pinned ? "Not this" : "Show it"}
+              <button type="button" className="bar-link" onClick={() => (confirmingNow ? setConfirming(false) : onPin(proposal))}>
+                {confirmingNow ? "Keep it" : pinned ? "Not this" : "Show it"}
               </button>
               {blocked ? (
                 recoverable ? (
@@ -195,7 +202,7 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
                   onClick={requestApply}
                 >
                   {applying ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : null}
-                  {confirming ? "Replace and apply" : "Apply"}
+                  {confirmingNow ? "Replace and apply" : "Apply"}
                   {applying ? null : <kbd aria-hidden="true">↵</kbd>}
                 </button>
               )}
@@ -212,7 +219,8 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
         {failure === null ? null : <span className="proposal-line-problem" role="alert">{failure.message}</span>}
         {readAgainButton}
         {restart}
-        {confirming ? <span className="proposal-line-problem" role="alert">Replaces {natives.length === 1 ? "a custom key" : `${natives.length} custom keys`} keyloom can&apos;t write back; Undo restores it.</span> : null}
+        {revisionLink}
+        {confirmingNow ? <span className="proposal-line-problem" role="alert">Replaces {natives.length === 1 ? "a custom key" : `${natives.length} custom keys`} keyloom can&apos;t write back; Undo restores it.</span> : null}
         <span className="proposal-bar-gap" />
         {actions}
       </article>
@@ -234,7 +242,7 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
   }
 
   if (compact) {
-    const confirmBlock = confirming ? (
+    const confirmBlock = confirmingNow ? (
       <div className="proposal-confirm" role="alertdialog" aria-labelledby={`${titleId}-confirm`}>
         <p id={`${titleId}-confirm`}>
           <TriangleAlert size={16} aria-hidden="true" />
@@ -269,6 +277,7 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
             <div>
               <p>{failure.message}</p>
               {readAgainButton}
+              {revisionLink}
               {restart === null ? null : <div className="unexpected-actions">{restart}</div>}
             </div>
           </div>
@@ -350,7 +359,7 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
       <Validation layout={layout} idleNote="" state={{ status: "done", result: effectiveValidation }} onRecheck={() => {}} showMoves={false} />
 
       {open ? (
-        confirming ? (
+        confirmingNow ? (
           <div className="proposal-confirm" role="alertdialog" aria-labelledby={`${titleId}-confirm`}>
             <p id={`${titleId}-confirm`}>
               <TriangleAlert size={16} aria-hidden="true" />
@@ -400,6 +409,7 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
           <div>
             <p>{failure.message}</p>
             {readAgainButton}
+            {revisionLink}
             {restart === null ? null : <div className="unexpected-actions">{restart}</div>}
           </div>
         </div>
