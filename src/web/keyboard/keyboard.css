@@ -520,6 +520,12 @@ button.cap[data-shaped="true"][data-current="true"] .cap-outline {
 }
 
 /* A laptop's keys: black scissor caps, flat, in both rooms. */
+.keyboard[data-surface="deck"] {
+  --cap-hold: var(--mac-hold);
+  --cap-layer: var(--mac-layer);
+  --cap-macro: var(--mac-macro);
+}
+
 .keyboard[data-surface="deck"] .cap-body {
   border-radius: calc(var(--u) * 0.1);
   background: var(--mac-key);
@@ -600,7 +606,7 @@ button.cap[data-shaped="true"][data-current="true"] .cap-outline {
   pointer-events: none;
 }
 
-/* Three hues, one per question a person asks of a key: does it do more than one thing (amber: hold-taps and tap dances), does it change
+/* Three hues, one per question a person asks of a key: does it do more than one thing (cyan: hold-taps and tap dances), does it change
    layer (blue), does it run something keyloom keeps as written (violet: macros and firmware bindings). Plain keys and modifiers stay
    untinted; their legend already says what they are (D-264). */
 .keyboard[data-inspect="true"] .cap[data-tone="holdTap"],

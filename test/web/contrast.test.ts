@@ -282,3 +282,52 @@ test("the A+'s yellow button legends retain text contrast in both themes", async
     expect(ratio(String(legend), String(value))).toBeGreaterThanOrEqual(TEXT);
   }
 });
+
+const hsl = (hex: string): { hue: number; saturation: number } => {
+  const [r, g, b] = [1, 3, 5].map((o) => Number.parseInt(hex.slice(o, o + 2), 16) / 255) as [number, number, number];
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  if (d === 0) return { hue: 0, saturation: 0 };
+  const lightness = (max + min) / 2;
+  const saturation = d / (1 - Math.abs(2 * lightness - 1));
+  const sector = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { hue: (sector * 60 + 360) % 360, saturation };
+};
+
+const AMBER_BAND = 25;
+const inAmber = (tint: string, pending: string): boolean => {
+  const { hue, saturation } = hsl(tint);
+  const amber = hsl(pending).hue;
+  return saturation >= 0.15 && Math.min(Math.abs(hue - amber), 360 - Math.abs(hue - amber)) < AMBER_BAND;
+};
+
+describe("Inspect's kind tints stay out of amber (D-680)", () => {
+  const kinds = ["cap-modifier", "cap-hold", "cap-layer", "cap-macro", "cap-dance", "cap-native"];
+  for (const room of ["light", "dark"] as const) {
+    for (const caps of ["light", "dark", null] as const) {
+      test(`${caps === null ? "the room's own" : caps} caps in the ${room} room`, () => {
+        const values = composed(room, caps === null ? {} : { "data-caps-room": caps });
+        expect(kinds.filter((kind) => inAmber(values.get(kind) as string, values.get("pending") as string))).toEqual([]);
+      });
+    }
+  }
+
+  for (const [theme, values] of [["light", themes.light], ["dark", themes.dark]] as const) {
+    test(`the MacBook's black caps take dark tints that keep their legend at 4.5:1 in the ${theme} theme`, () => {
+      const failures: string[] = [];
+      for (const tint of ["mac-hold", "mac-layer", "mac-macro"]) {
+        const value = values.get(tint) as string;
+        if (inAmber(value, values.get("pending") as string)) failures.push(`${tint} is amber`);
+        const got = ratio(values.get("mac-legend") as string, blend(value, values.get("mac-top") as string, 0.55));
+        if (got < TEXT) failures.push(`mac-legend on ${tint}: ${got.toFixed(2)}:1`);
+      }
+      expect(failures).toEqual([]);
+    });
+  }
+
+  test("the round-2 amber hold tints are caught", () => {
+    expect(inAmber("#f3dcb0", themes.light.get("pending") as string)).toBe(true);
+    expect(inAmber("#5a4719", themes.dark.get("pending") as string)).toBe(true);
+  });
+});
