@@ -133,19 +133,27 @@ function Print({ legend, compactTap, unit, width, height, surface, short, floorP
   // edge (P3 review: "…mbers").
   const front = breakable ? (holdText ?? doubleText) : shortenToFit(holdText ?? doubleText, width, { unit, ...floor });
   const corner = holdText !== null && doubleText !== null ? doubleText : null;
-  // The layer dot takes about 0.12u beside the words. When the words and the dot don't both fit, the dot goes: the name already says
-  // which layer, and a cut-off word says nothing (hotfix v0.22.1).
-  const DOT_UNITS = 0.12;
-  const withDot = front === null || reach === undefined ? null : fitLegend(front, width - DOT_UNITS, HOLD_SIZE, { unit, ...floor }, true);
-  const showDot = withDot !== null && withDot.fits;
-  const frontSize = front === null ? 0 : (showDot && withDot !== null ? withDot : fitLegend(front, width, HOLD_SIZE, { unit, ...floor }, true)).size;
+  const DOT_PX = 5;
+  const DOT_GAP_UNITS = 0.05;
+  const dotRoom = DOT_PX / unit + DOT_GAP_UNITS;
+  const besideDot = (text: string) => fitLegend(text, width - dotRoom, HOLD_SIZE, { unit, ...floor }, true);
+  const fitsBesideDot = (text: string) => frontFits(text, width - dotRoom, { unit, ...floor });
+  const shortBesideDot = breakable || front === null || reach === undefined || fitsBesideDot(front) ? null : shortenToFit(front, width - dotRoom, { unit, ...floor });
+  const dotted = front === null || reach === undefined ? null : fitsBesideDot(front) ? front : shortBesideDot !== null && fitsBesideDot(shortBesideDot) ? shortBesideDot : null;
+  const printed = dotted ?? front;
+  const showDot = dotted !== null;
+  const frontSize = printed === null ? 0 : (showDot ? besideDot(printed) : fitLegend(printed, width, HOLD_SIZE, { unit, ...floor }, true)).size;
   // A tap that can't sit on one line above the front takes its short form, then prints alone (R1-01, D-676). Advanced view's firmware
   // names and flat controls have their own fallbacks (D-603, D-609).
   const plan = breakable || height === null ? null : planPrint({ tap: legend.tap, short }, front === null ? null : frontSize, { w: width, h: height }, { unit, ...floor }, surface, measureTap);
   const tapText = plan?.tap ?? legend.tap;
   const tapSize = plan?.fit.size ?? tap.size;
-  const showFront = front !== null && (plan === null || plan.front);
+  const showFront = printed !== null && (plan === null || plan.front);
   const stretch = isCondensed(tapText) ? "condensed" : undefined;
+  const dot = reach === undefined ? null : <i className="cap-dot" data-unlit={reach === null} style={reach === null ? undefined : ({ "--dot": reach } as CSSProperties)} />;
+  const tapPx = measureTap(tapText, tapSize * unit, isCondensed(tapText)) ?? fitLegend(tapText, Number.POSITIVE_INFINITY, tapRange(tapText)).size * unit * [...tapText].length;
+  const dotOnFace = dot !== null && printed !== null && !showFront && legend.tap !== "" && height !== null
+    && ((width * unit - tapPx) / 2 >= DOT_PX + 2 || ((height - tapSize) * unit) / 2 >= DOT_PX);
   return (
     <span ref={printRef} className={className} data-detail={detail} data-firmware={breakable}>
       <span className="cap-face">
@@ -156,13 +164,14 @@ function Print({ legend, compactTap, unit, width, height, surface, short, floorP
             {breakable ? breakAtSeams(legend.tap) : withSpaceMark(tapText)}
           </span>
         )}
+        {dotOnFace ? dot : null}
         {corner === null ? null : <span className="cap-corner">{withSpaceMark(corner)}</span>}
         {legend.tapHold === true ? <span className="cap-corner cap-corner-start" aria-hidden="true">tap+hold</span> : null}
       </span>
-      {front === null || !showFront ? null : (
+      {printed === null || !showFront ? null : (
         <span className="cap-front" style={{ fontSize: frontSize * unit }}>
-          {reach === undefined || !showDot ? null : <i className="cap-dot" data-unlit={reach === null} style={reach === null ? undefined : ({ "--dot": reach } as CSSProperties)} />}
-          {breakable ? breakAtSeams(front) : withSpaceMark(front)}
+          {showDot ? dot : null}
+          {breakable ? breakAtSeams(printed) : withSpaceMark(printed)}
         </span>
       )}
     </span>

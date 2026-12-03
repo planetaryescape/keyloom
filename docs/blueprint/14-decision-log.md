@@ -3539,6 +3539,7 @@ The CLI's `--layer <index>` stays 0-based, because it matches the layer id (`--l
 Layer keys in those grids keep the firmware index (`MO1`, `TG2`, the `L1` in `SPC/L1`), as QMK's `MO(1)` does and as the labels ZMK imports keep (`Enter/OSL2`). Renumbering only keyloom's own labels would print two numberings in one grid. So every grid with more than one layer says so in a line: "Layer keys (MO, TG, TO, OSL, and L in a hold) give a layer's index, counted from 0: MO1 turns on Layer 2." (`LAYER_KEY_NOTE` in `src/layout/render-grid.ts`). A number in `get_layout`'s `layers` input is that index too, as `--layer` is (PR #365 review).
 
 **Rejected:** renaming saved layouts, which would rewrite names people may have chosen; and 0-based names with 1-based tabs, the mismatch this fixes.
+- **`--layer` clause replaced by D-683** (2026-12-03): a bare number is the layer's 1-based place.
 
 ### D-670: The board review headline says the review's real state, with one primary action. (2026-12-02, design loop round 1, R1-02 and R1-05)
 
@@ -3565,6 +3566,7 @@ The cases were flat fills. Every board now gets the same shared SVG defs: a top-
 At 390 px, a Moonlander half lost its thumb cluster off the edge, and a one-piece board scrolled. The phone editor now fits the board to the width with a smaller cap floor, `MIN_UNIT.phoneEdit` = 20 px (`src/web/keyboard/useFitUnit.ts`). That is below the 44 px touch target. The floor is set only as low as the widest board needs: the MacBook fits at about 21 px. A cap is still a target with its full drawn size, and the 10 px legend floor holds, because legends that don't fit fall back to a shorter form (D-676). A split board still shows one half at a time with its Left and Right switch.
 
 **Rejected:** scrolling sideways, which hid keys and fought the swipe between halves; and a 44 px floor, which can't fit a half or the MacBook at 390 px.
+- **Replaced by D-681** (2026-12-03): a one-piece board fits whole only while every key keeps 24 px; otherwise it shows two halves.
 
 ### D-676: A cap's tap and hold legends never overprint. (2026-12-02, design loop round 1, R1-01)
 
@@ -3585,3 +3587,45 @@ When keyloom restarted on a new link, the open key card still said "This page re
 - A review suggestion that can't be checked against this config offers "Look it over again" beside "Not this".
 - First run has no "Manage keyboards" button beside the title, since there is nothing to manage yet. The contribution sentence, which links Manage keyboards, sits under the keyboard list.
 - Chat setup says "This keyloom uses Anthropic only." when the provider is fixed. It doesn't name `--provider` or `KEYLOOM_PROVIDER`, which the page can't change.
+
+### D-680: Inspect's kind tints stay out of amber, green and red. Hold-taps are cyan. (2026-12-03, design loop round 2, R2-01; called by the orchestrator for BK)
+
+Inspect tinted hold-taps and tap dances `#f3dcb0` in the light theme and `#5a4719` in the dark, a tan and an olive in amber's hue band. Amber is the one "this changed" signal (D-263, 23's shared patterns), and on the MacBook's black caps the olive read as a draft. Hold-taps now take a cool cyan: `--cap-hold` is `#c2e0e6` with ink `#0a3a42` in the light theme and `#1e4d56` with ink `#cdf0f5` in the dark, in `tokens.css` and in both colourway blocks of `colourway.css`. A blue-slate was the starting point, but at Inspect's 55% it sat beside the layer tint's blue (`#d3defb`, `#2f4280`), so the hue moved to about 190°, away from blue (about 223°) and from the sync green (about 149°). The layer (blue) and macro (violet) tints don't change.
+
+The MacBook's black caps took the light theme's tints in a light room, and its legend read at 2.7:1 on them. A deck board's keys now take their own dark tints, `--mac-hold`, `--mac-layer` and `--mac-macro`, in both themes. The legend reads at 9.3:1 on the hold tint.
+
+`test/web/contrast.test.ts` checks that no kind tint (in either theme, the room's own caps and both pinned caps) is within 25° of `--pending`'s hue with a saturation of 0.15 or more, that the old tints are caught, and that the MacBook's tints keep `--mac-legend` at 4.5:1. The existing checks still hold: each ink at 4.5:1 on its tint, the legend at 4.5:1 on the tint over the top face, and each tint 1.2:1 or more from a plain cap (D-264).
+
+### D-681: On a phone, a one-piece board fits whole only while every key keeps 24 px; otherwise it shows two halves cut at its centre column. Replaces D-675's one-piece clause. (2026-12-03, design loop round 2, R2-02)
+
+D-675 fitted a one-piece board whole on a phone. The MacBook then drew its keys at 19 px and its half-height arrows at 8.6 px, under WCAG 2.2's 24 px target size (SC 2.5.8). `phoneHalves` in `src/web/keyboard/phone-halves.ts` decides for every board from its geometry, with no per-board code. A split board keeps its hands. A one-piece board fits whole when its smallest key, drawn at the unit that fits the stage, is 24 px or more on its shorter side. Otherwise it shows two halves cut at the middle of its keys' extent: a key goes to the side its centre is on, so each key shows whole on one half. If that leaves a half with no keys, as on a single column, the board splits by key position instead: the first half of the keys, then the rest (`src/boards/position-halves.ts`, which board derivation also uses). The halves use the same Left and Right switch and swipe as a split board. The editor measures its stage and passes it up (`onStage` on `Keyboard`), so the choice follows the real width.
+
+At 390 px the MacBook shows a left half of 38 keys at 33 px and a right half of 39 keys at 38 px (30 px and 34.6 px drawn). Its up and down arrows are half a key tall, so they draw at 15.6 px by 34.6 px. No split reaches 24 px for them at 390 px: they need a 58.5 px unit, and the spacing exception needs 48 px. That is left open in `docs/issues/macbook-half-height-arrows-under-24px-on-phone.md`. `test/web/phone-halves.test.ts` checks every shipped board at 390 px, and `test/web/stage-fit.test.ts` fits each half without overflow.
+
+**Rejected:** cutting at the board's hands, which put 34 keys on one side and 43 on the other of the MacBook, and a per-board flag.
+
+### D-682: Menus open on their first item; right sheets and the board review move focus to their heading. (2026-12-03, design loop round 2, R2-03 and R2-04)
+
+`Menu` focused the checked item when one existed, so Enter on More landed on "Match system" in the middle of the menu. A menu now opens on its first enabled item, however it was opened (the WAI-ARIA menu button pattern). A field marked `data-menu-focus` still takes focus first, such as the keyboard picker's search.
+
+History, Library, Combos and Settings left focus on the strip button when they opened, so a screen reader wasn't told. `useFocusOnOpen` (`src/web/shell/useFocusOnOpen.ts`) moves focus to the sheet's `h2` (given `tabIndex=-1`) when the side panel's mode becomes one of them, and the board review's panel does the same. When the sheet closes and focus was inside it or lost, focus goes back to the control that opened it. Esc now also closes the board review, after the other sheets in the Esc order. The key card and the chat keep their own focus rules.
+
+### D-683: The CLI's `--layer` reads a number as the layer's 1-based place. Replaces D-669's `--layer` clause. (2026-12-03, design loop round 2, R2-05)
+
+`keyloom layout show <layout> --layer 1` printed "Layer 2", because a bare number was the 0-based index while names, the strip and the agent's headings count from 1 (D-669). `selectLayers` (`src/app/render.ts`) now matches a layer's ID or exact name first, then reads a number as its place counted from 1: `--layer 1` is "Layer 1 (layer-0)". An unknown layer's error lists every layer as `1 Layer 1 (layer-0)`. The same rule reads the layer in `keyloom chat --select <layer>:<positions>`.
+
+A script that passed a 0-based number now gets the layer before the one it used to get: `--layer 1` selected the second layer and now selects the first. `--layer 0` selected the first layer and now fails. Pass the ID (`layer-0`) for a reference that doesn't depend on order. The agent's `get_layout` keeps its firmware index, which its input description and the layer list name as `firmwareIndex`, so D-669's "as `--layer` is" no longer holds for it.
+
+### D-684: Off a Mac, the MacBook import card asks for a copy of karabiner.json. (2026-12-03, design loop round 2, R2-06)
+
+The import card offered "Read it from this Mac" on Linux and Windows, where the file can't be. The board list (`BoardChoice`) now carries `needsMac` for a remapper board when the server isn't macOS (`appEditorBackend`, from `process.platform`). `guideFor` then drops the button and says "Copy ~/.config/karabiner/karabiner.json from your Mac and drop it here." The import screen's intro and the setup card's line follow the guide, so no words off a Mac say "this Mac". On a Mac, nothing changes.
+
+### D-685: `keyloom sync status` says the web's words for a remapper board. (2026-12-03, design loop round 2, R2-07)
+
+`sync status` said "not connected" for the MacBook, which suggests a cable, where the web says "Needs a Mac" off a Mac (D-673) and "kanata isn't running" on one. `describeSync` (`src/cli/commands/sync.ts`) now checks `needsMac` first ("needs a Mac: the MacBook keyboard needs keyloom running on a Mac. You can still read and edit its layout on this computer."), then kanata's own states: "kanata isn't running: until kanata runs, your MacBook keyboard types plainly", "writing" and "checking kanata loaded it" while it applies, and "kanata runs a config keyloom didn't write (…); keyloom never replaces it by itself". The JSON keeps `state` and adds `needs_mac`.
+
+### D-686: An overflowed legend keeps its layer dot; the strip shows a layer's digit only where its name doesn't already say it. (2026-12-03, design loop round 2, R2-08 and R2-09)
+
+A cap that reaches a layer dropped its dot when the front's words and the dot didn't both fit, and when the print plan dropped the front for the tap (D-676). Now, when the words don't fit beside the dot, they take their short form ("Layer 2" becomes "L2") and keep it; the dot goes only when even that doesn't fit. The check measures the words in the loaded font, as `shortenToFit` does; the width estimate runs wide and dropped dots that fit. The room it keeps for the dot is the dot's 5 px plus the row's 0.05u gap at the drawn unit. When the front is dropped, the dot prints in the top face's top-left corner, if the tap leaves room for it beside or above it. On a 390 px phone the Moonlander's left thumbs now read "● L4" and "● ⇥", with the dot close to the glyph. The dot is how a cap says which layer it reaches (D-263).
+
+The strip printed "Layer 1 · 1" for an unnamed layer: the shortcut digit repeated the name. A tab hides the digit when its name is `Layer <n>` and n is its digit. The shortcut stays in `aria-keyshortcuts`, and every tab's tooltip now says it ("Layer 2. Press 2 to show it.").

@@ -8,7 +8,7 @@ import { MoveArrows } from "./MoveArrows.tsx";
 import { LEGEND_FLOOR_PX, tapsFit } from "./fit.ts";
 import { useKeyDrag } from "./useKeyDrag.ts";
 import { PHONE, useMediaQuery } from "../shell/useMediaQuery.ts";
-import { canvasAround } from "./canvas.ts";
+import { GAP, canvasAround } from "./canvas.ts";
 import { caseParts } from "./case-shape.ts";
 import { frontMode, WIDEST_WITH_SYMBOL, WIDEST_WORD } from "./front-words.ts";
 import { measureText } from "./measure.ts";
@@ -21,8 +21,7 @@ import "./keyboard.css";
 import "./colourway.css";
 import { materialStyle } from "./materials.ts";
 
-// Space between neighbouring caps, in key units.
-export const GAP = 0.09;
+export { GAP };
 export { MARGIN } from "./canvas.ts";
 const ARROWS: Record<string, Direction> = {
   ArrowLeft: "left",
@@ -89,6 +88,7 @@ interface KeyboardProps {
   onSwipe?: (direction: "left" | "right") => void;
   /** The smallest key size the board fits down to before it scrolls; the pointer's own minimum when absent (useFitUnit). */
   fitMin?: number;
+  onStage?: (stage: { width: number; height: number }) => void;
   /** Lines between the keys of combos, with their outputs (16#combos-are-made-from-a-selection). */
   comboLines?: readonly ComboLine[];
   /** The combo being pointed at, and the keys that makes light up. */
@@ -178,6 +178,7 @@ export function Keyboard({
   half = null,
   onSwipe,
   fitMin,
+  onStage,
   comboLines = [],
   comboHovered = null,
   comboLit,
@@ -218,7 +219,10 @@ export function Keyboard({
   const shownKeys = useMemo(() => (visible === null ? keys : keys.filter((_, index) => visible.has(index))), [keys, visible]);
   const parts = useMemo(() => caseParts(keys, hands, display, half), [keys, hands, display, half]);
   const canvas = canvasAround(shownKeys, parts);
-  const { ref, unit: fitUnit, overflowing } = useFitUnit({ width: canvas.width, height: canvas.height }, fitMin);
+  const { ref, unit: fitUnit, overflowing, available } = useFitUnit({ width: canvas.width, height: canvas.height }, fitMin);
+  useEffect(() => {
+    onStage?.(available);
+  }, [available, onStage]);
   // A parted board that is too wide for the stage is drawn at a smaller unit, never with a CSS scale: every legend is then fitted at
   // the size it is drawn, so the 11 px floor still holds (P2 review).
   // Never below a fingertip's 44 px for a parting (or below the unit the window already gave): smaller keys take the 10 px floor, and

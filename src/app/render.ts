@@ -5,12 +5,12 @@ import type { LayoutView } from "./layouts.ts";
 import { NotFoundError } from "./errors.ts";
 import type { Board } from "./boards.ts";
 
-/** The layers to show: all of them, or the one `layer` names by ID, index or name. */
+/** The layers to show: all of them, or the one `layer` names by ID, name or number, counted from 1 as the names and the strip count. */
 export function selectLayers(view: LayoutView, layer?: string): Layer[] {
   const { layers } = view.document;
   if (layer === undefined) return layers;
-  const match = layers.find((l, i) => l.id === layer || l.name === layer || String(i) === layer);
-  if (!match) throw new NotFoundError(`layout ${view.layout.name} has no layer "${layer}" (layers: ${layers.map((l) => l.id).join(", ")})`);
+  const match = layers.find((l) => l.id === layer || l.name === layer) ?? (/^[1-9]\d*$/.test(layer) ? layers[Number(layer) - 1] : undefined);
+  if (!match) throw new NotFoundError(`layout ${view.layout.name} has no layer "${layer}" (layers: ${layers.map((l, i) => `${i + 1} ${l.name} (${l.id})`).join(", ")})`);
   return [match];
 }
 

@@ -182,3 +182,13 @@ describe("a Karabiner import's answer", () => {
     expect(answer.karabinerEdit).toBeUndefined();
   });
 });
+
+test("the board list marks the MacBook as needing a Mac only when keyloom runs elsewhere (D-684)", async () => {
+  app = openApp({ dataDir: tempDir() });
+  const needsMac = async (platform: NodeJS.Platform) =>
+    Object.fromEntries((await appEditorBackend(app as App, {}, undefined, {}, () => false, platform).boards()).map((b) => [b.id, b.needsMac === true]));
+  const linux = await needsMac("linux");
+  expect(linux["apple/macbook-ansi"]).toBe(true);
+  expect(linux["zsa/moonlander"]).toBe(false);
+  expect((await needsMac("darwin"))["apple/macbook-ansi"]).toBe(false);
+});

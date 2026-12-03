@@ -23,7 +23,7 @@ keyloom
   import --board <board> <file> [--name N] import an existing layout; prints the new layout ID and an import report
   layout list
   layout recent                            the boards on the home wall: up to four, most recently opened (or edited) first
-  layout show <layout> [--layer L] [--rev R]   grid per layer, or the IR with --format json
+  layout show <layout> [--layer L] [--rev R]   grid per layer, or the IR with --format json; L is the layer's number from 1, its ID or its name (D-683)
   layout settings <layout> [--rev R]       the firmware settings the Settings page offers: value in force, default, stored or not, why forced (read only, D-459)
   layout export <layout> [--rev R] --out <file.json>
   layout upgrade <layout>                 read recognised kept Oryx colours and tap dances into the model
@@ -253,7 +253,7 @@ The key script (`src/firmware/emulate/script.ts`) numbers keys as the editor doe
 - Another sync running (the server's) is exit 2. `--wait` waits for it to end first.
 - `--format json` prints `{ status: "synced"|"in_sync", board_id, layout_id, revision_id, sync_id, build_id, flash_id, timings_s: { wait, build, flash, apply_to_verified } }`. The times are in seconds, from the Apply that made the head.
 
-`keyloom sync status` prints a row per board that has a layout: `{ board_id, board_name, layout_id, layout_name, config_id, config_name (the config on the keyboard), other_configs, head_revision_id, state, step, changes, why, error, instruction, reason, detail, auto_sync: { on, choice, paused, proven, proven_at }, last_sync }`. `state` is `in_sync`, `syncing`, `behind`, `needs_hand`, `not_connected` or `not_keyloom`. It reads USB, so it is the keyboards as they are now. It exits 0 whatever it finds.
+`keyloom sync status` prints a row per board that has a layout: `{ board_id, board_name, layout_id, layout_name, config_id, config_name (the config on the keyboard), other_configs, head_revision_id, state, needs_mac, step, changes, why, error, instruction, reason, detail, auto_sync: { on, choice, paused, proven, proven_at }, last_sync }`. `state` is `in_sync`, `syncing`, `behind`, `needs_hand`, `not_connected` or `not_keyloom`. `needs_mac` is true for the MacBook keyboard when keyloom isn't running on a Mac. The table says the web's words for the MacBook: "needs a Mac" first, then kanata's states, such as "kanata isn't running" (D-685). It reads physical keyboards over USB and the MacBook through kanata, so it reports the keyboards as they are now. It exits 0 whatever it finds.
 
 `keyloom autosync on|off|pause|resume|status <board>` prints `{ board_id, auto_sync: "on"|"off", choice, paused, proven, proven_at }`. `on` before a flash keyloom did by itself was verified is exit 2, with how to get one. The choice lives in the database, so a running `keyloom serve` sees it at its next look.
 

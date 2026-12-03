@@ -48,13 +48,20 @@ const GUIDES: Record<string, Omit<ExportGuide, "steps"> & { steps: string | ((bo
   },
 };
 
+const OFF_MAC_STEPS = "Copy ~/.config/karabiner/karabiner.json from your Mac and drop it here. keyloom only reads it: your rules stay in the file, and keyloom shows the edit that stops Karabiner grabbing the built-in keyboard.";
+
 const FALLBACK: ExportGuide = { tool: "your editor", steps: "Drop the file the importer reads.", accepts: ".zip or .keymap", extensions: [".zip", ".keymap"] };
 
 /** The first importer the board lists that has a guide; a board with only unknown importers still gets a card, with a plain fallback. */
 export function guideFor(board: BoardChoice): ExportGuide {
   for (const id of board.importers) {
     const guide = GUIDES[id];
-    if (guide !== undefined) return { ...guide, steps: typeof guide.steps === "string" ? guide.steps : guide.steps(board) };
+    if (guide === undefined) continue;
+    if (guide.readFromMac === true && board.needsMac === true) {
+      const { readFromMac: _, ...rest } = guide;
+      return { ...rest, steps: OFF_MAC_STEPS };
+    }
+    return { ...guide, steps: typeof guide.steps === "string" ? guide.steps : guide.steps(board) };
   }
   return FALLBACK;
 }

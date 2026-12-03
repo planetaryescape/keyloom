@@ -69,7 +69,7 @@ async function orNull<T>(fn: () => Promise<T>): Promise<T | null> {
  * `flash` carries what a flash needs beyond the build: tests point `volumesRoot` at a temporary directory and shorten the wait.
  * `karabinerApp` says whether Karabiner-Elements is installed, for a Karabiner import's Open button (R12-07); tests describe it.
  */
-export function appEditorBackend(app: App, flash: Pick<FlashOptions, "volumesRoot" | "bootloaderWaitMs" | "handsFree"> = {}, onApplied?: () => void, reveal: RevealDeps = {}, karabinerApp: () => boolean = karabinerAppInstalled): EditorBackend {
+export function appEditorBackend(app: App, flash: Pick<FlashOptions, "volumesRoot" | "bootloaderWaitMs" | "handsFree"> = {}, onApplied?: () => void, reveal: RevealDeps = {}, karabinerApp: () => boolean = karabinerAppInstalled, platform: NodeJS.Platform = process.platform): EditorBackend {
   // Keyboard sync wakes at once on an Apply instead of at its next look; it would see the new head either way (it reads the database).
   const applied = <T>(value: T): T => {
     onApplied?.();
@@ -96,6 +96,7 @@ export function appEditorBackend(app: App, flash: Pick<FlashOptions, "volumesRoo
       id: b.definition.id, name: b.definition.name, vendor: b.definition.vendor, firmware: b.definition.firmware, keyCount: b.definition.keyCount, importers: b.definition.importers,
       ...keymapFileOf(b.definition),
       keys: b.geometry.keys, display: b.definition.display, hands: b.definition.hands, fingers: b.definition.fingers, rows: b.definition.rows,
+      ...(b.definition.firmware === "kanata" && platform !== "darwin" ? { needsMac: true } : {}),
     })),
     importUpload: (request) =>
       translate(async () => {

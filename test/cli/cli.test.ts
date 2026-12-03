@@ -117,18 +117,23 @@ describe("output formats", () => {
 });
 
 describe("layout show", () => {
-  test("--layer picks a layer by index, id or name, in both formats", async () => {
+  test("--layer picks a layer by its number counted from 1, its id or its name, in both formats (D-683)", async () => {
     const dir = tempDir();
     await cli(["import", "--board", "zsa/moonlander", FIXTURE_DIR, "--data-dir", dir]);
-    for (const l of ["3", "layer-3", "Layer 4"]) {
+    for (const l of ["4", "layer-3", "Layer 4"]) {
       const r = await cli(["layout", "show", "synchronized", "--layer", l, "--format", "table", "--data-dir", dir]);
       expect(r.out).toContain("Layer 4 (layer-3)");
       expect(r.out).not.toContain("Layer 3 (");
     }
-    const j = json(await cli(["layout", "show", "synchronized", "--layer", "3", "--data-dir", dir]));
-    expect(j.layout.layers.map((l: { id: string }) => l.id)).toEqual(["layer-3"]);
-    const bad = await cli(["layout", "show", "synchronized", "--layer", "constructor", "--data-dir", dir]);
-    expect(bad.code).toBe(3);
+    const j = json(await cli(["layout", "show", "synchronized", "--layer", "1", "--data-dir", dir]));
+    expect(j.layout.layers.map((l: { id: string }) => l.id)).toEqual(["layer-0"]);
+    const last = json(await cli(["layout", "show", "synchronized", "--layer", "6", "--data-dir", dir]));
+    expect(last.layout.layers.map((l: { id: string }) => l.id)).toEqual(["layer-5"]);
+    for (const l of ["constructor", "0", "7"]) {
+      const bad = await cli(["layout", "show", "synchronized", "--layer", l, "--data-dir", dir]);
+      expect(bad.code).toBe(3);
+      expect(bad.err).toContain("1 Layer 1 (layer-0)");
+    }
   });
 
   test("--rev takes a revision of that layout only", async () => {

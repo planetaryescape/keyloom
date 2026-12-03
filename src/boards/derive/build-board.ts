@@ -4,6 +4,7 @@
 // contributed board (`keyloom boards check`), which the caller runs. Pure.
 import type { BoardDefinition, BoardRevision, Geometry, GeometryKey } from "../schema.ts";
 import { keyCentre } from "../key-slots.ts";
+import { positionHalves } from "../position-halves.ts";
 import type { Candidate } from "./detect.ts";
 import { qmkFlash, targetId, zmkFlash, zmkControllersWithBootDrive } from "./flash-recipe.ts";
 import { deriveFingers, deriveHands, deriveMirror, deriveRowGroups, guessHomeRow, rowNames } from "./heuristics.ts";
@@ -154,13 +155,7 @@ function resolveHands(keys: readonly GeometryKey[]): { left: number[]; right: nu
   } catch {
     hands = { left: [], right: [] };
   }
-  if (hands.left.length === 0 || hands.right.length === 0) {
-    const mid = Math.floor(keys.length / 2);
-    hands = {
-      left: Array.from({ length: mid }, (_, i) => i),
-      right: Array.from({ length: keys.length - mid }, (_, i) => i + mid),
-    };
-  }
+  if (hands.left.length === 0 || hands.right.length === 0) hands = positionHalves(keys.length);
   return hands;
 }
 

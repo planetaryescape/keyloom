@@ -21,7 +21,13 @@ const seconds = (ms: number | null): number | null => (ms === null ? null : Math
 
 /** One line of words for a board's state, as the header says it. */
 export function describeSync(v: BoardSyncView): string {
+  if (v.needsMac === true) return "needs a Mac: the MacBook keyboard needs keyloom running on a Mac. You can still read and edit its layout on this computer.";
   const s = v.state;
+  if (v.remapper) {
+    if (s.kind === "syncing") return s.step === "verifying" ? "checking kanata loaded it" : "writing";
+    if (s.kind === "not_connected") return "kanata isn't running: until kanata runs, your MacBook keyboard types plainly";
+    if (s.kind === "not_keyloom") return `kanata runs a config keyloom didn't write (${s.detail}); keyloom never replaces it by itself`;
+  }
   switch (s.kind) {
     case "in_sync": return `on your ${v.boardName}`;
     case "syncing": return `syncing: ${s.step}`;
@@ -43,6 +49,7 @@ const boardJson = (v: BoardSyncView) => {
     board_id: v.boardId, board_name: v.boardName, layout_id: v.layoutId, layout_name: v.layoutName, config_id: v.layoutId, config_name: v.layoutName,
     head_revision_id: v.headRevisionId, other_layouts: v.otherLayouts, other_configs: v.otherLayouts,
     state: s.kind,
+    needs_mac: v.needsMac === true,
     step: s.kind === "syncing" ? s.step : null,
     changes: s.kind === "behind" ? s.changes : null,
     why: s.kind === "behind" ? s.why : null,

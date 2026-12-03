@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { SHEET_SIZES, clampSheet, nearestSize, shorter, taller, type SheetSize } from "./sheet.ts";
+import { useFocusOnOpen } from "./useFocusOnOpen.ts";
 
 export type PanelMode = "summary" | "key" | "chat" | "repeat" | "history" | "combo" | "library" | "settings";
 
@@ -23,6 +24,7 @@ interface Props {
 }
 
 const NAMES: Record<SheetSize, string> = { peek: "peeking", half: "half height", full: "full height" };
+const SHEETS: readonly PanelMode[] = ["history", "combo", "library", "settings"];
 
 // One thing at a time (18#the-board-stays-in-view). The column keeps its width in every mode, so
 // opening a panel never changes the stage beside it. The chat stays mounted while hidden, so a
@@ -32,6 +34,7 @@ export function SidePanel({ mode, summary, key_, chat, repeat, history, combo, l
   const drag = useRef<{ startY: number; startHeight: number; pointer: number } | null>(null);
   const side = useRef<HTMLElement>(null);
   const [dragHeight, setDragHeight] = useState<number | null>(null);
+  useFocusOnOpen(side, SHEETS.includes(mode) ? mode : null, ".side-pane:not([hidden]) h2");
 
   function start(event: PointerEvent<HTMLDivElement>) {
     if (side.current === null) return;

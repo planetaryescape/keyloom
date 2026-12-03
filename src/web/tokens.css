@@ -83,6 +83,9 @@
   --grille-hole: rgb(40 44 60 / 0.45);
   --mac-top: #26272a;
   --mac-legend: #e4e5e7;
+  --mac-hold: #1e4d56;
+  --mac-layer: #2f4280;
+  --mac-macro: #613679;
   --bleed: 0.55;
   --glow: 0.42;
   --spot-dim: rgb(214 215 219 / 0.62);
@@ -110,8 +113,8 @@
   --cap-key-ink: #1a1b1e;
   --cap-modifier: #dde1e8;
   --cap-modifier-ink: #1f2530;
-  --cap-hold: #f3dcb0;
-  --cap-hold-ink: #4a2e00;
+  --cap-hold: #c2e0e6;
+  --cap-hold-ink: #0a3a42;
   --cap-layer: #d3defb;
   --cap-layer-ink: #14286b;
   --cap-macro: #ecd6f7;
@@ -205,6 +208,9 @@
     --grille-hole: rgb(0 0 0 / 0.6);
     --mac-top: #26272a;
     --mac-legend: #e4e5e7;
+    --mac-hold: #1e4d56;
+    --mac-layer: #2f4280;
+    --mac-macro: #613679;
     --bleed: 0.62;
     --glow: 0.45;
     --spot-dim: rgb(6 7 9 / 0.58);
@@ -230,8 +236,8 @@
     --cap-key-ink: #eef0f2;
     --cap-modifier: #3b4252;
     --cap-modifier-ink: #e6eaf2;
-    --cap-hold: #5a4719;
-    --cap-hold-ink: #fbe3a8;
+    --cap-hold: #1e4d56;
+    --cap-hold-ink: #cdf0f5;
     --cap-layer: #2f4280;
     --cap-layer-ink: #dbe5ff;
     --cap-macro: #613679;
@@ -323,6 +329,9 @@
   --grille-hole: rgb(0 0 0 / 0.6);
   --mac-top: #26272a;
   --mac-legend: #e4e5e7;
+  --mac-hold: #1e4d56;
+  --mac-layer: #2f4280;
+  --mac-macro: #613679;
   --bleed: 0.62;
   --glow: 0.45;
   --spot-dim: rgb(6 7 9 / 0.58);
@@ -348,8 +357,8 @@
   --cap-key-ink: #eef0f2;
   --cap-modifier: #3b4252;
   --cap-modifier-ink: #e6eaf2;
-  --cap-hold: #5a4719;
-  --cap-hold-ink: #fbe3a8;
+  --cap-hold: #1e4d56;
+  --cap-hold-ink: #cdf0f5;
   --cap-layer: #2f4280;
   --cap-layer-ink: #dbe5ff;
   --cap-macro: #613679;

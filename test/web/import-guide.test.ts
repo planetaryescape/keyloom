@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { BoardChoice } from "../../src/api/http.ts";
-import { acceptsFile, firstFreeName, guideFor, importCommand, offersStartBlank } from "../../src/web/import/export-steps.ts";
+import { acceptsFile, firstFreeName, guideFor, importCommand, importIntro, importLine, offersStartBlank } from "../../src/web/import/export-steps.ts";
 
 const board = (id: string, importers: string[]): BoardChoice => ({ id, name: id, vendor: "v", firmware: "zmk", keyCount: 42, importers });
 
@@ -33,6 +33,15 @@ describe("the import cards", () => {
     expect(guideFor(board("moergo/glove80", ["zmk-layout-editor-keymap"])).link?.href).toBe("https://my.glove80.com");
     expect(guideFor(board("apple/macbook", ["karabiner-json"])).readFromMac).toBe(true);
     expect(guideFor(board("foostan/corne", ["zmk-keymap"])).readFromMac).toBeUndefined();
+  });
+
+  test("off a Mac, Karabiner's card asks for a copy of the file and never says \"this Mac\" (D-684)", () => {
+    const guide = guideFor({ ...board("apple/macbook", ["karabiner-json"]), firmware: "kanata", needsMac: true });
+    expect(guide.readFromMac).toBeUndefined();
+    expect(guide.steps).toContain("karabiner.json from your Mac");
+    expect(guide.steps).not.toContain("this Mac");
+    expect(importIntro([{ ...board("apple/macbook", ["karabiner-json"]), firmware: "kanata", needsMac: true }])).not.toContain("this Mac");
+    expect(importLine({ ...board("apple/macbook", ["karabiner-json"]), firmware: "kanata", needsMac: true })).not.toContain("this Mac");
   });
 
   test("every importer the boards declare has a guide", async () => {

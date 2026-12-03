@@ -20,3 +20,19 @@ test("opening a popup focuses its first item that is on", async () => {
   await press("Sync");
   expect(document.activeElement?.textContent).toBe("Pause auto-apply");
 });
+
+test("opening a menu focuses its first item, not the checked one further down (D-682)", async () => {
+  await mount(
+    <Menu label="More" trigger="More">
+      {() => (
+        <>
+          <button type="button" role="menuitem">Undo</button>
+          <button type="button" role="menuitemradio" aria-checked="false">Light</button>
+          <button type="button" role="menuitemradio" aria-checked="true">Match system</button>
+        </>
+      )}
+    </Menu>,
+  );
+  await press("More");
+  expect(document.activeElement?.textContent).toBe("Undo");
+});

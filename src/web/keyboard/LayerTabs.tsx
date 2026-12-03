@@ -177,7 +177,7 @@ export function LayerTabs({ layout, selectedId, onSelect, marked, reviewed, acti
               data-drop={dragId !== null && overIndex === index && dragId !== layer.id}
               data-review={reviewed?.has(layer.id) ? "problem" : undefined}
               // The full name, since a narrow strip ends it in an ellipsis (D-338).
-              title={isSelected && actions !== undefined ? `${niceLayerName(layer.name)}. Click again to rename. Right-click for the layer's actions.` : niceLayerName(layer.name)}
+              title={`${niceLayerName(layer.name)}.${index < 9 ? ` Press ${index + 1} to show it.` : ""}${isSelected && actions !== undefined ? " Click again to rename. Right-click for the layer's actions." : ""}`}
               aria-label={[niceLayerName(layer.name), also, marked?.has(layer.id) && !isSelected ? "has keys in the proposal" : null].filter((part) => part !== null).join(", ")}
               aria-keyshortcuts={index < 9 ? String(index + 1) : undefined}
               draggable={draggable}
@@ -219,7 +219,7 @@ export function LayerTabs({ layout, selectedId, onSelect, marked, reviewed, acti
                     })}
                   </span>
                 )}
-                {index < 9 ? <span className="layer-tab-key" aria-hidden="true">{index + 1}</span> : null}
+                {index < 9 && niceLayerName(layer.name) !== `Layer ${index + 1}` ? <span className="layer-tab-key" aria-hidden="true">{index + 1}</span> : null}
               </span>
               {marked?.has(layer.id) && !isSelected ? <span className="layer-tab-mark" aria-hidden="true" /> : null}
             </button>
