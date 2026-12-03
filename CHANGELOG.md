@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.83.4](https://github.com/planetaryescape/keyloom/compare/v0.83.3...v0.83.4) (2026-12-03)
+
+
+### Bug Fixes
+
+* keep kanata tests portable on Linux ([704f717](https://github.com/planetaryescape/keyloom/commit/704f717ece3db5a941db930a0f22fe0886ea1060))
+* retry Bun tarball integrity failures once in CI ([27f91ab](https://github.com/planetaryescape/keyloom/commit/27f91ab49e7d647d29e6184c2210f22827f4e233))
+* retry CI Bun integrity flakes and fix handshake and Linux kanata tests ([698a3c0](https://github.com/planetaryescape/keyloom/commit/698a3c00646da0c0c3bed40b2ca2e0bb1ce44087))
+* wait for synthetic device helpers before timing their handshakes ([b225685](https://github.com/planetaryescape/keyloom/commit/b225685d8404ea591316275a4577720eadbcc98f))
+
 ## [0.83.3](https://github.com/planetaryescape/keyloom/compare/v0.83.2...v0.83.3) (2026-12-03)
 
 
