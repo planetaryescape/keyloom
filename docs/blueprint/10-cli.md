@@ -16,6 +16,10 @@ keyloom
   boards show <board>                      physical keys, hands, firmware, build and flash recipe
   boards check <dir>                       validate a board definition (for contributors, 04)
   boards geometry <board-or-dir>           regenerate geometry.json from the pinned firmware tree
+  keyboard list                            your keyboard collection, including removed boards that can be restored
+  keyboard remove <board>                  stop managing a keyboard; keep configs and history; never flash
+  keyboard restore <board>                 bring back a removed keyboard, with sync paused
+  keyboard contribute <board> [--as M/B] --out <dir>   package a board-only contribution folder; publishes nothing
   keyboard detect [--search T]             the QMK and ZMK keyboards on USB: the board keyloom has, or ranked candidates with the reasons (22)
   keyboard add --candidate C [--home-row N] [--layout L] [--controller B]   derive a board from the firmware tree, check it, store it in the data directory
   keyboard put <layout> --on <board> [--name N]   map a layout onto that board as proposals on a new config; nothing is applied or flashed
@@ -48,7 +52,8 @@ keyloom
   agent cancel <run-or-request>             request Stop; committed preparation remains
   agent cancel <request-id> --request       save Stop even before the request is accepted
   provider status [--json]                 active provider/model and credential availability; no generation
-  provider use <provider> [--model M]       save the default for new conversations in config.json
+  provider use <provider> [--model M]      save the default for new conversations in config.json
+  provider key set|forget <provider>       save a validated key from stdin in the system keyring, or remove it
   review [layout] [--run] [--force] [--provider P] [--activities prose,shortcuts|none]
                                              show saved review; selected tests need Docker; --run can call a model
   review fix [layout] [--provider P]         one agent run for all visible problems and hints (legacy)
@@ -100,6 +105,7 @@ keyloom
   doctor [--device-helper-only]            installed helper; normally also Docker, checkouts, keyboards, API key and database
   doctor --start-docker                    the same, starting Docker Desktop, Colima or the service first when it isn't running
   doctor --install-docker                  the same, installing Docker first (Colima, with Homebrew on a Mac) and starting it, only where there is no Docker (D-500)
+  doctor --download kanata|zapp            on a Mac without Homebrew: download the pinned release, verify SHA-256, and check
   doctor --restart-docker                  the same, quitting and reopening the Mac app that refuses this account Docker's socket; a working Docker is left alone (D-499)
 ```
 
@@ -290,7 +296,7 @@ keyloom --data-dir /tmp/keyloom-doctor-scratch doctor --device-helper-only --for
 
 The flag skips database, provider, Docker, USB/serial discovery and remapper probes. Without it, doctor keeps those checks and adds the helper row. A successful helper check verifies the embedded manifest/hash, exact release/protocol/target handshake, ping, shutdown acknowledgement and observed child exit. It does not check device permissions or enumerate keyboards.
 
-JSON retains `{ schema_version, ok, checks }`. The `device helper` row adds `deviceHelper: { available, hostVersion, protocol, target, capabilities, helperVersion?, helperSha256?, code? }`. Successful diagnostics advertise `capabilities: []`. A source/dev invocation has no helper asset: it reports `not_bundled` as a warning, without starting a process.
+JSON retains `{ schema_version, ok, checks }`. The `device helper` row adds `deviceHelper: { available, hostVersion, protocol, target, capabilities, helperVersion?, helperSha256?, code? }`. On Apple Silicon Macs, the paired helper advertises `hid.list`, `hid.open`, `hid.write`, `serial.list`, `serial.open`, `serial.touch.1200` and `serial.touch.1201` (D-433). Intel Macs, Linux and Windows advertise `capabilities: []`. A source/dev invocation has no helper asset: it reports `not_bundled` as a warning, without starting a process.
 
 An invalid installed pair sets `ok: false` and exits 1, matching doctor's existing failed-check convention. Stable helper codes are `version_mismatch`, `integrity_error`, `unsafe_cache`, `protocol_error`, `timeout`, `helper_exited` and `helper_unavailable`. The helper exchange has a two-second deadline; cleanup has separate bounded waits and terminates a stalled child. Error output contains no helper payload or stderr text.
 

@@ -2,7 +2,7 @@
 
 keyloom is an open-source, local-first keyboard configurator. You describe a frustration with your layout, an agent proposes validated changes you can preview on the keys, and keyloom builds the firmware and puts it on the keyboard. It runs on QMK boards (ZSA Moonlander and Ploopy A+ trackball), ZMK boards (MoErgo Glove80, foostan Corne, Keebart Corne Choc Pro BT) and the MacBook's built-in keyboard through kanata. It is a bun web app on localhost plus a CLI. There is no hosted backend.
 
-The code is built and released (v0.81.0 on 15 November 2026). The blueprint in `docs/blueprint/` is the design it follows and the record of why. `docs/blueprint/13-roadmap.md` says what each rung shipped in and what was checked on hardware. If the code and a document disagree, the code is current. Fix the document.
+The code is built and released (v0.83.4 on 3 December 2026). The blueprint in `docs/blueprint/` is the design it follows and the record of why. `docs/blueprint/13-roadmap.md` says what each rung shipped in and what was checked on hardware. If the code and a document disagree, the code is current. Fix the document.
 
 ## Where to start
 
@@ -45,12 +45,12 @@ The code is built and released (v0.81.0 on 15 November 2026). The blueprint in `
 | `src/cli/` | The `keyloom` command and its subcommands |
 | `src/web/` | The React app, by screen (`card/`, `chat/`, `sync/`, `lab/`, `review/` and so on) |
 
-Elsewhere: `boards/` holds one data folder per board (no code), `firmware/zmk/` the ZMK module, `infra/glove80/` the Glove80 build image, `evals/` the live agent scenarios, `test/` mirrors `src/` with fakes in `test/helpers/`, and `scripts/` the generators and dev servers. `docs/blueprint/` is the design, `docs/research/` the evidence, `docs/issues/` the issue tracker.
+Elsewhere: `boards/` holds one data folder per board (no code), `desktop/tauri/` the macOS desktop app shell, `native/device-helper/` the Rust device helper, `packaging/homebrew/` Homebrew packaging files, `skills/keyloom/` the CLI agent skill, `firmware/zmk/` the ZMK module, `infra/glove80/` the Glove80 build image, `evals/` the live agent scenarios, `test/` mirrors `src/` with fakes in `test/helpers/`, and `scripts/` the generators, CI helpers and dev servers. `docs/blueprint/` is the design, `docs/research/` the evidence, `docs/issues/` the issue tracker.
 
 ## Run, test, build
 
 - `bun install`, then `bun src/cli/main.ts <command>` runs the CLI from the clone. `bun src/cli/main.ts serve` starts the app. `bun scripts/dev-editor.ts` runs the editor over a fake backend, with no Docker or keyboard, on the synchronized Oryx layout (`test/fixtures/oryx/synchronized`) and the live Moonlander board.
-- `bun test` runs the suite. The preload in `bunfig.toml` blocks real flashing, real credentials and paid models. `bunx tsc --noEmit` type-checks. `bun run depcruise` checks the module table. CI runs all three.
+- `bun test` runs the suite. The preload in `bunfig.toml` blocks real flashing, real credentials and paid models. `bunx tsc --noEmit` type-checks. `bun run depcruise` checks the module table. CI (`.github/workflows/ci.yml`) runs those three in `check`, plus `boards`, `desktop` (`cargo clippy` and `cargo test`), and the `device-helper` matrix across Linux, Windows, Intel macOS and Apple Silicon macOS. CI and release workflows install packages through `scripts/ci-bun-install.sh`, which retries Bun tarball integrity failures once with an empty cache and the same frozen lockfile.
 - Live agent evals in `evals/scenarios/` are skipped unless a provider credential is set. `KEYLOOM_EVAL_PROVIDER=anthropic|openrouter|codex` picks the provider. They cost money.
 - Docker tests are gated by `KEYLOOM_DOCKER_TESTS`.
 - `bun run gen:keycodes` and `bun run gen:keyboard-index` regenerate checked-in tables.
@@ -75,7 +75,7 @@ release-please owns versions, tags and `CHANGELOG.md`. Never push a tag by hand.
 
 1. Land work on `main` with conventional commits (`feat:`, `fix:`, `docs:`).
 2. release-please opens or updates a release PR. The default token starts no `pull_request` run for it, so `release.yml`'s `ci-on-release-pr` job dispatches `ci.yml` on the PR branch. The merge gate is that dispatched run's success on the PR head.
-3. Merging the PR tags the release. `build-binaries` builds `darwin-arm64`, `darwin-x64`, `linux-x64` and `windows-x64`, writes `SHA256SUMS` and attaches them. The desktop job then publishes the signed app with its own checksum. To check an install, follow `docs/verify-desktop-install.md`: a scratch CLI install is not a desktop install.
+3. Merging the PR tags the release. `build-native` compiles the Rust device helper per platform, `build-binaries` compiles `darwin-arm64`, `darwin-x64`, `linux-x64` and `windows-x64`, writes `SHA256SUMS` and attaches them, `build-desktop` signs and publishes the macOS app bundle with its checksum, and `verify-published-macos-cli` verifies the published macOS CLIs. To check an install, follow `docs/verify-desktop-install.md`: a scratch CLI install is not a desktop install.
    The Apple Silicon CLI and the desktop app build on BK's Mac (the `keyloom-builder` runner, D-483), so they wait while it is off or asleep. The runner is a launchd service in `~/.actions-runner/keyloom`.
    If release-please creates the release but its job then fails, the builds are skipped and the release has no assets. Build it with `gh workflow run release.yml --ref main -f tag=vX.Y.Z`; a release that already has assets is refused.
    Only BK can write to the repo, so the publishing jobs have no approval gate. A branch can carry an edited copy of `release.yml` that drops the main-only check, and any `environment:` key along with it. The `keyloom-builder` runner's job-started hook refuses runs started by anyone but BK, so another writer's branch never runs on his Mac. Before anyone else gets write access, move the signing secrets from repository secrets into a `release` environment whose deployment branches are limited to main, so a branch copy runs without them. Also require approval on that environment.
