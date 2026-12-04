@@ -79,7 +79,7 @@ Research behind these decisions:
 
 - **Stack:** TypeScript (strict, ESM) on bun, React through Bun's HTML imports, `bun:sqlite`, zod, `web-tree-sitter` and `@anthropic-ai/sdk` (D-029).
 - **Runtime:** `keyloom serve` runs a localhost web app while BK edits. The CLI calls the same use cases in-process. There's no daemon and no hosted backend (D-028, D-030).
-- **Boards:** the ZSA Moonlander on QMK and the MoErgo Glove80 on ZMK (D-027). Others are added as data plus an optional skill (D-008, D-009).
+- **Boards:** started with the ZSA Moonlander on QMK and the MoErgo Glove80 on ZMK (D-027). Built-in boards now include six models (`zsa/moonlander`, `ploopy/aplus`, `moergo/glove80`, `foostan/corne`, `keebart/corne-choc-pro-bt`, and `apple/macbook-ansi` via kanata). Others are added as data plus an optional skill (D-008, D-009).
 - **The core rule:** the agent proposes structured change sets; a pure validator decides whether they're valid, and nothing is lost silently (D-014, D-020).
 - **Model:** `claude-opus-5-5` through the Tool Runner, on the user's own key (D-031).
 - **Memory:** every applied change records its goal and reason, which come back as reminders when that key is about to change (D-022, D-023).

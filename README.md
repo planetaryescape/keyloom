@@ -148,6 +148,8 @@ Everything the web app does has a CLI command. Output is a table in a terminal a
 | `keyloom import` | Import a layout |
 | `keyloom layout`, `boards`, `config`, `version` | List layouts and boards, read a layout's firmware settings, manage configs, and move between versions |
 | `keyloom chat` | Talk to the agent from the terminal |
+| `keyloom review` | Show, run, fix, hide and restore board review findings |
+| `keyloom provider` | Show active provider and model, switch defaults, and save or forget API keys |
 | `keyloom agent show` | Inspect saved agent work without executing it again |
 | `keyloom change` | Check, propose and apply changes |
 | `keyloom undo` | Take back the last revision |
