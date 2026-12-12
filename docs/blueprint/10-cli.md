@@ -36,7 +36,7 @@ keyloom
   change reject <cs>
   undo <layout> [--rev R]                  undo the head; --rev asserts the expected head, not a restore target
 
-  chat <layout> [--conversation C] [--select L:12,13,14] <message>
+  chat [layout] [message] [--message TEXT] [--conversation C] [--select L:12,13,14] [--provider P]
                                            one agent turn; streams the reply; prints any proposals
   conversations list <layout>
   conversations show <conversation>         stored public messages and working details
@@ -47,6 +47,7 @@ keyloom
   agent answer <run> <question-tool-id> <text> --request-id <id>
   agent cancel <run-or-request>             request Stop; committed preparation remains
   agent cancel <request-id> --request       save Stop even before the request is accepted
+  provider use openai --base-url URL --model M [--key-stdin | --forget-key] [--json]
   provider status [--json]                 active provider/model and credential availability; no generation
   provider use <provider> [--model M]       save the default for new conversations in config.json
   review [layout] [--run] [--force] [--provider P] [--activities prose,shortcuts|none]
@@ -269,7 +270,9 @@ CLI JSON adds optional `workload_activities` at the root and `workload` in the r
 
 `review dismiss <item> --layout <config>` hides a finding; `review restore` shows it again. Neither runs a model. `--layout` may be omitted only when there is one saved config. `review show` is the explicit form of the default read, and `--json` forces JSON output.
 
-`provider status` (also bare `provider`) reports `{ active, locked_by, providers }`; `active` carries provider, model and effort or is null. `provider use <provider> [--model <model>]` saves a default without generating text. Existing conversations stay pinned; a flag or `KEYLOOM_PROVIDER` can override the saved choice. Both accept `--json`. This checks availability, not whether an API key is accepted; `doctor` performs the credential read.
+## Check the default for new conversations
+
+`provider status --json` reports `active`, `locked_by`, `providers` and `key_store`. The CLI also prints a schema version. An active provider can still need setup. `provider use <provider> [--model <model>]` saves a default without generating text. A flag or `KEYLOOM_PROVIDER` can override the saved choice. Existing conversations keep their provider and any recorded model. [Older chats without a model ID](19-model-providers.md#choosing-a-provider) can use a new default. See [Connect a model](../connect-a-model.md) for the compatible server options and a check that sends a request.
 
 ## config and version keep several layouts per board and go back to old ones
 

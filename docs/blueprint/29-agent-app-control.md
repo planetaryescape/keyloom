@@ -38,7 +38,7 @@ Web / desktop agent UI            CLI chat and agent run commands
           provider-neutral loop      configs, changes, lab, sync,
                    |                history, settings, keyboard add
              AgentModel                       |
-       Anthropic / OpenRouter / Codex   validator / firmware / SQLite
+       model provider                   validator / firmware / SQLite
                    |
            correlated lifecycle
                    v

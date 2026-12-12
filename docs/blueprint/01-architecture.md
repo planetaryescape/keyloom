@@ -15,8 +15,8 @@ Status: local server and CLI built. The audit closeout implements the one-second
    ┌─────────────┼───────────────┬───────────────────┬────────────────────┐
    ▼             ▼               ▼                   ▼                    ▼
  layout/     validation/      agent/             firmware/            persistence/
- (IR, ops)   (07)             (03) ──HTTPS──►    qmk/ zmk/            bun:sqlite
-                              Anthropic API      │ docker build        keyloom.db
+ (IR, ops)   (07)             (03)                qmk/ zmk/            bun:sqlite
+                              model provider     │ docker build        keyloom.db
                                                  │ zapp / UF2 copy
                                                  ▼
                                    Docker (QMK fork / MoErgo Nix image)

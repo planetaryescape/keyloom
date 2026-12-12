@@ -2,17 +2,23 @@
 
 Open History, the typing lab, Decisions or settings from the conversation on your current config. This capability shipped in v0.66.0. It opens an existing view; it does not start recording, save settings, apply changes or control hardware.
 
+## Open a panel without sending a message
+
+Wait for the reply to finish and clear the key selection. Use the open conversation input. If the conversation is closed, press `⌘K` to open it. Type `review`, `proposals`, `settings`, `history`, `library` or `combos`, then inspect the highlighted row. If another config has that name, it takes priority. Use the arrow keys to select the local action. Press Enter only when that action is highlighted. If no action appears, Enter can send your text to the model. Press Escape to close Proposals.
+
+On QMK and ZMK boards, `typing lab` selects the lab. Add a question mark and `Typing lab?` selects `Ask keyloom`. The MacBook keyboard uses kanata and has no local lab command.
+
 ## Send the request
 
 Use the web or desktop app with an existing config and a configured [AI provider](../README.md#ai-providers). Use a config without unfinished edits or an active recording.
 
-1. Press `⌘K` to open the conversation.
+1. If the conversation is closed, press `⌘K` to open it.
 2. Type one of these requests:
 
    | Request | Destination |
    |---|---|
    | `Open History` | The config's layout versions, not its conversation history |
-   | `Open the typing lab` | The existing lab screen, without starting a recording |
+   | `Open the typing lab` | The lab screen on supported boards, without starting a recording |
    | `Show my Decisions` | The conversation column's Decisions view |
    | `Open settings` | The existing settings panel, without saving anything |
 

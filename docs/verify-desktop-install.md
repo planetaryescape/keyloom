@@ -15,7 +15,11 @@ app="/Applications/keyloom.app"
 version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")"
 printf 'App on disk: %s\n' "$version"
 "$app/Contents/MacOS/keyloom" --version
-command -v keyloom || true
+if command -v keyloom; then
+  keyloom --version
+else
+  echo "No standalone keyloom on PATH"
+fi
 ```
 
 The first two versions describe the app bundle and a fresh invocation of its
