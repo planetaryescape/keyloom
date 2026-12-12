@@ -2449,6 +2449,9 @@ The brief for this part named D-240 to D-249, which the MacBook rung already hol
 - The screens talk to `/api/lab/...` routes in the `/api/configs` style (`src/api/lab.ts`, `src/server/lab-routes.ts`), one recording at a time (409 on a second). Their tests and demo use a scripted fake Moonlander over the real stream protocol (`test/helpers/lab-world.ts`); nothing touches a real keyboard.
 
 ### D-315: Configs and versions screens: the caption's switcher becomes "Config ▾", green is "on your keyboard", and History is told in versions. (Configs screens, Claude; comps approved by the coordinator for BK)
+
+Status update, 2026-12-12. D-695 replaces the default selection for short questions in the ⌘K rule.
+
 - The caption's layout switcher is the config switcher, renamed "Config", and lists only this board's configs, the one on the keyboard first with a green "On your Moonlander". Other boards are reached from the top bar's board switch, which now opens a board on the config its keyboard runs. The menu holds New config, Rename, Archive (refused for the one on the keyboard, and it says why), Archived (n) with Restore, and Import.
 - On a window under 620 px tall the caption keeps the config switcher and drops the line saying how to reach the layer (it used to drop the switcher), since the switcher is now the only way to another config.
 - Green means "on your keyboard"; amber stays "not on your keyboard yet". While the config on screen isn't the keyboard's, the sync pill's place reads "Editing X · Y is on your Moonlander" with "Put X on it", and one confirm puts it on (`/api/configs/:ref/use`). The line sheds words as the top bar narrows: below 1440 px it drops which config the keyboard runs (the confirm says it), and below 1120 px and on a phone it is the "Put on" button alone, the caption naming the config. The old "Put this layout on it" sync line, which asked the engine for a sync it refuses (D-303), no longer shows.
@@ -3681,8 +3684,16 @@ The [Corne lighting check](../research/ui-audit/key-light/README.md#the-corne-li
 
 ### D-694. Show who answers before the first message (2026-12-12)
 
+Status update, 2026-12-12. D-695 replaces the short-question default inherited from D-315 and adds Review and Proposals.
+
 The original menu hid the model well enough that someone already using ChatGPT asked if keyloom supported it. The conversation now shows its model and opens the existing picker. Settings offers the same choice for new conversations. D-111 still pins a conversation to its provider. This changes the menu placement in the P3 design and extends D-496.
 
 Codex reports a sign-in method when it knows one. A successful login with an unknown method says only that Codex is ready. Selecting ChatGPT in the picker offers installation when Codex is missing. The general setup screen still offers only the sign-in methods available on that computer.
 
 D-315 also covers exact commands for Settings, History, Library and Combos. They use the editor's existing actions and leave ordinary questions to the agent. A different config with the same name takes priority. The current config leaves the command available.
+
+### D-695. Keep short questions in chat. Replaces D-315’s default command selection and extends D-694’s destinations (2026-12-12)
+
+Enter used to open Typing lab for “Why is typing slow?” and offer to put a config on the keyboard for “Can I use Colemak?”. Both actions cleared the question. A question mark or a common English question opener now selects Ask. The command stays available with the arrow keys. The lab keeps its “how fast are my fingers” shortcut without a question mark.
+
+“Open review” and “open proposals” show existing work locally. Neither starts a review nor applies a proposal. Another config with the same name still takes priority.

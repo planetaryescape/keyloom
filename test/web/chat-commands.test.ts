@@ -1,6 +1,6 @@
 // ⌘K commands (D-315): the typing lab and the config commands offered above "Ask keyloom" when the text names them.
 import { describe, expect, test } from "bun:test";
-import { matchCommands, type CommandContext } from "../../src/web/chat/commands.ts";
+import { defaultCommandIndex, matchCommands, type CommandContext } from "../../src/web/chat/commands.ts";
 
 const ctx: CommandContext = {
   boardName: "Moonlander",
@@ -57,7 +57,7 @@ test("exact destinations open locally while questions stay in chat", () => {
   expect(kinds("Open model settings")).toEqual(["settings"]);
   expect(kinds("show my version history")).toEqual(["history"]);
   expect(kinds("library")).toEqual(["library"]);
-  for (const name of ["Library", "Combos", "History", "Settings"]) {
+  for (const name of ["Library", "Combos", "History", "Settings", "Review", "Proposals"]) {
     const current = { ...ctx, configs: [{ id: ctx.currentId, name, onKeyboard: true }] };
     expect(kinds(`open ${name}`, current)).toEqual([name.toLowerCase()]);
   }
@@ -65,4 +65,44 @@ test("exact destinations open locally while questions stay in chat", () => {
   expect(kinds("go to combos")).toEqual(["combos"]);
   expect(kinds("Are my combos reachable?")).toEqual([]);
   expect(kinds("Explain my settings")).toEqual([]);
+});
+
+describe("Enter in the command bar", () => {
+  function enter(text: string, context = ctx) {
+    const rows = matchCommands(text, context);
+    const index = defaultCommandIndex(text, rows);
+    return index === rows.length ? "ask" : rows[index]?.kind;
+  }
+
+  test("short questions keep Ask selected even when words match commands", () => {
+    for (const question of [
+      "Why is typing slow?", "Can I use Colemak?", "Where is Colemak?", "Should I switch to Colemak",
+      "What does typing lab record", "Does Colemak have combos", "Test results?", "Typing lab？",
+      "How do I test combos?", "Is my typing private?", "Why won't Colemak sync?", "How fast are my fingers?",
+      "Could typing be easier", "Will Colemak help", "How can I test this",
+    ]) {
+      const rows = matchCommands(question, ctx);
+      expect(rows.length).toBeGreaterThan(0);
+      expect(defaultCommandIndex(question, rows)).toBe(rows.length);
+    }
+    expect(enter("Explain the typing test on this config")).toBe("ask");
+  });
+
+  test("intentional commands keep their shortcuts", () => {
+    for (const command of ["typing lab", "how fast are my fingers", "How fast are my fingers.", "How fast are my fingers!", "test my home row mods"]) expect(enter(command)).toBe("lab");
+    expect(enter("sync Colemak")).toBe("put-on");
+    expect(enter("open Colemak")).toBe("switch");
+    expect(enter("new config")).toBe("new-config");
+  });
+
+  test("review and proposals open locally unless another config has that name", () => {
+    for (const name of ["review", "proposals"]) {
+      for (const prefix of ["", "open ", "show my ", "go to the "]) {
+        expect(enter(prefix + name)).toBe(name);
+        expect(enter(prefix + name, { ...ctx, configs: [...ctx.configs, { name, id: name, onKeyboard: false }] })).toBe("switch");
+      }
+    }
+    expect(enter("open board review")).toBe("review");
+    expect(enter("review my layout")).toBe("ask");
+  });
 });

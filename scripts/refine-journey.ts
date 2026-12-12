@@ -86,10 +86,17 @@ async function until(what: string, expression: string, ms = 15_000) {
   throw new Error(`timed out waiting for ${what}. The page said: ${String(await js("document.body.innerText")).slice(0, 1500)}`);
 }
 const clickText = (text: string) => js(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes(${JSON.stringify(text)})); if (!b) return false; b.click(); return true; })()`);
+async function press(key: "Enter" | "Escape" | "Backspace") {
+  const windowsVirtualKeyCode = { Enter: 13, Escape: 27, Backspace: 8 }[key];
+  for (const type of ["keyDown", "keyUp"]) {
+    await send("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode, text: key === "Enter" && type === "keyDown" ? "\r" : undefined });
+  }
+}
+
 async function say(text: string) {
   await js("document.querySelector('textarea[aria-label=\"Message to keyloom\"]').focus()");
   await send("Input.insertText", { text });
-  for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: type === "keyDown" ? "\r" : undefined });
+  await press("Enter");
 }
 const idle = "!document.querySelector('.chat')?.dataset.streaming || document.querySelector('.chat').dataset.streaming === 'false'";
 const chatText = () => js("document.querySelector('.chat')?.innerText ?? ''") as Promise<string>;
@@ -128,22 +135,31 @@ async function journey(theme: string, width: number, height: number, record: boo
     if (!apply && !skip && !close) {
       await until("model and prompts", "!!document.querySelector('.chat-model') && !!document.querySelector('.chat-empty .prompt')");
       await shoot("empty", theme, width);
-      for (const [command, target] of [["settings", ".settings-agent"], ["history", ".history-panel"], ["library", ".library"], ["combos", ".combo-pane"]] as const) {
+      for (const [command, target] of [["settings", ".settings-agent"], ["history", ".history-panel"], ["library", ".library"], ["combos", ".combo-pane"], ["review", ".br-panel"], ["proposals", ".nb-proposals"]] as const) {
         await say(command);
         await until(command, `!!document.querySelector('${target}')`);
         await shoot(command, theme, width);
+        await press("Escape");
+        await until("Escape closes " + command, `!document.querySelector('${target}')`);
         await js("document.querySelector('.topbar-ask').click()");
         await until("return to chat", "!!document.querySelector('.chat-model') && !!document.querySelector('.chat-empty .prompt')");
       }
+      await js("document.querySelector('.chat textarea').focus()");
+      await send("Input.insertText", { text: "Why is typing slow?" });
+      await until("question stays in chat", "document.querySelector('.bar-commands [aria-selected=true] .bar-command-label')?.textContent === 'Ask keyloom'");
+      await shoot("question", theme, width);
+      await js("document.querySelector('.chat textarea').select()");
+      await press("Backspace");
+      await until("question cleared", "document.querySelector('.chat textarea')?.value === ''");
       await js("document.querySelector('.chat-model').click()");
       await until("model picker", "!!document.querySelector('.provider-picker')");
-      await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await press("Escape");
       await until("focus returns to model", "document.activeElement?.matches('.chat-model')");
       await js("document.querySelector('.chat .bar-more').click()");
       await until("model menu item", "Array.from(document.querySelectorAll('[role=menuitem]')).some(b => b.textContent.includes('Model'))");
       await js("Array.from(document.querySelectorAll('[role=menuitem]')).find(b => b.textContent.includes('Model')).click()");
       await until("picker from More", "!!document.querySelector('.provider-picker')");
-      await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await press("Escape");
       await until("focus returns to More", "document.activeElement?.matches('.bar-more')");
       await js("document.querySelector('.stage button.cap')?.click()");
       await until("selected key suggestions", "document.querySelector('.prompt')?.innerText.includes('Explain this key')");
@@ -153,7 +169,7 @@ async function journey(theme: string, width: number, height: number, record: boo
       await js("document.querySelector('.chip-remove')?.click()");
       await until("selection removed, draft kept", "!document.querySelector('.chip-remove') && document.querySelector('.chat textarea')?.value.includes('this key')");
       await js("document.querySelector('.chat textarea').select()");
-      await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 });
+      await press("Backspace");
       await until("empty draft", "document.querySelector('.chat textarea')?.value === ''");
     }
 

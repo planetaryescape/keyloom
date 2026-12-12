@@ -1395,6 +1395,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
         else if (settingsOpen) setSettingsOpen(false);
         else if (combosOpen) setCombosOpen(false);
         else if (reviewOpen) setReviewOpen(false);
+        else if (proposalsOpen) setProposalsOpen(false);
         else if (chatSelection !== null) setChatSelection(null);
         return;
       }
@@ -1606,6 +1607,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       if (command.kind === "lab") {
         if (!labOpen) toggleLab();
       } else if (command.kind === "settings") setSettingsOpen(true);
+      else if (command.kind === "review") setReviewOpen(true);
+      else if (command.kind === "proposals") setProposalsOpen(true);
       else if (command.kind === "history") toggleHistory();
       else if (command.kind === "library") toggleLibrary();
       else if (command.kind === "combos") toggleComboList();
