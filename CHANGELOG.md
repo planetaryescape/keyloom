@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.86.0](https://github.com/planetaryescape/keyloom/compare/v0.85.0...v0.86.0) (2026-12-12)
+
+
+### Features
+
+* connect the agent to OpenAI-compatible model servers ([1bc805b](https://github.com/planetaryescape/keyloom/commit/1bc805b75700e51713b94f7b547fc056fb5c1471))
+* connect the agent to OpenAI-compatible model servers ([46211fc](https://github.com/planetaryescape/keyloom/commit/46211fc2c1ae0cd1d4d262c885495d91c013bb18))
+
+
+### Bug Fixes
+
+* keep model credentials paired and handle compatible streaming limits ([4147f5a](https://github.com/planetaryescape/keyloom/commit/4147f5a11426b473f78c11be5e558de7b3549cbb))
+
 ## [0.85.0](https://github.com/planetaryescape/keyloom/compare/v0.84.2...v0.85.0) (2026-12-12)
 
 
