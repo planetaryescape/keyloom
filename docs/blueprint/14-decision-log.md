@@ -3685,4 +3685,4 @@ The original menu hid the model well enough that someone already using ChatGPT a
 
 Codex reports a sign-in method when it knows one. A successful login with an unknown method says only that Codex is ready. Selecting ChatGPT in the picker offers installation when Codex is missing. The general setup screen still offers only the sign-in methods available on that computer.
 
-D-315 also covers exact commands for Settings, History, Library and Combos. They use the editor's existing actions and leave ordinary questions to the agent. A config with the same name takes priority.
+D-315 also covers exact commands for Settings, History, Library and Combos. They use the editor's existing actions and leave ordinary questions to the agent. A different config with the same name takes priority. The current config leaves the command available.

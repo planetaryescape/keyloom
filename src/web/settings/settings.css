@@ -540,3 +540,9 @@
   border-radius: var(--radius-md);
   background: var(--surface-2);
 }
+
+@media (pointer: coarse) {
+  .settings-agent .provider-change {
+    min-height: 44px;
+  }
+}

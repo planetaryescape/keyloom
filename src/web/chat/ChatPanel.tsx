@@ -275,7 +275,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
     setDecisionRequest(null);
   }, [decisionRequest, view]);
   useEffect(() => () => decisionRequest?.resolve({ version: 1, status: "unavailable", reason: "cancelled" }), [decisionRequest]);
-  const [modelOpen, setModelOpen] = useState(false);
+  const [modelOpener, setModelOpener] = useState<"header" | "menu" | null>(null);
   // Bumped when the chat moves between the bar and the panel: the log has a new height, so where it rests is worked out again.
   const [placed, setPlaced] = useState(0);
   const decisions = useDecisions(token, layoutRef, revisionId, view === "decisions");
@@ -579,7 +579,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
               <ScrollText size={14} aria-hidden="true" />
               <span className="menu-item-label">Decisions</span>
             </button>
-            <button type="button" role="menuitem" className="menu-item" onClick={() => { close(); setModelOpen(true); }}>
+            <button type="button" role="menuitem" className="menu-item" onClick={() => { close(); setModelOpener("menu"); }}>
               <Cpu size={14} aria-hidden="true" />
               <span className="menu-item-label">Model…</span>
             </button>
@@ -610,7 +610,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   return (
     <section className="chat" data-streaming={streaming} data-variant={variant} data-presentation={variant === "bar" ? presentation : undefined} data-folded={folded} data-overlap={variant === "bar" && collapsed && !folded && presentation === "bar"} aria-label="Ask keyloom">
       {variant === "bar" ? (
-        <ProviderPicker token={token} reading={provider.reading} status={provider.status} pinned={transcript.pinned} onChanged={provider.replace} onReload={reloadProvider} menuOpened={{ open: modelOpen, onClose: () => setModelOpen(false) }} />
+        <ProviderPicker token={token} reading={provider.reading} status={provider.status} pinned={transcript.pinned} onChanged={provider.replace} onReload={reloadProvider} menuOpened={{ open: modelOpener !== null, onClose: () => setModelOpener(null) }} />
       ) : null}
       {/* The bar hides the panel's head, so its states' h3s keep a parent heading for a screen reader. */}
       {variant === "bar" ? <h2 className="sr-only">Ask keyloom</h2> : null}
@@ -641,8 +641,9 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
       {view !== "chat" ? null : (
         <div className="chat-context">
           <p>Editing {board.name} · {configName ?? layoutRef}</p>
-          {streaming ? <AgentMotionToggle paused={motionPaused} onChange={setMotionPaused} /> : variant !== "bar" ? null : (
-            <button type="button" className="chat-model" aria-haspopup="dialog" aria-expanded={modelOpen} onClick={() => setModelOpen(!modelOpen)}>
+          {streaming ? <AgentMotionToggle paused={motionPaused} onChange={setMotionPaused} /> : null}
+          {variant !== "bar" ? null : (
+            <button type="button" className="chat-model" aria-haspopup="dialog" aria-expanded={modelOpener === "header"} onClick={() => setModelOpener(modelOpener === "header" ? null : "header")}>
               <Cpu size={14} aria-hidden="true" />
               <span>{answering ? providerName(answering) : usedProvider ? PROVIDER_NAMES[usedProvider] : "Set up a model"}</span>
               {modelName ? <small title={modelName}>{modelName}</small> : null}
@@ -747,7 +748,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             ) : needsModel && chat.problem === null ? (
               <MissingKey setup={setup} />
             ) : empty && chat.problem === null && carried === null ? (
-              draft.trim() ? <p className="chat-draft-hint">Select keys to include them in your message. You can review any proposed changes before you apply them.</p> : (
+              draft.trim() ? <p className="chat-draft-hint">{chips ? "Your selected keys go with this message." : "Select keys to include them in your message."} You can review any proposed changes before you apply them.</p> : (
                 <>
                   <EmptyChat selection={chips} onPick={(prompt) => {
                     setDraft(prompt);

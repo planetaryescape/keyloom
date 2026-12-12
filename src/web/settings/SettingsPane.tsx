@@ -137,7 +137,7 @@ export function SettingsPane(props: Props) {
         {showAgent ? (
           <section className="settings-group settings-agent" aria-label="Agent">
             <h3>Agent for new conversations</h3>
-            {provider.status ? (
+            {provider.status && !provider.failed ? (
               <ProviderPicker token={token} status={provider.status} pinned={null} onChanged={provider.replace} onReload={provider.reload} />
             ) : provider.failed ? (
               <button type="button" className="link-button" onClick={() => provider.reload()}>Couldn’t read the model. Try again</button>

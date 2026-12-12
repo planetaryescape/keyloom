@@ -202,7 +202,7 @@ export function ProviderPicker({ token, status, pinned, onChanged, onReload, men
                 />
                 <span className="provider-choice-text">
                   <strong>{providerName(candidate)}</strong>
-                  <span className="muted">{candidate.ready ? "Ready" : candidate.installed ? "Needs setup" : "Install Codex"}</span>
+                  <span className="muted">{candidate.ready ? "Ready" : candidate.id === "codex" ? candidate.installed ? "Sign in with ChatGPT" : "Install Codex for ChatGPT" : "Needs setup"}</span>
                 </span>
               </label>
             ))}

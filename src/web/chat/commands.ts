@@ -34,7 +34,7 @@ export function matchCommands(text: string, ctx: CommandContext): Command[] {
   if (t.length < 2) return [];
   const out: Command[] = [];
   const request = t.replace(/^(open|show|go to) (my |the )?/, "");
-  const destination = ctx.configs.some((c) => words(c.name) === request) ? "" : request;
+  const destination = ctx.configs.some((c) => c.id !== ctx.currentId && words(c.name) === request) ? "" : request;
   if (destination === "settings" || destination === "model settings") out.push({ kind: "settings", label: "Settings", detail: "Choose a model, colours and keyboard behaviour" });
   if (destination === "history" || destination === "version history") out.push({ kind: "history", label: "History", detail: "Compare or restore saved versions" });
   if (destination === "library") out.push({ kind: "library", label: "Library", detail: "Find macros, tap dances and timing profiles" });

@@ -1,6 +1,6 @@
 # 28: The agent works beside the keyboard
 
-Status update, 2026-12-12. D-694 shows the model above the conversation. A selected key changes the suggested questions. Settings, History, Library and Combos open from exact commands.
+Status update, 2026-12-12. D-694 shows the model above the conversation. A selected key changes the suggested questions. Exact commands open Settings, History, Library and Combos unless a different config has the same name.
 
 Status update, 2026-11-14: a failed background layout read keeps the loaded editor and its unsent composer draft. Saved-reply reads retry twice. If reads still fail, Resume reply reads the same run without sending another request. Open history remains available. The Model menu shows loading or retry controls when provider status is unavailable. Codex install tracking uses the shared Check again and Restart keyloom controls. An archived config card offers Restore and open through the existing restore route, including configs on another board. Restoration does not select the config for hardware.
 

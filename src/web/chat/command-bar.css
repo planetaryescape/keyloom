@@ -1574,3 +1574,17 @@
     min-height: 40px;
   }
 }
+
+.chat[data-streaming="true"] .chat-context {
+  flex-wrap: wrap;
+}
+
+.chat[data-streaming="true"] .chat-context > p {
+  flex-basis: 100%;
+}
+
+@media (pointer: coarse) {
+  .chat-model, .chat-shortcuts button {
+    min-height: 44px;
+  }
+}

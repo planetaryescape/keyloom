@@ -10,7 +10,7 @@ export const PROVIDER_NAMES: Record<Provider["id"], string> = { anthropic: "Anth
 export function providerName(provider: Provider): string {
   if (provider.id !== "codex") return PROVIDER_NAMES[provider.id];
   if (provider.codexAuth === "api_key") return "Codex · API key";
-  return provider.codexAuth === "chatgpt" || !provider.ready ? "ChatGPT via Codex" : "Codex";
+  return provider.codexAuth === "chatgpt" ? "ChatGPT via Codex" : "Codex";
 }
 
 /** Where each provider hands out keys, for the "Get a key" link. */

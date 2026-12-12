@@ -1,7 +1,7 @@
 // What the model setup offers for each provider (D-496), from the status alone.
 import { describe, expect, test } from "bun:test";
 import type { ChatProviderStatus } from "../../src/api/http.ts";
-import { CODEX_INSTALL_PAGE, failureReloads, lockWords, setupLead, setupProviders, setupView, storeFallback } from "../../src/web/chat/setup-words.ts";
+import { CODEX_INSTALL_PAGE, failureReloads, lockWords, providerName, setupLead, setupProviders, setupView, storeFallback } from "../../src/web/chat/setup-words.ts";
 
 type Provider = ChatProviderStatus["providers"][number];
 const base = { label: "x", defaultModel: "m", setup: "s", installed: true, canInstall: false, credential: null, ready: false } as const;
@@ -43,6 +43,10 @@ describe("the setup for a key provider", () => {
 describe("the setup for Codex", () => {
   test("only a confirmed ChatGPT login is called ChatGPT", () => {
     const ready = { ...codex, ready: true };
+    expect(providerName(codex)).toBe("Codex");
+    expect(providerName({ ...codex, installed: false })).toBe("Codex");
+    expect(providerName({ ...ready, codexAuth: "api_key" })).toBe("Codex · API key");
+    expect(providerName({ ...ready, codexAuth: "chatgpt" })).toBe("ChatGPT via Codex");
     expect(setupView(ready, idle)).toMatchObject({ text: "Codex is ready." });
     expect(setupView({ ...ready, codexAuth: "chatgpt" }, idle)).toMatchObject({ text: "Signed in with ChatGPT." });
     expect(setupView({ ...ready, codexAuth: "api_key" }, idle)).toMatchObject({ text: "Codex is using an API key." });

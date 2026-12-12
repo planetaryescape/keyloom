@@ -139,6 +139,12 @@ async function journey(theme: string, width: number, height: number, record: boo
       await until("model picker", "!!document.querySelector('.provider-picker')");
       await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
       await until("focus returns to model", "document.activeElement?.matches('.chat-model')");
+      await js("document.querySelector('.chat .bar-more').click()");
+      await until("model menu item", "Array.from(document.querySelectorAll('[role=menuitem]')).some(b => b.textContent.includes('Model'))");
+      await js("Array.from(document.querySelectorAll('[role=menuitem]')).find(b => b.textContent.includes('Model')).click()");
+      await until("picker from More", "!!document.querySelector('.provider-picker')");
+      await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await until("focus returns to More", "document.activeElement?.matches('.bar-more')");
       await js("document.querySelector('.stage button.cap')?.click()");
       await until("selected key suggestions", "document.querySelector('.prompt')?.innerText.includes('Explain this key')");
       await shoot("selected", theme, width);
