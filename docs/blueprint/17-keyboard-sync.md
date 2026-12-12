@@ -4,9 +4,9 @@ Status: split ZMK rollback, shared-drive identity checks and incomplete-recovery
 
 BK on Vial: "vial is really really user friendly in terms of not needing to manually flash, you click a key, click what you want it to be and done." Then: "so is there no way for me to flash without needing to physically interact with the boards, similar to what vial does? Would be great if we could figure this out and build it into keyloom". And: "Not just for glove 80 but for all my boards".
 
-Apply saves a revision. If auto-sync is enabled and the board is available, keyloom can start a build and flash. A first flash can require a manual restart. For the MacBook, keyloom updates kanata. Check `keyloom sync status` before assuming the saved layout is running.
+Apply saves a revision. If auto-sync is enabled and the board is available, keyloom can start a build and flash. A first flash can require a manual restart. For the MacBook, keyloom updates kanata. Check `keyloom sync status` for the default library. If the server uses a custom directory, pass that same path to the CLI, for example `keyloom --data-dir /tmp/other sync status`.
 
-In the editor, a hollow marker identifies a saved change waiting for sync. [The editor](../../src/web/editor/saved-slots.ts) waits for the matching revision before adding its markers. If the read fails after a successful save, choose [Show the new layout](../recover-work.md#keep-a-loaded-editor-open). The header reports the board’s state independently.
+In the editor, a hollow marker identifies a saved change waiting for sync. [The editor](../../src/web/editor/saved-slots.ts) waits for the matching revision before adding its markers. If the read fails after a successful save, follow the [recovery control beside the error](../recover-work.md#keep-a-loaded-editor-open). The header reports the board’s state independently.
 
 D-094 considered two routes. Hands-free flashing shipped. Direct live binding writes remain a proposal (D-096). The table below records the original firmware baseline and proposed routes for those boards.
 

@@ -33,9 +33,9 @@ The same board in the light theme.
 
 ![The Moonlander in the light theme](docs/screenshots/board-light.png)
 
-Press ⌘K to open the conversation column. Describe what's wrong, or pick a suggestion.
+If the conversation is closed, press `⌘K` to open it. Describe what's wrong, or pick a suggestion.
 
-Press `⌘K` and type `proposals` to see pending changes. Check the highlighted row before you press Enter. [Local commands](docs/agent-views.md#open-a-panel-without-sending-a-message) run without sending a message.
+Type `proposals` in the conversation. To see pending changes, press Enter only when the Proposals row is highlighted. [Local commands](docs/agent-views.md#open-a-panel-without-sending-a-message) run without sending a message.
 
 You can also ask it to open History, the typing lab, Decisions or settings. These requests only open the existing view; they do not record, change settings or apply anything. See [ask the agent to open a view](docs/agent-views.md).
 
@@ -81,11 +81,11 @@ keyloom web
 
 This opens the web app at `http://127.0.0.1:4477`. `keyloom serve` is the same command. Use `--port` to change the port and `--no-open` to skip opening the browser. Once you have a config, the app opens on a pegboard wall that holds up to four of your most recently used keyboards. Pick one to open it in the editor; the home button in the top bar takes you back to the wall.
 
-If the browser shows different keyboards from the desktop app, check which server you opened. A server started with `--data-dir` reads the library in that directory. The desktop app normally uses `$XDG_DATA_HOME/keyloom`, or `~/.local/share/keyloom` when the variable is unset. To compare the saved layouts with the four most recent boards, run these commands in the same environment as the server.
+If the browser shows different keyboards from the desktop app, check which server you opened. A server started with `--data-dir` reads the library in that directory. The desktop app normally uses `$XDG_DATA_HOME/keyloom`, or `~/.local/share/keyloom` when the variable is unset. To compare the saved layouts with the four most recent boards, use the same directory as the server. For example, if it started with `--data-dir /tmp/other`, run the following commands. For the default library, omit `--data-dir /tmp/other` and use the same environment as the server.
 
 ```sh
-keyloom layout list
-keyloom layout recent
+keyloom --data-dir /tmp/other layout list
+keyloom --data-dir /tmp/other layout recent
 ```
 
 Building firmware needs Docker: Docker Desktop, OrbStack, Colima or the Linux `docker` service all work. If it isn't running, keyloom starts it itself (Docker Desktop and OrbStack here, Colima through `colima start` or `colima restart`, the service through `systemctl`; `KEYLOOM_DOCKER_AUTOSTART=0` turns that off). If you have no Docker yet, Build and flash installs it: on a Mac with Homebrew, **Install Docker** runs `brew install colima docker` and starts Colima. Elsewhere it links the install page, and `keyloom doctor` prints the command. Flashing a Moonlander needs [Zapp](https://github.com/zsa/zapp), which Build and flash also installs with Homebrew. On a Mac without Homebrew, **Get Zapp** downloads Zapp's release from GitHub, checks it against a checksum keyloom carries and keeps it in `~/Library/Application Support/keyloom/bin`; the MacBook's **Get kanata** does the same for kanata, and `keyloom doctor --download zapp` or `--download kanata` does it from the terminal. `keyloom doctor` checks both, along with the bundled device helper. `keyloom doctor --start-docker` starts the engine before it checks, and `keyloom doctor --install-docker` installs it first.
@@ -134,7 +134,7 @@ The CLI equivalents are `keyloom keyboard list`, `keyloom keyboard remove <board
 
 ## AI providers
 
-Open **Settings → Agent for new conversations** or select the model beside Send. Each conversation keeps its original provider and model.
+Open **Settings → Agent for new conversations** or select the model beside Send. Each conversation keeps its provider and any recorded model. [Older chats without a model ID](docs/blueprint/19-model-providers.md#choosing-a-provider) use the current choice for that provider.
 
 | Provider | What it needs |
 |---|---|

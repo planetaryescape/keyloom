@@ -1,6 +1,6 @@
 # Connect a model and check which server answers
 
-Choose a default for new conversations. If you want to keep a chat on its current server, reopen it from conversation history. Changing the default leaves that chat on its original server and model.
+Choose a default for new conversations. If you want to keep a chat on its current server, reopen it from conversation history. The chat keeps its provider, any recorded model and its compatible server URL. [Older chats without a model ID](blueprint/19-model-providers.md#choosing-a-provider) can use a new default for the same provider.
 
 ## Sign in with ChatGPT
 
@@ -48,7 +48,7 @@ keyloom provider use --help
 
 - To replace a saved key, enter it in the picker for that URL. From the CLI, pipe it into `keyloom provider use openai --base-url URL --model MODEL --key-stdin`. Keep the key out of command arguments.
 - To remove it, select **Forget this endpoint’s saved key** and save. The CLI equivalent uses `--forget-key` in place of `--key-stdin`. Both commands also select that server for new chats. Older chats that use it may need another key.
-- Without a system key store, set `KEYLOOM_OPENAI_BASE_URL` and `KEYLOOM_OPENAI_API_KEY` together where keyloom starts. A key alone belongs to `https://api.openai.com/v1`. A matching environment key takes precedence. Reopen the desktop app after changing its environment.
+- Without a system key store, set `KEYLOOM_OPENAI_BASE_URL` and `KEYLOOM_OPENAI_API_KEY` together where keyloom starts. A key alone belongs to `https://api.openai.com/v1`. A matching environment key takes precedence. Restart the process that runs the server. If you started `keyloom serve` in a terminal, the desktop app can reuse it. Wait for any keyboard write to finish, then restart that server in the updated environment and reopen the app. If the app started its own server, quit and reopen the app.
 
 To move to a different server, choose the new URL and model, then start **New conversation**. To check an older chat, reopen it and send a follow-up only if you still trust its original server.
 

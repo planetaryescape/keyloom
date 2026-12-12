@@ -70,13 +70,15 @@ The adapters run different tool loops. They share the same checks for layout cha
 
 - [`AgentModel`](../../src/agent/model.ts) records the provider, optional endpoint, model and effort. Each adapter classifies its own errors. The result carries messages, usage and a cost when available. A full context window calls for a shorter conversation (D-517).
 - **Stored messages.** The [block reader](../../src/agent/blocks.ts) supports text, tool calls, results and opaque provider data. Older Anthropic records remain readable.
-- **History.** Each conversation keeps the provider and model that started it. Compatible chats also keep the base URL. Changing a default affects the next new chat (D-111, D-698).
+- **History.** Each conversation keeps its provider and any recorded model. Compatible chats also keep the base URL (D-111, D-698).
 
 ## Choosing a provider
 
 For a new chat, the first explicit choice wins. The order is `--provider`, `KEYLOOM_PROVIDER`, then `agent.provider` in the data directory’s `config.json`. Without a choice, keyloom checks Anthropic, OpenRouter and Codex in order. The four provider IDs are `anthropic`, `openrouter`, `codex` and `openai`.
 
 The picker in Settings and beside Send saves the next default. A launch flag or environment override locks that choice. Run `keyloom provider status --json` and inspect `locked_by` if a saved setting appears to have no effect.
+
+[Migration 7](../../src/persistence/migrations/0007_conversation_provider.sql) left the model ID empty for earlier conversations. [Migration 24](../../src/persistence/migrations/0024_openai_conversations.sql) preserves those rows. When a chat has no model ID, the [model factory](../../src/app/chat-model.ts) uses the current configured model if the config names the same provider or leaves the provider unset. Otherwise it uses the provider’s default. A change to the configured model can therefore affect the next reply in a legacy chat.
 
 The [config reader](../../src/app/agent-config.ts) keeps `agent.openai.endpoint` and `agent.openai.model` together when you switch away. The conversation’s saved endpoint takes precedence over that pair, then `KEYLOOM_OPENAI_BASE_URL`, then `https://api.openai.com/v1`. A model ID alone cannot identify the server. The [conversation schema](02-layout-model.md#database) records the destination separately.
 

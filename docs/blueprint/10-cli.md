@@ -272,7 +272,7 @@ CLI JSON adds optional `workload_activities` at the root and `workload` in the r
 
 ## Check the default for new conversations
 
-`provider status --json` reports `active`, `locked_by`, `providers` and `key_store`. The CLI also prints a schema version. An active provider can still need setup. `provider use <provider> [--model <model>]` saves a default without generating text. A flag or `KEYLOOM_PROVIDER` can override the saved choice. Existing conversations stay pinned. See [Connect a model](../connect-a-model.md) for the compatible server options and a check that sends a request.
+`provider status --json` reports `active`, `locked_by`, `providers` and `key_store`. The CLI also prints a schema version. An active provider can still need setup. `provider use <provider> [--model <model>]` saves a default without generating text. A flag or `KEYLOOM_PROVIDER` can override the saved choice. Existing conversations keep their provider and any recorded model. [Older chats without a model ID](19-model-providers.md#choosing-a-provider) can use a new default. See [Connect a model](../connect-a-model.md) for the compatible server options and a check that sends a request.
 
 ## config and version keep several layouts per board and go back to old ones
 

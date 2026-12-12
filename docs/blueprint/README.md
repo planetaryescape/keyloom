@@ -81,7 +81,7 @@ Research behind these decisions:
 - **Runtime:** `keyloom serve` runs a localhost web app while BK edits. The CLI calls the same use cases in-process. There's no daemon and no hosted backend (D-028, D-030).
 - **Boards:** Moonlander and Ploopy A+ use QMK. Glove80, foostan Corne and Keebart Corne Choc Pro BT use ZMK. The MacBook keyboard uses kanata. Run `keyloom boards list` for the installed definitions.
 - **The core rule:** the agent proposes structured change sets; a pure validator decides whether they're valid, and nothing is lost silently (D-014, D-020).
-- **Model:** `keyloom provider status --json` shows the default for new conversations. Each conversation keeps its provider, model and compatible server URL where applicable (D-111, D-698).
+- **Model:** `keyloom provider status --json` shows the default for new conversations. Each conversation keeps its provider, any recorded model and the compatible server URL where applicable (D-111, D-698).
 - **Memory:** every applied change records its goal and reason, which come back as reminders when that key is about to change (D-022, D-023).
 - **QMK:** import Oryx's C export, generate C, build ZSA's fork in Docker, flash with Zapp (D-040 to D-043).
 - **ZMK:** import the Layout Editor's `.keymap`, build MoErgo's fork in Docker, copy the UF2 to each half (D-036 to D-038).

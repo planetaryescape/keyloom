@@ -2,7 +2,7 @@
 
 keyloom is an open-source, local-first keyboard configurator. You describe a frustration with your layout, an agent proposes validated changes you can preview on the keys, and keyloom builds the firmware and puts it on the keyboard. It runs on QMK boards (ZSA Moonlander and Ploopy A+ trackball), ZMK boards (MoErgo Glove80, foostan Corne, Keebart Corne Choc Pro BT) and the MacBook's built-in keyboard through kanata. It is a bun web app on localhost plus a CLI. There is no hosted backend.
 
-Check `package.json` for the checkout version and `gh release view` for published assets. Verify both installs separately with `docs/verify-desktop-install.md`. The blueprint in `docs/blueprint/` is the design it follows and the record of why. `docs/blueprint/13-roadmap.md` says what each rung shipped in and what was checked on hardware. If the code and a document disagree, the code is current. Fix the document.
+Check `package.json` for the checkout version and `gh release view` for published assets. Check the CLI on PATH with `keyloom --version`. Follow `docs/verify-desktop-install.md` to compare it with the desktop app and its running server. The blueprint in `docs/blueprint/` is the design it follows and the record of why. `docs/blueprint/13-roadmap.md` says what each rung shipped in and what was checked on hardware. If the code and a document disagree, the code is current. Fix the document.
 
 ## Where to start
 
