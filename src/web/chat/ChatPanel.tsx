@@ -216,7 +216,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   const planProposal = (proposal: ProposalCard, reasons: string[]) => planRecovery({ kind: "proposal", proposalId: proposal.changeSetId, ...(transcript.conversationId ? { conversationId: transcript.conversationId } : {}) }, proposalContext(proposal, reasons, transcript.turns));
   const [motionPaused, setMotionPaused] = useState(false);
   const findCommands = commands?.find;
-  const commandRows = useMemo(() => (findCommands === undefined || selection !== null ? [] : findCommands(draft)), [findCommands, draft, selection]);
+  const commandRows = useMemo(() => (streaming || findCommands === undefined || selection !== null ? [] : findCommands(draft)), [streaming, findCommands, draft, selection]);
   const [commandAt, setCommandAt] = useState(0);
   useLayoutEffect(() => setCommandAt(defaultCommandIndex(draft, commandRows)), [commandRows, draft]);
   const runCommand = (command: Command) => {
@@ -224,7 +224,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
     commands?.run(command);
   };
   const onCommandKey = (key: string): boolean => {
-    if (streaming || commandRows.length === 0) return false;
+    if (commandRows.length === 0) return false;
     if (key === "ArrowDown") setCommandAt((i) => Math.min(commandRows.length, i + 1));
     else if (key === "ArrowUp") setCommandAt((i) => Math.max(0, i - 1));
     else {
@@ -490,9 +490,9 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   const answering = status?.providers.find((candidate) => candidate.id === usedProvider);
   const modelName = transcript.pinned ? transcript.pinned.model : status?.active?.model;
   const shortcuts = useMemo(() => {
-    if (!empty || draft || selection || !findCommands) return [];
+    if (streaming || !empty || draft || selection || !findCommands) return [];
     return ["review", "history", "lab"].flatMap((kind) => findCommands(kind).filter((command) => command.kind === kind));
-  }, [empty, draft, selection, findCommands]);
+  }, [streaming, empty, draft, selection, findCommands]);
   const readyOthers = (status?.providers ?? []).filter((p) => p.ready && p.id !== usedProvider).map((p) => ({ id: p.id, name: PROVIDER_NAMES[p.id] }));
   const setup = { token, status, reading: provider.reading, onChanged: provider.replace, onReload: reloadProvider };
   // A message refused for a missing key stays in the box; a ready provider takes it in a new conversation, sent when BK is ready.

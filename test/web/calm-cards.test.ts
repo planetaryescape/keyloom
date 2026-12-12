@@ -67,8 +67,12 @@ describe("a proposal in chat", () => {
     expect(await count(html, ".proposal-details-toggle")).toBe(0);
   });
 
-  test("a larger remap keeps all changes in Details", async () => {
+  test("four changes fit on the proposal and five move to Details", async () => {
     const moves: ChangeOp[] = [1, 2, 3, 4, 5].map((position) => ({ op: "setBinding", at: { layerId: "base", position }, binding: { kind: "key", code: "Z" } }));
+    const four = moves.slice(0, 4);
+    const compact = render([card("four", { ops: four, validation: evaluate(fixture.board, fixture.document, four).result })]);
+    expect(await count(compact, ".proposal-compact > .proposal-chips li")).toBe(4);
+    expect(await count(compact, ".proposal-details .proposal-chips")).toBe(0);
     const html = render([card("many", { ops: moves, validation: evaluate(fixture.board, fixture.document, moves).result })]);
     expect(await count(html, ".proposal-compact > .proposal-chips")).toBe(0);
     expect(await count(html, ".proposal-details .proposal-chips li")).toBe(5);

@@ -389,7 +389,7 @@ export function AssistantMessage({ turn, layout, board, pinnedId, onPreview, onP
       {streaming ? null : <AgentWorking key="work" view={work} motionPaused={motionPaused} />}
       {streaming ? null : (
         <div className="reply-actions">
-          {turn.text.trim() ? <ReplyActions text={turn.text} /> : null}
+          {turn.phase === "done" && turn.ending === "complete" && turn.text.trim() ? <ReplyActions text={turn.text} /> : null}
           <TurnUsage accounting={turn.accounting} />
         </div>
       )}

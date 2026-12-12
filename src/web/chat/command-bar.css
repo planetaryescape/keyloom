@@ -1051,6 +1051,7 @@
 }
 
 /* One row of chips in legend glyphs: what each key printed, and what it will. */
+ul.proposal-chips,
 .chat[data-variant="bar"][data-presentation="panel"] .msg-assistant ul.proposal-chips {
   display: flex;
   flex-wrap: wrap;
@@ -1060,6 +1061,7 @@
   list-style: none;
 }
 
+.proposal-chips li,
 .chat[data-variant="bar"][data-presentation="panel"] .msg-assistant .proposal-chips li {
   display: inline-flex;
   align-items: center;

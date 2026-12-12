@@ -38,7 +38,12 @@ async function count(html: string, selector: string): Promise<number> {
 describe("agent turn composition", () => {
   test("only a finished reply with text offers Copy", async () => {
     expect(await count(render(turn), 'button[aria-label="Copy reply"]')).toBe(1);
-    expect(await count(render({ ...turn, phase: "streaming" }), ".reply-copy")).toBe(0);
+    for (const phase of ["streaming", "failed", "stopped"] as const) {
+      expect(await count(render({ ...turn, phase }), ".reply-copy")).toBe(0);
+    }
+    for (const ending of [null, "awaiting_answer", "refused", "truncated", "context_full", "iteration_limit"] as const) {
+      expect(await count(render({ ...turn, ending }), ".reply-copy")).toBe(0);
+    }
     expect(await count(render({ ...turn, text: " " }), ".reply-copy")).toBe(0);
   });
 
