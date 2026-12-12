@@ -50,6 +50,12 @@ async function run() {
     resizeOnly.style.height = "160px";
     await frame();
     check(resizeOnly.querySelector(".cap-print")?.getAttribute("data-detail") === "false", "CSS-only growth keeps a stale fallback");
+    const tap = resizeOnly.querySelector<HTMLElement>(".cap-tap:not(.cap-compact-probe)")!;
+    const inset = resizeOnly.clientWidth - resizeOnly.querySelector<HTMLElement>(".cap-face")!.clientWidth;
+    resizeOnly.style.width = `${tap.scrollWidth + inset - 4}px`;
+    await frame();
+    check(getComputedStyle(tap).visibility === "visible" && tap.offsetHeight > Math.ceil(parseFloat(getComputedStyle(tap).lineHeight)), "Expected the firmware name to wrap without a fallback");
+    check(!hasBar(), "The homing bar overlaps a wrapped firmware name");
     resizeOnly.style.width = "32px";
     resizeOnly.style.height = "32px";
     await frame();

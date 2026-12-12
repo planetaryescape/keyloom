@@ -1278,13 +1278,17 @@ button.cap[data-review="hint"]::before {
   bottom: calc(var(--u) * 0.2);
 }
 
+.hero-cap[data-profile="homing"] {
+  --homing-inset: max(3.75%, calc(23px - var(--u) * 0.2));
+}
+
 .cap[data-profile="homing"]:not([data-lab-heat="true"]):not(:has(
   .cap-print[data-detail="true"],
   .cap-print .cap-tap:not(.cap-compact-probe, [data-one-line], [data-firmware-line])
 ))
   .cap-body:not([data-corners="true"]) .cap-top::before {
   position: absolute;
-  bottom: 3.75%;
+  bottom: var(--homing-inset, 3.75%);
   left: 39%;
   width: 22%;
   height: max(1px, calc(var(--u) * 0.035));
