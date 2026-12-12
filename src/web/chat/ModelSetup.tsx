@@ -128,11 +128,13 @@ function ProviderSetup({ token, provider, selected, status, onChanged, onReload,
   }
 
   if (view.kind === "hidden") return null;
-  const id = provider.id === "codex" ? null : provider.id;
+  const id = provider.id === "codex" || provider.id === "openai" ? null : provider.id;
   // A key provider shows the field when it has no key, or when its saved key is being replaced.
   const editing = id !== null && (view.kind === "paste" || (view.kind === "ready" && view.forget && replace));
   let body: ReactNode = null;
-  if (editing) {
+  if (view.kind === "endpoint") {
+    body = <p className="muted">In Settings, choose OpenAI compatible and enter the base URL, model and optional key.</p>;
+  } else if (editing) {
     body = (
       <PasteKey
         token={token}

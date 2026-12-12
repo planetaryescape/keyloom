@@ -160,7 +160,7 @@ export function registerChatCommands(program: Command, ctx: CliContext, deps: Ch
     });
   program
     .command("chat")
-    .description("talk to the agent about a layout; streams its reply and prints any proposals. Needs ANTHROPIC_API_KEY, OPENROUTER_API_KEY or a `codex login`")
+    .description("talk to the agent about a layout; streams its reply and prints any proposals. Choose a model with keyloom provider use")
     .argument("[layout]", "layout ID or name (optional when there is only one layout)")
     .argument("[message]", "one message; the same as --message")
     .option("--message <text>", "send one message and exit instead of starting an interactive chat")

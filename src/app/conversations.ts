@@ -237,7 +237,7 @@ export async function messageModel(app: App, ref: string, input: SendMessageInpu
     }
   }
   // Before anything is stored, so a missing key doesn't leave an empty conversation behind.
-  return input.model ?? await defaultAgentModel(app.dataDir, existing ? { provider: existing.provider, ...(existing.model ? { model: existing.model } : {}) } : input.provider ? { provider: input.provider } : {});
+  return input.model ?? await defaultAgentModel(app.dataDir, existing ? { provider: existing.provider, ...(existing.endpoint ? { endpoint: existing.endpoint } : {}), ...(existing.model ? { model: existing.model } : {}) } : input.provider ? { provider: input.provider } : {});
 }
 
 /** Called inside the acceptance transaction, including question matching and conversation creation. */
@@ -246,7 +246,7 @@ export function storeMessage(app: App, ref: string, input: SendMessageInput, mod
   const selection = resolveSelection(app, ref, input.selection);
   const existing = input.conversationId === undefined ? undefined : findConversation(app.db, input.conversationId);
   if (input.conversationId !== undefined && (!existing || existing.layoutId !== view.layout.id)) throw new UsageError("conversation does not belong to this layout");
-  const conversation = existing ?? insertConversation(app.db, { layoutId: view.layout.id, title: conversationTitle(input.message ?? ""), provider: model.provider, model: model.model });
+  const conversation = existing ?? insertConversation(app.db, { layoutId: view.layout.id, title: conversationTitle(input.message ?? ""), provider: model.provider, model: model.model, ...(model.endpoint ? { endpoint: model.endpoint } : {}) });
   const waiting = conversationRun(app.db, conversation.id);
   if (answering.has(conversation.id) || waiting?.status === "running") throw new BusyError(`conversation ${conversation.id} is still answering the last message`);
   const open = openQuestion(listMessages(app.db, conversation.id));

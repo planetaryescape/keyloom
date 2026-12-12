@@ -63,3 +63,15 @@ I compared the command panel with v0.84.2 at 7d0f57f3. The reference captures ca
 These six tasks measure specific gaps. They do not measure visual taste or prove a tenfold gain. The larger composer initially left only one of three selected-key suggestions fully visible at 390 × 844. The compact row fits all three above the composer with at least 44 pixels per target. The journey checks both themes at 390 and 1440 pixels, exercises Send and Enter, and captures 58 screenshots. Run `bun scripts/refine-journey.ts <output-directory>` to repeat it.
 
 On an isolated Moonlander layout with auto-sync off, I changed W to B. After Apply, the card kept W → B, asked for USB and offered Build and flash. Undo restored W and cleared the action. No keyboard was flashed.
+
+## A custom model server can propose changes
+
+Version 0.85.0 (`6aba131`) offered no custom Chat Completions server. The target for this path was five passing checks. All five passed against a scripted loopback server and a test key store.
+
+1. The agent reads a synthetic Moonlander layout through a streamed function call.
+2. It proposes a change and leaves the layout revision intact.
+3. A follow-up uses the original URL and model after both defaults change.
+4. A truncated stream reports a failure.
+5. Changing the base URL keeps the previous key on its own server.
+
+Run `bun test test/agent/openai.test.ts test/cli/provider.test.ts`. These checks measure protocol behavior. They cannot establish how well a particular model advises a user or how polished chat feels.

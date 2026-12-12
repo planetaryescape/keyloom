@@ -13,6 +13,7 @@ const statusJson = (s: ProviderStatus) => ({
   locked_by: s.lockedBy,
   providers: s.providers.map((p) => ({
     id: p.id,
+    ...(p.endpoint ? { endpoint: p.endpoint } : {}),
     label: p.label,
     ready: p.ready,
     default_model: p.defaultModel,
@@ -52,7 +53,7 @@ function statusTable(s: ProviderStatus): string {
 
 export function registerProviderCommands(program: Command, ctx: CliContext & { quiet: () => boolean }): void {
   const { io, format, quiet, withApp } = ctx;
-  const provider = program.command("provider").description("show and switch the model provider (anthropic, openrouter, codex)");
+  const provider = program.command("provider").description("show and switch the model provider (anthropic, openrouter, codex, openai)");
 
   provider
     .command("status", { isDefault: true })
@@ -79,14 +80,18 @@ export function registerProviderCommands(program: Command, ctx: CliContext & { q
     .command("use")
     .description("set the default provider and optional model in config.json")
     .argument("<provider>", `the provider to use: ${PROVIDERS.join(", ")}`)
+    .option("--base-url <url>", "OpenAI compatible base URL, including the API version")
+    .option("--key-stdin", "save the API key from stdin for this endpoint")
+    .option("--forget-key", "forget this endpoint’s saved API key")
     .option("--model <model>", "optional model ID to configure for this provider")
     .option("--json", "print JSON, whatever the output format")
-    .action(async (providerArg: string, opts: { model?: string; json?: boolean }) => {
+    .action(async (providerArg: string, opts: { model?: string; json?: boolean; baseUrl?: string; keyStdin?: boolean; forgetKey?: boolean }) => {
       if (!isProviderId(providerArg)) {
         throw new UsageError(`unknown provider "${providerArg}"; choose one of ${PROVIDERS.join(", ")}`);
       }
       const providerId = providerArg as ProviderId;
-      const status = await withApp((app) => chooseNextProvider(app.dataDir, { provider: providerId, model: opts.model }));
+      const apiKey = opts.keyStdin ? await readPipedKey(io, providerId) : undefined;
+      const status = await withApp((app) => chooseNextProvider(app.dataDir, { provider: providerId, model: opts.model, endpoint: opts.baseUrl, apiKey, forgetKey: opts.forgetKey }));
       const fmt = opts.json ? "json" : format();
       print(io, fmt, {
         json: statusJson(status),
@@ -135,7 +140,7 @@ export function registerProviderCommands(program: Command, ctx: CliContext & { q
 /** A key piped in on stdin: never an argument, where `ps` and shell history would show it. */
 async function readPipedKey(io: CliContext["io"], provider: string): Promise<string> {
   const stdin = io.stdin ?? { isTTY: Boolean(process.stdin.isTTY), text: () => Bun.stdin.text() };
-  // The example names the provider being set up, so it can be pasted as it is (R3-25).
+  if (stdin.isTTY && provider === "openai") throw new UsageError("Pipe the key into keyloom provider use openai --key-stdin with your base URL and model.");
   if (stdin.isTTY) throw new UsageError(`pipe the key in, so it isn't shown or kept in your history, for example: pbpaste | keyloom provider key set ${provider}`);
   const key = (await stdin.text()).trim();
   if (key === "") throw new UsageError("no key arrived on standard input");

@@ -2,6 +2,7 @@
 // KEYLOOM_PROVIDER variable, then the data directory's config, then the first provider that has a
 // credential. Keys come from the environment, or from the system key store when keyloom saved one there (D-496); the
 // environment wins. Neither the key nor any part but its last four characters leaves this process.
+import { baseURL, endpointKey, OPENAI_URL, updateEndpointKey } from "./openai-endpoint.ts";
 import { type AgentModel } from "../agent/model.ts";
 import { DEFAULT_EFFORT, anthropicModel, clientFromEnv, openRouterClientFromEnv } from "../agent/anthropic-model.ts";
 import { LOGIN_HINT } from "../agent/codex/errors.ts";
@@ -20,6 +21,7 @@ export type ModelChoice = {
   provider?: ProviderId;
   /** A conversation's own model, when it is continuing one (D-111). */
   model?: string;
+  endpoint?: string;
 };
 
 const MISSING: Record<"anthropic" | "openrouter", string> = {
@@ -79,6 +81,13 @@ export async function defaultAgentModel(dataDir: string, choice: ModelChoice = {
       if (!client) throw new ModelError("missing_key", MISSING.openrouter);
       return anthropicModel(client, { ...opts, provider: "openrouter" });
     }
+    case "openai": {
+      const endpoint = baseURL(choice.endpoint ?? config.openai?.endpoint ?? env.KEYLOOM_OPENAI_BASE_URL ?? OPENAI_URL);
+      const auth = await endpointKey(endpoint, env);
+      if (!auth && endpoint === OPENAI_URL) throw new ModelError("missing_key", "Add an OpenAI API key in Settings or choose a local endpoint.");
+      const { openAIModel } = await import("../agent/openai-model.ts");
+      return openAIModel(endpoint, choice.model ?? config.openai?.model ?? model, auth?.key ?? null);
+    }
     case "codex": {
       const login = await checkCodexLogin(env);
       if (!login.ready) {
@@ -101,7 +110,7 @@ export type ProviderStatus = {
   /** A `codex login` keyloom started and is waiting on. */
   codexSignIn: CodexSignInState;
   providers: Array<{
-    id: ProviderId; label: string; defaultModel: string; ready: boolean; setup: string; command: string;
+    id: ProviderId; endpoint?: string; label: string; defaultModel: string; ready: boolean; setup: string; command: string;
     codexAuth?: "chatgpt" | "api_key" | undefined;
     /** Where the key comes from and its last four characters; null for Codex and for a provider with no key. */
     credential: CredentialSource | null;
@@ -115,6 +124,7 @@ export type ProviderStatus = {
 const SETUP: Record<ProviderId, { label: string; setup: string; command: string }> = {
   anthropic: { label: "Anthropic API key", setup: "Save a key with `keyloom provider key set anthropic`, or start keyloom with ANTHROPIC_API_KEY set.", command: "ANTHROPIC_API_KEY=<your key> keyloom serve" },
   openrouter: { label: "OpenRouter API key", setup: "Save a key with `keyloom provider key set openrouter`, or start keyloom with OPENROUTER_API_KEY set.", command: "OPENROUTER_API_KEY=<your key> keyloom serve" },
+  openai: { label: "OpenAI compatible", setup: "Choose a Chat Completions base URL and model in Settings.", command: "keyloom provider use openai --base-url http://localhost:11434/v1 --model MODEL" },
   codex: { label: "Codex", setup: "Sign in once with the Codex CLI, then start keyloom.", command: "codex login" },
 };
 
@@ -125,12 +135,17 @@ export async function providerStatus(dataDir: string, choice: ModelChoice = {}, 
   const config = readAgentConfig(dataDir);
   const ready = new Set<ProviderId>(keyedProviders(env));
   if (codex.ready) ready.add("codex");
+  const endpoint = baseURL(config.openai?.endpoint ?? env.KEYLOOM_OPENAI_BASE_URL ?? OPENAI_URL);
+  const auth = config.openai || env.KEYLOOM_OPENAI_API_KEY || config.provider === "openai" || choice.provider === "openai" ? await endpointKey(endpoint, env) : null;
+  if (auth || (endpoint !== OPENAI_URL && (config.openai || env.KEYLOOM_OPENAI_BASE_URL))) ready.add("openai");
   let active: ProviderStatus["active"] = null;
   try {
     const provider = await chooseProvider(choice, config, env, codex.ready);
     const model = (config.provider === undefined || config.provider === provider ? config.model : undefined) ?? DEFAULT_MODELS[provider];
     // An explicit choice with no credential is still shown as active: the panel then says what is missing.
-    active = { provider, model, effort: config.effort ?? DEFAULT_EFFORT };
+    active = provider === "openai"
+      ? { provider, model: config.openai?.model ?? model, effort: "default" }
+      : { provider, model, effort: config.effort ?? DEFAULT_EFFORT };
   } catch (err) {
     if (!(err instanceof ModelError)) throw err;
   }
@@ -141,9 +156,10 @@ export async function providerStatus(dataDir: string, choice: ModelChoice = {}, 
   return {
     active, lockedBy, keyStore, codexSignIn: codexSignIn().current(),
     providers: PROVIDERS.map((id) => ({
-      id, defaultModel: DEFAULT_MODELS[id], ready: ready.has(id), ...SETUP[id],
+      id, ...(id === "openai" ? { endpoint } : {}),
+      defaultModel: id === "openai" ? config.openai?.model ?? DEFAULT_MODELS[id] : DEFAULT_MODELS[id], ready: ready.has(id), ...SETUP[id],
       ...(id === "codex" && codex.ready && codex.auth ? { codexAuth: codex.auth } : {}),
-      credential: id === "codex" ? null : sources[id],
+      credential: id === "openai" ? auth ? { source: auth.source, last4: auth.key.slice(-4) } : null : id === "codex" ? null : sources[id],
       installed: id !== "codex" || !codexMissing,
       canInstall: id === "codex" && brewHere,
     })),
@@ -154,7 +170,17 @@ export async function providerStatus(dataDir: string, choice: ModelChoice = {}, 
 const hasEnvProvider = (env: Env): boolean => isProviderId(env.KEYLOOM_PROVIDER?.trim());
 
 /** The picker's save: validated by the caller's schema, written to the data directory's config, and applied from the next conversation (D-111). */
-export async function chooseNextProvider(dataDir: string, choice: { provider: ProviderId; model?: string | undefined }, current: ModelChoice = {}, env: Env = process.env): Promise<ProviderStatus> {
-  writeAgentConfig(dataDir, choice);
+export async function chooseNextProvider(dataDir: string, choice: { provider: ProviderId; model?: string | undefined; endpoint?: string | undefined; apiKey?: string | undefined; forgetKey?: boolean | undefined }, current: ModelChoice = {}, env: Env = process.env): Promise<ProviderStatus> {
+  if (choice.provider === "openai") {
+    const saved = readAgentConfig(dataDir).openai;
+    const endpoint = baseURL(choice.endpoint ?? saved?.endpoint ?? env.KEYLOOM_OPENAI_BASE_URL ?? OPENAI_URL);
+    const model = choice.model?.trim() || (saved?.endpoint === endpoint ? saved.model : undefined) || (endpoint === OPENAI_URL ? DEFAULT_MODELS.openai : "");
+    if (!model) throw new UsageError("Enter the model ID used by this endpoint.");
+    await updateEndpointKey(endpoint, choice.apiKey?.trim(), choice.forgetKey === true, env);
+    writeAgentConfig(dataDir, { provider: "openai", openai: { endpoint, model } });
+  } else {
+    if (choice.endpoint || choice.apiKey || choice.forgetKey) throw new UsageError("Only the OpenAI compatible provider accepts endpoint options.");
+    writeAgentConfig(dataDir, choice);
+  }
   return providerStatus(dataDir, current, env);
 }

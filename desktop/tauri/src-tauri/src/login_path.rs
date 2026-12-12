@@ -9,8 +9,9 @@ use std::sync::mpsc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// What keyloom and the Codex CLI it starts read from the environment for chat. Nothing else is taken from the shell.
-pub const PROVIDER_ENV: [&str; 7] = [
+pub const PROVIDER_ENV: [&str; 9] = [
     "ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "CODEX_API_KEY", "CODEX_HOME", "KEYLOOM_CODEX_BIN", "KEYLOOM_CODEX_TRACE", "KEYLOOM_PROVIDER",
+    "KEYLOOM_OPENAI_BASE_URL", "KEYLOOM_OPENAI_API_KEY",
 ];
 const DEADLINE: Duration = Duration::from_secs(3);
 const HOMEBREW: [&str; 2] = ["/opt/homebrew/bin", "/usr/local/bin"];

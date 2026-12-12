@@ -3,7 +3,7 @@ import { z } from "zod";
 
 // Persistence owns its schema; the API has a structural wire counterpart, checked by contract tests.
 export const AccountingSchema = z.object({
-  provider: z.enum(["anthropic", "openrouter", "codex"]), model: z.string(),
+  provider: z.enum(["anthropic", "openrouter", "codex", "openai"]), model: z.string(),
   usage: z.object({
     inputTokens: z.number().int().nonnegative(), outputTokens: z.number().int().nonnegative(),
     cacheReadTokens: z.number().int().nonnegative(), cacheCreationTokens: z.number().int().nonnegative(),

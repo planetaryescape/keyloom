@@ -102,7 +102,7 @@ describe("chat routes", () => {
       expect((await call("/api/chat/provider", {}, null)).status).toBe(401);
       const body = await (await call("/api/chat/provider")).json();
       expect(body.active).toBeNull();
-      expect(body.providers.map((p: { id: string }) => p.id)).toEqual(["anthropic", "openrouter", "codex"]);
+      expect(body.providers.map((p: { id: string }) => p.id)).toEqual(["anthropic", "openrouter", "codex", "openai"]);
     });
   });
 
@@ -115,6 +115,11 @@ describe("chat routes", () => {
     const saved = await call("/api/chat/provider", post({ provider: "anthropic", model: "claude-test" }));
     expect(saved.status).toBe(200);
     expect((await saved.json()).active).toMatchObject({ provider: "anthropic", model: "claude-test" });
+    const local = { provider: "openai", model: "fixture", endpoint: "http://localhost:11434/v1" };
+    expect((await call("/api/chat/provider", post({ ...local, endpoint: "http://example.org" }))).status).toBe(400);
+    const response = await call("/api/chat/provider", post(local));
+    expect(response.status).toBe(200);
+    expect((await response.json()).active).toMatchObject({ provider: local.provider, model: local.model });
   });
 
   test("a model failure after the stream opened arrives as an error event", async () => {

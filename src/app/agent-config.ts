@@ -15,6 +15,7 @@ const AgentConfigSchema = z.object({
   }).strict().optional(),
   agent: z.object({
     provider: z.enum(PROVIDERS).optional(),
+    openai: z.object({ endpoint: z.string(), model: z.string().min(1) }).strict().optional(),
     model: z.string().min(1).optional(),
     effort: z.enum(["low", "medium", "high", "xhigh", "max"]).optional(),
   }).strict().default({}),
@@ -46,9 +47,10 @@ export function readAgentConfig(dataDir: string): AgentConfig {
  * file stay as they are; a file keyloom can't read is left alone and reported, since overwriting it would lose
  * whatever BK wrote there. The write goes through a rename so a reader never sees half a file.
  */
-export function writeAgentConfig(dataDir: string, choice: { provider: ProviderId; model?: string | undefined }): AgentConfig {
+export function writeAgentConfig(dataDir: string, choice: { provider: ProviderId; model?: string | undefined; openai?: AgentConfig["openai"] }): AgentConfig {
   const current = readConfig(dataDir);
   const agent: AgentConfig = { ...current.agent, provider: choice.provider };
+  if (choice.openai) agent.openai = choice.openai;
   if (choice.model === undefined) delete agent.model;
   else agent.model = choice.model;
   const path = join(dataDir, CONFIG_FILE);

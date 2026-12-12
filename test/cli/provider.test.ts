@@ -23,7 +23,7 @@ describe("keyloom provider commands", () => {
 
     const json = JSON.parse((await cli(["provider", "status", "--json", "--data-dir", dir])).out);
     expect(json.schema_version).toBe(1);
-    expect(json.providers).toHaveLength(3);
+    expect(json.providers).toHaveLength(4);
   });
 
   test("provider use sets provider and model in config.json", async () => {
@@ -84,6 +84,22 @@ describe("keyloom provider key (D-496)", () => {
   afterEach(() => {
     useCredentials(undefined);
     for (const c of cleanups.splice(0)) c();
+  });
+
+  test("a compatible key belongs to one base URL and stays out of config and status", async () => {
+    const w = world(200);
+    const { dir } = await optionOptionApp();
+    const use = (url: string, flags: string[] = []) => cli(["provider", "use", "openai", "--data-dir", dir, "--model", "fixture", "--base-url", url, "--json", ...flags], piped(KEY));
+    const first = await use("https://first.example/v1/", ["--key-stdin"]);
+    expect(first.code).toBe(0);
+    expect(first.out).not.toContain(KEY);
+    expect(await Bun.file(dir + "/config.json").text()).not.toContain(KEY);
+    expect(JSON.parse(first.out).providers.at(-1).credential.last4).toBe("WXYZ");
+    const second = await use("https://second.example/v1");
+    expect(JSON.parse(second.out).providers.at(-1).credential).toBeNull();
+    expect(w.items.size).toBe(1);
+    expect((await use("https://first.example/v1", ["--forget-key"])).code).toBe(0);
+    expect(w.items.size).toBe(0);
   });
 
   test("set checks the piped key, saves it, and status says where it came from", async () => {

@@ -5,7 +5,7 @@ type Provider = ChatProviderStatus["providers"][number];
 /** The providers that take an API key, from the wire contract. */
 export type KeyProvider = ChatProviderKey["provider"];
 
-export const PROVIDER_NAMES: Record<Provider["id"], string> = { anthropic: "Anthropic", openrouter: "OpenRouter", codex: "Codex" };
+export const PROVIDER_NAMES: Record<Provider["id"], string> = { anthropic: "Anthropic", openrouter: "OpenRouter", codex: "Codex", openai: "OpenAI compatible" };
 
 export function providerName(provider: Provider): string {
   if (provider.id !== "codex") return PROVIDER_NAMES[provider.id];
@@ -37,6 +37,7 @@ const ENV_NAMES: Record<KeyProvider, string> = { anthropic: "ANTHROPIC_API_KEY",
 export type SetupView =
   /** Nothing to offer: Codex when its CLI is not on this computer. */
   | { kind: "hidden" }
+  | { kind: "endpoint" }
   | { kind: "ready"; text: string; forget: boolean }
   /** A password field that saves to the key store. */
   | { kind: "paste"; note: string }
@@ -52,6 +53,9 @@ export type SetupView =
  * variable is the profile line and reopening the app, not a terminal `serve` command (R3-07).
  */
 export function setupView(provider: Provider, status: Pick<ChatProviderStatus, "keyStore" | "codexSignIn" | "lockedBy" | "active">, refused = false, desktop = false, selected = false): SetupView {
+  if (provider.id === "openai") return provider.ready
+    ? { kind: "ready", text: `Configured for ${provider.endpoint}. Change the connection in Settings.`, forget: false }
+    : { kind: "endpoint" };
   if (provider.id === "codex") {
     if (status.codexSignIn.state === "waiting") return { kind: "codex-waiting", url: status.codexSignIn.url };
     if (provider.ready) {
@@ -142,6 +146,7 @@ export function setupLead(status: ChatProviderStatus | null): string {
   if (status === null) return "Set up a model, and chat can use it straight away.";
   const locked = lockedProvider(status);
   const codex = status.providers.find((p) => p.id === "codex");
+  if (locked === "openai") return "Configure the OpenAI compatible connection with keyloom provider use openai.";
   if (locked === "codex") return codex?.installed === false ? "Chat answers with Codex, which needs installing first." : "Sign in with ChatGPT, and chat can use it straight away.";
   const key = status.keyStore === null ? "Start keyloom with an API key set" : "Paste an API key";
   if (locked !== null) return status.keyStore === null ? `Start keyloom with ${PROVIDER_NAMES[locked]}'s API key set.` : `Paste an ${PROVIDER_NAMES[locked]} API key, and chat can use it straight away.`;

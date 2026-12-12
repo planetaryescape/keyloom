@@ -89,6 +89,7 @@ export type ModelErrorKind = "missing_key" | "auth" | "no_credits" | "permission
 export interface AgentModel {
   /** Recorded in the per-turn log. */
   readonly provider: ProviderId;
+  readonly endpoint?: string;
   readonly model: string;
   readonly effort: string;
   run(request: ModelRequest): Promise<ModelResult>;

@@ -385,7 +385,7 @@ export type PriorityCard = z.infer<typeof PriorityCardSchema>;
 
 // Which provider answers, so the panel can say so and, when none is set up, list every way to set one up (19).
 //   GET  /api/chat/provider                           -> ChatProviderStatus
-export const ChatProviderIdSchema = z.enum(["anthropic", "openrouter", "codex"]);
+export const ChatProviderIdSchema = z.enum(["anthropic", "openrouter", "codex", "openai"]);
 export const ChatProviderStatusSchema = z.object({
   // What the next new conversation uses; null when no provider has a credential, which is the missing-key state.
   active: z.object({ provider: ChatProviderIdSchema, model: z.string().min(1), effort: z.string().min(1) }).nullable(),
@@ -401,6 +401,7 @@ export const ChatProviderStatusSchema = z.object({
   ]).default({ state: "idle" }),
   providers: z.array(z.object({
     id: ChatProviderIdSchema,
+    endpoint: z.string().optional(),
     label: z.string().min(1),
     codexAuth: z.enum(["chatgpt", "api_key"]).optional(),
     // Where the key comes from, with its last four characters only. Never the key.
@@ -424,6 +425,9 @@ export type ChatProviderStatusInput = z.input<typeof ChatProviderStatusSchema>;
 
 //   POST /api/chat/provider   ChatProviderChoice -> ChatProviderStatus   (writes <data dir>/config.json; the next conversation uses it)
 export const ChatProviderChoiceSchema = z.object({
+  endpoint: z.string().trim().min(1).max(2048).optional(),
+  apiKey: z.string().trim().min(1).max(512).optional(),
+  forgetKey: z.boolean().optional(),
   provider: ChatProviderIdSchema,
   // Omitted means the provider's default model.
   model: z.string().trim().min(1).optional(),

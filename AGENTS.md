@@ -17,7 +17,7 @@ The code is built and released (v0.81.0 on 15 November 2026). The blueprint in `
 
 - TypeScript (strict, ESM) on bun 1.3.14. React 19 served through Bun's HTML imports. `bun:sqlite`, zod, commander, ulid, fflate.
 - `web-tree-sitter` with the C and devicetree grammars, to import Oryx's C and ZMK keymaps.
-- The agent runs on one of three providers behind `AgentModel`: Anthropic (`@anthropic-ai/sdk` Tool Runner, `claude-opus-5-5`), OpenRouter, or the Codex CLI through a loopback MCP server (`@modelcontextprotocol/sdk`).
+- The agent runs on one of four providers behind `AgentModel`: OpenAI-compatible Chat Completions, Anthropic (`@anthropic-ai/sdk` Tool Runner, `claude-opus-5-5`), OpenRouter, or the Codex CLI through a loopback MCP server (`@modelcontextprotocol/sdk`).
 - QMK firmware builds in Docker from the board's pinned fork: ZSA for Moonlander, Ploopy for A+. Moonlander flashes with Zapp; A+ uses its UF2 boot drive. ZMK builds in Docker, either MoErgo's template (Glove80), `west build` against upstream ZMK (foostan Corne and derived boards), or a pinned hardware module (Keebart Corne). Split UF2 boards flash by copying to each half's boot drive.
 - Apple Silicon release CLI and desktop sidecar use one paired Rust helper for HID and serial, including 1200/1201-baud touch. Intel Macs and Linux keep the legacy TypeScript transports and diagnostics-only helper (D-433).
 - Hands-free flashing: the Moonlander restarts into its bootloader over raw HID. ZMK boards run keyloom's `keyloom-zmk` module (`firmware/zmk/keyloom-zmk`), which restarts a half when its serial port is closed at 1200 baud.
