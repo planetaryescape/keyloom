@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.85.0](https://github.com/planetaryescape/keyloom/compare/v0.84.2...v0.85.0) (2026-12-12)
+
+
+### Features
+
+* put model controls and key previews beside the conversation ([9b4b6e5](https://github.com/planetaryescape/keyloom/commit/9b4b6e58da7c1ef04fe115febd8c5a645fbcc4b5))
+* put model controls and key previews beside the conversation ([6ee9927](https://github.com/planetaryescape/keyloom/commit/6ee99279272ef3ed2422828d72c24d8911ae0504))
+
+
+### Bug Fixes
+
+* keep partial replies, commands and remap previews in the right state ([0cbde9e](https://github.com/planetaryescape/keyloom/commit/0cbde9ec838a79e26fb0e9d141b901edb74b9911))
+* preserve saved press labels and keep Stop visible on phones ([5cbbc9e](https://github.com/planetaryescape/keyloom/commit/5cbbc9e514c1e437fa9db7cd8650968a6897b8f0))
+
 ## [0.84.2](https://github.com/planetaryescape/keyloom/compare/v0.84.1...v0.84.2) (2026-12-12)
 
 
