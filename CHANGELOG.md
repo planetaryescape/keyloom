@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.84.0](https://github.com/planetaryescape/keyloom/compare/v0.83.4...v0.84.0) (2026-12-12)
+
+
+### Features
+
+* preview remaps on the keyboard and show which model answers in chat ([598d296](https://github.com/planetaryescape/keyloom/commit/598d296839f5364468cd7cfb4d5aa6c30ceb88df))
+* show ChatGPT sign-in, key-aware suggestions and local commands in the editor ([d72b664](https://github.com/planetaryescape/keyloom/commit/d72b664e969d29785ae99f49ec59d3558d46e83d))
+* show remaps and sync progress on the keyboard and refine board rendering ([da4a61d](https://github.com/planetaryescape/keyloom/commit/da4a61d7ba75e56fac725568a8777a56461b8597))
+
+
+### Bug Fixes
+
+* keep hold changes readable on red thumb keys in every colourway ([f157518](https://github.com/planetaryescape/keyloom/commit/f1575181b71320ea7915f8d28d26fa5653b5dc47))
+* keep the scripted chat demo independent of device support ([127f90c](https://github.com/planetaryescape/keyloom/commit/127f90c6503ce98ba634c636c2d18dd3150b1d98))
+* preserve picker focus and keep model and toast controls accessible ([b2764f1](https://github.com/planetaryescape/keyloom/commit/b2764f1cba91ec5f21f037f4544e3c691bd4e062))
+* retain saved keys through read recovery and clear stale status on undo ([0dd1a9e](https://github.com/planetaryescape/keyloom/commit/0dd1a9e81c7c0b4c2132a8a6e88c380c47d71adf))
+
 ## [0.83.4](https://github.com/planetaryescape/keyloom/compare/v0.83.3...v0.83.4) (2026-12-03)
 
 
