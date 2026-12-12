@@ -109,7 +109,11 @@ function Print({ legend, compactTap, unit, width, height, surface, short, floorP
     const face = print.querySelector<HTMLElement>(".cap-face");
     const front = print.querySelector<HTMLElement>(".cap-front");
     const compact = print.querySelector<HTMLElement>(".cap-compact-probe");
+    const homing = print.closest('[data-profile="homing"]') !== null;
     const check = () => {
+      if (homing && tap !== null) {
+        tap.toggleAttribute("data-firmware-line", tap.offsetHeight <= Math.ceil(Number.parseFloat(getComputedStyle(tap).lineHeight)));
+      }
       setCompactFits(compact !== null && face !== null && compact.scrollWidth <= face.clientWidth + 1 && compact.offsetHeight <= face.clientHeight + 1);
       setDetail(
         (tap !== null && face !== null && (tap.scrollWidth > face.clientWidth + 1 || tap.offsetHeight > face.clientHeight + 1)) ||
@@ -120,7 +124,10 @@ function Print({ legend, compactTap, unit, width, height, surface, short, floorP
     check();
     const observer = new ResizeObserver(check);
     for (const element of [print, face, tap, front, compact]) if (element !== null) observer.observe(element);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (homing) tap?.removeAttribute("data-firmware-line");
+    };
   }, [breakable, legend.tap, legend.hold, legend.double, compactTap, unit, width, floorPx]);
   const floor = floorPx === undefined ? {} : { floor: floorPx };
   const tap = fitLegend(legend.tap, width, tapRange(legend.tap), { unit, ...floor }, isCondensed(legend.tap));

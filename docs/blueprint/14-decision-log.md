@@ -3697,3 +3697,7 @@ D-315 also covers exact commands for Settings, History, Library and Combos. They
 Enter used to open Typing lab for “Why is typing slow?” and offer to put a config on the keyboard for “Can I use Colemak?”. Both actions cleared the question. A question mark or a common English question opener now selects Ask. The command stays available with the arrow keys. The lab keeps its “how fast are my fingers” shortcut without a question mark.
 
 “Open review” and “open proposals” show existing work locally. Neither starts a review nor applies a proposal. Another config with the same name still takes priority.
+
+### D-696. Keep the Keebart Corne’s homing bars on the index keys (2026-12-12)
+
+The two raised bars in the desk photo mark physical keys 18 and 23, counting from zero. The bars stay on those keys across layers and remaps. Hide them for heat maps, wrapped labels, firmware fallbacks and filled editor corners so the text stays clear. Empty corner actions sit below the key (D-337) and leave room for the bar.

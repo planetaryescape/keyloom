@@ -19,7 +19,7 @@ describe("a board's case (D-266)", () => {
     expect(caseParts(keys, { left: [0], right: [1] }, display, "left").map((part) => part.kind)).toEqual(["body"]);
   });
 
-  test("each Keebart half keeps its inset plate, homing key and encoder above the inner key", async () => {
+  test("each Keebart half has an inset plate, a homing key and an encoder", async () => {
     const { board, keys } = await load("keebart/corne-choc-pro-bt");
     expect(board.display.surface).toBe("choc");
     for (const hand of ["left", "right"] as const) {
