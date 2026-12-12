@@ -80,6 +80,6 @@ export function defaultCommandIndex(text: string, rows: readonly Command[]): num
   const draft = text.trim();
   if (rows.length === 0) return 0;
   if (/[?？]/.test(draft) || draft.split(/\s+/).length > 6) return rows.length;
-  if (rows[0]?.kind === "lab" && /^how fast\b.*\bfingers?$/i.test(draft)) return 0;
+  if (rows[0]?.kind === "lab" && /^how fast\b.*\bfingers?[.!]*$/i.test(draft)) return 0;
   return /^(who|what|where|when|why|which|whose|can|could|would|should|is|are|am|does|do|did|has|have|will|how)\b/i.test(draft) ? rows.length : 0;
 }

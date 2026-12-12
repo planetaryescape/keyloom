@@ -70,7 +70,8 @@ test("exact destinations open locally while questions stay in chat", () => {
 describe("Enter in the command bar", () => {
   function enter(text: string, context = ctx) {
     const rows = matchCommands(text, context);
-    return rows[defaultCommandIndex(text, rows)]?.kind ?? "ask";
+    const index = defaultCommandIndex(text, rows);
+    return index === rows.length ? "ask" : rows[index]?.kind;
   }
 
   test("short questions keep Ask selected even when words match commands", () => {
@@ -80,14 +81,15 @@ describe("Enter in the command bar", () => {
       "How do I test combos?", "Is my typing private?", "Why won't Colemak sync?", "How fast are my fingers?",
       "Could typing be easier", "Will Colemak help", "How can I test this",
     ]) {
-      expect(matchCommands(question, ctx).length).toBeGreaterThan(0);
-      expect(enter(question)).toBe("ask");
+      const rows = matchCommands(question, ctx);
+      expect(rows.length).toBeGreaterThan(0);
+      expect(defaultCommandIndex(question, rows)).toBe(rows.length);
     }
     expect(enter("Explain the typing test on this config")).toBe("ask");
   });
 
   test("intentional commands keep their shortcuts", () => {
-    for (const command of ["typing lab", "how fast are my fingers", "test my home row mods"]) expect(enter(command)).toBe("lab");
+    for (const command of ["typing lab", "how fast are my fingers", "How fast are my fingers.", "How fast are my fingers!", "test my home row mods"]) expect(enter(command)).toBe("lab");
     expect(enter("sync Colemak")).toBe("put-on");
     expect(enter("open Colemak")).toBe("switch");
     expect(enter("new config")).toBe("new-config");
