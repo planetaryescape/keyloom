@@ -23,6 +23,9 @@ export type CommandContext = {
 
 const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
 const has = (text: string, ...any: string[]) => any.some((w) => new RegExp(`(^| )${w}( |$)`).test(text));
+const WATCH_TYPING = /^(?:(?:please|(?:can|could|would|will) you(?: please)?) )?watch (?:me type|my typing)(?: for (?:a bit|a minute|a few minutes))?(?: and (?:suggest|recommend) (?:improvements|changes|fixes)(?: to my (?:layout|typing))?)?(?: please)?$/;
+export const isWatchTypingRequest = (text: string): boolean => WATCH_TYPING.test(words(text));
+export const TYPING_LAB = { kind: "lab", label: "Typing lab", detail: "Choose a passage and try timing fixes" } satisfies Command;
 
 // Chapter 24's ways in: "typing lab", "test my home row mods", "how fast are my fingers".
 const LAB = (t: string) => has(t, "lab", "typing", "test", "finger speed", "fingers speed", "how fast") || /\bfingers?\b.*\b(speed|fast|slow)\b/.test(t);
@@ -34,6 +37,7 @@ const SWITCH = (t: string) => has(t, "switch", "open", "edit", "go to", "show", 
 export function matchCommands(text: string, ctx: CommandContext): Command[] {
   const t = words(text);
   if (t.length < 2) return [];
+  if (WATCH_TYPING.test(t)) return [TYPING_LAB];
   const out: Command[] = [];
   const request = t.replace(/^(open|show|go to) (my |the )?/, "");
   const destination = ctx.configs.some((c) => c.id !== ctx.currentId && words(c.name) === request) ? "" : request;
@@ -43,7 +47,7 @@ export function matchCommands(text: string, ctx: CommandContext): Command[] {
   if (destination === "history" || destination === "version history") out.push({ kind: "history", label: "History", detail: "Compare or restore saved versions" });
   if (destination === "library") out.push({ kind: "library", label: "Library", detail: "Find macros, tap dances and timing profiles" });
   if (destination === "combos") out.push({ kind: "combos", label: "Combos", detail: "See keys that work together" });
-  if (LAB(t)) out.push({ kind: "lab", label: "Typing lab", detail: "Type for a few minutes; see what each finger does and fixes tried on your typing" });
+  if (LAB(t)) out.push(TYPING_LAB);
   if (NEW_CONFIG(t)) out.push({ kind: "new-config", label: "New config", detail: `Another layout for your ${ctx.boardName}, kept beside this one` });
 
   // A config is named when its whole name is in the text; longer names first, so "Colemak DH" wins over "Colemak".
@@ -79,6 +83,7 @@ export function matchCommands(text: string, ctx: CommandContext): Command[] {
 export function defaultCommandIndex(text: string, rows: readonly Command[]): number {
   const draft = text.trim();
   if (rows.length === 0) return 0;
+  if (rows[0]?.kind === "lab" && isWatchTypingRequest(draft)) return 0;
   if (/[?？]/.test(draft) || draft.split(/\s+/).length > 6) return rows.length;
   if (rows[0]?.kind === "lab" && /^how fast\b.*\bfingers?[.!]*$/i.test(draft)) return 0;
   return /^(who|what|where|when|why|which|whose|can|could|would|should|is|are|am|does|do|did|has|have|will|how)\b/i.test(draft) ? rows.length : 0;

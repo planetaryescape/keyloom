@@ -29,6 +29,7 @@ const MAX_HEIGHT = 160;
 
 export function Composer({ value, onChange, onSend, onStop, streaming, selection, onRemoveKey, onOpenKey, onClearSelection, inputRef, blockedReason = null, onCommandKey, quiet }: Props) {
   const canSend = value.trim() !== "" && !streaming && blockedReason === null;
+  const canSubmit = canSend || (quiet?.command !== undefined && value.trim() !== "" && !streaming);
 
   // Grows with the text up to a cap, then scrolls; setting "auto" first lets it shrink again.
   const fit = (element: HTMLTextAreaElement | null) => {
@@ -55,7 +56,7 @@ export function Composer({ value, onChange, onSend, onStop, streaming, selection
       data-streaming={streaming}
       onSubmit={(event) => {
         event.preventDefault();
-        if (canSend && !onCommandKey?.("Enter")) onSend();
+        if (canSubmit && !onCommandKey?.("Enter") && canSend) onSend();
       }}
     >
       {selection === null ? null : (
@@ -91,6 +92,7 @@ export function Composer({ value, onChange, onSend, onStop, streaming, selection
           rows={1}
           value={value}
           aria-label="Message to keyloom"
+          aria-describedby={blockedReason === null ? undefined : "composer-why"}
           placeholder={selection !== null ? "Say what to do with these keys" : quiet !== undefined ? quiet.placeholder : "Describe what isn't working"}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={onKeyDown}
@@ -100,7 +102,7 @@ export function Composer({ value, onChange, onSend, onStop, streaming, selection
             {quiet.model}
             {quiet.menu}
             {streaming ? <ChatStopButton onStop={onStop} quiet /> : (
-              <button type="submit" className="composer-submit" disabled={!canSend} aria-label={quiet.command ?? "Send message"} title={quiet.command ?? "Send message (Enter)"}>
+              <button type="submit" className="composer-submit" disabled={!canSubmit} aria-label={quiet.command ?? "Send message"} title={quiet.command ?? "Send message (Enter)"}>
                 {quiet.command ? <CornerDownLeft size={17} aria-hidden="true" /> : <ArrowUp size={19} strokeWidth={2.25} aria-hidden="true" />}
               </button>
             )}
@@ -114,7 +116,7 @@ export function Composer({ value, onChange, onSend, onStop, streaming, selection
           </button>
         )}
       </div>
-      {quiet !== undefined ? null : blockedReason === null ? (
+      {quiet !== undefined ? blockedReason === null ? null : <span id="composer-why" className="sr-only">{blockedReason}</span> : blockedReason === null ? (
         <p className="composer-hint">Enter sends, Shift+Enter adds a line.</p>
       ) : (
         <p id="composer-why" className="composer-why">{blockedReason}</p>

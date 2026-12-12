@@ -1,0 +1,128 @@
+import { expect, spyOn, test } from "bun:test";
+import { ChatPanel } from "../../src/web/chat/ChatPanel.tsx";
+import { matchCommands, type Command } from "../../src/web/chat/commands.ts";
+import { act, mount, setUpDom, type } from "../helpers/dom.tsx";
+import { loadFixture } from "../server/fixture.ts";
+
+await setUpDom();
+
+const fixture = await loadFixture();
+const draftInput = 'textarea[aria-label="Message to keyloom"]';
+const explicitWatch = "Can you watch me type and suggest improvements?";
+
+async function enter() {
+  await act(async () => document.querySelector(draftInput)?.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+}
+
+async function modelOff({ blocked = false, kanata = false, selected = false } = {}) {
+  const paths: string[] = [];
+  const calls: string[] = [];
+  const realFetch = globalThis.fetch;
+  const route = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const path = String(input);
+    if (init?.method === "POST") paths.push(path);
+    if (path === "/api/chat/provider") return Response.json({
+      active: { provider: "anthropic", model: "example", effort: "default" },
+      lockedBy: "--provider",
+      keyStore: "keychain",
+      providers: [{ id: "anthropic", label: "Anthropic", defaultModel: "example", ready: false, setup: "Add a key", command: "fixture" }],
+    });
+    return realFetch(input, init);
+  };
+  const fetch = spyOn(globalThis, "fetch").mockImplementation(Object.assign(route, { preconnect: realFetch.preconnect }));
+  try {
+    await mount(
+      <ChatPanel
+        variant="bar"
+        token="fixture"
+        layoutRef="daily"
+        configName="Daily"
+        layout={fixture.document}
+        board={kanata ? { ...fixture.board, firmware: "kanata" } : fixture.board}
+        revisionId={fixture.revision.id}
+        onHighlightDecision={() => {}}
+        selection={selected ? { layerId: "base", positions: [0] } : null}
+        onRemoveKey={() => {}}
+        onClearSelection={() => calls.push("clear selection")}
+        onRestoreSelection={() => {}}
+        pinnedId={null}
+        onPreview={() => {}}
+        onPin={() => {}}
+        onApplied={async () => {}}
+        onOpenRelease={() => {}}
+        commands={{
+          find: (text) => matchCommands(text, { configs: [], currentId: "daily", boardName: fixture.board.name }).filter((command) => !kanata || command.kind !== "lab"),
+          run: (command: Command) => { calls.push(command.kind); return !blocked; },
+          reviewDetail: "1 problem",
+        }}
+      />,
+    );
+  } catch (error) {
+    fetch.mockRestore();
+    throw error;
+  }
+  return { calls, paths, restore: () => fetch.mockRestore() };
+}
+
+test("local actions come before model setup and can open a current review without a provider", async () => {
+  const chat = await modelOff();
+  try {
+    const actions = document.querySelector('nav[aria-label="For this config"]');
+    const setup = document.querySelector("details summary");
+    expect(actions?.textContent).toContain("1 problem");
+    expect(actions?.textContent).toContain("Typing lab");
+    expect(setup?.textContent).toContain("Set up a model to chat");
+    expect(setup?.closest("details")?.open).toBe(false);
+    expect(setup && ((actions?.compareDocumentPosition(setup) ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+    await act(async () => actions?.querySelector("button")?.click());
+    expect(chat.calls).toEqual(["review"]);
+    expect(chat.paths).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
+
+test("a watch request uses the local lane and keeps selected keys when navigation is refused", async () => {
+  const chat = await modelOff({ blocked: true, selected: true });
+  try {
+    await type(draftInput, explicitWatch);
+    await enter();
+    expect(chat.calls).toEqual(["lab"]);
+    expect(document.querySelector<HTMLTextAreaElement>(draftInput)?.value).toBe(explicitWatch);
+    expect(document.querySelector('[aria-label="Keys sent with your next message"]')).toBeTruthy();
+    expect(chat.paths).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
+
+test("the composer button can open the lab with a model off", async () => {
+  const chat = await modelOff();
+  try {
+    await type(draftInput, explicitWatch);
+    const submit = document.querySelector<HTMLButtonElement>(".composer-submit");
+    expect(submit?.getAttribute("aria-label")).toBe("Typing lab");
+    expect(submit?.disabled).toBe(false);
+    await act(async () => submit?.click());
+    expect(chat.calls).toEqual(["lab"]);
+    expect(document.querySelector<HTMLTextAreaElement>(draftInput)?.value).toBe("");
+    expect(chat.paths).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
+
+test("the MacBook explains that it cannot record and keeps the explicit watch request local", async () => {
+  const chat = await modelOff({ kanata: true });
+  try {
+    expect(document.querySelector('nav[aria-label="For this config"]')?.textContent).not.toContain("Typing lab");
+    await type(draftInput, explicitWatch);
+    await enter();
+    expect(document.body.textContent).toContain("cannot record typing from this keyboard");
+    expect(document.querySelector<HTMLTextAreaElement>(draftInput)?.value).toBe(explicitWatch);
+    expect(chat.calls).toEqual([]);
+    expect(chat.paths).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});

@@ -16,7 +16,7 @@ const readout = (s: LabReadout["suggestions"][number]): LabReadout => ({
 });
 const lab = (s: LabReadout["suggestions"][number], trying: number | null, showSession: Lab["showSession"] = async () => {}): Lab => ({
   token: "t", phase: { kind: "readout", session: { id: "s1" } as LabSession, readout: readout(s), open: null, trying }, passages: [], canRecord: { ok: true, why: null }, sessions: [],
-  typed: "", problem: null, problemCode: null, loadFailed: false, reload: () => {}, setTyped: () => {}, start: async () => {}, retry: async () => {}, stop: async () => {},
+  typed: "", problem: null, problemCode: null, loadFailed: false, startPending: false, discardPending: false, reload: () => {}, setTyped: () => {}, start: async () => {}, retry: async () => {}, stop: async () => {},
   cancel: async () => {}, showSession, remove: async () => {}, openFinding: () => {}, tryFix: () => {}, again: () => {}, readAgain: null,
 }) as Lab;
 const render = (s: LabReadout["suggestions"][number], trying: number | null) =>

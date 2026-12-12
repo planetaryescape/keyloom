@@ -632,7 +632,7 @@
   color: var(--ink-3);
 }
 
-.chat-model, .chat-shortcuts button {
+.chat-model {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -667,14 +667,76 @@
   max-width: calc(100% - 20px);
 }
 
-.chat-shortcuts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
+.chat-local-actions {
+  display: grid;
+  gap: 1px;
+  margin-block-end: var(--space-3);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--line);
+}
+
+.chat-local-actions button {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.chat-local-actions button:is(:hover, :focus-visible) {
+  background: var(--surface-2);
+}
+
+.chat-local-actions button:focus-visible {
+  outline-offset: -3px;
+}
+
+.chat-local-actions :is(strong, small) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.chat-local-actions strong {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.chat-local-actions small {
+  margin-block-start: 2px;
+  font-size: var(--text-xs);
+}
+
+.chat-model-setup > summary {
+  width: fit-content;
+  min-height: 44px;
+  align-content: center;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.chat-model-setup > summary:is(:hover, :focus-visible) {
+  color: var(--ink);
+}
+
+.chat-local-notice {
+  margin: 0 var(--space-3) var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
 }
 
 .chat[data-variant="bar"] .chat-log .prompt:is(:hover, :focus-visible),
-.chat-model:is(:hover, [aria-expanded="true"]), .chat-shortcuts button:hover {
+.chat-model:is(:hover, [aria-expanded="true"]) {
   background: var(--surface-2);
   color: var(--ink);
 }
@@ -1634,9 +1696,6 @@ ul.proposal-chips,
     min-height: 36px;
   }
 
-  .chat-shortcuts button {
-    min-height: 40px;
-  }
 }
 
 .chat[data-streaming="true"] .chat-context {
@@ -1648,7 +1707,7 @@ ul.proposal-chips,
 }
 
 @media (pointer: coarse) {
-  .chat-model, .chat-shortcuts button {
+  .chat-model {
     min-height: 44px;
   }
 }

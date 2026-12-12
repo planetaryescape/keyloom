@@ -1,5 +1,5 @@
 import { RetryOrRestart } from "../shell/UnexpectedWayOut.tsx";
-import { Activity, ArrowRightLeft, ClipboardCheck, Cpu, Ellipsis, History, Library, SlidersHorizontal, Spline, Keyboard, MessageSquare, MessagesSquare, Plus, ScrollText, SquarePen, X } from "lucide-react";
+import { Activity, ArrowRight, ArrowRightLeft, ClipboardCheck, Cpu, Ellipsis, History, Library, SlidersHorizontal, Spline, Keyboard, MessageSquare, MessagesSquare, Plus, ScrollText, SquarePen, X } from "lucide-react";
 import { Menu } from "../shell/Menu.tsx";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ApplyResponse, ChatPresentation, ChatSelection, ProposalCard } from "../../api/http.ts";
@@ -12,7 +12,7 @@ import { fetchOpenProposals } from "../keyboards/api-keyboards.ts";
 import { DecisionsView } from "../decisions/DecisionsView.tsx";
 import { OutcomeQuestions } from "../decisions/OutcomeQuestions.tsx";
 import { useDecisions, useOutcomeQuestions } from "../decisions/useDecisions.ts";
-import { defaultCommandIndex, type Command } from "./commands.ts";
+import { defaultCommandIndex, isWatchTypingRequest, TYPING_LAB, type Command } from "./commands.ts";
 import { ChatStopButton, Composer, type SelectedKeys } from "./Composer.tsx";
 import { AgentMotionToggle } from "./AgentWorking.tsx";
 import { ConversationList } from "./ConversationList.tsx";
@@ -120,13 +120,14 @@ interface Props {
   /** Key changes kept on the board and not applied (D-317); sent with each message so the agent knows them. */
   drafts?: ChatDrafts;
   /** ⌘K commands (D-315): what the typed text can just do, offered above "Ask keyloom". */
-  commands?: { find: (text: string) => Command[]; run: (command: Command) => void };
+  commands?: { find: (text: string) => Command[]; run: (command: Command) => boolean | void; reviewDetail?: string | undefined };
 }
 
 // A page that hands in no config names still reads a marker as words: the id it carries.
 const NO_NAMES: ReadonlyMap<string, string> = new Map();
 // Within this distance of the end, new text keeps the log pinned to the bottom; scrolled further up, it stays put.
 const STICK_PX = 48;
+const TYPING_UNAVAILABLE = "Typing lab cannot record typing from this keyboard.";
 
 export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collapsed = false, onPresentation, sheet = false, token, layoutRef, configName, onActivity, layout, board, revisionId, onHighlightDecision, selection, onRemoveKey, onOpenKey, onClearSelection, onRestoreSelection, pinnedId, onPreview, onPin, onApplied, onOpenRelease, commands, drafts = [], initialConversation, continueCopy, repairDraft = null, repairCurrent = false, repairChecking = false, onRepairDraftChange, onRepairSentStateChange, onRepairSent, onPlanRecovery, onContinueCopy, carried: carriedIn = null, onClearCarried, onTurns, onReplyCompleted, onOpenConfig, onReviewProposals, onShowLayer, onFoundKey, configNames, onFreshReview }: Props) {
   const beginView = useRef<() => OpenRequestedView>(() => async () => ({ version: 1, status: "unavailable", reason: "unsupported" }));
@@ -216,12 +217,24 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   const planProposal = (proposal: ProposalCard, reasons: string[]) => planRecovery({ kind: "proposal", proposalId: proposal.changeSetId, ...(transcript.conversationId ? { conversationId: transcript.conversationId } : {}) }, proposalContext(proposal, reasons, transcript.turns));
   const [motionPaused, setMotionPaused] = useState(false);
   const findCommands = commands?.find;
-  const commandRows = useMemo(() => (streaming || findCommands === undefined || selection !== null ? [] : findCommands(draft)), [streaming, findCommands, draft, selection]);
+  const labSupported = board.firmware !== "kanata";
+  const commandRows = useMemo((): Command[] => {
+    if (streaming || findCommands === undefined) return [];
+    if (isWatchTypingRequest(draft)) {
+      return labSupported ? findCommands(draft) : [{ ...TYPING_LAB, label: "Typing lab unavailable", detail: "Recording needs a supported keyboard" }];
+    }
+    return selection === null ? findCommands(draft) : [];
+  }, [streaming, findCommands, draft, selection, labSupported]);
   const [commandAt, setCommandAt] = useState(0);
+  const [watchNotice, setWatchNotice] = useState(false);
   useLayoutEffect(() => setCommandAt(defaultCommandIndex(draft, commandRows)), [commandRows, draft]);
   const runCommand = (command: Command) => {
-    setDraft("");
-    commands?.run(command);
+    if (command.kind === "lab" && !labSupported) {
+      setWatchNotice(true);
+      input.current?.focus();
+      return;
+    }
+    if (commands && commands.run(command) !== false) setDraft("");
   };
   const onCommandKey = (key: string): boolean => {
     if (commandRows.length === 0) return false;
@@ -490,9 +503,11 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   const answering = status?.providers.find((candidate) => candidate.id === usedProvider);
   const modelName = transcript.pinned ? transcript.pinned.model : status?.active?.model;
   const shortcuts = useMemo(() => {
-    if (streaming || !empty || draft || selection || !findCommands) return [];
-    return ["review", "history", "lab"].flatMap((kind) => findCommands(kind).filter((command) => command.kind === kind));
-  }, [streaming, empty, draft, selection, findCommands]);
+    if (variant !== "bar" || streaming || !empty || draft.trim() || selection || carried !== null || !findCommands) return [];
+    const actions: Command[] = [{ kind: "review", label: "Review this config", detail: commands?.reviewDetail ?? "See checks and suggestions" }];
+    if (labSupported) actions.push(sheet ? { ...TYPING_LAB, detail: "Read earlier sessions" } : TYPING_LAB);
+    return actions;
+  }, [variant, streaming, empty, draft, selection, carried, findCommands, commands?.reviewDetail, labSupported, sheet]);
   const readyOthers = (status?.providers ?? []).filter((p) => p.ready && p.id !== usedProvider).map((p) => ({ id: p.id, name: PROVIDER_NAMES[p.id] }));
   const setup = { token, status, reading: provider.reading, onChanged: provider.replace, onReload: reloadProvider };
   // A message refused for a missing key stays in the box; a ready provider takes it in a new conversation, sent when BK is ready.
@@ -564,8 +579,8 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   const modelButton = (
     <button type="button" className="chat-model" aria-haspopup="dialog" aria-expanded={modelOpener === "composer"} onClick={() => setModelOpener(modelOpener === "composer" ? null : "composer")}>
       <Cpu size={14} aria-hidden="true" />
-      <span>{answering ? providerName(answering) : usedProvider ? PROVIDER_NAMES[usedProvider] : "Set up a model"}</span>
-      {modelName ? <small title={modelName}>{modelName}</small> : null}
+      <span>{needsModel ? "Model" : answering ? providerName(answering) : usedProvider ? PROVIDER_NAMES[usedProvider] : "Model"}</span>
+      {!needsModel && modelName ? <small title={modelName}>{modelName}</small> : null}
     </button>
   );
   const barMenu =
@@ -727,48 +742,43 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
               if (placedAt.current !== null && Math.abs(el.scrollTop - placedAt.current) >= 2) placedAt.current = null;
             }}
           >
-            {needsModel && chat.problem === null && variant === "bar" && offersPicker(status) ? (
-              // In the bar, a provider that is ready is one click away; setting up the chosen one is the fallback (comp d2). A provider
-              // fixed by --provider or KEYLOOM_PROVIDER can't be switched from here, so then only its setup is offered.
-              <div className="bar-needs-model">
-                <p>
-                  <b>{PROVIDER_NAMES[status.active?.provider ?? "anthropic"]} isn&apos;t set up.</b> Use one that is ready, or set it up here.
-                </p>
-                <div className="bar-ready">
-                  {status.providers
-                    .filter((candidate) => candidate.ready)
-                    .map((candidate) => (
-                      <button
-                        key={candidate.id}
-                        type="button"
-                        className="bar-ready-choice"
-                        onClick={() => choose(candidate.id, () => {})}
-                      >
-                        Use {PROVIDER_NAMES[candidate.id]}
-                        <span>{candidate.defaultModel}</span>
-                      </button>
-                    ))}
-                </div>
-                <ModelSetup {...setup} only={[status.active?.provider ?? "anthropic"]} />
-              </div>
+            {shortcuts.length === 0 || chat.problem !== null ? null : (
+              <nav className="chat-local-actions" aria-label="For this config">
+                {shortcuts.map((command) => (
+                  <button key={command.kind} type="button" onClick={() => runCommand(command)}>
+                    <CommandIcon kind={command.kind} />
+                    <span><strong>{command.label}</strong><small>{command.detail}</small></span>
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </button>
+                ))}
+              </nav>
+            )}
+            {needsModel && chat.problem === null && variant === "bar" ? (
+              <details className="chat-model-setup">
+                <summary>Set up a model to chat</summary>
+                {offersPicker(status) ? (
+                  <div className="bar-needs-model">
+                    <p>{PROVIDER_NAMES[status.active?.provider ?? "anthropic"]} needs setup. Choose a model that is ready, or set this one up.</p>
+                    <div className="bar-ready">
+                      {status.providers.filter((candidate) => candidate.ready).map((candidate) => (
+                        <button key={candidate.id} type="button" className="bar-ready-choice" onClick={() => choose(candidate.id, () => {})}>
+                          Use {PROVIDER_NAMES[candidate.id]}
+                          <span>{candidate.defaultModel}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <ModelSetup {...setup} only={[status.active?.provider ?? "anthropic"]} />
+                  </div>
+                ) : <ModelSetup {...setup} />}
+              </details>
             ) : needsModel && chat.problem === null ? (
               <MissingKey setup={setup} />
             ) : empty && chat.problem === null && carried === null ? (
               draft.trim() ? <p className="chat-draft-hint">{chips ? "Your selected keys go with this message." : "Select keys to include them in your message."} You can review any proposed changes before you apply them.</p> : (
-                <>
-                  <EmptyChat selection={chips} onPick={(prompt) => {
-                    setDraft(prompt);
-                    input.current?.focus();
-                  }} />
-                  {!chips && variant === "bar" ? (
-                    <nav className="chat-shortcuts" aria-label="Layout tools">
-                      {shortcuts.map((command) => (
-                        <button key={command.kind} type="button" onClick={() => runCommand(command)}><CommandIcon kind={command.kind} />{command.label}</button>
-                      ))}
-                      <button type="button" onClick={() => setView("decisions")}><ScrollText size={14} /> Decisions</button>
-                    </nav>
-                  ) : null}
-                </>
+                <EmptyChat selection={chips} onPick={(prompt) => {
+                  setDraft(prompt);
+                  input.current?.focus();
+                }} />
               )
             ) : (
               <>
@@ -860,7 +870,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
                 </li>
               ))}
               <li role="option" aria-selected={commandAt === commandRows.length}>
-                <button type="button" className="bar-command" onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setCommandAt(commandRows.length)} onClick={() => send(draft)}>
+                <button type="button" className="bar-command" disabled={needsModel} onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setCommandAt(commandRows.length)} onClick={() => send(draft)}>
                   <MessageSquare size={14} aria-hidden="true" />
                   <span className="bar-command-label">Ask keyloom</span>
                   <span className="bar-command-detail">“{draft.trim()}”</span>
@@ -869,6 +879,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
               </li>
             </ul>
           )}
+          {watchNotice && commandRows[0]?.kind === "lab" ? <p className="chat-local-notice" role="status">{TYPING_UNAVAILABLE}</p> : null}
           {drafts.length === 0 ? null : (
             // Said, so BK knows what the agent is told besides his words (D-317).
             <p className="composer-drafts">
@@ -879,7 +890,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
           <Composer
             onCommandKey={onCommandKey}
             value={draft}
-            onChange={(text) => { composerEpoch.current++; setDraft(text); }}
+            onChange={(text) => { composerEpoch.current++; setWatchNotice(false); setDraft(text); }}
             onSend={() => send(draft)}
             onStop={chat.stop}
             streaming={streaming}
@@ -888,7 +899,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             {...(onOpenKey === undefined ? {} : { onOpenKey })}
             onClearSelection={onClearSelection}
             inputRef={input}
-            blockedReason={needsModel ? (variant === "bar" ? null : "Set up a model above before sending a message.") : null}
+            blockedReason={needsModel ? "Set up a model to send a message." : null}
             {...(variant === "bar" ? { quiet: { model: modelButton, command: commandRows[commandAt]?.label, menu: barMenu, placeholder: empty ? "Describe what isn't working" : "Reply, or ask for something else" } } : {})}
           />
         </>

@@ -95,6 +95,22 @@ describe("Enter in the command bar", () => {
     expect(enter("new config")).toBe("new-config");
   });
 
+  test("explicit requests to watch someone type open the lab, including polite requests", () => {
+    for (const request of [
+      "Watch me type and suggest improvements",
+      "Can you watch me type and suggest improvements?",
+      "Please watch me type for a bit and suggest fixes.",
+      "Watch my typing and suggest changes",
+    ]) expect(enter(request)).toBe("lab");
+
+    for (const question of [
+      "Can you watch my typing without saving it?",
+      "Why does Keyloom need to watch me type?",
+      "Watch me type and then move my Escape key",
+      "Can you explain what watch me type means?",
+    ]) expect(enter(question)).toBe("ask");
+  });
+
   test("review and proposals open locally unless another config has that name", () => {
     for (const name of ["review", "proposals"]) {
       for (const prefix of ["", "open ", "show my ", "go to the "]) {

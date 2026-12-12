@@ -1,5 +1,5 @@
 import { ArrowLeft, LoaderCircle, Play, RotateCw, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { FingerReadout, LabReadout } from "../../api/lab.ts";
 import type { ProposalCard } from "../../api/http.ts";
 import { formatWhen } from "../history/words.ts";
@@ -9,6 +9,7 @@ import { NeedsDocker } from "../review/WorkloadTests.tsx";
 import { ApiError } from "../api.ts";
 import { RestartKeyloom } from "../shell/RestartKeyloom.tsx";
 import { UnexpectedWayOut } from "../shell/UnexpectedWayOut.tsx";
+import { useFocusOnOpen } from "../shell/useFocusOnOpen.ts";
 import "./lab.css";
 
 const FINGER_ORDER = ["left-pinky", "left-ring", "left-middle", "left-index", "left-thumb", "right-thumb", "right-index", "right-middle", "right-ring", "right-pinky"];
@@ -41,50 +42,59 @@ export function LabStage({ lab, boardName, phone, onClose, onType, fixes }: { la
 }
 
 function StartCard({ lab, boardName, phone, onClose, fixes }: { lab: Lab; boardName: string; phone: boolean; onClose: () => void; fixes: LabFixHandlers }) {
-  const [choice, setChoice] = useState<string>("starter");
+  const root = useRef<HTMLElement>(null);
+  useFocusOnOpen(root, "lab");
+  const group = useId();
+  const [chosenId, setChosenId] = useState<string>("starter");
   const [own, setOwn] = useState("");
   // The built-in passages: the starter, home row rolls and holds, each finger on its own, and BK's own text.
   const offered = ["starter", "home-row-rolls", "home-row-holds", "finger-drill"].flatMap((id) => lab.passages.filter((p) => p.id === id));
   const shown = offered.length > 0 ? offered : lab.passages.slice(0, 4);
-  useEffect(() => {
-    if (shown[0] !== undefined && !shown.some((p) => p.id === choice) && choice !== "own") setChoice(shown[0].id);
-  }, [shown, choice]);
-  const canRecord = lab.canRecord.ok && !phone;
+  const choice = chosenId === "own" || shown.some((passage) => passage.id === chosenId) ? chosenId : shown[0]?.id ?? "own";
+  const canRecord = lab.canRecord?.ok === true && !phone;
+  const needsText = choice === "own" && own.trim() === "";
+  const pending = lab.startPending || lab.discardPending;
+  const blocked = pending || lab.problemCode === "cancel_failed" || lab.problemCode === "cancel_stuck" || lab.problemCode === "recording_running";
   return (
-    <section className="lab-card lab-start" aria-label="Typing lab">
+    <section ref={root} className="lab-card lab-start" aria-label="Typing lab">
       <header className="lab-head">
         <h2>Typing lab</h2>
         <button type="button" className="sheet-close" aria-label="Close the typing lab" onClick={onClose}><X size={16} aria-hidden="true" /></button>
       </header>
       {canRecord ? (
-        <p className="lab-lead">Type a passage for two to five minutes. keyloom listens to your {boardName} only while this screen is open, then shows what your hands do, finger by finger, and fixes it has tried on your typing. Nothing leaves this computer.</p>
+        <p className="lab-lead">Choose a passage to measure how you type on your {boardName} and try timing fixes. Your recording stays on this computer.</p>
       ) : (
-        <p className="lab-lead">{phone ? "Typing lab needs a keyboard plugged into the computer keyloom runs on. Here you can read past sessions." : lab.canRecord.why}</p>
+        phone ? <p className="lab-lead">You can read earlier sessions here. To record, open the Typing lab on the computer that runs keyloom.</p> :
+          lab.canRecord?.why ? <p className="lab-lead">{lab.canRecord.why}</p> :
+          lab.problem === null ? <p className="lab-lead" role="status">Loading passages…</p> : null
       )}
       {canRecord ? (
         <>
-          <div className="lab-choices" role="radiogroup" aria-label="What to type">
+          <fieldset className="lab-choices" disabled={pending}>
+            <legend className="sr-only">What to type</legend>
             {shown.map((p) => (
-              <button key={p.id} type="button" role="radio" aria-checked={choice === p.id} className="lab-choice" onClick={() => setChoice(p.id)}>
+              <label key={p.id} className="lab-choice">
+                <input className="sr-only" type="radio" name={group} value={p.id} checked={choice === p.id} onChange={() => setChosenId(p.id)} />
                 <strong>{p.id === "finger-drill" ? "How fast is each finger" : p.title}</strong>
                 <span>{p.why}</span>
-              </button>
+              </label>
             ))}
-            <button type="button" role="radio" aria-checked={choice === "own"} className="lab-choice" onClick={() => setChoice("own")}>
+            <label className="lab-choice">
+              <input className="sr-only" type="radio" name={group} value="own" checked={choice === "own"} onChange={() => setChosenId("own")} />
               <strong>Your own text</strong>
               <span>Paste something you write.</span>
-            </button>
-          </div>
-          {choice === "own" ? <textarea className="lab-own" aria-label="Your own text" value={own} placeholder="Paste a paragraph you'd normally type" onChange={(e) => setOwn(e.target.value)} /> : null}
+            </label>
+          </fieldset>
+          {choice === "own" ? <textarea className="lab-own" aria-label="Your own text" value={own} disabled={pending} placeholder="Paste a paragraph you would normally type" onChange={(e) => setOwn(e.target.value)} /> : null}
           <div className="lab-actions">
-            <span className="lab-note">Don't type passwords here. Recording stops if you leave this screen.</span>
+            <span className="lab-note">Recording starts when you choose Start listening. Do not type passwords in the lab.</span>
             <button type="button" className="sheet-action" onClick={onClose}>Not now</button>
-            <button type="button" className="bar-apply" disabled={choice === "own" && own.trim() === ""} aria-describedby={choice === "own" && own.trim() === "" ? "lab-own-why" : undefined} onClick={() => void lab.start(choice === "own" ? { text: own } : { passageId: choice })}>
-              Start listening
+            <button type="button" className="bar-apply" disabled={blocked || needsText} aria-describedby={needsText ? "lab-own-why" : undefined} onClick={() => void lab.start(choice === "own" ? { text: own } : { passageId: choice })}>
+              {lab.discardPending ? "Discarding…" : lab.startPending ? "Starting…" : "Start listening"}
             </button>
           </div>
           {/* Your own text needs the text before keyloom can listen; the line says so (R6-24). */}
-          {choice === "own" && own.trim() === "" ? <p id="lab-own-why" className="lab-note">Paste the text you want to type, then start listening.</p> : null}
+          {needsText ? <p id="lab-own-why" className="lab-note">Paste the text you want to type, then start listening.</p> : null}
         </>
       ) : null}
       {lab.problem === null ? null : labNeedsDocker(lab.problemCode) ? (
@@ -117,12 +127,12 @@ function StartCard({ lab, boardName, phone, onClose, fixes }: { lab: Lab; boardN
                     <span className="lab-note">{clock(s.endedAt - s.startedAt)} · incomplete, so it can&apos;t be read</span>
                   </span>
                 ) : (
-                  <button type="button" className="lab-past-row" onClick={() => void lab.showSession(s.id, false)}>
+                  <button type="button" className="lab-past-row" disabled={blocked} onClick={() => void lab.showSession(s.id, false)}>
                     <span>{formatWhen(s.startedAt, Date.now())}</span>
                     <span className="lab-note">{clock(s.endedAt - s.startedAt)} · {s.analysed ? "read" : "not read yet"}</span>
                   </button>
                 )}
-                <button type="button" className="sheet-close" aria-label="Delete this session" onClick={() => void lab.remove(s.id)}><Trash2 size={14} aria-hidden="true" /></button>
+                <button type="button" className="sheet-close" aria-label="Delete this session" disabled={blocked} onClick={() => void lab.remove(s.id)}><Trash2 size={14} aria-hidden="true" /></button>
               </li>
             ))}
           </ul>

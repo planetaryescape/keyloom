@@ -59,10 +59,14 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
-  margin-top: var(--space-4);
+  min-inline-size: 0;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  border: 0;
 }
 
 .lab-choice {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -84,9 +88,14 @@
   font-weight: var(--weight-semibold);
 }
 
-.lab-choice[aria-checked="true"] {
+.lab-choice:has(input:checked) {
   background: var(--surface);
   box-shadow: 0 0 0 1.5px var(--ink-2);
+}
+
+.lab-choice:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .lab-own {
