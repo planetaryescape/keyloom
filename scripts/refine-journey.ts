@@ -132,6 +132,8 @@ async function journey(theme: string, width: number, height: number, record: boo
         await say(command);
         await until(command, `!!document.querySelector('${target}')`);
         await shoot(command, theme, width);
+        await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+        await until("Escape closes " + command, `!document.querySelector('${target}')`);
         await js("document.querySelector('.topbar-ask').click()");
         await until("return to chat", "!!document.querySelector('.chat-model') && !!document.querySelector('.chat-empty .prompt')");
       }

@@ -1395,6 +1395,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
         else if (settingsOpen) setSettingsOpen(false);
         else if (combosOpen) setCombosOpen(false);
         else if (reviewOpen) setReviewOpen(false);
+        else if (proposalsOpen) setProposalsOpen(false);
         else if (chatSelection !== null) setChatSelection(null);
         return;
       }
