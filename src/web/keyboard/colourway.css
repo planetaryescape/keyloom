@@ -203,3 +203,7 @@
   --cap-native: #1d625d;
   --cap-native-ink: #c9f6ee;
 }
+
+.cap[data-keycap="red"] {
+  --pending-ink: #ffffff;
+}

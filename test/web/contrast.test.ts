@@ -236,6 +236,11 @@ describe("a pinned colourway keeps the board readable", () => {
         test(`${caseTone} case, ${capsTone} caps, in the ${room} room`, () => {
           const values = composed(room, colourwayAttributes({ case: caseTone, caps: capsTone }, room) as Attrs);
           const failures: string[] = [];
+          const red = composed(room, { ...colourwayAttributes({ case: caseTone, caps: capsTone }, room), "data-keycap": "red" });
+          for (const surface of ["red-skirt-lo", "red-skirt-hi", "red-top-lo", "red-top-hi"]) {
+            const got = ratio(red.get("pending-ink") as string, red.get(surface) as string);
+            if (got < TEXT) failures.push(`pending hold on ${surface}: ${got.toFixed(2)}:1`);
+          }
           for (const [fg, bg, minimum] of BOARD_PAIRS) {
             const got = ratio(values.get(fg) as string, values.get(bg) as string);
             if (got < minimum) failures.push(`${fg} on ${bg}: ${got.toFixed(2)}:1, needs ${minimum}:1`);
