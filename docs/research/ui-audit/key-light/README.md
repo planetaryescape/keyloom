@@ -70,3 +70,11 @@ I opened W with Enter and typed B on the Corne, Glove80, Moonlander and MacBook.
 I repeated the desktop edit on an isolated copy with auto-sync off. Three layouts required an explicit choice about losing W before Apply. The Moonlander allowed the change immediately. All four showed the saved action, and Undo restored W and removed the action. After Undo all eight active layout documents matched the starting copies. These checks stop at the hardware action. They do not verify a write.
 
 For the Corne timing check I alternated the previous and current builds in A–B–B–A order. Each run opened the left dial 13 times after the page settled. I discarded the first open of each run and timed the remaining 24 per build through the second animation frame in headless Chrome with reduced motion and GPU acceleration disabled. I set a budget of one extra 60 Hz frame (16.7 ms) on the median. The median went from 48.85 to 49.15 ms. The 95th percentile went from 60 to 62 ms. This passes the budget. It gives no evidence of a speedup.
+
+## The Corne’s index keys keep their marks when the letters change
+
+The desk photo shows a short raised bar near the lower edge of each index key. On 0.84.1 neither bar was visible. The target was one on each half, clear of the legends and fixed to the same physical keys when the layer changes. The Keebart definition now marks positions 18 and 23, counting from zero. Both the board and the enlarged key use that profile.
+
+The first pass put the bar within a pixel of the text or under it in 40 of 352 synthetic label checks in Dia. The checks used the board renderer at 13 sizes from 24 to 60 px and the enlarged key at 112 px with extra actions, with dark and light caps. The second pass leaves out the bar when the board cannot confirm a single line or the enlarged key has corner actions. Lab heat also takes priority. Of the 352 labels, 260 kept a bar. Each had at least two pixels of clearance. A separate check included the 84 px editor key.
+
+I checked the board and editor at 1440 × 900 and 390 × 844 in both themes. Enter opened the focused key and Escape closed it. The generated ZMK keymap and configuration matched 0.84.1 byte for byte on the same revision. The personal captures stay outside the repository.
