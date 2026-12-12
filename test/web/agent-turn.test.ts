@@ -36,6 +36,12 @@ async function count(html: string, selector: string): Promise<number> {
 }
 
 describe("agent turn composition", () => {
+  test("only a finished reply with text offers Copy", async () => {
+    expect(await count(render(turn), 'button[aria-label="Copy reply"]')).toBe(1);
+    expect(await count(render({ ...turn, phase: "streaming" }), ".reply-copy")).toBe(0);
+    expect(await count(render({ ...turn, text: " " }), ".reply-copy")).toBe(0);
+  });
+
   const completed: ChatPresentation = {
     version: 1, userMessageId: "request", status: "completed", effectsMayHaveOccurred: false, warning: null, detailsTruncated: false,
     messages: [{ id: "note", kind: "working_note", text: "I checked the layer colours." }, { id: "answer", kind: "answer", text: "Your preview is ready.", messageId: "final" }],
@@ -149,7 +155,7 @@ describe("agent turn composition", () => {
   test("usage is a visible footer after the answer and proposals, hidden only while streaming", async () => {
     const accounting = { provider: "codex" as const, model: "synthetic", usage: { inputTokens: 1_234, outputTokens: 45, cacheReadTokens: 0, cacheCreationTokens: 0 } };
     const html = render({ ...turn, accounting });
-    expect(await count(html, ".msg-assistant > .msg-usage")).toBe(1);
+    expect(await count(html, ".msg-assistant > .reply-actions > .msg-usage")).toBe(1);
     expect(await count(html, ".agent-work-details .msg-usage")).toBe(0);
     expect(html).toContain("1,234 input · 45 output tokens");
     expect(html).toContain("Cost not reported · estimate unavailable");
@@ -174,7 +180,7 @@ describe("agent turn composition", () => {
   });
 
   test("Stop is in the composer, including quiet phone mode with no sendable draft", async () => {
-    const html = renderToStaticMarkup(createElement(Composer, { value: "", onChange: () => {}, onSend: () => {}, onStop: () => {}, streaming: true, selection: null, onRemoveKey: () => {}, onClearSelection: () => {}, inputRef: { current: null }, quiet: { menu: null, onEscape: () => {}, placeholder: "Reply" } }));
+    const html = renderToStaticMarkup(createElement(Composer, { value: "", onChange: () => {}, onSend: () => {}, onStop: () => {}, streaming: true, selection: null, onRemoveKey: () => {}, onClearSelection: () => {}, inputRef: { current: null }, quiet: { menu: null, placeholder: "Reply" } }));
     expect(await count(html, "form.composer .composer-row button.composer-stop")).toBe(1);
     expect(html).toContain('data-streaming="true"');
     expect(html).toContain(">Stop</button>");

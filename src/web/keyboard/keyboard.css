@@ -662,14 +662,19 @@ button.cap {
     transform: translateY(calc(var(--u) * -0.055));
   }
 
+  .keyboard:not([data-inspect="true"]) button.cap:not([data-profile="flat"]):is(:hover, :focus-visible) .cap-top::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(145deg, #ffffff24, transparent 48%);
+    box-shadow: inset 1px 1px 0 #ffffff40;
+    pointer-events: none;
+  }
+
   button.cap:hover {
     --lift-shadow: 0 calc(var(--u) * 0.06) calc(var(--u) * 0.14) var(--cap-drop);
   }
-}
-
-button.cap:active .cap-body {
-  transform: translateY(calc(var(--u) * 0.045)) scale(0.975);
-  transition-duration: 55ms;
 }
 
 button.cap:focus-visible {
@@ -689,6 +694,13 @@ button.cap[data-current="true"] {
 button.cap[data-current="true"] .cap-body {
   box-shadow: 0 0 0 2px var(--ink), 0 calc(var(--u) * 0.25) calc(var(--u) * 0.4) var(--cap-drop);
   transform: translateY(calc(var(--u) * -0.05));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button.cap:active .cap-body {
+    transform: translateY(calc(var(--u) * 0.045)) scale(0.975);
+    transition-duration: 55ms;
+  }
 }
 
 /* In the chat's "Asking about" chips: a ring and a tick. */
@@ -766,6 +778,12 @@ button.cap[data-found="true"] .cap-body {
   box-shadow: 0 0 8px var(--pending);
 }
 
+button.cap[data-unsynced="true"]:not([data-pending="true"], [data-draft="true"]) .cap-mark-draft {
+  border: 1.5px solid var(--pending);
+  background: var(--skirt-lo);
+  box-shadow: 0 0 0 1px var(--cap-drop);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .stage[data-syncing="true"] button.cap[data-unsynced="true"]:not([data-pending="true"]) .cap-mark-draft {
     animation: sync-breathe 1.4s ease-in-out infinite;
@@ -814,6 +832,7 @@ button.cap[data-dragging="true"] {
   }
 
   button.cap:hover .cap-body,
+  button.cap[data-current="true"] .cap-body,
   button.cap:active .cap-body {
     transform: none;
   }

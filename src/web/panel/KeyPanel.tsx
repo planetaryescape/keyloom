@@ -122,6 +122,7 @@ interface Props {
   /** A notice that belongs to this key, such as the offer to read an old tap dance into keyloom. */
   notice?: ReactNode;
   saved?: ReactNode;
+  savedBefore?: Binding | undefined;
   /** The physical cap colour, LED and layer light, so the hero looks like the key on the board. */
   capTone?: "light" | "dark" | null;
   keycap?: KeycapColour | undefined;
@@ -607,8 +608,8 @@ export function KeyPanel(props: Props) {
   const build = props.board?.revisions[0]?.build;
   const aplus = build?.kind === "qmk-docker" && build.wheelAdapter === "ploopy-aplus";
   const title = isEncoder ? aplus ? `${position === 6 ? "Left" : "Right"} knob` : `${props.board?.hands.left.includes(position) ? "Left" : "Right"} encoder` : cardTitle(shownBinding ?? original, drawn);
-  const previousTitle = cardTitle(original, layout);
-  const showTransition = !isEncoder && dirty && binding !== null && previousTitle !== title;
+  const previousTitle = cardTitle(!dirty && props.savedBefore ? props.savedBefore : original, layout);
+  const showTransition = !isEncoder && (dirty ? binding !== null : props.savedBefore !== undefined) && previousTitle !== title;
   const where2 = [finger === undefined ? undefined : `${finger.replace("-", " ")} finger`, layerDisplayName(layer.name)].filter(Boolean).join(" · ");
   const showFoot = dirty || blocked || applyError !== null || confirmingNative || applying;
   const applyText = applying ? "Applying" : confirmingNative ? "Replace and apply" : turnsOnly ? "Apply encoder turns" : binding === null ? "Apply" : applyWords(original, binding, drawn);

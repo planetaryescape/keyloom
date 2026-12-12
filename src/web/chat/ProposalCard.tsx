@@ -65,7 +65,8 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
   }, [proposal.status]);
   const open = proposal.status === "proposed";
   // History describes the saved operation, not an attempt to replay non-idempotent ops on today's head.
-  const currentValidation = useMemo(() => open ? evaluate(board, layout, proposal.ops).result : proposal.validation, [open, board, layout, proposal.ops, proposal.validation]);
+  const evaluation = useMemo(() => open ? evaluate(board, layout, proposal.ops) : null, [open, board, layout, proposal.ops]);
+  const currentValidation = evaluation?.result ?? proposal.validation;
   const effectiveValidation = currentValidation.ok ? proposal.validation : currentValidation;
   // Restart keyloom, and the log for an exception, where a failure is one no screen planned for. Apply or Read proposals again is the card's
   // own Try again, so it is never repeated here; after an answer that fails the same way every time, Apply is off (R9-04).
@@ -85,20 +86,20 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
   const natives = useMemo(() => replacedNatives(layout, proposal), [layout, proposal]);
   // Read once, against the layout the proposal was made for: after an apply the head already holds
   // the change, and a card that read "S to S" would say nothing.
-  const [rows] = useState(() => {
-    const after = previewProposal(board, layout, proposal, "").layout;
-    return proposal.validation.diff.changed
-      .map((slot) => ({ key: slotKey(slot), where: slotName(layout, slot), before: keyLabel(layout, slot), after: keyLabel(after, slot) }))
-      .filter((row) => row.before !== row.after);
+  const liveChips = useMemo(() => {
+    const after = evaluation?.after;
+    return after ? keyChanges(board, layout, after, evaluation.result.diff.changed) : null;
+  }, [board, layout, evaluation]);
+  const [{ rows, savedChips }] = useState(() => {
+    const after = evaluation?.after ?? previewProposal(board, layout, proposal, "").layout;
+    const changed = proposal.validation.diff.changed;
+    return {
+      rows: changed.map((slot) => ({ key: slotKey(slot), where: slotName(layout, slot), before: keyLabel(layout, slot), after: keyLabel(after, slot) }))
+        .filter((row) => row.before !== row.after),
+      savedChips: liveChips ?? keyChanges(board, layout, after, changed),
+    };
   });
-  // The bar's chips, in legend glyphs: what each changed key printed and what it will (comp d).
-  const [chips] = useState(() => {
-    const after = previewProposal(board, layout, proposal, "").layout;
-    return proposal.validation.diff.changed.flatMap((slot) => {
-      const words = changeWords(layout, after, slot, board);
-      return words === null ? [] : [{ key: slotKey(slot), ...words }];
-    });
-  });
+  const chips = liveChips ?? savedChips;
   const { gains, costs } = proposal.tradeoffs;
   // The validator's count, not the rows': a key whose binding changes while its printed label stays the same still changes.
   const changedKeys = proposal.validation.diff.changed.length;
@@ -242,6 +243,8 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
   }
 
   if (compact) {
+    const showChanges = !blocked && liveChips !== null && chips.length > 0 && chips.length <= 4 && chips.length === changedKeys
+      && proposal.validation.diff.changed.every((slot, index) => chips[index]?.key === slotKey(slot));
     const confirmBlock = confirmingNow ? (
       <div className="proposal-confirm" role="alertdialog" aria-labelledby={`${titleId}-confirm`}>
         <p id={`${titleId}-confirm`}>
@@ -255,6 +258,7 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
     return (
       <article className="proposal proposal-compact" data-status={proposal.status} data-pinned={pinned} aria-labelledby={titleId}>
         <h3 id={titleId} className="proposal-title">{proposal.title}</h3>
+        {showChanges ? <KeyChanges chips={chips} /> : null}
         <p className="proposal-why">{lead}</p>
         {changedKeys === 0 && costs.length === 0 ? null : (
           <p className="proposal-facts">
@@ -282,7 +286,7 @@ export function ProposalCard({ proposal, option, layout, board, pinned, onPrevie
             </div>
           </div>
         )}
-        <ProposalDetails chips={chips} rest={rest} gains={gains} costs={costs} remembers={proposal.decisionDraft === null || !open ? null : proposal.decisionDraft.reason} />
+        <ProposalDetails chips={showChanges ? [] : chips} rest={rest} gains={gains} costs={costs} remembers={proposal.decisionDraft === null || !open ? null : proposal.decisionDraft.reason} />
         <div className="proposal-bar-foot">
           <span className="proposal-bar-gap" />
           {actions}
@@ -448,9 +452,31 @@ function ProposalNotes({ issues }: { issues: readonly Note[] }) {
   );
 }
 
-/** What a reader checks before applying, behind one button: the keys, the rest of the reasoning, both sides of the trade and what keyloom will remember. */
+function keyChanges(board: BoardDefinition, before: Layout, after: Layout, changed: Proposal["validation"]["diff"]["changed"]): KeyChange[] {
+  return changed.flatMap((slot) => {
+    const words = changeWords(before, after, slot, board);
+    return words === null ? [] : [{ key: slotKey(slot), ...words }];
+  });
+}
+
+type KeyChange = { key: string; from: string; to: string };
+
+function KeyChanges({ chips }: { chips: readonly KeyChange[] }) {
+  return (
+    <ul className="proposal-chips" aria-label="Keys this changes">
+      {chips.map((chip) => (
+        <li key={chip.key}>
+          <span>{chip.from}</span>
+          <ArrowRight size={13} aria-label="becomes" role="img" />
+          <strong>{chip.to}</strong>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function ProposalDetails({ chips, rest, gains, costs, remembers }: {
-  chips: readonly { key: string; from: string; to: string }[];
+  chips: readonly KeyChange[];
   rest: string;
   gains: readonly string[];
   costs: readonly string[];
@@ -466,17 +492,7 @@ function ProposalDetails({ chips, rest, gains, costs, remembers }: {
         Details
       </button>
       <div id={id} hidden={!open}>
-        {chips.length === 0 ? null : (
-          <ul className="proposal-chips" aria-label="Keys this changes">
-            {chips.map((chip) => (
-              <li key={chip.key}>
-                <span>{chip.from}</span>
-                <ArrowRight size={12} aria-label="becomes" role="img" />
-                <strong>{chip.to}</strong>
-              </li>
-            ))}
-          </ul>
-        )}
+        {chips.length === 0 ? null : <KeyChanges chips={chips} />}
         {rest === "" ? null : <p>{rest}</p>}
         {gains.length === 0 ? null : <><h4>Gains</h4><ul>{gains.map((text) => <li key={text}>{text}</li>)}</ul></>}
         {costs.length === 0 ? null : <><h4>Costs</h4><ul>{costs.map((text) => <li key={text}>{text}</li>)}</ul></>}

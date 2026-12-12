@@ -155,6 +155,14 @@ describe("afterApply", () => {
     expect(afterApply(GLOVE, undefined, "lay_1")).toMatchObject({ text: "It isn't on your keyboard yet, and Undo above the board takes it back.", action: { id: "open_release", label: "Build and flash" } });
   });
 
+  test("a disconnected manual board names the connection needed before flashing", () => {
+    for (const auto of [{ on: false }, { paused: true }]) {
+      const line = afterApply(GLOVE, synced({ state: { kind: "not_connected", changes: 1 } }, auto), "lay_1");
+      expect(line.toast).toBe("Connect your Glove80 by USB to flash it.");
+      expect(line.action?.id).toBe("open_release");
+    }
+  });
+
   test("auto-sync is promised only where it will run: an unplugged keyboard waits for USB, and one that needs a hand or failed gets the button", () => {
     const behind = (why: string, error: string | null = null) => ({ kind: "behind", changes: 1, why, error }) as BoardSync["state"];
     for (const state of [{ kind: "in_sync" }, behind("waiting"), { kind: "syncing", step: "building", syncId: "syn_1", startedAt: 1, trigger: "auto" }] as BoardSync["state"][]) {

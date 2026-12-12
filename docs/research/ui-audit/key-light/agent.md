@@ -46,3 +46,20 @@ The questions were “Why is typing slow?”, “How do I test combos?”, “Ca
 I tried each new destination alone, after “open” and after “show my”. The controls were “typing lab”, “test my home row mods”, “how fast are my fingers”, “open version history”, “settings”, “show library”, “go to combos”, “open Colemak”, “sync Colemak” and “new config”.
 
 Run `bun test test/web/chat-commands.test.ts` for the routing rules. The browser journey above also checks the selected row for “Why is typing slow?” and opens Review and Proposals at both widths in both themes.
+
+## The composer keeps the next action in view
+
+I compared the command panel with v0.84.2 at 7d0f57f3. The reference captures came from the journey at 13bd73c. The chat source matched the release. The journey uses a scripted agent and synthetic Moonlander layout. I scored each task by whether the stated control or information was visible without opening another menu. The target was all six.
+
+| Task | v0.84.2 | Candidate |
+| --- | --- | --- |
+| Find a Send button beside the draft | No | Yes |
+| Start a new conversation from the header | No | Yes |
+| Open Review directly from an empty chat | No | Yes |
+| Open layout History directly from an empty chat | No | Yes |
+| See the F16 change as a pair of keycaps before opening Details | No | Yes |
+| Copy the finished answer with a button | No | Yes |
+
+These six tasks measure specific gaps. They do not measure visual taste or prove a tenfold gain. The larger composer initially left only one of three selected-key suggestions fully visible at 390 × 844. The compact row fits all three above the composer with at least 44 pixels per target. The journey checks both themes at 390 and 1440 pixels, exercises Send and Enter, and captures 58 screenshots. Run `bun scripts/refine-journey.ts <output-directory>` to repeat it.
+
+On an isolated Moonlander layout with auto-sync off, I changed W to B. After Apply, the card kept W → B, asked for USB and offered Build and flash. Undo restored W and cleared the action. No keyboard was flashed.

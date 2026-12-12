@@ -134,9 +134,15 @@ async function journey(theme: string, width: number, height: number, record: boo
     await open();
     if (!apply && !skip && !close) {
       await until("model and prompts", "!!document.querySelector('.chat-model') && !!document.querySelector('.chat-empty .prompt')");
+      await until("empty composer has a disabled send button", "!!document.querySelector('.composer-submit:disabled')");
       await shoot("empty", theme, width);
       for (const [command, target] of [["settings", ".settings-agent"], ["history", ".history-panel"], ["library", ".library"], ["combos", ".combo-pane"], ["review", ".br-panel"], ["proposals", ".nb-proposals"]] as const) {
-        await say(command);
+        if (command === "history") {
+          await js("document.querySelector('.chat textarea').focus()");
+          await send("Input.insertText", { text: command });
+          await until("composer offers local history", "document.querySelector('.composer-submit')?.ariaLabel === 'History'");
+          await js("document.querySelector('.composer-submit').click()");
+        } else await say(command);
         await until(command, `!!document.querySelector('${target}')`);
         await shoot(command, theme, width);
         await press("Escape");
@@ -163,6 +169,7 @@ async function journey(theme: string, width: number, height: number, record: boo
       await until("focus returns to More", "document.activeElement?.matches('.bar-more')");
       await js("document.querySelector('.stage button.cap')?.click()");
       await until("selected key suggestions", "document.querySelector('.prompt')?.innerText.includes('Explain this key')");
+      await until("selected prompts fit above the composer", "Array.from(document.querySelectorAll('.chat-empty .prompt')).every(p => p.getBoundingClientRect().bottom <= document.querySelector('.composer').getBoundingClientRect().top && p.getBoundingClientRect().height >= 44)");
       await shoot("selected", theme, width);
       await js("document.querySelector('.prompt').click()");
       await until("editable draft", "document.querySelector('.chat textarea')?.value.includes('this key') && !document.querySelector('.chat-empty .prompt')");
@@ -189,7 +196,12 @@ async function journey(theme: string, width: number, height: number, record: boo
       transcript.push(`## Applying a proposal that the open question does not refine\n${await chatText()}`);
       return;
     }
-    await say(REQUEST);
+    if (apply) {
+      await js("document.querySelector('.chat textarea').focus()");
+      await send("Input.insertText", { text: REQUEST });
+      await until("send the request", "document.querySelector('.composer-submit:enabled')?.ariaLabel === 'Send message'");
+      await js("document.querySelector('.composer-submit').click()");
+    } else await say(REQUEST);
     await until("question 1 of 2", "/question 1 of 2/i.test(document.body.innerText)", 30_000);
     await until("the reply to end", idle);
     if (!apply && !skip) await shoot("after-first", theme, width);
@@ -221,6 +233,8 @@ async function journey(theme: string, width: number, height: number, record: boo
     await clickText("Yes, F16");
     await until("the final proposal", "document.body.innerText.includes('Command–Shift is on the F16 key')", 30_000);
     await until("the reply to end", idle);
+    await until("the proposed key change is visible without opening Details", "document.querySelector('.proposal-compact[data-status=proposed] > .proposal-chips')?.innerText.includes('F16')");
+    await until("completed reply has a copy action", "!!document.querySelector('.msg-assistant:last-of-type .reply-copy')");
     if (!apply) await shoot("after-final", theme, width);
     if (record) transcript.push(`## After answer 2 (${ANSWER_2})\n${await chatText()}`);
 

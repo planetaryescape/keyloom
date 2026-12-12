@@ -63,7 +63,15 @@ describe("a proposal in chat", () => {
     expect(await count(html, ".proposal-cost")).toBe(0);
     expect(html).not.toContain("<h4>Gains</h4>");
     expect(html).not.toContain("<h4>Costs</h4>");
-    expect(await count(html, ".proposal-details-toggle")).toBe(1);
+    expect(await count(html, ".proposal-compact > .proposal-chips li")).toBe(1);
+    expect(await count(html, ".proposal-details-toggle")).toBe(0);
+  });
+
+  test("a larger remap keeps all changes in Details", async () => {
+    const moves: ChangeOp[] = [1, 2, 3, 4, 5].map((position) => ({ op: "setBinding", at: { layerId: "base", position }, binding: { kind: "key", code: "Z" } }));
+    const html = render([card("many", { ops: moves, validation: evaluate(fixture.board, fixture.document, moves).result })]);
+    expect(await count(html, ".proposal-compact > .proposal-chips")).toBe(0);
+    expect(await count(html, ".proposal-details .proposal-chips li")).toBe(5);
   });
 
   test("a long cost list stays in one cost element, in full, for the line clamp", () => {

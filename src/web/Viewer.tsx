@@ -1991,6 +1991,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 onPlace={setPlacing}
                 onUnplace={(fn) => setPlacements((previous) => previous.filter((candidate) => candidate.function !== fn))}
                 onClose={() => closeEditor(true)}
+                savedBefore={savedKey ? lastChange.before : undefined}
                 saved={savedKey ? (
                   <AfterApplyNote board={afterApplyKeyboard.board} onOpenRelease={() => onOpenRelease()} compact />
                 ) : null}
