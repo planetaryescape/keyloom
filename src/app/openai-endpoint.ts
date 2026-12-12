@@ -15,11 +15,20 @@ export function baseURL(raw: string): string {
   return endpoint;
 }
 
+export function configuredURL(raw: string | undefined): string | undefined {
+  try {
+    return baseURL(raw ?? OPENAI_URL);
+  } catch (error) {
+    if (error instanceof UsageError) return undefined;
+    throw error;
+  }
+}
+
 const account = (url: string): KeyAccount => `openai-${createHash("sha256").update(url).digest("hex")}`;
 
 export async function endpointKey(endpoint: string, env: Record<string, string | undefined>) {
   const fromEnv = env.KEYLOOM_OPENAI_API_KEY?.trim();
-  if (fromEnv && baseURL(env.KEYLOOM_OPENAI_BASE_URL || OPENAI_URL) === endpoint) return { key: fromEnv, source: "environment" as const };
+  if (fromEnv && configuredURL(env.KEYLOOM_OPENAI_BASE_URL) === endpoint) return { key: fromEnv, source: "environment" as const };
   const store = credentials().store;
   if (!store) return null;
   const key = await store.read(account(endpoint)).catch(() => null);
@@ -29,12 +38,12 @@ export async function endpointKey(endpoint: string, env: Record<string, string |
 export async function updateEndpointKey(endpoint: string, key: string | undefined, forget: boolean, env: Record<string, string | undefined>) {
   if (!key && !forget) return;
   if (key && forget) throw new UsageError("Choose either Replace or Forget.");
-  if (env.KEYLOOM_OPENAI_API_KEY?.trim() && baseURL(env.KEYLOOM_OPENAI_BASE_URL || OPENAI_URL) === endpoint) {
+  if (env.KEYLOOM_OPENAI_API_KEY?.trim() && configuredURL(env.KEYLOOM_OPENAI_BASE_URL) === endpoint) {
     throw new CredentialError("key_from_environment", "This endpoint uses KEYLOOM_OPENAI_API_KEY. Change it where keyloom starts.");
   }
   const store = credentials().store;
   if (!store || !await credentials().usableStore()) throw new CredentialError("key_store_unavailable", "No system key store is available. Set KEYLOOM_OPENAI_BASE_URL and KEYLOOM_OPENAI_API_KEY together.");
-  if (key && !isKeyShaped(key)) throw new CredentialError("key_malformed", "Check that you pasted the full API key.");
+  if (key && !isKeyShaped(key, true)) throw new CredentialError("key_malformed", "Check that you pasted the full API key.");
   try {
     if (key) await store.write(account(endpoint), key);
     else await store.remove(account(endpoint));

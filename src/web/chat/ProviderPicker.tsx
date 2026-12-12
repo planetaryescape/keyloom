@@ -2,9 +2,10 @@ import { Cpu } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ChatProviderStatus } from "../../api/http.ts";
+import { ApiError } from "../api.ts";
 import { chooseProvider } from "./api-chat.ts";
 import { ModelSetup } from "./ModelSetup.tsx";
-import { PROVIDER_NAMES, providerName, lockedProvider, setupProviders } from "./setup-words.ts";
+import { failureReloads, PROVIDER_NAMES, providerName, lockedProvider, setupProviders } from "./setup-words.ts";
 import type { Pinned } from "./transcript.ts";
 import { FailureNote } from "../shell/UnexpectedWayOut.tsx";
 import { type PageFailure, pageFailure } from "../shell/unexpected.ts";
@@ -146,6 +147,11 @@ export function ProviderPicker({ token, status, pinned, onChanged, onReload, men
       close();
       setSaved(next.active === null ? null : `Next conversation: ${PROVIDER_NAMES[next.active.provider]}, ${next.active.model}.`);
     } catch (error) {
+      if (provider === "openai" && error instanceof ApiError && (failureReloads(error.code) || error.code === "key_store_failed")) {
+        setApiKey("");
+        setForgetKey(false);
+        onReload();
+      }
       setProblem(pageFailure(error, "Couldn't save the choice."));
     } finally {
       setSaving(false);

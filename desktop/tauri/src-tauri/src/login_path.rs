@@ -31,10 +31,18 @@ pub fn resolve() -> LoginEnvironment {
     match from_login_shell() {
         Some(env) => LoginEnvironment {
             path: merged(&env.path, &inherited),
-            variables: env.variables.into_iter().filter(|(name, _)| std::env::var_os(name).is_none()).collect(),
+            variables: shell_settings(env.variables, |name| std::env::var_os(name).is_some()),
         },
         None => LoginEnvironment { path: merged(&HOMEBREW.join(":"), &inherited), variables: Vec::new() },
     }
+}
+
+fn shell_settings(variables: Vec<(String, String)>, inherited: impl Fn(&str) -> bool) -> Vec<(String, String)> {
+    let pair = ["KEYLOOM_OPENAI_BASE_URL", "KEYLOOM_OPENAI_API_KEY"];
+    let use_inherited_pair = pair.iter().any(|name| inherited(name));
+    variables.into_iter().filter(|(name, _)| {
+        if pair.contains(&name.as_str()) { !use_inherited_pair } else { !inherited(name) }
+    }).collect()
 }
 
 fn from_login_shell() -> Option<LoginEnvironment> {
@@ -133,6 +141,18 @@ mod tests {
     use super::*;
 
     const M: &str = "__KEYLOOM_PATH_1_2__";
+
+    #[test]
+    fn openai_settings_come_from_one_environment() {
+        let url = "KEYLOOM_OPENAI_BASE_URL";
+        let key = "KEYLOOM_OPENAI_API_KEY";
+        let other = ("KEYLOOM_PROVIDER".to_owned(), "openai".to_owned());
+        let shell = vec![(url.to_owned(), "https://example.org".to_owned()), (key.to_owned(), "fixture".to_owned()), other.clone()];
+        for present in [url, key] {
+            assert_eq!(shell_settings(shell.clone(), |name| name == present), vec![other.clone()]);
+        }
+        assert_eq!(shell_settings(shell.clone(), |_| false), shell);
+    }
 
     #[test]
     fn takes_the_marked_env_from_noisy_profile_output() {

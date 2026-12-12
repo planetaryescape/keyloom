@@ -1,3 +1,4 @@
+import { ParseError } from "eventsource-parser";
 import { EventSourceParserStream } from "eventsource-parser/stream";
 import { z } from "zod";
 import { AWAITING_ANSWER, emptyUsage, type AgentModel, type ContentBlock, type ModelErrorKind, type ModelMessage, type ModelRequest, type ModelResult } from "./model.ts";
@@ -42,22 +43,51 @@ async function* events(response: Response) {
     return;
   }
   if (!response.body) throw new EndpointError("connection", "The model returned no reply.");
-  const stream = response.body.pipeThrough(new TextDecoderStream()).pipeThrough(new EventSourceParserStream());
+  const stream = response.body.pipeThrough(new TextDecoderStream()).pipeThrough(new EventSourceParserStream({ maxBufferSize: 1_048_576 }));
   for await (const event of stream) {
     if (event.data.trim() === "[DONE]") return;
     yield chunk.parse(JSON.parse(event.data));
   }
 }
 
+async function requestError(response: Response) {
+  const reader = response.body?.getReader();
+  if (!reader) return;
+  try {
+    const decoder = new TextDecoder();
+    let data = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (data.length + value.length > 65_536) return;
+      data += decoder.decode(value, { stream: true });
+    }
+    return z.object({ error: z.object({ code: z.string().nullish(), param: z.string().nullish() }) }).safeParse(JSON.parse(data + decoder.decode())).data?.error;
+  } catch {
+    return;
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
+
 async function reply(endpoint: string, key: string | null, body: object, request: ModelRequest) {
   const signal = AbortSignal.timeout(300_000);
-  const response = await fetch(endpoint + "/chat/completions", {
+  const send = (payload: object) => fetch(endpoint + "/chat/completions", {
     method: "POST", redirect: "error", signal: request.signal ? AbortSignal.any([request.signal, signal]) : signal,
     headers: { "Content-Type": "application/json", ...(key ? { Authorization: "Bearer " + key } : {}) },
-    body: JSON.stringify(body),
+    body: JSON.stringify(payload),
   });
+  let response = await send({ ...body, stream_options: { include_usage: true } });
+  for (let attempt = 0; response.status === 400; attempt++) {
+    const error = await requestError(response);
+    if (error?.code === "context_length_exceeded") {
+      throw new EndpointError("context_full", "This conversation is too long for the model to read in one go.");
+    }
+    if (attempt > 0 || (error?.param !== "stream_options" && error?.param !== "stream_options.include_usage")) break;
+    response = await send(body);
+  }
   if (!response.ok) {
-    await response.body?.cancel();
+    if (!response.bodyUsed) await response.body?.cancel();
     const code = response.status;
     const kind = code === 401 ? "auth" : code === 403 ? "permission" : code === 429 ? "rate_limit" : code >= 500 ? "server" : "request";
     throw new EndpointError(kind, `The model server returned HTTP ${code}. Check the base URL, model and API key in Settings.`);
@@ -122,6 +152,7 @@ export function openAIModel(endpoint: string, model: string, key: string | null)
         }, request).catch(error => {
           request.signal?.throwIfAborted();
           if (error instanceof EndpointError) throw error;
+          if (error instanceof ParseError && error.type === "max-buffer-size-exceeded") throw new EndpointError("request", "The model server sent a streaming event that was too large.");
           if (error instanceof SyntaxError || error instanceof z.ZodError) throw new EndpointError("request", "The server returned an invalid Chat Completions reply.");
           throw new EndpointError("connection", "Could not read the model reply. Check the server and base URL.");
         });

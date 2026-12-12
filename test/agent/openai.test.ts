@@ -19,7 +19,7 @@ test("the endpoint accepts local HTTP or HTTPS and a key stays on its own server
 test("a streamed layout read and proposal resume on the original server after changing the default", async () => {
   const app = openApp({ dataDir: tempDir() });
   const script = quickScript();
-  const requests: Array<{ model: string; messages: { role: string; content: string; tool_call_id?: string }[] }> = [];
+  const requests: Array<{ model: string; stream_options?: { include_usage: boolean }; messages: { role: string; content: string; tool_call_id?: string }[] }> = [];
   const paths: string[] = [];
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(req) {
     paths.push(new URL(req.url).pathname);
@@ -44,6 +44,7 @@ test("a streamed layout read and proposal resume on the original server after ch
     const first = await sendMessage(app, layoutId, { message: QUICK_REQUEST });
     expect(first.text).toBe("Preview ready.");
     expect(first.proposals).toHaveLength(1);
+    expect(requests[0]?.stream_options?.include_usage).toBe(true);
     expect(first.usage.inputTokens).toBe(15);
     expect(getLayout(app, layoutId).revision.id).toBe(original.revision.id);
     expect(requests[1]?.messages.at(-1)).toMatchObject({ role: "tool", tool_call_id: "call_1" });
@@ -76,6 +77,42 @@ test("a refusal stays a refusal when a separate stop event follows", async () =>
   try {
     const model = openAIModel(server.url.origin, "fixture", null);
     expect((await model.run({ system: "", tools: [], messages: [], maxIterations: 1 })).stopReason).toBe("refusal");
+  } finally {
+    server.stop(true);
+  }
+});
+
+test("a server can decline usage reporting without losing the reply", async () => {
+  const options: unknown[] = [];
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(req) {
+    const body = await req.json();
+    options.push(body.stream_options);
+    if (body.stream_options) return Response.json({ error: { param: "stream_options" } }, { status: 400 });
+    return Response.json({ choices: [{ message: { content: "Ready" }, finish_reason: "stop" }] });
+  } });
+  try {
+    const model = openAIModel(server.url.origin, "fixture", null);
+    const result = await model.run({ system: "", tools: [], messages: [], maxIterations: 1 });
+    expect(result.stopReason).toBe("end_turn");
+    expect(options).toEqual([{ include_usage: true }, undefined]);
+  } finally {
+    server.stop(true);
+  }
+});
+
+test("oversized incomplete events and context limits have distinct, safe errors", async () => {
+  const replies = [
+    new Response("data: " + "x".repeat(1_048_577)),
+    Response.json({ error: { code: "context_length_exceeded", message: "private test text" } }, { status: 400 }),
+  ];
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => replies.shift()! });
+  try {
+    const model = openAIModel(server.url.origin, "fixture", null);
+    const run = () => model.run({ system: "", tools: [], messages: [], maxIterations: 1 });
+    await expect(run()).rejects.toThrow("too large");
+    const failure = await run().then(() => null, e => model.classifyError(e));
+    expect(failure?.kind).toBe("context_full");
+    expect(failure?.message).not.toContain("private test text");
   } finally {
     server.stop(true);
   }

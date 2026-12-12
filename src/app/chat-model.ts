@@ -2,7 +2,7 @@
 // KEYLOOM_PROVIDER variable, then the data directory's config, then the first provider that has a
 // credential. Keys come from the environment, or from the system key store when keyloom saved one there (D-496); the
 // environment wins. Neither the key nor any part but its last four characters leaves this process.
-import { baseURL, endpointKey, OPENAI_URL, updateEndpointKey } from "./openai-endpoint.ts";
+import { baseURL, configuredURL, endpointKey, OPENAI_URL, updateEndpointKey } from "./openai-endpoint.ts";
 import { type AgentModel } from "../agent/model.ts";
 import { DEFAULT_EFFORT, anthropicModel, clientFromEnv, openRouterClientFromEnv } from "../agent/anthropic-model.ts";
 import { LOGIN_HINT } from "../agent/codex/errors.ts";
@@ -135,9 +135,11 @@ export async function providerStatus(dataDir: string, choice: ModelChoice = {}, 
   const config = readAgentConfig(dataDir);
   const ready = new Set<ProviderId>(keyedProviders(env));
   if (codex.ready) ready.add("codex");
-  const endpoint = baseURL(config.openai?.endpoint ?? env.KEYLOOM_OPENAI_BASE_URL ?? OPENAI_URL);
-  const auth = config.openai || env.KEYLOOM_OPENAI_API_KEY || config.provider === "openai" || choice.provider === "openai" ? await endpointKey(endpoint, env) : null;
-  if (auth || (endpoint !== OPENAI_URL && (config.openai || env.KEYLOOM_OPENAI_BASE_URL))) ready.add("openai");
+  const endpoint = configuredURL(config.openai?.endpoint ?? env.KEYLOOM_OPENAI_BASE_URL);
+  const selected = explicitProvider(choice, config, env) === "openai";
+  const auth = endpoint && (config.openai || env.KEYLOOM_OPENAI_API_KEY || env.KEYLOOM_OPENAI_BASE_URL || selected)
+    ? await endpointKey(endpoint, env) : null;
+  if (auth || (endpoint && endpoint !== OPENAI_URL)) ready.add("openai");
   let active: ProviderStatus["active"] = null;
   try {
     const provider = await chooseProvider(choice, config, env, codex.ready);
@@ -156,10 +158,10 @@ export async function providerStatus(dataDir: string, choice: ModelChoice = {}, 
   return {
     active, lockedBy, keyStore, codexSignIn: codexSignIn().current(),
     providers: PROVIDERS.map((id) => ({
-      id, ...(id === "openai" ? { endpoint } : {}),
+      id, ...(id === "openai" && endpoint ? { endpoint } : {}),
       defaultModel: id === "openai" ? config.openai?.model ?? DEFAULT_MODELS[id] : DEFAULT_MODELS[id], ready: ready.has(id), ...SETUP[id],
       ...(id === "codex" && codex.ready && codex.auth ? { codexAuth: codex.auth } : {}),
-      credential: id === "openai" ? auth ? { source: auth.source, last4: auth.key.slice(-4) } : null : id === "codex" ? null : sources[id],
+      credential: id === "openai" ? auth ? { source: auth.source, last4: auth.key.length >= 12 ? auth.key.slice(-4) : "••••" } : null : id === "codex" ? null : sources[id],
       installed: id !== "codex" || !codexMissing,
       canInstall: id === "codex" && brewHere,
     })),

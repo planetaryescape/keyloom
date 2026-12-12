@@ -40,8 +40,8 @@ const SERVICE = "keyloom";
  * Keys are the providers' own tokens (`sk-ant-…`, `sk-or-v1-…`). Allowing only these characters keeps a pasted key from
  * breaking the quoted `security -i` line, and turns a stray paste (a sentence, a newline) into a clear error.
  */
-const KEY_SHAPE = /^[A-Za-z0-9_.:+/=-]{20,512}$/;
-export const isKeyShaped = (key: string): boolean => KEY_SHAPE.test(key);
+const KEY_SHAPE = /^[A-Za-z0-9_.:+/=-]{1,512}$/;
+export const isKeyShaped = (key: string, compatible = false): boolean => (compatible || key.length >= 20) && KEY_SHAPE.test(key);
 
 /** Long enough to type a password into a locked Keychain's prompt; a store that hangs past it reads as empty, not as a stuck chat. */
 const STORE_TIMEOUT_MS = 60_000;
@@ -75,7 +75,7 @@ export function keychainStore(run: SecretRunner = runSecretCommand): KeyStore {
     },
     async write(provider, key) {
       if (!/^(anthropic|openrouter|openai-[a-f0-9]{64})$/.test(provider)) throw new KeyStoreError("Invalid account");
-      if (!isKeyShaped(key)) throw new KeyStoreError("that doesn't look like an API key");
+      if (!isKeyShaped(key, provider.startsWith("openai-"))) throw new KeyStoreError("that doesn't look like an API key");
       // Interactive mode reads the command from stdin, so the key is not in this process's arguments.
       const out = await run("security", ["-q", "-i"], `add-generic-password -U -s "${SERVICE}" -a "${provider}" -l "keyloom ${provider} API key" -w "${key}"\n`);
       if (out.code !== 0) throw new KeyStoreError(`the Keychain refused the key (security exited ${out.code})`);
@@ -104,7 +104,7 @@ export function secretServiceStore(run: SecretRunner = runSecretCommand): KeySto
     kind: "secret-service",
     read,
     async write(provider, key) {
-      if (!isKeyShaped(key)) throw new KeyStoreError("that doesn't look like an API key");
+      if (!isKeyShaped(key, provider.startsWith("openai-"))) throw new KeyStoreError("that doesn't look like an API key");
       const out = await run("secret-tool", ["store", `--label=keyloom ${provider} API key`, ...attrs(provider)], key);
       if (out.code !== 0) throw new KeyStoreError(`the Secret Service refused the key (secret-tool exited ${out.code})`);
     },
