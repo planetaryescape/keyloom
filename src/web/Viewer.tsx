@@ -36,6 +36,7 @@ import { OpenProposals } from "./keyboards/OpenProposals.tsx";
 import { useReview } from "./review/useReview.ts";
 import { ReviewMarker, ReviewPanel, reviewTextWords } from "./review/ReviewPanel.tsx";
 import { APPLIED_NOT_SHOWN } from "./review/review-words.ts";
+import { reconcileSavedSlots, type SavedSlots } from "./editor/saved-slots.ts";
 import { readAfterApply, readIfChanged } from "./editor/read-after-apply.ts";
 import { NOT_SHOWN_LINE, notShownLine } from "./editor/not-shown.ts";
 import { LATEST_NOT_SHOWN, STALE_CHECK, STALE_EDIT, STALE_UNDO } from "./editor/stale-edit-words.ts";
@@ -297,7 +298,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     delete handlers.open_release;
     return refusalProblem(error, handlers, (action) => (action === "open_release" ? { name: target.name, open: () => switchLayout(target.id) } : undefined));
   };
-  const [unsynced, setUnsynced] = useState<{ layerId: string; position: number }[]>([]);
+  const [savedSlots, setSavedSlots] = useState<SavedSlots>({ visible: [] });
+  const unsynced = savedSlots.visible;
   const boardSync = sync.boards.find((b) => b.boardId === summary.boardId);
   // The line a proposal card shows after Apply depends on this keyboard (R2-01): kanata applies it, auto-sync flashes it, or Build and flash does.
   const afterApplyKeyboard: AfterApplyKeyboard = {
@@ -310,9 +312,9 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const syncState = boardSync?.layoutId === summary.id && boardSync.headRevisionId === revision.id ? boardSync.state.kind : null;
   const synced = syncState === "in_sync";
   useEffect(() => {
-    if (synced && unsynced.length > 0) setUnsynced([]);
-  }, [synced, unsynced.length]);
-  useEffect(() => setUnsynced([]), [summary.id]);
+    setSavedSlots((state) => reconcileSavedSlots(state, revision.id, synced));
+  }, [revision.id, synced, savedSlots.awaiting]);
+  useEffect(() => setSavedSlots({ visible: [] }), [summary.id]);
   // The keys an apply just changed, pressed together (D-268); a proposal can change several on one layer.
   const [applied, setAppliedKeys] = useState<{ layerId: string; positions: number[] } | null>(null);
   const setApplied = (slot: { layerId: string; position: number } | null) => setAppliedKeys(slot === null ? null : { layerId: slot.layerId, positions: [slot.position] });
@@ -332,7 +334,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const [hoveredProposal, setHoveredProposal] = useState<ProposalCard | null>(null);
   const [pinnedProposal, setPinnedProposal] = useState<ProposalCard | null>(null);
   // The editor's last applied change, and whether the panel that repeats it on the chips' keys is open.
-  const [lastChange, setLastChange] = useState<(LastChange & { revisionId: string }) | null>(null);
+  const [lastChange, setLastChange] = useState<(LastChange & { revisionId: string | null }) | null>(null);
   const repeating = sidebar === "repeat";
   const setRepeating = sidebarSetter("repeat");
   // The keys of the decision being pointed at in the decisions list.
@@ -1454,33 +1456,36 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     setPinnedProposal(null);
     // The apply lands on the board, not in the bar: the bar closes and the changed caps press (P3 review).
     setChatOpen(false);
+    const changed = rememberSavedSlots(result);
     try {
       await onChanged();
     } catch (error) {
       notShown(error);
       return false;
     }
-    const changed = [...card.validation.diff.changed, ...card.validation.diff.retuned];
     const here = changed.find((slot) => slot.layerId === layout.layers[headIndex]?.id) ?? changed[0];
     if (here !== undefined) {
       setLayerId(here.layerId);
       setAppliedKeys({ layerId: here.layerId, positions: changed.filter((slot) => slot.layerId === here.layerId).map((slot) => slot.position) });
     }
-    markUnsynced(changed);
     const next = afterApply(afterApplyKeyboard.board, boardSync, summary.id, result.revisionId);
     const run = afterApplyRun(next.action, afterApplyKeyboard, () => onOpenRelease());
     toasts.show({ kind: "success", message: "Applied", detail: `${withStop(card.title)} ${next.toast}`, ...(next.action === null || run === null ? {} : { action: { label: next.action.label, run } }) });
     return true;
   }
 
-  function markUnsynced(changed: readonly Slot[]) {
-    setUnsynced((current) => [...current, ...changed.filter((slot) => !current.some((c) => c.layerId === slot.layerId && c.position === slot.position))]);
+  function rememberSavedSlots(result: ApplyResponse) {
+    const slots = [...result.validation.diff.changed, ...result.validation.diff.retuned];
+    const awaiting = { from: revision.id, revisionId: result.revisionId, slots };
+    setSavedSlots(({ visible }) => ({ visible, awaiting }));
+    return slots;
   }
 
   // The panel stays on the key after an apply, so the next slot can be filled straight away (16#the-key-panel).
   async function onApplied(result: ApplyResponse, change: { before: Binding; after: Binding }) {
     if (editing === null) return;
     const { layerId: appliedLayer, position } = editing;
+    rememberSavedSlots(result);
     setLastChange({ layerId: appliedLayer, position, ...change, revisionId: result.revisionId });
     const shown = await readAfterApply(onChanged, showAppliedNotShown);
     if (!shown) {
@@ -1491,7 +1496,6 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     setDraft(CLEAN);
     setPlacements([]);
     setPlacing(null);
-    markUnsynced([...result.validation.diff.changed, ...result.validation.diff.retuned]);
   }
 
   async function onRepeated(summaryText: string, firstPosition: number) {
@@ -1696,7 +1700,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     const restored = target === undefined && revision.origin === "undo";
     try {
       await undoChange(token, layoutRef, { revisionId: revision.id, ...(target === undefined ? {} : { to: target.id }) });
-      setUnsynced([]);
+      setSavedSlots({ visible: [] });
+      setLastChange((last) => last && { ...last, revisionId: null });
       // The step is written; a failed read says so with Show the new layout, never "Couldn't undo" (R6-03).
       // What the caller does once the step has landed, such as closing Compare; a retry from the toast runs it too (PR #310 CodeRabbit).
       after?.();

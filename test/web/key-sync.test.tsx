@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
+import { reconcileSavedSlots } from "../../src/web/editor/saved-slots.ts";
 import type { BoardSync } from "../../src/api/http.ts";
 import { AfterApplyContext, AfterApplyNote } from "../../src/web/release/AfterApply.tsx";
 
@@ -48,4 +49,16 @@ test("editing while an older version writes does not attribute that write to the
   } as const;
   expect(saved(state, "new", "daily", last)).toContain("An earlier version is still syncing.");
   expect(saved(state, "new", "daily", { ...last, revisionId: "new" })).toContain("putting it on your Moonlander now");
+});
+
+test("a failed read keeps the write pending until its own revision appears", () => {
+  const first = { layerId: "base", position: 1 };
+  const second = { layerId: "base", position: 2 };
+  const saved = { visible: [first], awaiting: { from: "old", revisionId: "new", slots: [first, second] } };
+  expect(reconcileSavedSlots(saved, "old", true)).toBe(saved);
+  const recovered = reconcileSavedSlots(saved, "new", false);
+  expect(recovered).toEqual({ visible: [first, second] });
+  expect(reconcileSavedSlots(recovered, "new", true)).toEqual({ visible: [] });
+  expect(reconcileSavedSlots(saved, "new", true)).toEqual({ visible: [] });
+  expect(reconcileSavedSlots(saved, "another", false)).toEqual({ visible: [first] });
 });
