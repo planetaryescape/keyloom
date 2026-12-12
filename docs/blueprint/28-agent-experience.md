@@ -1,5 +1,7 @@
 # 28: The agent works beside the keyboard
 
+Status update, 2026-12-12. D-694 shows the model above the conversation. A selected key changes the suggested questions. Settings, History, Library and Combos open from exact commands.
+
 Status update, 2026-11-14: a failed background layout read keeps the loaded editor and its unsent composer draft. Saved-reply reads retry twice. If reads still fail, Resume reply reads the same run without sending another request. Open history remains available. The Model menu shows loading or retry controls when provider status is unavailable. Codex install tracking uses the shared Check again and Restart keyloom controls. An archived config card offers Restore and open through the existing restore route, including configs on another board. Restoration does not select the config for hardware.
 
 The source regression fixtures are `test/web/chat-handoff-recovery.fixture.tsx` and `test/web/recovery-controls.fixture.tsx`. They use synthetic HTTP responses and no provider or hardware. A cold board-development link on a normal server also offers Open keyloom with its token. A repairable board.json error retains retry and the last loaded board.
