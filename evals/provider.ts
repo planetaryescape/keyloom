@@ -23,6 +23,7 @@ const credentialPresent: Record<ProviderId, () => boolean> = {
   anthropic: () => Boolean(process.env.ANTHROPIC_API_KEY),
   openrouter: () => Boolean(process.env.OPENROUTER_API_KEY),
   codex: codexLoggedIn,
+  openai: () => Boolean(process.env.KEYLOOM_OPENAI_API_KEY || process.env.KEYLOOM_OPENAI_BASE_URL),
 };
 
 /** Live evals cost money, so they need KEYLOOM_LIVE_EVALS=1 and the credential of the provider under test. */
@@ -34,11 +35,12 @@ const listPrice = (u: Usage) => (u.inputTokens * 4 + u.outputTokens * 20 + u.cac
 /** The provider's own figure when every turn reported one; the price table for Anthropic; null where neither exists (Codex). */
 export function costUsd(outcomes: ChatOutcome[], usage: Usage): number | null {
   if (outcomes.length > 0 && outcomes.every((o) => o.costUsd !== undefined)) return outcomes.reduce((n, o) => n + (o.costUsd ?? 0), 0);
-  return evalProvider === "codex" ? null : listPrice(usage);
+  return evalProvider === "codex" || evalProvider === "openai" ? null : listPrice(usage);
 }
 
 export function costLine(outcomes: ChatOutcome[], usage: Usage): string {
   const cost = costUsd(outcomes, usage);
+  if (cost === null && evalProvider === "openai") return "Cost unavailable for this model server.";
   if (cost === null) return "Cost: not reported by Codex (tokens only).";
   return `${outcomes.every((o) => o.costUsd !== undefined) ? "Reported cost" : "Estimated cost"}: $${cost.toFixed(3)}.`;
 }

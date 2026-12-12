@@ -1612,6 +1612,8 @@ After v0.10.1, BK asked us to "got through every feature of nickcoutsos' configu
 - **Principle (BK's CLAUDE.md):** "Don't ship features just because you can."
 
 ### D-106: The agent runs on one of three providers behind `AgentModel`: Anthropic, OpenRouter or Codex. (BK. Replaces D-031's "on the user's own key" for the provider choice)
+
+D-698 replaces the three-provider limit. The shared `AgentModel` interface remains.
 - **BK:** "use codex cli for AI I think it allow you to use codex sub with it's agent sdk if I'm not mistaken, we can use that. Also make it possible for me to use an openrouter api key".
 - **Context:** the Anthropic account behind keyloom's key ran out of credits ("Your credit balance is too low to access the Anthropic API"), which stopped the chat and the live evals.
 - **Research:** [../research/model-providers.md](../research/model-providers.md).
@@ -3709,3 +3711,11 @@ The board and config identify the conversation. Its header opens past conversati
 A key count alone makes readers open Details to see the actual change. The compact proposal shows up to four changes when the current evaluation supplies a printable pair for every saved slot in order. Longer lists stay in Details. The validator still decides whether Apply is available.
 
 After a manual edit, the key card keeps the previous and new legends together for the saved revision. A hollow marker distinguishes a saved change waiting for sync from a draft. This extends D-692 without changing when keyloom writes to hardware.
+
+### D-698. Keep each conversation on its chosen model server (2026-12-12, replaces the three-provider limit in D-106)
+
+This extends D-111 and D-496. Users can choose an OpenAI-compatible Chat Completions server in Settings, in the composer or through the CLI. Discovery never selects it automatically. The adapter uses the existing tool definitions and validator. It parses streamed events with eventsource-parser and accepts a complete JSON reply.
+
+A model ID can refer to different servers. Migration 24 preserves existing conversations and stores the base URL with each new compatible conversation. The system key store uses a separate account for each normalized URL. An environment key belongs to its paired URL, which defaults to https://api.openai.com/v1. Requests refuse redirects. Only loopback servers can use HTTP.
+
+Some servers omit model discovery or accept requests without a key. Saving checks the URL and model fields. The first message tests the connection.

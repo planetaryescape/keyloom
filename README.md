@@ -125,17 +125,26 @@ The CLI equivalents are `keyloom keyboard list`, `keyloom keyboard remove <board
 
 ## AI providers
 
-Open **Settings → Agent for new conversations** or select the model at the top of a chat. You can choose one of three providers. A conversation keeps the provider it started with.
+Open **Settings → Agent for new conversations** or select the model beside Send. Each conversation keeps its original provider and model.
 
 | Provider | What it needs |
 |---|---|
 | Anthropic | A key pasted in the app, `keyloom provider key set anthropic`, or `ANTHROPIC_API_KEY` in the environment |
 | OpenRouter | A key pasted in the app, `keyloom provider key set openrouter`, or `OPENROUTER_API_KEY` in the environment |
 | Codex CLI | Install `codex` and choose **Sign in with ChatGPT**, run `codex login`, or set `CODEX_API_KEY` for API billing |
+| OpenAI compatible | A Chat Completions base URL, a model that supports function calls and an API key if the server requires one |
 
-keyloom uses the first provider it finds a credential for. Pick one with `--provider` on `chat` or `serve`, or set `agent.provider` in `config.json` in the data directory.
+Choose **OpenAI compatible** explicitly. Enter the base URL without `/chat/completions`. Use HTTPS for remote servers. For a local server, replace `MODEL` with the model ID it serves.
 
-A key you paste is checked with the provider (a models read that spends no tokens), then kept in the macOS Keychain, or the system keyring through `secret-tool` on Linux. Chat uses it from the next message, with no restart. A key in the environment wins over a saved one. keyloom never writes a key to its database, its logs or its answers to the app; `keyloom provider` shows where each key comes from and its last four characters. On a computer with no keyring, set the environment variable instead.
+```sh
+keyloom provider use openai --base-url http://localhost:11434/v1 --model MODEL
+```
+
+To save a key for that URL, pipe the key into the same command with `--key-stdin`. To remove it, use `--forget-key`. You can also set `KEYLOOM_OPENAI_BASE_URL` and `KEYLOOM_OPENAI_API_KEY` together. Each chat keeps its original server when you change the default. The server receives your messages and the layout information the agent requests. The first message tests the connection.
+
+For the other providers, keyloom uses the first provider it finds a credential for. Pick one with `--provider` on `chat` or `serve`, or set `agent.provider` in `config.json` in the data directory.
+
+keyloom checks pasted Anthropic and OpenRouter keys with a models read that spends no tokens. It keeps pasted keys in the macOS Keychain, or the system keyring through `secret-tool` on Linux. Chat uses it from the next message, with no restart. A key in the environment wins over a saved one. keyloom never writes a key to its database, its logs or its answers to the app; `keyloom provider` shows where each key comes from and its last four characters. On a computer with no keyring, set the environment variable instead.
 
 The agent only proposes. A validator checks every change set against the board and the layout, and nothing is applied until you accept it.
 

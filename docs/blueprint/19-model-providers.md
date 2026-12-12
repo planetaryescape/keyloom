@@ -1,10 +1,12 @@
-# 19: Model providers: Codex subscription, OpenRouter key or Anthropic key
+# 19: Model providers
 
-Status: D-694 adds a model picker in Settings, shows the Codex sign-in method and renames the button to Sign in with ChatGPT (2026-12-12). Built in rung 10, 2026-10-15. Saving a pasted key in the Keychain or Secret Service, and Sign in with Codex from the app, built 2026-11-11 (D-496). A provider fixed by `KEYLOOM_PROVIDER` or `--provider` is the only one the setup offers, and a refusing key store offers the environment variable, 2026-11-11 (D-508). A used-up Codex plan is its own error with its reset time and another model, 2026-11-11 (D-522). Source baseline: origin/main at `65cc12a` (v0.10.1). Results: S19 and S20 in [15](15-open-questions.md).
+Status: D-698 adds OpenAI-compatible Chat Completions on 2026-12-12. Choose the server, model and optional key in Settings or beside Send. The CLI equivalent is `keyloom provider use openai --base-url URL --model MODEL`. The first request tests the connection. A server must support function calls. The app shows Configured before that first request.
+
+D-694 adds a model picker in Settings, shows the Codex sign-in method and renames the button to Sign in with ChatGPT (2026-12-12). Built in rung 10, 2026-10-15. Saving a pasted key in the Keychain or Secret Service, and Sign in with Codex from the app, built 2026-11-11 (D-496). A provider fixed by `KEYLOOM_PROVIDER` or `--provider` is the only one the setup offers, and a refusing key store offers the environment variable, 2026-11-11 (D-508). A used-up Codex plan is its own error with its reset time and another model, 2026-11-11 (D-522). Source baseline: origin/main at `65cc12a` (v0.10.1). Results: S19 and S20 in [15](15-open-questions.md).
 
 BK: "use codex cli for AI I think it allow you to use codex sub with it's agent sdk if I'm not mistaken, we can use that. Also make it possible for me to use an openrouter api key". This came after the Anthropic account behind keyloom's key ran out of credits, which stopped the chat and the live evals.
 
-Today the agent uses the Anthropic API only (D-031). Model calls are made in one file, `src/agent/anthropic-model.ts`, behind the `AgentModel` interface in `src/agent/model.ts`. This chapter adds two providers behind that seam (D-106).
+Before D-106 the agent used the Anthropic API only (D-031). Model calls are made in one file, `src/agent/anthropic-model.ts`, behind the `AgentModel` interface in `src/agent/model.ts`. This chapter adds two providers behind that seam (D-106).
 
 The research, with experiments run on BK's ChatGPT login, is in [../research/model-providers.md](../research/model-providers.md).
 

@@ -6,7 +6,7 @@ import type { AgentRunRequest, AgentRunSnapshot } from "../../src/api/agent-runs
 import { runFailure } from "../../src/app/conversations.ts";
 import { classifiedFailure, type ShownFailureKind } from "./model-failures.ts";
 import type {
-  ChatPresentation, ChatEvent, ChatOutcome, ChatProviderKey, ChatProviderKeySaved, ChatProviderStatus, ChatRequest, ConversationDetail, ConversationSummary, ChatMessage, ProposalCard, QuestionCard,
+  ChatPresentation, ChatEvent, ChatOutcome, ChatProviderChoice, ChatProviderKey, ChatProviderKeySaved, ChatProviderStatus, ChatRequest, ConversationDetail, ConversationSummary, ChatMessage, ProposalCard, QuestionCard,
 } from "../../src/api/http.ts";
 import type { ChangeOp } from "../../src/layout/change.ts";
 import { ChatError, type ChatBackend } from "../../src/server/chat-backend.ts";
@@ -233,7 +233,8 @@ export class FakeChat implements ChatBackend {
 
   private chosen: { provider: "anthropic" | "openrouter" | "codex"; model: string } = { provider: "openrouter", model: "anthropic/claude-opus-5.5" };
 
-  async chooseProvider(choice: { provider: "anthropic" | "openrouter" | "codex"; model?: string | undefined }): Promise<ChatProviderStatus> {
+  async chooseProvider(choice: ChatProviderChoice): Promise<ChatProviderStatus> {
+    if (choice.provider === "openai") throw new ChatError(400, "usage", "The scripted demo only supports its listed providers.");
     this.chosen = { provider: choice.provider, model: choice.model ?? { anthropic: "claude-opus-5-5", openrouter: "anthropic/claude-opus-5.5", codex: "gpt-6.1-sol" }[choice.provider] };
     return this.provider();
   }

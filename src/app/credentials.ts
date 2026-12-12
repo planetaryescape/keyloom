@@ -17,12 +17,14 @@ export type SecretRunner = (command: string, args: readonly string[], stdin?: st
 
 export type StoreKind = "keychain" | "secret-service";
 
+export type KeyAccount = KeyProvider | `openai-${string}`;
+
 export interface KeyStore {
   readonly kind: StoreKind;
-  read(provider: KeyProvider): Promise<string | null>;
-  write(provider: KeyProvider, key: string): Promise<void>;
+  read(provider: KeyAccount): Promise<string | null>;
+  write(provider: KeyAccount, key: string): Promise<void>;
   /** Removing a key that isn't there is not an error. */
-  remove(provider: KeyProvider): Promise<void>;
+  remove(provider: KeyAccount): Promise<void>;
   /** False when the store is installed but can't be reached now. A store without it is always reachable. */
   available?(): Promise<boolean>;
 }
@@ -38,8 +40,8 @@ const SERVICE = "keyloom";
  * Keys are the providers' own tokens (`sk-ant-…`, `sk-or-v1-…`). Allowing only these characters keeps a pasted key from
  * breaking the quoted `security -i` line, and turns a stray paste (a sentence, a newline) into a clear error.
  */
-const KEY_SHAPE = /^[A-Za-z0-9_.:+/=-]{20,512}$/;
-export const isKeyShaped = (key: string): boolean => KEY_SHAPE.test(key);
+const KEY_SHAPE = /^[A-Za-z0-9_.:+/=-]{1,512}$/;
+export const isKeyShaped = (key: string, compatible = false): boolean => (compatible || key.length >= 20) && KEY_SHAPE.test(key);
 
 /** Long enough to type a password into a locked Keychain's prompt; a store that hangs past it reads as empty, not as a stuck chat. */
 const STORE_TIMEOUT_MS = 60_000;
@@ -72,7 +74,8 @@ export function keychainStore(run: SecretRunner = runSecretCommand): KeyStore {
       return out.stdout.trim() || null;
     },
     async write(provider, key) {
-      if (!isKeyShaped(key)) throw new KeyStoreError("that doesn't look like an API key");
+      if (!/^(anthropic|openrouter|openai-[a-f0-9]{64})$/.test(provider)) throw new KeyStoreError("Invalid account");
+      if (!isKeyShaped(key, provider.startsWith("openai-"))) throw new KeyStoreError("that doesn't look like an API key");
       // Interactive mode reads the command from stdin, so the key is not in this process's arguments.
       const out = await run("security", ["-q", "-i"], `add-generic-password -U -s "${SERVICE}" -a "${provider}" -l "keyloom ${provider} API key" -w "${key}"\n`);
       if (out.code !== 0) throw new KeyStoreError(`the Keychain refused the key (security exited ${out.code})`);
@@ -86,12 +89,12 @@ export function keychainStore(run: SecretRunner = runSecretCommand): KeyStore {
 
 /** Linux: the Secret Service through `secret-tool`, which reads the secret from stdin. */
 export function secretServiceStore(run: SecretRunner = runSecretCommand): KeyStore {
-  const attrs = (provider: KeyProvider) => ["service", SERVICE, "account", provider];
+  const attrs = (provider: KeyAccount) => ["service", SERVICE, "account", provider];
   // secret-tool exits 1 both for "not found" and for a failure. Only a failure prints a reason on stderr (libsecret
   // tool/secret-tool.c, secret_tool_action_lookup and _clear), so stderr is what tells them apart.
   // Any other code, said or silent, is a failure too.
   const failed = (out: { code: number; stderr?: string }) => out.code !== 0 && (out.code !== 1 || Boolean(out.stderr?.trim()));
-  const read = async (provider: KeyProvider): Promise<string | null> => {
+  const read = async (provider: KeyAccount): Promise<string | null> => {
     const out = await run("secret-tool", ["lookup", ...attrs(provider)]);
     if (failed(out)) throw new KeyStoreError(`the Secret Service could not be read (secret-tool exited ${out.code})`);
     if (out.code !== 0) return null;
@@ -101,7 +104,7 @@ export function secretServiceStore(run: SecretRunner = runSecretCommand): KeySto
     kind: "secret-service",
     read,
     async write(provider, key) {
-      if (!isKeyShaped(key)) throw new KeyStoreError("that doesn't look like an API key");
+      if (!isKeyShaped(key, provider.startsWith("openai-"))) throw new KeyStoreError("that doesn't look like an API key");
       const out = await run("secret-tool", ["store", `--label=keyloom ${provider} API key`, ...attrs(provider)], key);
       if (out.code !== 0) throw new KeyStoreError(`the Secret Service refused the key (secret-tool exited ${out.code})`);
     },

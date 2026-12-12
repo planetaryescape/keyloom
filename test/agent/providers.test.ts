@@ -155,7 +155,7 @@ describe("choosing the provider", () => {
   });
 
   test("a bad KEYLOOM_PROVIDER is a usage error and nothing configured is a missing_key ModelError", async () => {
-    expect(await chooseProvider({}, {}, { ...base, KEYLOOM_PROVIDER: "openai" }).catch((e) => e)).toBeInstanceOf(UsageError);
+    expect(await chooseProvider({}, {}, { ...base, KEYLOOM_PROVIDER: "unknown" }).catch((e) => e)).toBeInstanceOf(UsageError);
     const err = await chooseProvider({}, {}, base).catch((e) => e);
     expect(err).toBeInstanceOf(ModelError);
     expect(err.kind).toBe("missing_key");
@@ -188,13 +188,13 @@ describe("provider status for the chat panel", () => {
   test("names the active provider and model, and which providers are ready", async () => {
     const status = await providerStatus(tempDir("keyloom-status-"), {}, { KEYLOOM_CODEX_BIN: NO_CODEX, OPENROUTER_API_KEY: "o" });
     expect(status.active).toEqual({ provider: "openrouter", model: "anthropic/claude-opus-5.5", effort: "medium" });
-    expect(status.providers.map((p) => [p.id, p.ready])).toEqual([["anthropic", false], ["openrouter", true], ["codex", false]]);
+    expect(status.providers.map((p) => [p.id, p.ready])).toEqual([["anthropic", false], ["openrouter", true], ["codex", false], ["openai", false]]);
   });
 
-  test("with nothing set up there is no active provider and all three ways to set one up are listed", async () => {
+  test("with nothing set up there is no active provider and all four ways to set one up are listed", async () => {
     const status = await providerStatus(tempDir("keyloom-status-"), {}, { KEYLOOM_CODEX_BIN: NO_CODEX });
     expect(status.active).toBeNull();
-    expect(status.providers.map((p) => p.command)).toEqual(["ANTHROPIC_API_KEY=<your key> keyloom serve", "OPENROUTER_API_KEY=<your key> keyloom serve", "codex login"]);
+    expect(status.providers.map((p) => p.command)).toEqual(["ANTHROPIC_API_KEY=<your key> keyloom serve", "OPENROUTER_API_KEY=<your key> keyloom serve", "codex login", "keyloom provider use openai --base-url http://localhost:11434/v1 --model MODEL"]);
   });
 
   test("a signed-in codex shows as ready", async () => {
@@ -241,7 +241,6 @@ describe("choosing the provider from the web app", () => {
 });
 
 describe("the provider list", () => {
-  // Persistence, the HTTP contract and the agent can't import one another (01#modules), so each keeps its own copy of the three IDs.
   test("is the same in the agent, the database check, the wire schema and the migration", async () => {
     const { PROVIDERS } = await import("../../src/agent/provider.ts");
     const { CONVERSATION_PROVIDERS } = await import("../../src/persistence/conversations.ts");
@@ -249,7 +248,7 @@ describe("the provider list", () => {
     const { MIGRATIONS } = await import("../../src/persistence/migrations.ts");
     expect([...CONVERSATION_PROVIDERS]).toEqual([...PROVIDERS]);
     expect(ChatProviderIdSchema.options).toEqual([...PROVIDERS]);
-    const sql = MIGRATIONS.find((m) => m.version === 7)?.sql ?? "";
+    const sql = MIGRATIONS.find((m) => m.version === 24)?.sql ?? "";
     for (const p of PROVIDERS) expect(sql).toContain(`'${p}'`);
   });
 });

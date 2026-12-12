@@ -147,7 +147,7 @@ describe("keyloom chat", () => {
       const openrouter = await cli(["chat", "bk", "--message", "hi", "--provider", "openrouter", "--format", "table", "--data-dir", dir]);
       expect(openrouter.code).toBe(9);
       expect(openrouter.err).toContain("OPENROUTER_API_KEY is not set");
-      const typo = await cli(["chat", "bk", "--message", "hi", "--provider", "openai", "--format", "table", "--data-dir", dir]);
+      const typo = await cli(["chat", "bk", "--message", "hi", "--provider", "unknown", "--format", "table", "--data-dir", dir]);
       expect(typo.code).toBe(2);
       expect(typo.err).toContain("anthropic, openrouter, codex");
     });
