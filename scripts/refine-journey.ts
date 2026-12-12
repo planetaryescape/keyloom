@@ -128,13 +128,20 @@ async function journey(theme: string, width: number, height: number, record: boo
     if (!apply && !skip && !close) {
       await until("model and prompts", "!!document.querySelector('.chat-model') && !!document.querySelector('.chat-empty .prompt')");
       await shoot("empty", theme, width);
-      for (const [command, target] of [["settings", ".settings-agent"], ["history", ".history-panel"], ["library", ".library"], ["combos", ".combo-pane"]] as const) {
+      for (const [command, target] of [["settings", ".settings-agent"], ["history", ".history-panel"], ["library", ".library"], ["combos", ".combo-pane"], ["review", ".br-panel"], ["proposals", ".nb-proposals"]] as const) {
         await say(command);
         await until(command, `!!document.querySelector('${target}')`);
         await shoot(command, theme, width);
         await js("document.querySelector('.topbar-ask').click()");
         await until("return to chat", "!!document.querySelector('.chat-model') && !!document.querySelector('.chat-empty .prompt')");
       }
+      await js("document.querySelector('.chat textarea').focus()");
+      await send("Input.insertText", { text: "Why is typing slow?" });
+      await until("question stays in chat", "document.querySelector('.bar-commands [aria-selected=true] .bar-command-label')?.textContent === 'Ask keyloom'");
+      await shoot("question", theme, width);
+      await js("document.querySelector('.chat textarea').select()");
+      await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 });
+      await until("question cleared", "document.querySelector('.chat textarea')?.value === ''");
       await js("document.querySelector('.chat-model').click()");
       await until("model picker", "!!document.querySelector('.provider-picker')");
       await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });

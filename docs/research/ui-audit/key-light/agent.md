@@ -30,3 +30,19 @@ The setup tests use fake Codex output. The separate local check opened both pick
 ## What remains unmeasured
 
 The [remap checks](README.md) cover Home, editing, undo, sync feedback and text measurement. The checks above cover setup, chat and entry to four other screens. They do not score import, a complete typing lab session, review quality, a version restore, firmware delivery, or overall task time. No app-wide 10× result follows from these scores.
+
+## Enter picked the intended action in 28 of 28 examples
+
+I scored the first action Enter would take with no key selected, Main on screen and Colemak available. The target was zero wrong actions. I chose the examples before changing the command matcher. I used the same examples to tune the change, so this measures regression coverage. It does not estimate accuracy for other users.
+
+| Expected action | v0.84.0 at dac5cbf9 | Follow-up |
+| --- | ---: | ---: |
+| Ask a question | 2/12 | 12/12 |
+| Open Review or Proposals | 0/6 | 6/6 |
+| Keep existing shortcuts | 10/10 | 10/10 |
+
+The questions were “Why is typing slow?”, “How do I test combos?”, “Can I use Colemak?”, “Why won't Colemak sync?”, “What does typing lab record”, “Does Colemak have combos”, “Test results?”, “Is my typing private?”, “Where is Colemak?”, “Should I switch to Colemak”, “Explain my settings” and “Are my combos reachable?”.
+
+I tried each new destination alone, after “open” and after “show my”. The controls were “typing lab”, “test my home row mods”, “how fast are my fingers”, “open version history”, “settings”, “show library”, “go to combos”, “open Colemak”, “sync Colemak” and “new config”.
+
+Run `bun test test/web/chat-commands.test.ts` for the routing rules. The browser journey above also checks the selected row for “Why is typing slow?” and opens Review and Proposals at both widths in both themes.

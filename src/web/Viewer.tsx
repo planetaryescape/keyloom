@@ -1606,6 +1606,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       if (command.kind === "lab") {
         if (!labOpen) toggleLab();
       } else if (command.kind === "settings") setSettingsOpen(true);
+      else if (command.kind === "review") setReviewOpen(true);
+      else if (command.kind === "proposals") setProposalsOpen(true);
       else if (command.kind === "history") toggleHistory();
       else if (command.kind === "library") toggleLibrary();
       else if (command.kind === "combos") toggleComboList();

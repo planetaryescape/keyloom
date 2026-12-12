@@ -2,6 +2,8 @@
 // "Ask keyloom", and Enter runs it. Matching is plain words, not a model, so it works with no model set up and never guesses wide.
 
 export type Command =
+  | { kind: "review"; label: string; detail: string }
+  | { kind: "proposals"; label: string; detail: string }
   | { kind: "settings"; label: string; detail: string }
   | { kind: "history"; label: string; detail: string }
   | { kind: "library"; label: string; detail: string }
@@ -35,6 +37,8 @@ export function matchCommands(text: string, ctx: CommandContext): Command[] {
   const out: Command[] = [];
   const request = t.replace(/^(open|show|go to) (my |the )?/, "");
   const destination = ctx.configs.some((c) => c.id !== ctx.currentId && words(c.name) === request) ? "" : request;
+  if (destination === "review" || destination === "board review") out.push({ kind: "review", label: "Review", detail: "See checks and findings for this config" });
+  if (destination === "proposals") out.push({ kind: "proposals", label: "Proposals", detail: "Preview changes waiting for your decision" });
   if (destination === "settings" || destination === "model settings") out.push({ kind: "settings", label: "Settings", detail: "Choose a model, colours and keyboard behaviour" });
   if (destination === "history" || destination === "version history") out.push({ kind: "history", label: "History", detail: "Compare or restore saved versions" });
   if (destination === "library") out.push({ kind: "library", label: "Library", detail: "Find macros, tap dances and timing profiles" });
@@ -70,4 +74,12 @@ export function matchCommands(text: string, ctx: CommandContext): Command[] {
     }
   }
   return out.slice(0, 4);
+}
+
+export function defaultCommandIndex(text: string, rows: readonly Command[]): number {
+  const draft = text.trim();
+  if (rows.length === 0) return 0;
+  if (/[?？]/.test(draft) || draft.split(/\s+/).length > 6) return rows.length;
+  if (rows[0]?.kind === "lab" && /^how fast\b.*\bfingers?$/i.test(draft)) return 0;
+  return /^(who|what|where|when|why|which|whose|can|could|would|should|is|are|am|does|do|did|has|have|will|how)\b/i.test(draft) ? rows.length : 0;
 }
