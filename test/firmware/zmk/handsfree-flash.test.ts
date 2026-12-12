@@ -22,7 +22,7 @@ const GLOVE80 = await loadBoardDir(`${import.meta.dir}/../../../boards/moergo/gl
 const CORNE = await loadBoardDir(`${import.meta.dir}/../../../boards/foostan/corne`);
 const KEEBART = await loadBoardDir(`${import.meta.dir}/../../../boards/keebart/corne-choc-pro-bt`);
 
-async function run(board: typeof GLOVE80, artifact: Uint8Array, world: (root: string) => FakeWorld, over: { buildId?: string; wait?: number; foreign?: boolean } = {}) {
+async function run(board: typeof GLOVE80, artifact: Uint8Array, world: (root: string) => FakeWorld, over: { buildId?: string; wait?: number; foreign?: boolean; onManual?: (world: FakeWorld) => void } = {}) {
   const dir = tempDir();
   const root = join(dir, "Volumes");
   mkdirSync(root);
@@ -40,7 +40,10 @@ async function run(board: typeof GLOVE80, artifact: Uint8Array, world: (root: st
     log: (l) => lines.push(l), ...(over.foreign ? { foreign: portOfAnotherBoard(board.definition.id) } : {}), saveLastGood: async (images) => { for (const [half, image] of images) saved.push([half, image.length]); },
   });
   const result = await flashUf2Drives({
-    artifactPath: file, steps: rev.flash.steps, hooks, findVolume, log: new LogSink(join(dir, "f.log")), onState: (s, i) => states.push([s, i]),
+    artifactPath: file, steps: rev.flash.steps, hooks, findVolume, log: new LogSink(join(dir, "f.log")), onState: (state, instruction, note) => {
+      states.push([state, instruction]);
+      if (note?.needsHand) over.onManual?.(w);
+    },
     onLine: (l) => lines.push(l), pollMs: 10, bootloaderWaitMs: over.wait ?? 1500, unmountWaitMs: 1500,
     driveFileName: board === GLOVE80 ? "glove80.uf2" : "firmware.uf2",
   });
@@ -390,23 +393,20 @@ describe("the first keyloom flash and failures to restart", () => {
     expect(r.lines.some((l) => l.includes("GLV80RHBOOT is already mounted"))).toBe(true);
   });
 
-  test("two left halves of different builds are ambiguous: nothing is touched", async () => {
+  test("after unplugging the extra left half, a manual restart completes the flash", async () => {
     const r = await run(
       GLOVE80, glove80Image(KEY),
-      (root) => {
-        const w = fakeWorld({ root, halves: [running("L"), running("R")] });
-        const real = w.deps.serial;
-        w.deps.serial = async () => {
-          const t = await real();
-          return { ...t, list: async () => [...(await t.list()), { vendorId: 0x16c0, productId: 0x27db, serial: serialOf("BBBBBBBBBBBB", "L"), path: "/dev/other" }] };
-        };
-        setTimeout(() => w.press("R"), 200);
-        setTimeout(() => w.press("L"), 900);
-        return w;
+      (root) => fakeWorld({ root, halves: [running("L"), running("R"), { ...running("L", "BBBBBBBBBBBB"), path: "/dev/other" }] }),
+      {
+        wait: 3000,
+        onManual: (w) => {
+          expect(w.halves.pop()?.path).toBe("/dev/other");
+          w.press("L");
+        },
       },
-      { wait: 3000 },
     );
-    // The right half is one device and is restarted; the left is two builds' worth of ports and is not touched.
+    expect(r.result.state).toBe("succeeded");
+    expect(r.w.flashed).toEqual([{ letter: "R", key: KEY }, { letter: "L", key: KEY }]);
     expect(r.w.touches).toEqual([{ path: "/dev/fake-ttyACM-R", baud: 1200 }]);
     expect(r.states.some(([, i]) => i?.includes("more than one Glove80 left half is attached"))).toBe(true);
   });

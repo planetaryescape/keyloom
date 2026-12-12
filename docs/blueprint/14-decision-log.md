@@ -2450,7 +2450,7 @@ The brief for this part named D-240 to D-249, which the MacBook rung already hol
 
 ### D-315: Configs and versions screens: the caption's switcher becomes "Config ▾", green is "on your keyboard", and History is told in versions. (Configs screens, Claude; comps approved by the coordinator for BK)
 
-Status update, 2026-12-12. D-695 replaces the default selection for short questions in the ⌘K rule.
+Status update, 2026-12-12. D-697 moves the model control into the composer. D-695 replaces the default selection for short questions in the ⌘K rule.
 
 - The caption's layout switcher is the config switcher, renamed "Config", and lists only this board's configs, the one on the keyboard first with a green "On your Moonlander". Other boards are reached from the top bar's board switch, which now opens a board on the config its keyboard runs. The menu holds New config, Rename, Archive (refused for the one on the keyboard, and it says why), Archived (n) with Restore, and Import.
 - On a window under 620 px tall the caption keeps the config switcher and drops the line saying how to reach the layer (it used to drop the switcher), since the switcher is now the only way to another config.
@@ -3684,7 +3684,7 @@ The [Corne lighting check](../research/ui-audit/key-light/README.md#the-corne-li
 
 ### D-694. Show who answers before the first message (2026-12-12)
 
-Status update, 2026-12-12. D-695 replaces the short-question default inherited from D-315 and adds Review and Proposals.
+Status update, 2026-12-12. D-697 moves the model control into the composer. D-695 replaces the short-question default inherited from D-315 and adds Review and Proposals.
 
 The original menu hid the model well enough that someone already using ChatGPT asked if keyloom supported it. The conversation now shows its model and opens the existing picker. Settings offers the same choice for new conversations. D-111 still pins a conversation to its provider. This changes the menu placement in the P3 design and extends D-496.
 
@@ -3701,3 +3701,11 @@ Enter used to open Typing lab for “Why is typing slow?” and offer to put a c
 ### D-696. Keep the Keebart Corne’s homing bars on the index keys (2026-12-12)
 
 The two raised bars in the desk photo mark physical keys 18 and 23, counting from zero. The bars stay on those keys across layers and remaps. Hide them for heat maps, wrapped labels, firmware fallbacks and filled editor corners so the text stays clear. Empty corner actions sit below the key (D-337) and leave room for the bar.
+
+### D-697. Keep the model beside Send and show small remaps before Apply (2026-12-12)
+
+The board and config identify the conversation. Its header opens past conversations and starts a new one. The composer keeps the active model beside the draft. Its button runs the same selected action as Enter and becomes Stop during a reply. This updates D-694’s model placement. Provider pinning and the local command rules stay the same.
+
+A key count alone makes readers open Details to see the actual change. The compact proposal shows up to four changes when the current evaluation supplies a printable pair for every saved slot in order. Longer lists stay in Details. The validator still decides whether Apply is available.
+
+After a manual edit, the key card keeps the previous and new legends together for the saved revision. A hollow marker distinguishes a saved change waiting for sync from a draft. This extends D-692 without changing when keyloom writes to hardware.

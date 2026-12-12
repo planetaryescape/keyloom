@@ -216,7 +216,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   const planProposal = (proposal: ProposalCard, reasons: string[]) => planRecovery({ kind: "proposal", proposalId: proposal.changeSetId, ...(transcript.conversationId ? { conversationId: transcript.conversationId } : {}) }, proposalContext(proposal, reasons, transcript.turns));
   const [motionPaused, setMotionPaused] = useState(false);
   const findCommands = commands?.find;
-  const commandRows = useMemo(() => (findCommands === undefined || selection !== null ? [] : findCommands(draft)), [findCommands, draft, selection]);
+  const commandRows = useMemo(() => (streaming || findCommands === undefined || selection !== null ? [] : findCommands(draft)), [streaming, findCommands, draft, selection]);
   const [commandAt, setCommandAt] = useState(0);
   useLayoutEffect(() => setCommandAt(defaultCommandIndex(draft, commandRows)), [commandRows, draft]);
   const runCommand = (command: Command) => {
@@ -272,7 +272,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
     setDecisionRequest(null);
   }, [decisionRequest, view]);
   useEffect(() => () => decisionRequest?.resolve({ version: 1, status: "unavailable", reason: "cancelled" }), [decisionRequest]);
-  const [modelOpener, setModelOpener] = useState<"header" | "menu" | null>(null);
+  const [modelOpener, setModelOpener] = useState<"composer" | "menu" | null>(null);
   // Bumped when the chat moves between the bar and the panel: the log has a new height, so where it rests is worked out again.
   const [placed, setPlaced] = useState(0);
   const decisions = useDecisions(token, layoutRef, revisionId, view === "decisions");
@@ -489,7 +489,10 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   const usedProvider = transcript.pinned?.provider ?? status?.active?.provider;
   const answering = status?.providers.find((candidate) => candidate.id === usedProvider);
   const modelName = transcript.pinned ? transcript.pinned.model : status?.active?.model;
-  const labCommand = empty && !draft && !selection ? findCommands?.("typing lab").find((command) => command.kind === "lab") : undefined;
+  const shortcuts = useMemo(() => {
+    if (streaming || !empty || draft || selection || !findCommands) return [];
+    return ["review", "history", "lab"].flatMap((kind) => findCommands(kind).filter((command) => command.kind === kind));
+  }, [streaming, empty, draft, selection, findCommands]);
   const readyOthers = (status?.providers ?? []).filter((p) => p.ready && p.id !== usedProvider).map((p) => ({ id: p.id, name: PROVIDER_NAMES[p.id] }));
   const setup = { token, status, reading: provider.reading, onChanged: provider.replace, onReload: reloadProvider };
   // A message refused for a missing key stays in the box; a ready provider takes it in a new conversation, sent when BK is ready.
@@ -558,7 +561,13 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
     newConversation();
     setDraft((current) => current.trim() !== "" ? current : lastAsked?.kind === "user" ? lastAsked.text : "");
   };
-  // New, Conversations, Decisions and the model, folded into one ⋯ (P3 review): the bar's chrome stays quiet.
+  const modelButton = (
+    <button type="button" className="chat-model" aria-haspopup="dialog" aria-expanded={modelOpener === "composer"} onClick={() => setModelOpener(modelOpener === "composer" ? null : "composer")}>
+      <Cpu size={14} aria-hidden="true" />
+      <span>{answering ? providerName(answering) : usedProvider ? PROVIDER_NAMES[usedProvider] : "Set up a model"}</span>
+      {modelName ? <small title={modelName}>{modelName}</small> : null}
+    </button>
+  );
   const barMenu =
     variant !== "bar" ? null : (
       <Menu trigger={<Ellipsis size={16} aria-hidden="true" />} label="More" align="end" triggerClassName="bar-more">
@@ -637,14 +646,14 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
       {view === "chat" && variant !== "bar" ? <ProviderPicker token={token} reading={provider.reading} status={provider.status} pinned={transcript.pinned} onChanged={provider.replace} onReload={reloadProvider} /> : null}
       {view !== "chat" ? null : (
         <div className="chat-context">
-          <p>Editing {board.name} · {configName ?? layoutRef}</p>
+          <p><strong>{board.name}</strong> · {configName ?? layoutRef}</p>
           {streaming ? <AgentMotionToggle paused={motionPaused} onChange={setMotionPaused} /> : null}
           {variant !== "bar" ? null : (
-            <button type="button" className="chat-model" aria-haspopup="dialog" aria-expanded={modelOpener === "header"} onClick={() => setModelOpener(modelOpener === "header" ? null : "header")}>
-              <Cpu size={14} aria-hidden="true" />
-              <span>{answering ? providerName(answering) : usedProvider ? PROVIDER_NAMES[usedProvider] : "Set up a model"}</span>
-              {modelName ? <small title={modelName}>{modelName}</small> : null}
-            </button>
+            <div className="conversation-actions">
+              <button type="button" aria-label="Conversations" title="Conversations" onClick={showHistory}><MessagesSquare size={16} aria-hidden="true" /></button>
+              <button type="button" aria-label="New conversation" title="New conversation" disabled={streaming} onClick={newConversation}><SquarePen size={16} aria-hidden="true" /></button>
+              <button type="button" aria-label="Close (Esc)" title="Close (Esc)" onClick={escape}><X size={17} aria-hidden="true" /></button>
+            </div>
           )}
         </div>
       )}
@@ -753,9 +762,10 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
                   }} />
                   {!chips && variant === "bar" ? (
                     <nav className="chat-shortcuts" aria-label="Layout tools">
-                      <button type="button" onClick={showHistory}><MessagesSquare size={14} /> Conversations</button>
+                      {shortcuts.map((command) => (
+                        <button key={command.kind} type="button" onClick={() => runCommand(command)}><CommandIcon kind={command.kind} />{command.label}</button>
+                      ))}
                       <button type="button" onClick={() => setView("decisions")}><ScrollText size={14} /> Decisions</button>
-                      {labCommand ? <button type="button" onClick={() => runCommand(labCommand)}><Activity size={14} /> Typing lab</button> : null}
                     </nav>
                   ) : null}
                 </>
@@ -879,7 +889,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             onClearSelection={onClearSelection}
             inputRef={input}
             blockedReason={needsModel ? (variant === "bar" ? null : "Set up a model above before sending a message.") : null}
-            {...(variant === "bar" ? { quiet: { onEscape: escape, menu: barMenu, placeholder: empty ? "Describe what isn't working" : "Reply, or ask for something else" } } : {})}
+            {...(variant === "bar" ? { quiet: { model: modelButton, command: commandRows[commandAt]?.label, menu: barMenu, placeholder: empty ? "Describe what isn't working" : "Reply, or ask for something else" } } : {})}
           />
         </>
       )}

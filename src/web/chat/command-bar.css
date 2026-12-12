@@ -129,8 +129,8 @@
 
 .chat[data-variant="bar"][data-presentation="panel"] .proposal-bar-foot {
   position: static;
-  margin-inline: 0;
-  padding: var(--space-3) 0 0;
+  margin: 0;
+  padding: var(--space-1) 0 0;
   background: none;
 }
 
@@ -148,7 +148,13 @@
 }
 
 .chat[data-variant="bar"][data-presentation="panel"] .composer {
-  padding-inline: var(--space-4);
+  margin: 0 var(--space-3) var(--space-3);
+  padding: var(--space-2);
+  border: 1px solid var(--line-2);
+  border-radius: 18px;
+  background: var(--surface-2);
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.07);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -507,20 +513,21 @@
 }
 
 .chat[data-variant="bar"] .composer-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
 }
 
 .chat[data-variant="bar"] .composer textarea {
-  min-height: 36px;
-  flex: 1;
-  padding: var(--space-2) 0;
+  min-height: 46px;
+  width: 100%;
+  padding: var(--space-2);
   border: 0;
   background: none;
   color: var(--ink);
   font: inherit;
-  font-size: var(--text-md);
+  font-size: 15px;
+  line-height: 1.45;
   resize: none;
 }
 
@@ -605,10 +612,12 @@
 
 .chat[data-variant="bar"] .chat-log .prompt {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  gap: var(--space-3);
+  text-align: left;
   width: 100%;
   min-height: 46px;
+  box-shadow: none;
   padding: var(--space-2) var(--space-3);
   border: 0;
   border-radius: 0;
@@ -616,6 +625,8 @@
   color: var(--ink);
   font-size: var(--text-md);
 }
+
+.chat .prompt span { flex: 1; }
 
 .chat .prompt svg {
   color: var(--ink-3);
@@ -635,8 +646,9 @@
 }
 
 .chat-model {
-  flex: none;
-  max-width: 58%;
+  min-width: 0;
+  margin-right: auto;
+  max-width: 72%;
 }
 
 .chat-model small {
@@ -648,7 +660,11 @@
 }
 
 .chat-model span {
-  flex: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  max-width: calc(100% - 20px);
 }
 
 .chat-shortcuts {
@@ -885,10 +901,57 @@
   font-weight: var(--weight-regular);
 }
 
-/* ---------- P3 review: a quiet input with ⋯ and esc, chips in legend glyphs, the folded line ---------- */
+.chat[data-variant="bar"][data-presentation="panel"] .composer:focus-within {
+  border-color: var(--ink-3);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--ink) 8%, transparent);
+}
 
-.chat[data-variant="bar"] .composer-row {
+.conversation-actions,
+.composer-actions {
+  display: flex;
   align-items: center;
+  gap: var(--space-1);
+}
+
+.conversation-actions { flex: none; }
+
+.conversation-actions button,
+.composer-submit {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.conversation-actions button:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.composer-submit {
+  flex: none;
+  background: var(--ink);
+  color: var(--room);
+}
+
+.composer-submit:hover:not(:disabled) { background: var(--ink-2); }
+
+.conversation-actions button:disabled,
+.composer-submit:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+@media (pointer: coarse) {
+  .composer-submit, .conversation-actions button { width: 44px; height: 44px; }
+  .chat[data-variant="bar"] .composer textarea { font-size: 16px; }
+  .chat[data-variant="bar"] .menu-item, .bar-command { min-height: 44px; }
 }
 
 .composer-mark {
@@ -988,30 +1051,37 @@
 }
 
 /* One row of chips in legend glyphs: what each key printed, and what it will. */
-.proposal-chips {
+ul.proposal-chips,
+.chat[data-variant="bar"][data-presentation="panel"] .msg-assistant ul.proposal-chips {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: var(--space-2);
-  margin: var(--space-2) 0 0;
+  margin: 0;
   padding: 0;
-  overflow-x: auto;
   list-style: none;
-  mask-image: linear-gradient(to right, black calc(100% - 24px), transparent);
-  scrollbar-width: none;
 }
 
-.proposal-chips li {
+.proposal-chips li,
+.chat[data-variant="bar"][data-presentation="panel"] .msg-assistant .proposal-chips li {
   display: inline-flex;
-  flex: none;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  color: var(--ink-3);
+  max-width: 100%;
+  margin: 0;
+  color: var(--ink-2);
   font-size: var(--text-sm);
-  white-space: nowrap;
+}
+
+.proposal-chips li > svg { flex: none; }
+
+.proposal-chips li :is(span, strong) {
+  min-width: 0;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line), 0 1px 0 var(--line-2);
+  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
 
 .proposal-chips li strong {
@@ -1023,7 +1093,6 @@
   font-weight: var(--weight-semibold);
 }
 
-/* A proposal says what changes and what it costs in a line or two; the keys and the reasoning are behind Details (D-456's sibling for cards, 28). */
 .proposal-compact {
   gap: var(--space-2);
 }
@@ -1193,12 +1262,6 @@
   padding-left: var(--space-5);
 }
 
-.proposal-details .proposal-chips {
-  flex-wrap: wrap;
-  overflow: visible;
-  mask-image: none;
-}
-
 /* The folded bar: one row. */
 .chat[data-variant="bar"][data-folded="true"] {
   border-radius: 16px;
@@ -1304,7 +1367,7 @@
 }
 
 .side-pane > .chat[data-variant="bar"] .composer {
-  padding: var(--space-2) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom));
+  margin-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
 }
 
 /* The menu and the model picker open upward inside the sheet too, kept on screen. */
@@ -1407,9 +1470,10 @@
 
 /* Approved agent hierarchy: the request is inset and trailing; the answer stays on the page. */
 .chat .chat-log .msg.msg-user {
-  width: calc(100% - var(--space-6));
+  width: fit-content;
+  max-width: 90%;
   align-self: flex-end;
-  margin-inline-start: var(--space-6);
+  margin-inline-start: auto;
 }
 
 .chat .chat-log .msg.msg-user .msg-who {
@@ -1420,7 +1484,7 @@
   padding: var(--space-3) var(--space-4);
   border: 0;
   border-radius: var(--radius-lg) var(--radius-lg) var(--space-1) var(--radius-lg);
-  background: var(--surface-2);
+  background: color-mix(in oklab, var(--surface-2) 90%, var(--ink));
   color: var(--ink);
 }
 
@@ -1586,5 +1650,82 @@
 @media (pointer: coarse) {
   .chat-model, .chat-shortcuts button {
     min-height: 44px;
+  }
+}
+
+.chat[data-variant="bar"][data-presentation="panel"] .msg-assistant .proposal-compact > p {
+  margin-block: 0;
+}
+
+.chat-context strong {
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.chat .msg-assistant > .agent-working {
+  margin-block: 0;
+}
+
+.agent-working:empty, .reply-actions:empty, .reply-actions > span:empty {
+  display: none;
+}
+
+.reply-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+.reply-actions .msg-usage {
+  min-width: 0;
+  margin: 0;
+}
+
+.reply-copy {
+  display: grid;
+  place-items: center;
+  padding: 7px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.reply-copy:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+@media (pointer: coarse) {
+  .reply-copy, .reply-actions .msg-usage-toggle { min-width: 44px; min-height: 44px; }
+}
+
+@media (max-width: 600px) {
+  .side[data-size="half"] .chat[data-variant="bar"] .chat-log .prompt-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .side[data-size="half"] .chat[data-variant="bar"] .chat-log .prompt {
+    height: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 9px;
+    font-size: var(--text-sm);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .side[data-size="half"] .chat .prompt svg:last-child,
+  .side[data-size="half"] .chat .chat-log .chat-empty[data-selection="true"] > p {
+    display: none;
+  }
+
+  .side[data-size="half"] .chat[data-variant="bar"] .composer textarea {
+    min-height: 36px;
+    max-height: 76px;
   }
 }

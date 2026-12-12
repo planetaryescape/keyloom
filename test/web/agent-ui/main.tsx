@@ -93,7 +93,7 @@ function Fixture() {
       <UserMessage turn={{ ...request, selection: { ...request.selection, positions: [...request.selection.positions] } }} layout={layout} context="Moonlander · Daily · Base" />
       <AssistantMessage turn={turn} layout={layout} board={board} pinnedId={pinned ? proposal.changeSetId : null} onPreview={() => {}} onPin={() => setPinned((value) => !value)} onApply={async () => { throw new Error("Synthetic component fixture: Apply is not connected."); }} onRemovePriority={async () => {}} onAskAgain={() => setStatus("running")} onOpenRelease={() => {}} onRetry={() => setStatus("running")} onAnswer={() => setStatus("completed")} working={working} motionPaused={paused} compact />
     </div>
-    <Composer value={draft} onChange={setDraft} onSend={() => setStatus("running")} onStop={() => setStatus("stopped")} streaming={running} selection={null} onRemoveKey={() => {}} onClearSelection={() => {}} inputRef={input} quiet={{ menu: null, onEscape: () => {}, placeholder: "Reply or ask about your keyboard" }} />
+    <Composer value={draft} onChange={setDraft} onSend={() => setStatus("running")} onStop={() => setStatus("stopped")} streaming={running} selection={null} onRemoveKey={() => {}} onClearSelection={() => {}} inputRef={input} quiet={{ menu: null, placeholder: "Reply or ask about your keyboard" }} />
   </section>;
   const style: CSSProperties & { "--sheet-h": string } = { "--sheet-h": `${sheetHeight(size, viewport.height)}px` };
   return <>

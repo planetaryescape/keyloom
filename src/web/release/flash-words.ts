@@ -225,8 +225,16 @@ export function afterApply(board: { firmware: string; name: string }, sync: Boar
     return { lead: "Applied to your layout.", text: `It isn't on your ${name} yet. ${UNDO}`, toast: `It isn't on your ${name} yet.`, action: { id: "apply_now", label: "Apply now" } };
   }
   if (autoRuns) return { lead: "Applied.", text: `Auto-sync builds it and puts it on your ${name} by itself. ${UNDO}`, toast: `Auto-sync puts it on your ${name}.`, action: null };
+  if (state?.kind === "not_connected" && state.firstFlash) {
+    const toast = `Flash your ${name} once so keyloom can detect it.`;
+    return { lead: "Applied to your layout.", text: `${toast} ${UNDO}`, toast, action: { id: "open_release", label: "Build and flash" } };
+  }
   if (auto && state?.kind === "not_connected") {
     return { lead: "Applied.", text: `Auto-sync puts it on your ${name} when you connect it by USB. ${UNDO}`, toast: `Auto-sync puts it on your ${name} when you connect it by USB.`, action: null };
+  }
+  if (state?.kind === "not_connected") {
+    const toast = `Connect your ${name} by USB to flash it.`;
+    return { lead: "Applied to your layout.", text: `${toast} ${UNDO}`, toast, action: { id: "open_release", label: "Build and flash" } };
   }
   return { lead: "Applied to your layout.", text: "It isn't on your keyboard yet, and Undo above the board takes it back.", toast: "It isn't on your keyboard yet.", action: { id: "open_release", label: "Build and flash" } };
 }

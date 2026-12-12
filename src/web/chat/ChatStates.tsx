@@ -1,4 +1,4 @@
-import { ArrowRightLeft, KeyRound, ArrowUpLeft, RefreshCw, Send, Square, TriangleAlert, X } from "lucide-react";
+import { ArrowRightLeft, Layers, ScanSearch, Keyboard, KeyRound, ArrowUpLeft, RefreshCw, Send, Square, TriangleAlert, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { ChatProviderStatus } from "../../api/http.ts";
 import { ModelSetup } from "./ModelSetup.tsx";
@@ -14,7 +14,7 @@ export function EmptyChat({ selection, onPick }: { selection: SelectedKeys | nul
   const target = count === 1 ? "this key" : "these keys";
   const prompts = count > 0 ? [
     [count === 1 ? "Explain this key" : "Explain these keys", `How do I use ${target}? Explain taps, holds and any layer changes.`],
-    ["Make it easier to reach", `Suggest an easier way to reach ${target} without losing any shortcuts.`],
+    ["Improve reach", `Suggest an easier way to reach ${target} without losing any shortcuts.`],
     ["Check for conflicts", `Check for conflicts between ${target} and combos or other bindings. Explain any trade-offs.`],
   ] as const : [
     ["Find a shortcut", "How do I press Command–Shift on this layout? Show me which keys to use."],
@@ -22,15 +22,18 @@ export function EmptyChat({ selection, onPick }: { selection: SelectedKeys | nul
     ["Check my layers", "Can I reach every layer and get back to the base layer? Show me any gaps."],
   ] as const;
   return (
-    <div className="chat-empty">
+    <div className="chat-empty" data-selection={count > 0}>
       <h3>{count > 0 ? `${count === 1 ? selection?.keys[0]?.label : `${count} keys`} on ${selection?.layerName}` : "What gets in your way?"}</h3>
       <p>{count ? "Your selection goes with your next message." : "Select keys on the board or describe a problem. You can preview changes before you apply them."}</p>
       <ul className="prompt-list" aria-label="Example messages">
-        {prompts.map(([label, prompt]) => (
-          <li key={label}>
-            <button type="button" className="prompt" onClick={() => onPick(prompt)}>{label}<ArrowUpLeft size={15} aria-hidden="true" /></button>
-          </li>
-        ))}
+        {prompts.map(([label, prompt], index) => {
+          const Icon = [ScanSearch, Keyboard, Layers][index] ?? Keyboard;
+          return (
+            <li key={label}>
+              <button type="button" className="prompt" onClick={() => onPick(prompt)}><Icon size={16} aria-hidden="true" /><span>{label}</span><ArrowUpLeft size={15} aria-hidden="true" /></button>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

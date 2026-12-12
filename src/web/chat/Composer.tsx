@@ -1,4 +1,4 @@
-import { SendHorizontal, Square, X } from "lucide-react";
+import { ArrowUp, CornerDownLeft, SendHorizontal, Square, X } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, type Ref } from "react";
 
 export interface SelectedKeys {
@@ -22,8 +22,7 @@ interface Props {
   blockedReason?: string | null;
   /** Keys the ⌘K command rows take first (Enter, the arrows); true when one was used, so the box doesn't send. */
   onCommandKey?: (key: string) => boolean;
-  /** The command bar's input (comp d): one quiet line, Enter sends, no Send button; an esc chip closes the bar. */
-  quiet?: { onEscape: () => void; menu: ReactNode; placeholder: string };
+  quiet?: { model?: ReactNode; menu: ReactNode; placeholder: string; command?: string | undefined };
 }
 
 const MAX_HEIGHT = 160;
@@ -56,7 +55,7 @@ export function Composer({ value, onChange, onSend, onStop, streaming, selection
       data-streaming={streaming}
       onSubmit={(event) => {
         event.preventDefault();
-        if (canSend) onSend();
+        if (canSend && !onCommandKey?.("Enter")) onSend();
       }}
     >
       {selection === null ? null : (
@@ -82,7 +81,7 @@ export function Composer({ value, onChange, onSend, onStop, streaming, selection
         </div>
       )}
       <div className="composer-row">
-        {streaming ? <span className="composer-running-label">Working…</span> : null}
+        {streaming && quiet === undefined ? <span className="composer-running-label">Working…</span> : null}
         <textarea
           ref={(element) => {
             fit(element);
@@ -97,11 +96,15 @@ export function Composer({ value, onChange, onSend, onStop, streaming, selection
           onKeyDown={onKeyDown}
         />
         {quiet !== undefined ? (
-          <>
-            {streaming ? <ChatStopButton onStop={onStop} quiet /> : null}
+          <div className="composer-actions">
+            {quiet.model}
             {quiet.menu}
-            <button type="button" className="bar-esc" onClick={quiet.onEscape} aria-label="Close (Esc)">esc</button>
-          </>
+            {streaming ? <ChatStopButton onStop={onStop} quiet /> : (
+              <button type="submit" className="composer-submit" disabled={!canSend} aria-label={quiet.command ?? "Send message"} title={quiet.command ?? "Send message (Enter)"}>
+                {quiet.command ? <CornerDownLeft size={17} aria-hidden="true" /> : <ArrowUp size={19} strokeWidth={2.25} aria-hidden="true" />}
+              </button>
+            )}
+          </div>
         ) : streaming ? (
           <ChatStopButton onStop={onStop} />
         ) : (

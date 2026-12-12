@@ -28,7 +28,7 @@ import { advancedLegend } from "../keyboard/advanced-legend.ts";
 import type { BoardDefinition, KeycapColour } from "../../boards/schema.ts";
 import { EncoderTurns } from "./EncoderTurns.tsx";
 import { layerDisplayName } from "../../layout/cap-words.ts";
-import { applyWords, cardTitle, keyPhrase, macMeaning, modWords, slotPhrase } from "../card/card-words.ts";
+import { applyWords, keyPressTitle, keyPhrase, macMeaning, modWords, slotPhrase } from "../card/card-words.ts";
 import { layerLight } from "../light/layer-light.ts";
 import { capMods } from "../../layout/cap-words.ts";
 import { tapSlotAction } from "./dance.ts";
@@ -122,6 +122,7 @@ interface Props {
   /** A notice that belongs to this key, such as the offer to read an old tap dance into keyloom. */
   notice?: ReactNode;
   saved?: ReactNode;
+  savedBeforeTitle?: string | undefined;
   /** The physical cap colour, LED and layer light, so the hero looks like the key on the board. */
   capTone?: "light" | "dark" | null;
   keycap?: KeycapColour | undefined;
@@ -606,9 +607,12 @@ export function KeyPanel(props: Props) {
   const isEncoder = props.board?.sensorPositions?.includes(position) === true;
   const build = props.board?.revisions[0]?.build;
   const aplus = build?.kind === "qmk-docker" && build.wheelAdapter === "ploopy-aplus";
-  const title = isEncoder ? aplus ? `${position === 6 ? "Left" : "Right"} knob` : `${props.board?.hands.left.includes(position) ? "Left" : "Right"} encoder` : cardTitle(shownBinding ?? original, drawn);
-  const previousTitle = cardTitle(original, layout);
-  const showTransition = !isEncoder && dirty && binding !== null && previousTitle !== title;
+  const pressTitle = keyPressTitle(shownBinding ?? original, drawn);
+  const title = isEncoder ? aplus ? `${position === 6 ? "Left" : "Right"} knob` : `${props.board?.hands.left.includes(position) ? "Left" : "Right"} encoder` : pressTitle;
+  const previousTitle = dirty && binding !== null ? keyPressTitle(original, layout) : props.savedBeforeTitle;
+  const transition = previousTitle !== undefined && previousTitle !== pressTitle
+    ? <span className="card-previous">{previousTitle}<ArrowRight size={16} aria-hidden="true" /><span className="sr-only"> changes to </span></span>
+    : null;
   const where2 = [finger === undefined ? undefined : `${finger.replace("-", " ")} finger`, layerDisplayName(layer.name)].filter(Boolean).join(" · ");
   const showFoot = dirty || blocked || applyError !== null || confirmingNative || applying;
   const applyText = applying ? "Applying" : confirmingNative ? "Replace and apply" : turnsOnly ? "Apply encoder turns" : binding === null ? "Apply" : applyWords(original, binding, drawn);
@@ -657,8 +661,8 @@ export function KeyPanel(props: Props) {
     <section ref={root} tabIndex={-1} className="key-panel key-card" aria-label={advanced ? `Key ${position + 1}: ${title}` : title} onKeyDown={onKeyDown}>
       <header className="card-head">
         <div className="card-heading">
-          <h2>{showTransition ? <span className="card-previous">{previousTitle}<ArrowRight size={16} aria-hidden="true" /><span className="sr-only"> changes to </span></span> : null}{title}</h2>
-          <p>{where2}{advanced ? ` · key ${position + 1}` : ""}</p>
+          <h2>{isEncoder ? null : transition}{title}</h2>
+          <p>{isEncoder && transition ? <>Press {transition}{pressTitle} · </> : null}{where2}{advanced ? ` · key ${position + 1}` : ""}</p>
         </div>
         <div className="card-tools">
           {actions}
