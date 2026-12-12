@@ -23,7 +23,8 @@ test("a streamed layout read and proposal resume on the original server after ch
   const paths: string[] = [];
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(req) {
     paths.push(new URL(req.url).pathname);
-    requests.push(await req.json());
+    const request: (typeof requests)[number] = await req.json();
+    requests.push(request);
     const step = script.shift();
     const block = typeof step === "object" ? step.blocks[0] : undefined;
     const tool = block && "tool" in block ? block : undefined;
@@ -33,8 +34,11 @@ test("a streamed layout read and proposal resume on the original server after ch
       { tool_calls: [{ index: 0, function: { arguments: args.slice(5) } }] },
     ] : [{ content: "Preview " }, { content: "ready." }];
     const chunks = deltas.map(delta => ({ choices: [{ delta }] }));
-    const end = { choices: [{ delta: {}, finish_reason: tool ? "tool_calls" : "stop" }], usage: { prompt_tokens: 5, completion_tokens: 3 } };
-    return new Response([...chunks, end].map(chunk => "data: " + JSON.stringify(chunk) + "\n\n").join("") + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
+    const end = { choices: [{ delta: {}, finish_reason: tool ? "tool_calls" : "stop" }] };
+    const usage = request.stream_options?.include_usage === true
+      ? [{ choices: [], usage: { prompt_tokens: 5, completion_tokens: 3 } }]
+      : [];
+    return new Response([...chunks, end, ...usage].map(chunk => "data: " + JSON.stringify(chunk) + "\n\n").join("") + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
   } });
   try {
     const { layoutId } = await importLayout(app, { board: "zsa/moonlander", source: FIXTURE_DIR });
@@ -46,6 +50,7 @@ test("a streamed layout read and proposal resume on the original server after ch
     expect(first.proposals).toHaveLength(1);
     expect(requests[0]?.stream_options?.include_usage).toBe(true);
     expect(first.usage.inputTokens).toBe(15);
+    expect(first.usage.outputTokens).toBe(9);
     expect(getLayout(app, layoutId).revision.id).toBe(original.revision.id);
     expect(requests[1]?.messages.at(-1)).toMatchObject({ role: "tool", tool_call_id: "call_1" });
     expect(requests[2]?.messages.at(-1)?.content).toContain("saved as");
