@@ -19,11 +19,13 @@ describe("a board's case (D-266)", () => {
     expect(caseParts(keys, { left: [0], right: [1] }, display, "left").map((part) => part.kind)).toEqual(["body"]);
   });
 
-  test("each Keebart half keeps its inset plate and one encoder above its inner key", async () => {
+  test("each Keebart half has an inset plate, a homing key and an encoder", async () => {
     const { board, keys } = await load("keebart/corne-choc-pro-bt");
     expect(board.display.surface).toBe("choc");
     for (const hand of ["left", "right"] as const) {
       expect(caseParts(keys, board.hands, board.display, hand).map((p) => p.kind)).toEqual(["body", "inset"]);
+      const homing = board.hands[hand].filter((i: number) => board.display.keyShapes[i]?.profile === "homing");
+      expect(homing).toEqual([hand === "left" ? 18 : 23]);
       const encoders = board.hands[hand].filter((i: number) => board.display.keyShapes[i]?.kind === "rotary-encoder");
       expect(encoders).toEqual([hand === "left" ? 6 : 7]);
       const knob = keys[encoders[0]]!;

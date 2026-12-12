@@ -129,7 +129,7 @@ export const BoardDefinitionSchema = z.strictObject({
           z.string().regex(/^\d+$/),
           z.strictObject({
             kind: z.literal("rotary-encoder").optional(),
-            profile: z.literal("flat").optional(),
+            profile: z.enum(["flat", "homing"]).optional(),
             // Safe legend rectangle inside a curved button, in fractions of its drawn box.
             printArea: z.strictObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().positive().max(1), h: z.number().positive().max(1) }).refine((a) => a.x + a.w <= 1 && a.y + a.h <= 1, "print area must fit inside the control").optional(),
             x: z.number().optional(),

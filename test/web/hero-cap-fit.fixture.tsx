@@ -23,6 +23,8 @@ const cases: { text: string; size: number; corners: boolean; emptyCorners?: bool
   { text: "A", size: 84, corners: true, shape: aplusShape },
   { text: "A", size: 112, corners: true, shape: aplusShape },
   { text: "A", size: 84, corners: true, emptyCorners: true, shape: { profile: "flat", w: 4, h: 1 } },
+  { text: "F", size: 84, corners: false, shape: { profile: "homing", w: 1, h: 1 } },
+  { text: "J", size: 112, corners: false, shape: { profile: "homing", w: 1, h: 1 } },
 ];
 let replaceLong: ((short: boolean) => void) | undefined;
 function Fixture() {
@@ -78,6 +80,16 @@ async function run() {
         }
         if (value.shape) check(cornerBox.bottom <= box.top + 1, `Case ${index}: corner overlaps the tap`);
       }
+      if (value.shape?.profile === "homing") {
+        const top = card.querySelector(".cap-top")!;
+        const bar = getComputedStyle(top, "::before");
+        const bottom = top.getBoundingClientRect().bottom - parseFloat(bar.bottom);
+        const front = document.createRange();
+        front.selectNodeContents(card.querySelector(".hero-front .cap-front")!);
+        check(bar.content !== "none", `Case ${index}: missing homing bar`);
+        check(bottom - parseFloat(bar.height) >= label.getBoundingClientRect().bottom + 2, `Case ${index}: bar too close to tap`);
+        check(bottom <= front.getBoundingClientRect().top - 2, `Case ${index}: bar too close to hold`);
+      }
       const extra = card.querySelector(".hero-extra-slots");
       if (value.emptyCorners) {
         check(extra?.querySelector('[aria-label="When double-tapped: nothing yet. Add"]')?.textContent === "When double-tapped: double tap…", `Case ${index}: empty double-tap control is missing`);
@@ -96,7 +108,7 @@ async function run() {
     replaceLong?.(false);
     await frame();
     check(document.querySelector('[data-case="3"] .hero-source span')?.textContent === longName, "Changing back loses the long name");
-    output.textContent = "PASS: ten rendered cases, empty corner controls, corner bands, external slots, full names, font floor and label changes";
+    output.textContent = "PASS: twelve rendered cases, homing bars, empty corner controls, corner bands, external slots, full names, font floor and label changes";
     document.body.dataset.result = "passed";
   } catch (error) {
     output.textContent = `FAIL: ${String(error)}`;
