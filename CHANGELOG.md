@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.84.1](https://github.com/planetaryescape/keyloom/compare/v0.84.0...v0.84.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* close the proposals panel with Escape ([df20f84](https://github.com/planetaryescape/keyloom/commit/df20f84d935f32ddcd0549c79bec7c53af7c0017))
+* keep short questions in chat and open review and proposals locally ([5bda539](https://github.com/planetaryescape/keyloom/commit/5bda53929870313969721ffc44af8592bd0d3395))
+* keep short questions in chat and open review and proposals locally ([603f6dd](https://github.com/planetaryescape/keyloom/commit/603f6dd6f2bc08ce810d8875256929e651499740))
+* preserve the typing lab shortcut with trailing punctuation ([411ca3f](https://github.com/planetaryescape/keyloom/commit/411ca3f021b09d75b20ddfa8874fa46ee2ef1378))
+
 ## [0.84.0](https://github.com/planetaryescape/keyloom/compare/v0.83.4...v0.84.0) (2026-12-12)
 
 
