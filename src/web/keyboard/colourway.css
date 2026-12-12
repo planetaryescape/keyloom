@@ -129,7 +129,8 @@
 }
 
 /* White caps in a dark room: lit from above, their skirts falling into the room's shade, and a deeper drop. */
-.keyboard[data-caps-room="light"] {
+.keyboard[data-caps-room="light"],
+.hero-cap[data-caps-room="light"] {
   --skirt-hi: #e3e3e1;
   --skirt-lo: #c6c7c9;
   --top-hi: #f7f7f5;
@@ -166,7 +167,8 @@
 }
 
 /* Black caps in a light room: the dark room's caps with a brighter rim along the top face and a lighter, room-coloured drop. */
-.keyboard[data-caps-room="dark"] {
+.keyboard[data-caps-room="dark"],
+.hero-cap[data-caps-room="dark"] {
   --skirt-hi: #2a2b30;
   --skirt-lo: #161719;
   --top-hi: #3b3d43;

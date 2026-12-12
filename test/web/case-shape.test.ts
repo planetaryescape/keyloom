@@ -19,12 +19,27 @@ describe("a board's case (D-266)", () => {
     expect(caseParts(keys, { left: [0], right: [1] }, display, "left").map((part) => part.kind)).toEqual(["body"]);
   });
 
+  test("each Keebart half keeps its inset plate and one encoder above its inner key", async () => {
+    const { board, keys } = await load("keebart/corne-choc-pro-bt");
+    expect(board.display.surface).toBe("choc");
+    for (const hand of ["left", "right"] as const) {
+      expect(caseParts(keys, board.hands, board.display, hand).map((p) => p.kind)).toEqual(["body", "inset"]);
+      const encoders = board.hands[hand].filter((i: number) => board.display.keyShapes[i]?.kind === "rotary-encoder");
+      expect(encoders).toEqual([hand === "left" ? 6 : 7]);
+      const knob = keys[encoders[0]]!;
+      expect(knob.w).toBe(knob.h);
+      expect(knob.y + knob.h).toBeLessThanOrEqual(keys[hand === "left" ? 20 : 21]!.y);
+    }
+  });
+
   test("the Moonlander is drawn from the real object: a body and a hinged thumb module per half, with its tenting leg (D-277)", async () => {
     const { board, keys } = await load("zsa/moonlander");
     const parts = caseParts(keys, board.hands, board.display);
     expect(parts.filter((part) => part.kind === "body").map((part) => part.hand)).toEqual(["left", "right"]);
     expect(parts.filter((part) => part.kind === "module").map((part) => part.hand)).toEqual(["left", "right"]);
-    expect(parts.filter((part) => part.kind === "leg")).toHaveLength(2);
+    for (const kind of ["leg", "hinge", "foot", "knob", "bolt"]) {
+      expect(parts.filter((part) => part.kind === kind).map((part) => part.hand)).toEqual(["left", "right"]);
+    }
     // Every key sits on its half's body or module, so the case is under the keys it belongs to.
     const bounds = caseBounds(parts.filter((part) => part.kind === "body" || part.kind === "module"));
     for (const key of keys) {

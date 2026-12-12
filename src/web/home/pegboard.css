@@ -60,8 +60,18 @@
 
 /* 1 board: center single column. 2 boards: side-by-side or stacked. 3-4 boards: 2x2 */
 .pegboard[data-count="1"] .peg-grid {
-  grid-template-columns: minmax(0, 700px);
+  grid-template-columns: minmax(0, 960px);
   justify-content: center;
+}
+
+@media (min-width: 901px) {
+  .pegboard[data-count="1"] .peg-board {
+    height: clamp(340px, 56vh, 520px);
+  }
+
+  .pegboard[data-count="2"] .peg-board {
+    height: clamp(280px, 40vh, 380px);
+  }
 }
 
 .pegboard[data-count="2"] .peg-grid {
@@ -175,10 +185,16 @@
 /* Label below the board */
 .peg-label {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  overflow-wrap: anywhere;
   align-items: baseline;
   gap: var(--space-2);
   margin: 0;
-  padding: 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--room-spot);
+  box-shadow: 0 1px 2px var(--well), inset 0 1px var(--top-rim);
   font-family: var(--font-ui);
   line-height: 1.2;
 }
@@ -312,7 +328,8 @@
 }
 
 @media (max-width: 900px) {
-  .peg-grid {
+  .peg-grid,
+  .pegboard[data-count="2"] .peg-grid {
     grid-template-columns: 1fr;
     gap: var(--space-5);
   }

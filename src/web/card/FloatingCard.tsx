@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "motion/react";
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { seatCard, type Box, type Seat } from "./card-seat.ts";
 
 export interface BoardLayout {
@@ -9,6 +9,7 @@ export interface BoardLayout {
 }
 
 interface Props {
+  light: "pending" | "ok" | undefined;
   /** The stage the card floats in, with the board's row and keys inside it. */
   stage: RefObject<HTMLElement | null>;
   /** The key the card belongs to. */
@@ -49,14 +50,15 @@ function unmoved(element: Element, origin: DOMRect, m: BoardMotion): Box {
 
 // The key card floats in the stage and never covers the board (BK, P2: the halves part only when needed). A spotlight dims the board
 // around the key, a thread runs from the card to the key, and the card springs in as the halves part.
-export function FloatingCard({ stage, position, placeKey, layout, onLayout, children }: Props) {
+export function FloatingCard({ light, stage, position, placeKey, layout, onLayout, children }: Props) {
+  const threadMask = useId();
   const card = useRef<HTMLDivElement>(null);
   // The content at its own height (capped by the stage); the card springs to it, so a picker opening grows the card instead of
   // jumping it in one frame (BK, 2026-10-16: "it sorta flickers or flashes").
   const content = useRef<HTMLDivElement>(null);
   const [contentH, setContentH] = useState<number | null>(null);
   const shown = useRef(false);
-  const [seat, setSeat] = useState<{ x: number; y: number; maxH: number; from: number; key: { x: number; y: number; hw: number; hh: number } } | null>(null);
+  const [seat, setSeat] = useState<{ x: number; y: number; maxH: number; from: number; cutouts: string; key: { x: number; y: number; hw: number; hh: number } } | null>(null);
   const reduce = useReducedMotion() === true;
   const latest = useRef(layout);
   latest.current = layout;
@@ -102,7 +104,12 @@ export function FloatingCard({ stage, position, placeKey, layout, onLayout, chil
       const parts = [...board.querySelectorAll("[data-hand]"), ...board.querySelectorAll(".keyboard-case path:not([data-hand]):not([data-hand] path), button.cap:not([data-hand])")];
       const left: Box[] = [];
       const right: Box[] = [];
-      for (const part of parts) (part.getAttribute("data-hand") === "right" ? right : left).push(unmoved(part, origin, motion));
+      const neighbours: Box[] = [];
+      for (const part of parts) {
+        const box = unmoved(part, origin, motion);
+        (part.getAttribute("data-hand") === "right" ? right : left).push(box);
+        if (part instanceof HTMLButtonElement && part !== keyEl && part.getAttribute("data-hand") === keyEl.getAttribute("data-hand")) neighbours.push(box);
+      }
       const key = unmoved(keyEl, origin, motion);
       const w = well.getBoundingClientRect();
       // The card may use the stage's whole height, from under the top bar to the strip: the gap between parted halves is free above
@@ -125,7 +132,12 @@ export function FloatingCard({ stage, position, placeKey, layout, onLayout, chil
       const partPx = seated.part !== null && seated.part.hand === keyHand ? seated.part.px * relative.scale : 0;
       const kx = bcx + (key.x + key.w / 2 - bcx) * relative.scale + seated.shift + partPx;
       const ky = bcy + (key.y + key.h / 2 - bcy) * relative.scale;
-      setSeat({ x: seated.x, y: seated.y, maxH: area.h - 32, from: seated.x > kx ? -14 : 14, key: { x: kx, y: ky, hw: (key.w * relative.scale) / 2, hh: (key.h * relative.scale) / 2 } });
+      const cutouts = neighbours.map((box) => {
+        const x = kx + (box.x - key.x - key.w / 2) * relative.scale;
+        const y = ky + (box.y - key.y - key.h / 2) * relative.scale;
+        return `M${x},${y}h${box.w * relative.scale}v${box.h * relative.scale}h${-box.w * relative.scale}Z`;
+      }).join("");
+      setSeat({ cutouts, x: seated.x, y: seated.y, maxH: area.h - 32, from: seated.x > kx ? -14 : 14, key: { x: kx, y: ky, hw: (key.w * relative.scale) / 2, hh: (key.h * relative.scale) / 2 } });
       chosen.current = { x: seated.x, y: seated.y, areaH: area.h };
       const now = latest.current;
       const samePart = (now.part?.hand ?? null) === (seated.part?.hand ?? null) && Math.abs((now.part?.px ?? 0) - (seated.part?.px ?? 0)) < 1;
@@ -166,7 +178,14 @@ export function FloatingCard({ stage, position, placeKey, layout, onLayout, chil
       <div className="card-spotlight" aria-hidden="true" style={seat === null ? { opacity: 0 } : ({ "--sx": `${seat.key.x}px`, "--sy": `${seat.key.y}px` } as CSSProperties)} />
       {thread === null ? null : (
         <svg className="card-thread" aria-hidden="true">
+          <defs>
+            <mask id={threadMask} maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+              <rect width="100%" height="100%" fill="white" />
+              <path d={seat?.cutouts} fill="black" />
+            </mask>
+          </defs>
           <motion.line
+            mask={`url(#${threadMask})`}
             x1={thread.x1}
             y1={thread.y1}
             x2={thread.x2}
@@ -175,6 +194,7 @@ export function FloatingCard({ stage, position, placeKey, layout, onLayout, chil
             animate={{ pathLength: 1, opacity: 1 }}
             transition={reduce ? { duration: 0 } : { duration: 0.3, delay: 0.12 }}
           />
+          {reduce || light === undefined ? null : <line key={light} className="thread-pulse" {...thread} mask={`url(#${threadMask})`} pathLength={1} opacity={0} />}
           <circle cx={thread.x2} cy={thread.y2} r={3} />
         </svg>
       )}

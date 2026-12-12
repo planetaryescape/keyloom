@@ -390,19 +390,20 @@ Paths ending in `[]` are lists. The "For" column says which recipe uses the fiel
 | `display.shift[].dx` | all | How far to slide them, in key units. Use it when a split board's halves are drawn too close for their tilted thumb clusters. |
 | `display.shift[].dy` | all | Optional. How far to move them down, in key units; negative moves them up. Use it when a row above is drawn taller than the geometry has it, or to draw column stagger the geometry lacks: one entry per column, each with its own `dy`. |
 | `display.keycaps` | all | Optional. An object from a position, as a string, to the physical keycap colour where it is not the board's usual one. Only `red` exists, for the Moonlander's two big thumb keys. |
-| `display.surface` | all | Optional. How the editor draws the case under the keys: `wells` sinks each column into a sculpted well (the Glove80), `deck` draws a laptop's aluminium deck with the keys in a recess (the MacBook). Leave it out for a flat case. |
+| `display.surface` | all | Optional. Use `wells` for sculpted columns, `deck` for recessed laptop keys or `choc` for low-profile Choc caps. Omit it for a flat case. |
 | `display.statusLeds` | all | Optional. The case's status LEDs (the Moonlander has three per half). The editor lights each one in the layer's colour. |
 | `display.statusLeds[].x` | all | An LED's horizontal position, in key units after `rotate` and `shift`. |
 | `display.statusLeds[].y` | all | The LED's vertical position, in the same units. |
 | `display.caseHug` | all | Optional. Draws a case that hugs the keys, reaching this many key units past each one, instead of one outline around them all. Keys turned about the same point (a thumb fan) get a curved band. The Glove80 uses `0.3`. |
 | `display.keyShapes` | all | Optional. Caps that aren't the geometry's rectangle, keyed by position as a string (the Moonlander's red thumb caps). Each may give `x`, `y`, `w` and `h` to replace the cap's box, in the geometry's unrotated key units, and an `outline` of `[x, y]` points in fractions of that box, such as `[[0, 0.38], [0.5, 0], [1, 0.38], [1, 1], [0, 1]]` for a house shape; corners are rounded for you. An optional `kind: "rotary-encoder"` draws a circular control while retaining its editable press binding. Set `profile: "flat"` for shallow buttons or smooth dials. Flat contours include their physical gaps. `printArea: {x, y, w, h}` reserves a safe legend rectangle in fractions of the drawn box. The key card uses the same flat shape and material. Drawing only: binding order never changes. |
 | `display.colourways` | all | Optional. The case and keycap colours the maker sells, so the drawn board can be pinned to the one on the desk in Settings (D-395, D-319). Leave it out and the board follows the theme. |
+| `display.colourways.defaultCase` | all | Optional. Name a case ID to show that case and its stock caps on the first visit. A saved choice takes priority, including the choice to follow the theme. |
 | `display.colourways.cases` | all | The case colours, at least two. |
 | `display.colourways.cases[].id` | all | A short id, kept in the browser when it is pinned, such as `black`. |
 | `display.colourways.cases[].name` | all | What the setting says: `Black`, `Grey`, `White`. |
 | `display.colourways.cases[].maker` | all | Optional. The maker's own name where it differs, such as ZSA's `Dark Matter`. |
 | `display.colourways.cases[].tone` | all | `dark`, `grey` or `light`. `grey` is a charcoal case lighter than black (MoErgo's grey Glove80). |
-| `display.colourways.cases[].stockCaps` | all | The id of the caps this case is sold with, from `caps`. An older single colourway choice of this case is read as these caps. |
+| `display.colourways.cases[].stockCaps` | all | The ID of the caps sold with this case. Use an ID from `caps`. The editor uses it for the default case and older single colour choices. |
 | `display.colourways.caps` | all | The keycap colours, at least two. Any case can be pinned with any caps. |
 | `display.colourways.caps[].id` | all | A short id, such as `white`. |
 | `display.colourways.caps[].name` | all | What the setting says: `Black`, `White`. |
@@ -410,7 +411,7 @@ Paths ending in `[]` are lists. The "For" column says which recipe uses the fiel
 | `display.colourways.caps[].tone` | all | `dark` or `light`. |
 | `display.case` | all | Optional. The case drawn from photos of the real board instead of computed from the keys. Each part is an SVG path in key units after `rotate` and `shift`. Leave it out and the editor draws a case from the keys. |
 | `display.case[].hand` | all | `left`, `right`, or `null` for a one-piece case. A split board's halves part for the key card by hand. |
-| `display.case[].kind` | all | `body` for each piece of the case, including a thumb cluster printed or milled as part of it; `module` only for a physically separate plate, such as the Moonlander's hinged thumb block; `deck` and `recess` for a laptop's top case and keyboard well; `screen` for a display's dark cover; `grille` for a speaker grille; `sensor` for a fingerprint key; `leg` and `knob` for metal tenting parts; `knurl` for fine lines, such as a knob's knurling or a fingerprint key's ring; `hole` for a pinhole or a screw head; `ball` for a trackball, given as the ball's circle (the editor draws its socket ring and shading). |
+| `display.case[].kind` | all | `body` for each piece of the case, including an integral thumb cluster. Use `inset` for a recessed plate and `module` only for a physically separate plate, such as the Moonlander's hinged thumb block. Use `deck` and `recess` for a laptop, `screen` for a display cover, `grille` for a speaker and `sensor` for a fingerprint key. A tenting assembly can use `leg`, `foot`, `hinge`, `bolt` and `knob`. Use `knurl` for fine lines and `hole` for a pinhole or screw head. For a trackball, supply the circle as `ball`. The editor adds the socket ring and shading. |
 | `display.case[].d` | all | The part's path, using absolute `M`, `L`, `Q`, `A` and `Z` commands. |
 
 Use `display.rotate` only when the firmware's own geometry doesn't tilt keys that really tilt. The Moonlander's thumbs are the example.

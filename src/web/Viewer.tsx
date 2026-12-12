@@ -100,10 +100,10 @@ import { boardDisplayName, boardEntries } from "./shell/Header.tsx";
 import { TopBar } from "./shell/TopBar.tsx";
 import { boardLight, openKeyboardStatus, ReplaceForeignHost, SyncStatus } from "./sync/SyncStatus.tsx";
 import type { ReleaseStatus } from "./release/status.ts";
-import { AfterApplyContext, type AfterApplyKeyboard, afterApplyRun } from "./release/AfterApply.tsx";
+import { AfterApplyContext, AfterApplyNote, type AfterApplyKeyboard, afterApplyRun } from "./release/AfterApply.tsx";
 import { OtherLayoutsContext } from "./editor/LayoutGone.tsx";
 import { rereadToast } from "./editor/reread-toast.ts";
-import { afterApply } from "./release/flash-words.ts";
+import { afterApply, syncingAnotherRevision } from "./release/flash-words.ts";
 import { reachWords } from "./light/reach-words.ts";
 import { HalfSwitcher, type Half } from "./shell/HalfSwitcher.tsx";
 import { useFocusOnOpen } from "./shell/useFocusOnOpen.ts";
@@ -297,8 +297,6 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     delete handlers.open_release;
     return refusalProblem(error, handlers, (action) => (action === "open_release" ? { name: target.name, open: () => switchLayout(target.id) } : undefined));
   };
-  // Keys applied from the bar since the keyboard last had this layout. They keep an amber dot until the sync line says the keyboard has
-  // them (D-263, P3 review); an undo clears them, since what changed is no longer what is waiting.
   const [unsynced, setUnsynced] = useState<{ layerId: string; position: number }[]>([]);
   const boardSync = sync.boards.find((b) => b.boardId === summary.boardId);
   // The line a proposal card shows after Apply depends on this keyboard (R2-01): kanata applies it, auto-sync flashes it, or Build and flash does.
@@ -309,10 +307,11 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     onOpenStatus: openStatus,
     onReplaceForeign: () => sync.setReplaceAsk(summary.id),
   };
-  const synced = boardSync !== undefined && boardSync.layoutId === summary.id && boardSync.state.kind === "in_sync";
+  const syncState = boardSync?.layoutId === summary.id && boardSync.headRevisionId === revision.id ? boardSync.state.kind : null;
+  const synced = syncState === "in_sync";
   useEffect(() => {
-    if (synced) setUnsynced([]);
-  }, [synced]);
+    if (synced && unsynced.length > 0) setUnsynced([]);
+  }, [synced, unsynced.length]);
   useEffect(() => setUnsynced([]), [summary.id]);
   // The keys an apply just changed, pressed together (D-268); a proposal can change several on one layer.
   const [applied, setAppliedKeys] = useState<{ layerId: string; positions: number[] } | null>(null);
@@ -333,13 +332,14 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const [hoveredProposal, setHoveredProposal] = useState<ProposalCard | null>(null);
   const [pinnedProposal, setPinnedProposal] = useState<ProposalCard | null>(null);
   // The editor's last applied change, and whether the panel that repeats it on the chips' keys is open.
-  const [lastChange, setLastChange] = useState<LastChange | null>(null);
+  const [lastChange, setLastChange] = useState<(LastChange & { revisionId: string }) | null>(null);
   const repeating = sidebar === "repeat";
   const setRepeating = sidebarSetter("repeat");
   // The keys of the decision being pointed at in the decisions list.
   const [decisionFocus, setDecisionFocus] = useState<Slot[] | null>(null);
   const [advanced, setAdvanced] = useState(() => readStored(ADVANCED_KEY) === "1");
   const [colourway, setColourway] = useColourway(board.id, board.display?.colourways);
+  const tones = tonesOf(colourway, board.display?.colourways);
   // Inspect shows what calm hides: kinds, what transparent keys pass through to, and combos (D-264).
   const [inspect, setInspect] = useState(() => readStored(INSPECT_KEY) === "1");
   // Combos drawn as lines, the combos list, and the combo being made or edited (16#combos-are-made-from-a-selection).
@@ -1466,20 +1466,22 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       setLayerId(here.layerId);
       setAppliedKeys({ layerId: here.layerId, positions: changed.filter((slot) => slot.layerId === here.layerId).map((slot) => slot.position) });
     }
-    setUnsynced((current) => [...current, ...changed.filter((slot) => !current.some((c) => c.layerId === slot.layerId && c.position === slot.position))]);
-    // The bar has closed, so the toast says what happens next on this keyboard, with its one button (R2-01).
+    markUnsynced(changed);
     const next = afterApply(afterApplyKeyboard.board, boardSync, summary.id, result.revisionId);
     const run = afterApplyRun(next.action, afterApplyKeyboard, () => onOpenRelease());
     toasts.show({ kind: "success", message: "Applied", detail: `${withStop(card.title)} ${next.toast}`, ...(next.action === null || run === null ? {} : { action: { label: next.action.label, run } }) });
     return true;
   }
 
+  function markUnsynced(changed: readonly Slot[]) {
+    setUnsynced((current) => [...current, ...changed.filter((slot) => !current.some((c) => c.layerId === slot.layerId && c.position === slot.position))]);
+  }
+
   // The panel stays on the key after an apply, so the next slot can be filled straight away (16#the-key-panel).
-  async function onApplied(summaryText: string, change: { before: Binding; after: Binding }) {
+  async function onApplied(result: ApplyResponse, change: { before: Binding; after: Binding }) {
     if (editing === null) return;
     const { layerId: appliedLayer, position } = editing;
-    setLastChange({ layerId: appliedLayer, position, ...change });
-    // The draft is written either way, so it is cleared either way; only the toast depends on the read (R6-03).
+    setLastChange({ layerId: appliedLayer, position, ...change, revisionId: result.revisionId });
     const shown = await readAfterApply(onChanged, showAppliedNotShown);
     if (!shown) {
       closeUnshownCard();
@@ -1489,7 +1491,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     setDraft(CLEAN);
     setPlacements([]);
     setPlacing(null);
-    if (shown) toasts.show({ kind: "success", message: "Applied", detail: summaryText });
+    markUnsynced([...result.validation.diff.changed, ...result.validation.diff.retuned]);
   }
 
   async function onRepeated(summaryText: string, firstPosition: number) {
@@ -1686,11 +1688,11 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   /** Resolves true when the step back went through, so Compare closes only then and a failure keeps it open beside the toast (R3-23). */
   async function undo(target?: { id: string; summary: string }, after?: () => void): Promise<boolean> {
     setUndoing(true);
-    setUnsynced([]);
     const undone = target?.summary ?? revision.summary;
     const restored = target === undefined && revision.origin === "undo";
     try {
       await undoChange(token, layoutRef, { revisionId: revision.id, ...(target === undefined ? {} : { to: target.id }) });
+      setUnsynced([]);
       // The step is written; a failed read says so with Show the new layout, never "Couldn't undo" (R6-03).
       // What the caller does once the step has landed, such as closing Compare; a retry from the toast runs it too (PR #310 CodeRabbit).
       after?.();
@@ -1947,6 +1949,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
               />
   );
   // One key card: floating beside its key on a wide screen, the bottom sheet on a narrow one (23#the-key-card).
+  const savedKey = editing !== null && lastChange?.revisionId === revision.id && lastChange.layerId === editing.layerId && lastChange.position === editing.position;
+  const keyLight = draft.dirty ? "pending" : savedKey ? (synced ? "ok" : "pending") : undefined;
   const keyCard = (
             editing === null ? null : (
               <KeyPanel
@@ -1975,6 +1979,9 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 onPlace={setPlacing}
                 onUnplace={(fn) => setPlacements((previous) => previous.filter((candidate) => candidate.function !== fn))}
                 onClose={() => closeEditor(true)}
+                saved={savedKey ? (
+                  <AfterApplyNote board={afterApplyKeyboard.board} onOpenRelease={() => onOpenRelease()} compact />
+                ) : null}
                 onApplied={onApplied}
                 onTuned={onTuned}
                 onStale={onStale}
@@ -1988,6 +1995,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 onShowLayer={(id) => {
                   if (!draft.dirty) setLayerId(id);
                 }}
+                capTone={tones.caps}
                 keycap={board.display?.keycaps?.[String(editing.position)]}
                 led={editing.layerId === layer.id ? ledColors?.get(editing.position) : undefined}
                 reach={editing.layerId === layer.id ? reach.get(editing.position) : undefined}
@@ -2099,13 +2107,14 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
           ...(chrome.release === undefined ? {} : { release: chrome.release }),
         }}
       />
-      <div ref={workbenchRef} className="workbench" data-newboard={newBoardDrawn !== null || undefined} data-lab={labOpen ? lab.phase.kind : undefined} data-side={labPanelShown || (newBoardPanel && !narrow) || (proposalsShown && !narrow) || (reviewShown && !narrow) ? "chat" : chatPanel && !keyOverChat ? "chat" : keyOverChat ? "open" : mode === "summary" || (!narrow && (mode === "key" || mode === "chat")) ? "closed" : "open"} data-sheet={narrow && mode !== "summary" ? sheet : undefined} data-over-chat={keyOverChat || undefined} style={workbenchStyle}>
+      <div ref={workbenchRef} className="workbench" data-key-light={keyLight} data-newboard={newBoardDrawn !== null || undefined} data-lab={labOpen ? lab.phase.kind : undefined} data-side={labPanelShown || (newBoardPanel && !narrow) || (proposalsShown && !narrow) || (reviewShown && !narrow) ? "chat" : chatPanel && !keyOverChat ? "chat" : keyOverChat ? "open" : mode === "summary" || (!narrow && (mode === "key" || mode === "chat")) ? "closed" : "open"} data-sheet={narrow && mode !== "summary" ? sheet : undefined} data-over-chat={keyOverChat || undefined} style={workbenchStyle}>
         <section
           ref={stageRef}
           className="stage"
           aria-label="Layout"
           data-placing={placing !== null}
           data-card={!narrow && editing !== null}
+          data-syncing={syncState === "syncing" && boardSync !== undefined && !syncingAnotherRevision(boardSync, revision.id)}
           data-bar={!narrow && chatOpen && !chatPanel ? (barFit.collapsed ? "line" : "open") : undefined}
           style={{ "--board-lift": `${barFit.lift}px`, "--bar-room": `${barFit.room}px` } as CSSProperties}
         >
@@ -2186,7 +2195,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
           ) : (
           <Keyboard
             handle={keyboard}
-            colourway={tonesOf(colourway, board.display?.colourways)}
+            colourway={tones}
             keys={keys}
             keycaps={board.display?.keycaps}
             hands={phoneHands ?? board.hands}
@@ -2330,7 +2339,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
           </div>
           {/* A combo's card opens in the side panel, like the list it comes from (D-311). */}
           {!narrow && editing !== null && keyCard !== null && !keyOverChat ? (
-            <FloatingCard stage={stageRef} position={editing.position} placeKey={`${editing.layerId}:${editing.position}:${layer.id}`} layout={boardLayout} onLayout={setBoardLayout}>
+            <FloatingCard light={keyLight} stage={stageRef} position={editing.position} placeKey={`${editing.layerId}:${editing.position}:${layer.id}`} layout={boardLayout} onLayout={setBoardLayout}>
               {keyCard}
             </FloatingCard>
           ) : null}

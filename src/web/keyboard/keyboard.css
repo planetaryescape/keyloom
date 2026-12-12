@@ -79,10 +79,15 @@
 .mat-rim-lo { stop-color: transparent; }
 .mat-screen-hi { stop-color: color-mix(in oklab, var(--screen), white 13%); }
 .mat-screen-lo { stop-color: var(--screen); }
+.mat-metal-edge { stop-color: color-mix(in oklab, var(--leg), black 38%); }
+.mat-metal-mid { stop-color: var(--leg); }
+.mat-rubber-hi { stop-color: var(--case-hi); }
+.mat-rubber-lo { stop-color: color-mix(in oklab, var(--case-lo), black 17%); }
+.mat-rubber-edge { stop-color: color-mix(in oklab, var(--case-lo), black 30%); }
 .mat-metal-hi { stop-color: color-mix(in oklab, var(--leg), white 26%); }
-.mat-metal-lo { stop-color: color-mix(in oklab, var(--leg), black 14%); }
+.mat-metal-lo { stop-color: color-mix(in oklab, var(--leg), black 26%); }
 .mat-knob-hi { stop-color: color-mix(in oklab, var(--knob), white 24%); }
-.mat-knob-lo { stop-color: color-mix(in oklab, var(--knob), black 16%); }
+.mat-knob-lo { stop-color: color-mix(in oklab, var(--knob), black 59%); }
 
 /* The edge where the light from above catches the case: 1 px at any zoom. */
 .case-rimlight {
@@ -157,16 +162,24 @@
   fill: var(--mac-key);
 }
 
+.case-hinge,
+.case-foot,
 .case-leg {
   fill: var(--leg);
   stroke: var(--leg-rim);
   stroke-width: 0.014;
 }
 
+.case-bolt,
 .case-knob {
   fill: var(--knob);
   stroke: var(--leg-rim);
   stroke-width: 0.012;
+}
+
+.case-knob + .case-knurl {
+  stroke-width: 0.012;
+  opacity: 0.54;
 }
 
 .case-knurl {
@@ -227,10 +240,10 @@
 .keyboard[data-surface]:not([data-surface="deck"]) .cap:not([data-shaped="true"]):not([data-profile="flat"]) > .cap-seat {
   display: block;
   position: absolute;
-  inset: calc(var(--u) * -0.025) calc(var(--u) * -0.02) calc(var(--u) * -0.045);
-  border-radius: calc(var(--u) * 0.16);
+  inset: var(--seat-inset, calc(var(--u) * -0.025) calc(var(--u) * -0.02) calc(var(--u) * -0.045));
+  border-radius: var(--seat-radius, calc(var(--u) * 0.16));
   background: var(--well);
-  filter: blur(calc(var(--u) * 0.035));
+  box-shadow: inset 0 calc(var(--u) * 0.045) calc(var(--u) * 0.07) var(--cap-drop), var(--lift-shadow, 0 0 transparent);
   pointer-events: none;
 }
 
@@ -256,7 +269,9 @@
   inset: 0;
   overflow: hidden;
   border-radius: calc(var(--u) * 0.13);
-  background: linear-gradient(180deg, var(--skirt-hi), var(--skirt-lo));
+  background:
+    conic-gradient(from 45deg, rgb(0 0 0 / 0.12), transparent 22%, transparent 53%, rgb(255 255 255 / 0.09) 55%, transparent 74%, var(--top-rim) 99%, rgb(0 0 0 / 0.12)),
+    linear-gradient(180deg, var(--skirt-hi), var(--skirt-lo));
   box-shadow:
     0 calc(var(--u) * 0.035) calc(var(--u) * 0.03) var(--cap-drop),
     0 calc(var(--u) * 0.1) calc(var(--u) * 0.2) var(--cap-drop),
@@ -291,10 +306,11 @@
 }
 
 .cap-top {
-  background: radial-gradient(130% 100% at 50% 20%, var(--top-hi) 0%, var(--top-lo) 70%);
+  background: radial-gradient(85% 115% at 48% 78%, var(--top-hi) 4%, var(--top-lo) 80%, var(--top-hi));
   box-shadow:
     inset 0 1px 0 var(--top-rim),
-    inset 0 calc(var(--u) * -0.03) calc(var(--u) * 0.05) rgb(0 0 0 / 0.1),
+    inset 0 calc(var(--u) * 0.04) calc(var(--u) * 0.09) rgb(0 0 0 / 0.065),
+    inset 0 -1px 0 var(--top-rim),
     0 1px 0 rgb(0 0 0 / 0.12);
 }
 
@@ -532,13 +548,15 @@ button.cap[data-shaped="true"][data-current="true"] .cap-outline {
   --cap-macro: var(--mac-macro);
 }
 
-.keyboard[data-surface="deck"] .cap-body {
+.keyboard[data-surface="deck"] .cap-body,
+.hero-cap[data-surface="deck"] .cap-body {
   border-radius: calc(var(--u) * 0.1);
   background: var(--mac-key);
   box-shadow: 0 1px 1px rgb(0 0 0 / 0.5);
 }
 
-.keyboard[data-surface="deck"] .cap-top {
+.keyboard[data-surface="deck"] .cap-top,
+.hero-cap[data-surface="deck"] .cap-top {
   inset: calc(var(--u) * 0.02) calc(var(--u) * 0.02) calc(var(--u) * 0.045);
   border-radius: calc(var(--u) * 0.09);
   background: linear-gradient(180deg, var(--mac-top), var(--mac-key));
@@ -639,12 +657,19 @@ button.cap {
   cursor: pointer;
 }
 
-button.cap:hover .cap-body {
-  transform: translateY(calc(var(--u) * -0.02));
+@media (hover: hover) {
+  button.cap:hover .cap-body {
+    transform: translateY(calc(var(--u) * -0.055));
+  }
+
+  button.cap:hover {
+    --lift-shadow: 0 calc(var(--u) * 0.06) calc(var(--u) * 0.14) var(--cap-drop);
+  }
 }
 
 button.cap:active .cap-body {
-  transform: translateY(calc(var(--u) * 0.03)) scale(0.985);
+  transform: translateY(calc(var(--u) * 0.045)) scale(0.975);
+  transition-duration: 55ms;
 }
 
 button.cap:focus-visible {
@@ -741,19 +766,10 @@ button.cap[data-found="true"] .cap-body {
   box-shadow: 0 0 8px var(--pending);
 }
 
-/* Applied but not on the keyboard yet: the draft's amber dot, without its ring, until the sync line says the keyboard has it. */
-button.cap[data-unsynced="true"]:not([data-pending="true"])::after {
-  position: absolute;
-  z-index: 2;
-  top: calc(var(--u) * 0.08);
-  left: calc(var(--u) * 0.1);
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--pending);
-  box-shadow: 0 0 8px var(--pending);
-  content: "";
-  pointer-events: none;
+@media (prefers-reduced-motion: no-preference) {
+  .stage[data-syncing="true"] button.cap[data-unsynced="true"]:not([data-pending="true"]) .cap-mark-draft {
+    animation: sync-breathe 1.4s ease-in-out infinite;
+  }
 }
 
 .cap-mark-remembered {
@@ -1205,17 +1221,105 @@ button.cap[data-review="hint"]::before {
   pointer-events: none;
 }
 
+.mat-inset-hi { stop-color: color-mix(in oklab, var(--case-hi) 56%, #aaa8a3); }
+.mat-inset-lo { stop-color: color-mix(in oklab, var(--case-lo) 54%, #94938e); }
+
+.case-inset {
+  stroke: color-mix(in oklab, var(--case-lo) 58%, black);
+  stroke-width: 0.014;
+  stroke-linejoin: round;
+}
+
+.keyboard[data-surface="choc"] .cap {
+  --well: rgb(0 0 0 / 0.63);
+  --cap-drop: rgb(0 0 0 / 0.48);
+  --bleed: 0.48;
+  --led-wash: 14%;
+}
+
+.keyboard[data-surface="choc"] .cap[data-hand="left"] {
+  --key-light: clamp(0%, 22% - var(--column) * 3.4%, 18%);
+}
+
+.keyboard[data-surface="choc"] .cap:not([data-rotary]) {
+  --seat-inset: calc(var(--u) * -0.04) calc(var(--u) * -0.06);
+}
+
+.keyboard[data-surface="choc"] .cap:not([data-rotary]) .cap-body {
+  border-radius: calc(var(--u) * 0.115);
+  background:
+    conic-gradient(from 46deg, #0007, #0009 24%, #0002 26%, #0005 49%, #fff2 51%, #fff1 74%, #0001 76%, #0007),
+    linear-gradient(180deg, var(--skirt-hi), color-mix(in srgb, var(--led, var(--skirt-lo)) var(--led-wash), var(--skirt-lo)));
+}
+
+.keyboard[data-surface="choc"] .cap:not([data-rotary]) .cap-top {
+  inset: calc(var(--u) * 0.025) calc(var(--u) * 0.085) calc(var(--u) * 0.115) calc(var(--u) * 0.035);
+  border-radius: calc(var(--u) * 0.11);
+  background:
+    linear-gradient(102deg, #fff3, transparent 17%, #0001 70%, #0002),
+    radial-gradient(90% 130% at 32% 8%, var(--top-hi), color-mix(in srgb, var(--top-lo) 93%, black));
+  box-shadow:
+    inset 1px 1px 0 var(--top-rim),
+    inset 0 0 calc(var(--u) * 0.12) rgb(255 255 255 / 0.05),
+    1px 2px 2px rgb(0 0 0 / 0.42);
+}
+
+.keyboard[data-surface="choc"] .cap[data-hand="left"]:not([data-rotary]) .cap-top {
+  background:
+    linear-gradient(100deg, #fff5, #fff1 20%, transparent 53%, #0003),
+    radial-gradient(90% 130% at 32% 8%, color-mix(in srgb, var(--top-hi) calc(100% - var(--key-light)), #fff4e7), var(--top-hi));
+}
+
+.keyboard[data-surface="choc"] .cap:not([data-rotary]) .cap-face {
+  top: calc(var(--u) * 0.055);
+}
+
+.keyboard[data-surface="choc"] .cap:not([data-rotary]):has(.cap-front) .cap-top {
+  bottom: calc(var(--u) * 0.2);
+}
+
+.keyboard[data-surface="choc"] .cap[data-rotary] .cap-body {
+  overflow: visible;
+  background:
+    linear-gradient(170deg, transparent 35%, #030303 87%),
+    repeating-conic-gradient(#111 0deg 3deg, #686868 4deg, #17171a 6deg 9deg);
+}
+
+.keyboard[data-surface="choc"] .cap[data-rotary] .cap-front {
+  bottom: calc(100% + var(--u) * 0.115);
+  left: -10%;
+  right: -10%;
+  color: var(--ink);
+}
+
+.keyboard[data-surface="choc"] .cap-bleed {
+  inset: 56% 3% -4%;
+  filter: blur(calc(var(--u) * 0.045));
+}
+
+.keyboard[data-surface="choc"] .cap[data-rotary] {
+  --seat-radius: 50%;
+}
+
+.keyboard[data-surface="choc"] .cap[data-rotary] .cap-bleed {
+  border-radius: 50%;
+}
+
 /* Encoder presses remain editable keys; the concentric rim shows the physical rotary control. */
 .cap[data-rotary] .cap-body {
   border-radius: 50%;
-  background: repeating-conic-gradient(#292c2e 0deg 4deg, #777b7d 4deg 6deg, #303335 6deg 10deg);
-  box-shadow: 0 5px 0 #1b1d1f, 0 8px 8px #0006, inset 0 0 0 1px #a0a4a6;
+  background:
+    linear-gradient(135deg, #fff4, transparent 32%, #0007 64%, #fff2),
+    repeating-conic-gradient(#17181b 0deg 3deg, #626367 4deg, #242529 6deg 9deg);
+  box-shadow: 0 calc(var(--u) * 0.055) 0 #09090a, 0 calc(var(--u) * 0.09) calc(var(--u) * 0.1) #0009, inset 0 1px 0 #ffffff50;
 }
 .cap[data-rotary] .cap-top {
-  inset: 10%;
+  inset: 1% 5% 18%;
   border-radius: 50%;
-  background: radial-gradient(ellipse at 35% 25%, #737778, #484c4e 70%, #303436);
-  box-shadow: inset 0 1px 1px #ffffff55, 0 1px 2px #0008;
+  background:
+    conic-gradient(from 15deg, #ffffff0a, #0002, #fff1, #0001, #ffffff0a),
+    linear-gradient(145deg, #444446, #373738);
+  box-shadow: inset 0 1px 0 #ffffff38, 0 0 0 1px #111214, 0 1px 2px #0009;
 }
 .cap[data-rotary] .cap-print { color: #f1f2f2; }
 .cap[data-rotary] .cap-face { inset: 15%; }

@@ -51,7 +51,6 @@ interface CapProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style"
   frontMode?: FrontMode;
   /** Change counter for the press: each new value presses the key down once (D-268). */
   pressed?: number;
-  /** The draft mark: this key's change is not applied yet. */
   pending?: boolean;
   /** The remembered mark: keyloom keeps a reason for this key. */
   remembered?: boolean;

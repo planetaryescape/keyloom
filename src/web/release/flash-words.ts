@@ -169,6 +169,10 @@ export type AfterApply = {
   action: { id: "apply_now" | "open_release" | "put_on" | "open_status" | "replace_foreign"; label: string } | null;
 };
 
+export function syncingAnotherRevision(sync: BoardSync, revisionId: string): boolean {
+  return sync.state.kind === "syncing" && sync.last?.id === sync.state.syncId && sync.last.revisionId !== revisionId;
+}
+
 const UNDO = "Undo above the board takes it back.";
 
 /**
@@ -193,6 +197,10 @@ export function afterApply(board: { firmware: string; name: string }, sync: Boar
   const fresh = sync !== undefined && revisionId !== undefined && sync.headRevisionId === revisionId;
   if (fresh && state?.kind === "in_sync") return { lead: "Applied.", text: `It is on your ${name}. ${UNDO}`, toast: `It is on your ${name}.`, action: null };
   if (fresh && state?.kind === "syncing") {
+    if (syncingAnotherRevision(sync, revisionId)) {
+      const busy = "An earlier version is still syncing.";
+      return { lead: "Applied to your layout.", text: busy, toast: busy, action: null };
+    }
     const now = kanata ? `keyloom is applying it to your ${name} now.` : `keyloom is putting it on your ${name} now.`;
     return { lead: "Applied.", text: `${now} ${UNDO}`, toast: now, action: null };
   }
