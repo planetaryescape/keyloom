@@ -402,6 +402,7 @@ export const ChatProviderStatusSchema = z.object({
   providers: z.array(z.object({
     id: ChatProviderIdSchema,
     label: z.string().min(1),
+    codexAuth: z.enum(["chatgpt", "api_key"]).optional(),
     // Where the key comes from, with its last four characters only. Never the key.
     credential: z.object({ source: z.enum(["environment", "keychain", "secret-service"]), last4: z.string().max(4) }).nullable().default(null),
     // False only for Codex when its CLI isn't installed, so signing in isn't offered.

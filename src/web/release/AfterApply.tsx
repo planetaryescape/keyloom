@@ -38,7 +38,7 @@ export function afterApplyRun(action: AfterApply["action"], keyboard: AfterApply
 }
 
 /** The sentence and its one button. Without a page around it, a board that is built offers Build and flash, as before. */
-export function AfterApplyNote({ board, onOpenRelease }: { board: { firmware: string; name: string }; onOpenRelease: () => void }) {
+export function AfterApplyNote({ board, onOpenRelease, compact = false }: { compact?: boolean; board: { firmware: string; name: string }; onOpenRelease: () => void }) {
   const keyboard = useContext(AfterApplyContext);
   const line = afterApply(keyboard?.board ?? board, keyboard?.sync, keyboard?.layoutId ?? "", keyboard?.revisionId);
   const run = afterApplyRun(line.action, keyboard, onOpenRelease);
@@ -46,7 +46,7 @@ export function AfterApplyNote({ board, onOpenRelease }: { board: { firmware: st
   return (
     <>
       <p>
-        <strong>{line.lead}</strong> {line.text}
+        <strong>{compact ? "Saved" : line.lead}</strong> {compact ? line.toast : line.text}
       </p>
       {line.action === null || run === null || Icon === null ? null : (
         <button type="button" className="button" onClick={() => run()}>

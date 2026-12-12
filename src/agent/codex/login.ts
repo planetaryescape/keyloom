@@ -1,14 +1,12 @@
-// Whether Codex can answer, asked of Codex itself. keyloom never reads or stores the ChatGPT
-// credential (D-108); it only learns whether `codex login status` succeeds.
 import { spawn } from "node:child_process";
 
 export const codexBin = (env: Record<string, string | undefined> = process.env): string => env.KEYLOOM_CODEX_BIN?.trim() || "codex";
 
-export type CodexLogin = { ready: true } | { ready: false; reason: "not_installed" | "logged_out" };
+export type CodexLogin = { ready: true; auth?: "chatgpt" | "api_key" } | { ready: false; reason: "not_installed" | "logged_out" };
 
 /** An API key in CODEX_API_KEY switches Codex to API billing and needs no login (19#choosing-a-provider). */
 export function checkCodexLogin(env: Record<string, string | undefined> = process.env, timeoutMs = 10_000): Promise<CodexLogin> {
-  if (env.CODEX_API_KEY?.trim()) return Promise.resolve({ ready: true });
+  if (env.CODEX_API_KEY?.trim()) return Promise.resolve({ ready: true, auth: "api_key" });
   return new Promise((resolve) => {
     const child = spawn(codexBin(env), ["login", "status"], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env } });
     let output = "";
@@ -21,7 +19,11 @@ export function checkCodexLogin(env: Record<string, string | undefined> = proces
     });
     child.once("close", (code) => {
       clearTimeout(timer);
-      resolve(code === 0 && /logged in/i.test(output) ? { ready: true } : { ready: false, reason: "logged_out" });
+      const line = output.split(/\r?\n/).map((part) => part.trim()).find((part) => /^logged in\b/i.test(part));
+      if (code !== 0 || !line) return resolve({ ready: false, reason: "logged_out" });
+      if (/^logged in (using|with) ChatGPT\b/i.test(line)) return resolve({ ready: true, auth: "chatgpt" });
+      if (/^logged in (using|with) (an? )?API key\b/i.test(line)) return resolve({ ready: true, auth: "api_key" });
+      resolve({ ready: true });
     });
   });
 }

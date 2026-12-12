@@ -1,5 +1,6 @@
+import type { ApplyResponse } from "../../api/http.ts";
 import { keyIn } from "../../validation/words.ts";
-import { LoaderCircle, Plus, Timer, TriangleAlert, X } from "lucide-react";
+import { ArrowRight, LoaderCircle, Plus, Timer, TriangleAlert, X } from "lucide-react";
 import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { describeKey, modsWords } from "../../layout/describe.ts";
 import { bindingLegend } from "../../layout/legend.ts";
@@ -103,7 +104,7 @@ interface Props {
   onUnplace: (fn: string) => void;
   onClose: () => void;
   /** Shows the new layout. Never rejects for a failed read: the change is written, so the Viewer says so with Show the new layout (R6-03). `change` is what the key was and became, for "repeat on selection". */
-  onApplied: (summary: string, change: { before: Binding; after: Binding }) => Promise<void>;
+  onApplied: (result: ApplyResponse, change: { before: Binding; after: Binding }) => Promise<void>;
   /** A hold-tap's timing was tuned. Never rejects for a failed read, like `onApplied`. */
   onTuned: (summary: string) => Promise<void>;
   /** The layout moved on under this panel; the parent reloads and closes it. */
@@ -120,7 +121,9 @@ interface Props {
   actionsNote?: string | null;
   /** A notice that belongs to this key, such as the offer to read an old tap dance into keyloom. */
   notice?: ReactNode;
+  saved?: ReactNode;
   /** The physical cap colour, LED and layer light, so the hero looks like the key on the board. */
+  capTone?: "light" | "dark" | null;
   keycap?: KeycapColour | undefined;
   led?: string | undefined;
   reach?: string | null | undefined;
@@ -366,14 +369,14 @@ export function KeyPanel(props: Props) {
     setApplyError(null);
     setApplyCode(undefined);
     try {
-      await applyChange(token, layoutRef, {
+      const result = await applyChange(token, layoutRef, {
         baseRevisionId: revisionId,
         ops: ops ?? [],
         summary,
         ...(reason.trim() === "" ? {} : { reason: reason.trim() }),
       });
       if (turnsOnly) await onTuned(summary);
-      else await onApplied(summary, { before: original, after: binding });
+      else await onApplied(result, { before: original, after: binding });
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && error.code?.startsWith("stale")) {
         onStale();
@@ -604,6 +607,8 @@ export function KeyPanel(props: Props) {
   const build = props.board?.revisions[0]?.build;
   const aplus = build?.kind === "qmk-docker" && build.wheelAdapter === "ploopy-aplus";
   const title = isEncoder ? aplus ? `${position === 6 ? "Left" : "Right"} knob` : `${props.board?.hands.left.includes(position) ? "Left" : "Right"} encoder` : cardTitle(shownBinding ?? original, drawn);
+  const previousTitle = cardTitle(original, layout);
+  const showTransition = !isEncoder && dirty && binding !== null && previousTitle !== title;
   const where2 = [finger === undefined ? undefined : `${finger.replace("-", " ")} finger`, layerDisplayName(layer.name)].filter(Boolean).join(" · ");
   const showFoot = dirty || blocked || applyError !== null || confirmingNative || applying;
   const applyText = applying ? "Applying" : confirmingNative ? "Replace and apply" : turnsOnly ? "Apply encoder turns" : binding === null ? "Apply" : applyWords(original, binding, drawn);
@@ -652,7 +657,7 @@ export function KeyPanel(props: Props) {
     <section ref={root} tabIndex={-1} className="key-panel key-card" aria-label={advanced ? `Key ${position + 1}: ${title}` : title} onKeyDown={onKeyDown}>
       <header className="card-head">
         <div className="card-heading">
-          <h2>{title}</h2>
+          <h2>{showTransition ? <span className="card-previous">{previousTitle}<ArrowRight size={16} aria-hidden="true" /><span className="sr-only"> changes to </span></span> : null}{title}</h2>
           <p>{where2}{advanced ? ` · key ${position + 1}` : ""}</p>
         </div>
         <div className="card-tools">
@@ -669,6 +674,8 @@ export function KeyPanel(props: Props) {
         {props.board === undefined ? null : <EncoderTurns board={props.board} layer={layer} position={position} draft={draft.sensorBindings} onChange={(sensorBindings) => update((previous) => ({ ...previous, sensorBindings, sensorBindingsOriginal: previous.sensorBindingsOriginal === undefined ? layer.sensorBindings ?? null : previous.sensorBindingsOriginal }))} />}
         <div className="card-hero">
           <HeroCap
+            capTone={props.capTone}
+            deck={props.board?.display?.surface === "deck"}
             shape={props.board?.display?.keyShapes?.[String(position)]}
             materials={props.board?.display?.materials}
             legend={advancedText ?? shownLegend}
@@ -828,6 +835,7 @@ export function KeyPanel(props: Props) {
       </fieldset>
       </div>
 
+      {!showFoot && picker === null && props.saved ? <footer className="card-foot card-saved" role="status">{props.saved}</footer> : null}
       {showFoot ? (
         <footer className="card-foot">
           {confirmingNative || blocked || applyError !== null ? (

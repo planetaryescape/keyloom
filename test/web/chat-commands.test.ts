@@ -51,3 +51,18 @@ describe("config commands", () => {
     expect(kinds("put this on the keyboard", { ...ctx, currentId: "lay_cmk" })).toEqual(["put-on:lay_cmk"]);
   });
 });
+
+test("exact destinations open locally while questions stay in chat", () => {
+  expect(kinds("settings")).toEqual(["settings"]);
+  expect(kinds("Open model settings")).toEqual(["settings"]);
+  expect(kinds("show my version history")).toEqual(["history"]);
+  expect(kinds("library")).toEqual(["library"]);
+  for (const name of ["Library", "Combos", "History", "Settings"]) {
+    const current = { ...ctx, configs: [{ id: ctx.currentId, name, onKeyboard: true }] };
+    expect(kinds(`open ${name}`, current)).toEqual([name.toLowerCase()]);
+  }
+  expect(kinds("open Library", { ...ctx, configs: [...ctx.configs, { id: "books", name: "Library", onKeyboard: false }] })).toEqual(["switch:books"]);
+  expect(kinds("go to combos")).toEqual(["combos"]);
+  expect(kinds("Are my combos reachable?")).toEqual([]);
+  expect(kinds("Explain my settings")).toEqual([]);
+});

@@ -73,3 +73,14 @@ test.each([84, 112])("an A+ button at %s px keeps filled slots readable", async 
     expect(html).toContain("When double-tapped: B");
   } else expect(html).not.toContain('class="hero-extra-slots"');
 });
+
+test("the enlarged key keeps a pinned black cap or the laptop deck in a light room", () => {
+  const render = (appearance: { capTone?: "light" | "dark" | null; deck?: boolean }) => renderToStaticMarkup(createElement(HeroCap, {
+    legend: { tap: "W" }, tone: "key", hold: null, doubleTap: null, tapThenHold: null,
+    open: null, draft: true, onOpen: () => {}, label: "W", ...appearance,
+  }));
+  expect(render({ capTone: "dark" })).toContain('data-caps-room="dark"');
+  expect(render({ capTone: "light" })).not.toContain("data-caps-room");
+  expect(render({ capTone: null })).not.toContain("data-caps-room");
+  expect(render({ deck: true })).toContain('data-surface="deck"');
+});

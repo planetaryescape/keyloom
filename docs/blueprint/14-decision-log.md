@@ -3664,3 +3664,25 @@ The words follow what each source is. `check` items come from the validator's st
 A finished review's lead read "keyloom checked corne's source when it was imported, …". An imported config takes the name its importer suggests, unless the person passes `--name`: ZMK uses the keymap file's stem (`src/firmware/zmk/source.ts`), QMK uses the source folder's name or the keymap JSON's own name (`src/firmware/qmk/source.ts`), and a Karabiner import is always `macbook-from-karabiner` (`src/firmware/kanata/karabiner.ts`). So the possessive could put a lower-case slug such as `corne` or `macbook-from-karabiner` in front of "'s", which reads as a typo. The lead now says "keyloom checked this config's source …" (`reviewHeadline` in `src/web/review/review-words.ts`). The config's name stays in the caption above it. The other leads use the name without a possessive ("Checking corne; …"), so they stay.
 
 Imported configs keep the suggested name. It comes from the person's own files, or from their `--name`, and a config can be renamed from its menu or with the CLI, so keyloom doesn't rewrite the name to look tidier.
+
+### D-692: Keep the saved key and its sync state together (2026-12-12)
+
+A saved layout can still differ from the keyboard. The key card now uses the same sync guidance as an applied proposal. The current layout and revision must both match before the card shows green. A manual edit marks the keys in the validator's diff. Undo clears the marks after the write succeeds. The saved action belongs to the revision so it cannot follow the user through Undo. This replaces the manual edit's success toast. A toast with an action stayed on screen after Undo in the [first pass](../research/ui-audit/key-light/README.md).
+
+The connector passes behind the other keys. Its mask uses the boxes the card already measures. The existing board geometry supports selection, phone halves, custom key outlines and layer lighting. The cap surfaces use CSS and the case keeps its SVG. A larger frame on Home gives a single board more space without changing the editor's key sizes. Two boards stack on a phone.
+
+### D-693: Start the Keebart Corne in black and keep the second action above each knob (2026-12-12)
+
+The five desk photos show a black rim, a separate graphite plate and low Choc caps. An inset plate uses one path per half. Drawing it as a second case gave it a second sidewall. The encoder's press stays in the centre. Its second action sits on the plate above the knob because the round edge clipped the label.
+
+This changes the first visit in D-319 for boards with a default case. The Keebart starts with that case and its stock caps. A stored colour or an explicit choice to follow the theme still wins. Other boards keep their previous defaults. The photos and personal layouts stay outside the repo.
+
+The [Corne lighting check](../research/ui-audit/key-light/README.md#the-corne-lighting-needed-a-separate-test) compares the plate, recesses, dial and cap faces against a desk photo. The board uses directional highlights and contact shadows. The enlarged key follows the cap colour or laptop deck even when the app theme differs.
+
+### D-694. Show who answers before the first message (2026-12-12)
+
+The original menu hid the model well enough that someone already using ChatGPT asked if keyloom supported it. The conversation now shows its model and opens the existing picker. Settings offers the same choice for new conversations. D-111 still pins a conversation to its provider. This changes the menu placement in the P3 design and extends D-496.
+
+Codex reports a sign-in method when it knows one. A successful login with an unknown method says only that Codex is ready. Selecting ChatGPT in the picker offers installation when Codex is missing. The general setup screen still offers only the sign-in methods available on that computer.
+
+D-315 also covers exact commands for Settings, History, Library and Combos. They use the editor's existing actions and leave ordinary questions to the agent. A different config with the same name takes priority. The current config leaves the command available.

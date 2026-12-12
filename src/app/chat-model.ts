@@ -102,6 +102,7 @@ export type ProviderStatus = {
   codexSignIn: CodexSignInState;
   providers: Array<{
     id: ProviderId; label: string; defaultModel: string; ready: boolean; setup: string; command: string;
+    codexAuth?: "chatgpt" | "api_key" | undefined;
     /** Where the key comes from and its last four characters; null for Codex and for a provider with no key. */
     credential: CredentialSource | null;
     /** False only for Codex when its CLI is not on this computer, so signing in can't be offered. */
@@ -114,7 +115,7 @@ export type ProviderStatus = {
 const SETUP: Record<ProviderId, { label: string; setup: string; command: string }> = {
   anthropic: { label: "Anthropic API key", setup: "Save a key with `keyloom provider key set anthropic`, or start keyloom with ANTHROPIC_API_KEY set.", command: "ANTHROPIC_API_KEY=<your key> keyloom serve" },
   openrouter: { label: "OpenRouter API key", setup: "Save a key with `keyloom provider key set openrouter`, or start keyloom with OPENROUTER_API_KEY set.", command: "OPENROUTER_API_KEY=<your key> keyloom serve" },
-  codex: { label: "Codex (ChatGPT login)", setup: "Sign in once with the Codex CLI, then start keyloom.", command: "codex login" },
+  codex: { label: "Codex", setup: "Sign in once with the Codex CLI, then start keyloom.", command: "codex login" },
 };
 
 /** For the chat panel: which provider answers, and what each one still needs. Never throws on a missing credential. */
@@ -141,6 +142,7 @@ export async function providerStatus(dataDir: string, choice: ModelChoice = {}, 
     active, lockedBy, keyStore, codexSignIn: codexSignIn().current(),
     providers: PROVIDERS.map((id) => ({
       id, defaultModel: DEFAULT_MODELS[id], ready: ready.has(id), ...SETUP[id],
+      ...(id === "codex" && codex.ready && codex.auth ? { codexAuth: codex.auth } : {}),
       credential: id === "codex" ? null : sources[id],
       installed: id !== "codex" || !codexMissing,
       canInstall: id === "codex" && brewHere,

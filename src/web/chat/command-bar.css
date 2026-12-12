@@ -574,19 +574,29 @@
 }
 
 .chat[data-variant="bar"] .chat-log .chat-empty h3 {
+  margin: var(--space-3) 0 var(--space-2);
+  font-size: 21px;
+  letter-spacing: -.03em;
+  overflow-wrap: anywhere;
+}
+
+.chat-draft-hint,
+.chat[data-variant="bar"] .chat-log .chat-empty > p {
+  display: block;
+  margin: 0 0 var(--space-4);
   font-size: var(--text-md);
-  font-weight: var(--weight-regular);
+  line-height: 1.5;
   color: var(--ink-2);
 }
 
-.chat[data-variant="bar"] .chat-log .chat-empty > p {
-  display: none;
-}
-
 .chat[data-variant="bar"] .chat-log .prompt-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  display: grid;
+  gap: 1px;
+  padding: 0;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
 }
 
 .chat[data-variant="bar"] .chat-log .prompt-list li {
@@ -594,15 +604,67 @@
 }
 
 .chat[data-variant="bar"] .chat-log .prompt {
-  display: inline-block;
-  width: auto;
-  min-height: 0;
-  padding: var(--space-1) var(--space-3);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 46px;
+  padding: var(--space-2) var(--space-3);
   border: 0;
-  border-radius: var(--radius-pill);
-  box-shadow: inset 0 0 0 1px var(--line-2);
-  font-size: var(--text-sm);
-  line-height: 1.6;
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-md);
+}
+
+.chat .prompt svg {
+  color: var(--ink-3);
+}
+
+.chat-model, .chat-shortcuts button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.chat-model {
+  flex: none;
+  max-width: 58%;
+}
+
+.chat-model small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: inherit;
+}
+
+.chat-model span {
+  flex: none;
+}
+
+.chat-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.chat[data-variant="bar"] .chat-log .prompt:is(:hover, :focus-visible),
+.chat-model:is(:hover, [aria-expanded="true"]), .chat-shortcuts button:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.chat[data-variant="bar"] .chat-log .prompt:focus-visible {
+  outline-offset: -3px;
 }
 
 /* Conversations, as the comp lists them: one row each, the title and when, no borders. The bar's own tab is the way back. */
@@ -1486,4 +1548,43 @@
   max-width: none;
   border: 0;
   background: none;
+}
+
+@media (max-width: 600px) {
+  .chat[data-variant="bar"] .chat-log .chat-empty h3 {
+    font-size: 17px;
+    margin: 0 0 4px;
+  }
+
+  .chat[data-variant="bar"] .chat-log .chat-empty > p {
+    margin-bottom: 8px;
+    font-size: var(--text-sm);
+  }
+
+  .chat[data-variant="bar"] .chat-log .prompt {
+    min-height: 44px;
+  }
+
+  .chat-model {
+    max-width: 56%;
+    min-height: 36px;
+  }
+
+  .chat-shortcuts button {
+    min-height: 40px;
+  }
+}
+
+.chat[data-streaming="true"] .chat-context {
+  flex-wrap: wrap;
+}
+
+.chat[data-streaming="true"] .chat-context > p {
+  flex-basis: 100%;
+}
+
+@media (pointer: coarse) {
+  .chat-model, .chat-shortcuts button {
+    min-height: 44px;
+  }
 }

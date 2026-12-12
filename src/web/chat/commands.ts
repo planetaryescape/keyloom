@@ -2,6 +2,10 @@
 // "Ask keyloom", and Enter runs it. Matching is plain words, not a model, so it works with no model set up and never guesses wide.
 
 export type Command =
+  | { kind: "settings"; label: string; detail: string }
+  | { kind: "history"; label: string; detail: string }
+  | { kind: "library"; label: string; detail: string }
+  | { kind: "combos"; label: string; detail: string }
   | { kind: "lab"; label: string; detail: string }
   | { kind: "new-config"; label: string; detail: string }
   | { kind: "switch"; id: string; label: string; detail: string }
@@ -29,6 +33,12 @@ export function matchCommands(text: string, ctx: CommandContext): Command[] {
   const t = words(text);
   if (t.length < 2) return [];
   const out: Command[] = [];
+  const request = t.replace(/^(open|show|go to) (my |the )?/, "");
+  const destination = ctx.configs.some((c) => c.id !== ctx.currentId && words(c.name) === request) ? "" : request;
+  if (destination === "settings" || destination === "model settings") out.push({ kind: "settings", label: "Settings", detail: "Choose a model, colours and keyboard behaviour" });
+  if (destination === "history" || destination === "version history") out.push({ kind: "history", label: "History", detail: "Compare or restore saved versions" });
+  if (destination === "library") out.push({ kind: "library", label: "Library", detail: "Find macros, tap dances and timing profiles" });
+  if (destination === "combos") out.push({ kind: "combos", label: "Combos", detail: "See keys that work together" });
   if (LAB(t)) out.push({ kind: "lab", label: "Typing lab", detail: "Type for a few minutes; see what each finger does and fixes tried on your typing" });
   if (NEW_CONFIG(t)) out.push({ kind: "new-config", label: "New config", detail: `Another layout for your ${ctx.boardName}, kept beside this one` });
 

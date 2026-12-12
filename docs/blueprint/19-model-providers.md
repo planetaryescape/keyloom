@@ -1,6 +1,6 @@
 # 19: Model providers: Codex subscription, OpenRouter key or Anthropic key
 
-Status: built in rung 10, 2026-10-15. Saving a pasted key in the Keychain or Secret Service, and Sign in with Codex from the app, built 2026-11-11 (D-496). A provider fixed by `KEYLOOM_PROVIDER` or `--provider` is the only one the setup offers, and a refusing key store offers the environment variable, 2026-11-11 (D-508). A used-up Codex plan is its own error with its reset time and another model, 2026-11-11 (D-522). Source baseline: origin/main at `65cc12a` (v0.10.1). Results: S19 and S20 in [15](15-open-questions.md).
+Status: D-694 adds a model picker in Settings, shows the Codex sign-in method and renames the button to Sign in with ChatGPT (2026-12-12). Built in rung 10, 2026-10-15. Saving a pasted key in the Keychain or Secret Service, and Sign in with Codex from the app, built 2026-11-11 (D-496). A provider fixed by `KEYLOOM_PROVIDER` or `--provider` is the only one the setup offers, and a refusing key store offers the environment variable, 2026-11-11 (D-508). A used-up Codex plan is its own error with its reset time and another model, 2026-11-11 (D-522). Source baseline: origin/main at `65cc12a` (v0.10.1). Results: S19 and S20 in [15](15-open-questions.md).
 
 BK: "use codex cli for AI I think it allow you to use codex sub with it's agent sdk if I'm not mistaken, we can use that. Also make it possible for me to use an openrouter api key". This came after the Anthropic account behind keyloom's key ran out of credits, which stopped the chat and the live evals.
 
@@ -14,7 +14,7 @@ The research, with experiments run on BK's ChatGPT login, is in [../research/mod
 |---|---|---|---|
 | Anthropic (exists) | API credits on BK's key | `@anthropic-ai/sdk` Tool Runner | Nothing |
 | OpenRouter | OpenRouter credits on BK's key | The same SDK, pointed at OpenRouter's Anthropic-compatible `/api/v1/messages` with `baseURL` and `authToken` | A base URL, a token and model IDs such as `anthropic/claude-opus-5.5` (D-107) |
-| Codex | BK's ChatGPT subscription, through `codex login` | Spawns the installed `codex exec --experimental-json` and reads its JSONL events. keyloom's tools are served to it as a loopback MCP server | A new adapter with its own conversation handling (D-108) |
+| Codex | ChatGPT through `codex login`, or an API key through Codex | Spawns the installed `codex exec --experimental-json` and reads its JSONL events. keyloom's tools are served to it as a loopback MCP server | A new adapter with its own conversation handling (D-108) |
 
 A Claude subscription is not offered. Anthropic's docs say third-party apps may not route requests through Free, Pro or Max credentials, including apps built on the Agent SDK. The only exception is a person signing in to the unmodified Claude Code binary, which keyloom doesn't run (D-109).
 
@@ -80,7 +80,7 @@ Codex's loop isn't keyloom's, so the guarantee can't depend on the loop. It rest
   - Before saving, keyloom checks the key with one `models.retrieve` read, which spends no tokens. A refused key is not saved. A key that can't be checked (no network) is saved, and the first message tells.
   - On Windows, or Linux without `secret-tool` or without a running Secret Service, there is no store: the setup shows the environment variable to copy. A `secret-tool` failure is told from a missing item by its stderr, so a removal that fails is reported, never taken as done.
   - A message reads only the answering provider's stored key, so a slow store read for another provider never holds up a key in the environment.
-  - **Sign in with Codex** runs `codex login`, which opens the browser; the status says `waiting` until it exits, then Codex is ready. keyloom still never reads the ChatGPT credential (D-108). The button is hidden when `codex` is not installed.
+  - **Sign in with ChatGPT** runs `codex login`, which opens the browser; the status says `waiting` until it exits, then Codex is ready. keyloom still never reads the ChatGPT credential (D-108). The button is hidden when `codex` is not installed.
 - **Logging.** The turn log records provider, model, effort, tokens and cost where known ([11](11-observability-and-evals.md)).
 
 ## Evals run per provider

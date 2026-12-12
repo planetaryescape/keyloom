@@ -332,6 +332,22 @@ exit 2`,
     const after = await providerStatus(dir, {}, env);
     expect(after.codexSignIn).toEqual({ state: "idle" });
     expect(after.active?.provider).toBe("codex");
+    expect(after.providers.find((p) => p.id === "codex")?.codexAuth).toBe("chatgpt");
+  });
+
+  test("Codex reports only the known sign-in method, even if its output contains a key", async () => {
+    useCredentials(new Credentials(null));
+    const dir = tempDir("keyloom-codex-data-");
+    const status = async (line: string, key = "") => {
+      const bin = fakeBinDir({ codex: `echo "${line}" >&2` });
+      const result = await providerStatus(dir, {}, { KEYLOOM_CODEX_BIN: join(bin, "codex"), CODEX_API_KEY: key });
+      expect(JSON.stringify(result)).not.toContain(KEY);
+      return result.providers.find((p) => p.id === "codex");
+    };
+    expect(await status("Not logged in")).toMatchObject({ ready: false });
+    expect(await status("Logged in using ChatGPT", KEY)).toMatchObject({ ready: true, codexAuth: "api_key" });
+    expect(await status(`Logged in using an API key - ${KEY}`)).toMatchObject({ ready: true, codexAuth: "api_key" });
+    expect((await status("Logged in"))?.codexAuth).toBeUndefined();
   });
 
   test("cancel stops the waiting login", async () => {

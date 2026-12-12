@@ -1632,6 +1632,21 @@ a.menu-item {
   }
 }
 
+.stage[data-card="true"] .stage-floor:has(.toast) {
+  z-index: auto;
+}
+
+.stage[data-card="true"] .stage-floor > .toasts {
+  pointer-events: none;
+  z-index: 13;
+}
+
+@media (min-height: 761px) {
+  .stage[data-card="true"] .stage-floor:has(.stage-hint) > .toasts {
+    bottom: calc(100% - var(--space-4));
+  }
+}
+
 .stage-floor > .toasts {
   position: absolute;
   right: var(--space-4);

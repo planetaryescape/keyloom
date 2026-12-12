@@ -137,7 +137,7 @@ interface KeyboardProps {
   scale?: number;
 }
 
-function ariaLabel(index: number, description: KeyDescription, finger: string | undefined, pending: boolean, mark: "changed" | "home" | "draft" | undefined, remembered = false): string {
+function ariaLabel(index: number, description: KeyDescription, finger: string | undefined, pending: boolean, mark: "changed" | "home" | "draft" | undefined, remembered = false, unsynced = false): string {
   // The headline carries the meaning in words; the printed legend can be a symbol a screen
   // reader says badly.
   const parts = [`Key ${index + 1}`, description.headline];
@@ -148,6 +148,7 @@ function ariaLabel(index: number, description: KeyDescription, finger: string | 
   if (mark === "changed") parts.push("Proposed change, not applied yet");
   if (mark === "home") parts.push("Where a moved function would go");
   if (mark === "draft") parts.push("Draft kept, not applied yet");
+  if (unsynced && !pending && mark === undefined) parts.push("Saved to the layout. Sync not confirmed yet");
   if (remembered) parts.push("keyloom remembers why this key is set up this way");
   return parts.join(". ");
 }
@@ -338,6 +339,12 @@ export function Keyboard({
               knob is turned metal. Bounding-box gradients, so one set lights any part of any board. */}
           <defs>
             <linearGradient id={`${caseId}-lit`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="mat-lit-hi" /><stop offset="1" className="mat-lit-lo" /></linearGradient>
+            {parts.some((part) => part.kind === "inset") ? (
+              <linearGradient id={`${caseId}-inset`} x2="0.65" y2="1">
+                <stop className="mat-inset-hi" />
+                <stop offset="1" className="mat-inset-lo" />
+              </linearGradient>
+            ) : null}
             <linearGradient id={`${caseId}-alu`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="mat-alu-hi" /><stop offset="1" className="mat-alu-lo" /></linearGradient>
             <linearGradient id={`${caseId}-rim`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="mat-rim-hi" /><stop offset="0.45" className="mat-rim-lo" /></linearGradient>
             <linearGradient id={`${caseId}-screen`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="mat-screen-hi" /><stop offset="1" className="mat-screen-lo" /></linearGradient>
@@ -347,8 +354,34 @@ export function Keyboard({
               <stop offset="0.5" stopColor="white" stopOpacity="0.04" />
               <stop offset="0.56" stopColor="white" stopOpacity="0" />
             </linearGradient>
-            <linearGradient id={`${caseId}-metal`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" className="mat-metal-hi" /><stop offset="0.48" className="mat-metal-hi" /><stop offset="0.52" className="mat-metal-lo" /><stop offset="1" className="mat-metal-lo" /></linearGradient>
-            <linearGradient id={`${caseId}-knob`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" className="mat-knob-hi" /><stop offset="0.48" className="mat-knob-hi" /><stop offset="0.52" className="mat-knob-lo" /><stop offset="1" className="mat-knob-lo" /></linearGradient>
+            <linearGradient id={`${caseId}-bolt-left`} href={`#${caseId}-knob`} x1="0.3" y1="0.24" x2="0.7" y2="0.76" />
+            <linearGradient id={`${caseId}-bolt-right`} href={`#${caseId}-knob`} x1="0.7" y1="0.24" x2="0.3" y2="0.76" />
+            <linearGradient id={`${caseId}-leg`}>
+              <stop className="mat-metal-edge" />
+              <stop offset="0.19" className="mat-metal-hi" />
+              <stop offset="0.43" className="mat-metal-mid" />
+              <stop offset="0.76" className="mat-metal-lo" />
+              <stop offset="0.86" className="mat-metal-mid" />
+              <stop offset="1" className="mat-metal-edge" />
+            </linearGradient>
+            <linearGradient id={`${caseId}-hinge`} x2="0" y2="1">
+              <stop className="mat-metal-hi" />
+              <stop offset="0.26" className="mat-metal-mid" />
+              <stop offset="0.71" className="mat-metal-lo" />
+              <stop offset="1" className="mat-metal-mid" />
+            </linearGradient>
+            <radialGradient id={`${caseId}-foot`} cx="25%" cy="16%" r="87%">
+              <stop className="mat-rubber-hi" />
+              <stop offset="0.74" className="mat-rubber-lo" />
+              <stop offset="1" className="mat-rubber-edge" />
+            </radialGradient>
+            <linearGradient id={`${caseId}-knob`} x2="0" y2="1">
+              <stop className="mat-knob-lo" />
+              <stop offset="0.24" className="mat-knob-hi" />
+              <stop offset="0.63" className="mat-knob-lo" />
+              <stop offset="0.85" className="mat-knob-hi" />
+              <stop offset="1" className="mat-knob-lo" />
+            </linearGradient>
           </defs>
           {parts.some((part) => part.kind === "grille" || part.kind === "ball") ? (
             <defs>
@@ -399,7 +432,7 @@ export function Keyboard({
                 <path className="case-glass" d={part.d} style={{ fill: `url(#${caseId}-glass)` }} />
               </g>
             ) : (
-              <path key={i} className={`case-${part.kind}`} d={part.d} data-hand={part.hand ?? undefined} style={part.kind === "grille" ? { fill: `url(#${caseId}-grille)` } : part.kind === "leg" ? { fill: `url(#${caseId}-metal)` } : part.kind === "knob" ? { fill: `url(#${caseId}-knob)` } : undefined} />
+              <path key={i} className={`case-${part.kind}`} d={part.d} data-hand={part.hand ?? undefined} style={part.kind === "bolt" ? { fill: `url(#${caseId}-bolt-${part.hand ?? "left"})` } : ["grille", "leg", "hinge", "foot", "knob", "inset"].includes(part.kind) ? { fill: `url(#${caseId}-${part.kind})` } : undefined} />
             ),
           )}
           {(display?.statusLeds ?? []).map((led, i) => {
@@ -415,6 +448,8 @@ export function Keyboard({
           if (visible !== null && !visible.has(index)) return null;
           const rect = keyRect(geometryKey, canvas);
           const gap = shapes?.[String(index)]?.profile === "flat" ? 0 : GAP;
+          const style = keyStyle(rect, unit, gap);
+          if (display?.surface === "choc") Object.assign(style, { "--column": geometryKey.x });
           return (
             <Cap
               key={index}
@@ -436,7 +471,7 @@ export function Keyboard({
               frontMode={symbols}
               rippleMs={delays?.[index] ?? 0}
               {...(appliedKeys?.has(index) ? { pressed: pressSeq } : {})}
-              pending={pendingIndex === index || marks?.get(index) === "changed"}
+              pending={pendingIndex === index || marks?.get(index) === "changed" || unsynced?.has(index) === true}
               remembered={remembered?.has(index) ?? false}
               title={description.headline}
               unit={unit}
@@ -447,9 +482,9 @@ export function Keyboard({
               {...(shapes?.[String(index)]?.outline === undefined ? {} : { shape: { outline: shapes[String(index)]?.outline ?? [], w: (rect.width - gap) * unit, h: (rect.height - gap) * unit } })}
               // The Moonlander's thumbs tilt a little and read fine; the Glove80's fan out to 60 degrees.
               {...(Math.abs(rect.rotate) > UPRIGHT_ABOVE_DEG ? { legendTurn: -rect.rotate, ...uprightBox(rect) } : {})}
-              style={keyStyle(rect, unit, gap)}
+              style={style}
               tabIndex={index === tabStop ? 0 : -1}
-              aria-label={ariaLabel(index, description, fingers[String(index)], pendingIndex === index, marks?.get(index), remembered?.has(index))}
+              aria-label={ariaLabel(index, description, fingers[String(index)], pendingIndex === index, marks?.get(index), remembered?.has(index), unsynced?.has(index))}
               // Pressed means "in the chat's Asking about chips"; `data-current` is the key whose panel is open.
               aria-pressed={chatSelected?.has(index) ?? false}
               data-current={current === index}
@@ -462,7 +497,7 @@ export function Keyboard({
               data-found={found === index}
               data-lab-lit={lab?.lit?.has(index) ?? false}
               data-lab-finding={lab?.findings?.has(index) ?? false}
-              {...(lab?.heat?.has(index) ? { "data-lab-heat": "true", style: { ...keyStyle(rect, unit, gap), "--heat": String(lab.heat.get(index)) } as CSSProperties } : {})}
+              {...(lab?.heat?.has(index) ? { "data-lab-heat": "true", style: { ...style, "--heat": String(lab.heat.get(index)) } as CSSProperties } : {})}
               {...(then?.has(index) ? { "data-then": `then: ${then.get(index) || "nothing"}` } : {})}
               data-review={review?.problems.has(index) ? "problem" : review?.hints.has(index) ? "hint" : undefined}
               data-key-index={index}
