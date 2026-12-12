@@ -102,10 +102,10 @@ function StoreFallback({ id }: { id: KeyProvider }) {
   );
 }
 
-function ProviderSetup({ token, provider, status, onChanged, onReload, replacing }: {
-  token: string; provider: Provider; status: ChatProviderStatus; onChanged: (status: ChatProviderStatus) => void; onReload: () => void; replacing: boolean;
+function ProviderSetup({ token, provider, selected, status, onChanged, onReload, replacing }: {
+  token: string; provider: Provider; selected: boolean; status: ChatProviderStatus; onChanged: (status: ChatProviderStatus) => void; onReload: () => void; replacing: boolean;
 }) {
-  const view = setupView(provider, status, replacing, inDesktopApp());
+  const view = setupView(provider, status, replacing, inDesktopApp(), selected);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [problemCode, setProblemCode] = useState<string | undefined>(undefined);
@@ -197,7 +197,7 @@ function ProviderSetup({ token, provider, status, onChanged, onReload, replacing
         <div className="setup-actions">
           <button type="button" className="button button-primary" disabled={busy} onClick={() => void act(() => startCodexSignIn(token))}>
             <LogIn size={14} aria-hidden="true" />
-            Sign in with Codex
+            Sign in with ChatGPT
           </button>
         </div>
       </>
@@ -233,7 +233,7 @@ export const SETUP_UNREAD_WORDS = "keyloom couldn't read which models are set up
 
 /**
  * The one place a model is set up (D-496): paste an Anthropic or OpenRouter key, which keyloom checks and keeps in the system
- * keyring, or sign in with Codex. Chat, the picker, the review and the account failures all lead here. A saved key is used from
+ * keyring, or sign in with ChatGPT. Chat, the picker, the review and the account failures all lead here. A saved key is used from
  * the next message, with no restart. While Codex sign-in waits, `useProviderStatus` polls, so this stays a view.
  */
 export function ModelSetup({ token, status, onChanged, onReload, only, replacing = null, reading = false }: Props) {
@@ -263,7 +263,7 @@ export function ModelSetup({ token, status, onChanged, onReload, only, replacing
       {locked === null ? null : <p className="muted setup-locked">{locked}</p>}
       <ul className="setup-providers" aria-label="Ways to set up a model">
         {shown.map((provider) => (
-          <ProviderSetup key={provider.id} token={token} provider={provider} status={status} onChanged={onChanged} onReload={onReload} replacing={replacing === provider.id} />
+          <ProviderSetup selected={only?.length === 1} key={provider.id} token={token} provider={provider} status={status} onChanged={onChanged} onReload={onReload} replacing={replacing === provider.id} />
         ))}
       </ul>
     </>

@@ -517,3 +517,26 @@
     min-height: 44px;
   }
 }
+
+.settings-agent .provider-bar {
+  border: 0;
+}
+
+.settings-agent .chat-provider {
+  flex-wrap: wrap;
+  padding: 0;
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+.settings-agent .chat-provider-model {
+  max-width: 45%;
+  color: var(--ink-3);
+}
+
+.settings-agent .provider-change {
+  min-height: 32px;
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}

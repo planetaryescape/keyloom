@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import type { ChatProviderStatus } from "../../api/http.ts";
 import { chooseProvider } from "./api-chat.ts";
 import { ModelSetup } from "./ModelSetup.tsx";
-import { PROVIDER_NAMES, lockedProvider, setupProviders } from "./setup-words.ts";
+import { PROVIDER_NAMES, providerName, lockedProvider, setupProviders } from "./setup-words.ts";
 import type { Pinned } from "./transcript.ts";
 import { FailureNote } from "../shell/UnexpectedWayOut.tsx";
 import { type PageFailure, pageFailure } from "../shell/unexpected.ts";
@@ -21,7 +21,6 @@ interface Props {
   /** Re-reads the status, when a key save finds it changed under the page (an environment key appeared, the store went away). */
   onReload: () => void;
   reading?: boolean;
-  /** The command bar opens the picker from its menu and shows no model line: the model surfaces only when it fails (P3 review). */
   menuOpened?: { open: boolean; onClose: () => void };
 }
 
@@ -50,7 +49,8 @@ export function ProviderPicker({ token, status, pinned, onChanged, onReload, men
     const element = picker.current;
     if (!shownOpen || element === null) return;
     const chat = bar.current?.closest(".chat");
-    const trigger = chat?.querySelector<HTMLElement>(".bar-more, .provider-change")
+    const trigger = bar.current?.querySelector<HTMLElement>(".provider-change")
+      ?? chat?.querySelector<HTMLElement>('.chat-model[aria-expanded="true"], .bar-more')
       ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     returnFocus.current = trigger;
     const position = () => {
@@ -73,7 +73,7 @@ export function ProviderPicker({ token, status, pinned, onChanged, onReload, men
       element.style.top = `${Math.max(top + 12, Math.min(y, top + height - bounds.height - 12))}px`;
     };
     position();
-    element.querySelector<HTMLInputElement>("input:checked, input:not([disabled]), button:not([disabled])")?.focus({ preventScroll: true });
+    (element.querySelector<HTMLElement>("input:checked:enabled") ?? element.querySelector<HTMLElement>("input:enabled, button:enabled"))?.focus({ preventScroll: true });
     let frame = 0;
     const schedulePosition = () => {
       if (frame !== 0) return;
@@ -81,7 +81,7 @@ export function ProviderPicker({ token, status, pinned, onChanged, onReload, men
     };
     const observer = new ResizeObserver(schedulePosition);
     const dismiss = (event: PointerEvent) => {
-      if (event.target instanceof Node && !element.contains(event.target)) {
+      if (event.target instanceof Node && !element.contains(event.target) && !trigger?.contains(event.target)) {
         setOpen(false);
         menuOpened?.onClose();
       }
@@ -115,6 +115,7 @@ export function ProviderPicker({ token, status, pinned, onChanged, onReload, men
 
   if (status === null && pinned === null && menuOpened === undefined) return null;
   const shown = pinned ? { provider: pinned.provider, model: pinned.model } : (status?.active ?? null);
+  const current = status?.providers.find((candidate) => candidate.id === shown?.provider);
   const chosen = status?.providers.find((candidate) => candidate.id === provider);
 
   function start() {
@@ -157,13 +158,13 @@ export function ProviderPicker({ token, status, pinned, onChanged, onReload, men
           <span>No model set up</span>
         ) : (
           <>
-            <span>{PROVIDER_NAMES[shown.provider]}</span>
+            <span>{current ? providerName(current) : PROVIDER_NAMES[shown.provider]}</span>
             {shown.model === null ? null : <span className="chat-provider-model">{shown.model}</span>}
           </>
         )}
         {status === null ? null : (
           <button type="button" className="link-button provider-change" aria-expanded={open} onClick={() => (open ? setOpen(false) : start())}>
-            {open ? "Cancel" : "Change"}
+            {open ? "Cancel" : shown ? "Change" : "Set up"}
           </button>
         )}
       </p>}
@@ -188,7 +189,7 @@ export function ProviderPicker({ token, status, pinned, onChanged, onReload, men
           <fieldset disabled={saving || locked !== null}>
             <legend>Model for the next conversation</legend>
             {/* A lock leaves one provider that answers, so only it is listed (R2-04); ModelSetup below says why. */}
-            {(locked === null ? status.providers.filter((candidate) => candidate.installed || candidate.ready || candidate.id === status.active?.provider) : setupProviders(status)).map((candidate) => (
+            {setupProviders(status).map((candidate) => (
               <label key={candidate.id} className="provider-choice" data-ready={candidate.ready}>
                 <input
                   type="radio"
@@ -200,8 +201,8 @@ export function ProviderPicker({ token, status, pinned, onChanged, onReload, men
                   }}
                 />
                 <span className="provider-choice-text">
-                  <strong>{PROVIDER_NAMES[candidate.id]}</strong>
-                  <span className="muted">{candidate.ready ? "Ready" : "Needs setup"}</span>
+                  <strong>{providerName(candidate)}</strong>
+                  <span className="muted">{candidate.ready ? "Ready" : candidate.installed ? "Needs setup" : "Install Codex"}</span>
                 </span>
               </label>
             ))}

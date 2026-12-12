@@ -115,14 +115,41 @@ async function journey(theme: string, width: number, height: number, record: boo
     const loaded = once("Page.loadEventFired");
     await send("Page.navigate", { url: `http://127.0.0.1:${APP_PORT}/?t=dev-token` });
     await loaded;
-    await until("the board", "document.body.innerText.includes('Layer 0')");
-    await js("[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Ask keyloom'))?.click()");
+    await until("the board", "!!document.querySelector('.peg-open, .topbar-ask')");
+    await js("document.querySelector('.peg-open')?.click()");
+    await until("the editor", "!!document.querySelector('.topbar-ask')");
+    await js("document.querySelector('.topbar-ask')?.click()");
     await until("the message box", "!!document.querySelector('textarea[aria-label=\"Message to keyloom\"]')");
   };
   try {
     await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
     await open();
+    if (!apply && !skip && !close) {
+      await until("model and prompts", "!!document.querySelector('.chat-model') && !!document.querySelector('.chat-empty .prompt')");
+      await shoot("empty", theme, width);
+      for (const [command, target] of [["settings", ".settings-agent"], ["history", ".history-panel"], ["library", ".library"], ["combos", ".combo-pane"]] as const) {
+        await say(command);
+        await until(command, `!!document.querySelector('${target}')`);
+        await shoot(command, theme, width);
+        await js("document.querySelector('.topbar-ask').click()");
+        await until("return to chat", "!!document.querySelector('.chat-model') && !!document.querySelector('.chat-empty .prompt')");
+      }
+      await js("document.querySelector('.chat-model').click()");
+      await until("model picker", "!!document.querySelector('.provider-picker')");
+      await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await until("focus returns to model", "document.activeElement?.matches('.chat-model')");
+      await js("document.querySelector('.stage button.cap')?.click()");
+      await until("selected key suggestions", "document.querySelector('.prompt')?.innerText.includes('Explain this key')");
+      await shoot("selected", theme, width);
+      await js("document.querySelector('.prompt').click()");
+      await until("editable draft", "document.querySelector('.chat textarea')?.value.includes('this key') && !document.querySelector('.chat-empty .prompt')");
+      await js("document.querySelector('.chip-remove')?.click()");
+      await until("selection removed, draft kept", "!document.querySelector('.chip-remove') && document.querySelector('.chat textarea')?.value.includes('this key')");
+      await js("document.querySelector('.chat textarea').select()");
+      await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 });
+      await until("empty draft", "document.querySelector('.chat textarea')?.value === ''");
+    }
 
     if (close) {
       // A proposal, then a question that refines none of the proposals. Applying the proposal closes the question.
@@ -134,7 +161,7 @@ async function journey(theme: string, width: number, height: number, record: boo
       await until("the reply to end", idle);
       await clickText("Apply");
       await sleep(1000);
-      await js("[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Ask keyloom'))?.click()");
+      await js("document.querySelector('.topbar-ask')?.click()");
       await until("Closed", "document.body.innerText.includes('Closed, you applied another proposal')", 20_000);
       await shoot("after-closed", theme, width);
       transcript.push(`## Applying a proposal that the open question does not refine\n${await chatText()}`);
@@ -150,7 +177,7 @@ async function journey(theme: string, width: number, height: number, record: boo
       await clickText("Apply");
       // The bar closes after an apply; the thread is there when it is opened again.
       await sleep(1000);
-      await js("[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Ask keyloom'))?.click()");
+      await js("document.querySelector('.topbar-ask')?.click()");
       await until("Skipped", "document.body.innerText.includes('Skipped, you applied the proposal')", 20_000);
       await shoot("after-skipped", theme, width);
       transcript.push(`## Applying while question 1 is open\n${await chatText()}`);

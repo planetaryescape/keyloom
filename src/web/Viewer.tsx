@@ -1601,7 +1601,11 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       setChatOpen(false);
       if (command.kind === "lab") {
         if (!labOpen) toggleLab();
-      } else if (command.kind === "new-config") setConfigDialog({ kind: "new" });
+      } else if (command.kind === "settings") setSettingsOpen(true);
+      else if (command.kind === "history") toggleHistory();
+      else if (command.kind === "library") toggleLibrary();
+      else if (command.kind === "combos") toggleComboList();
+      else if (command.kind === "new-config") setConfigDialog({ kind: "new" });
       else if (command.kind === "switch") switchLayout(command.id);
       else setConfigDialog({ kind: "put-on", target: { id: command.id, name: command.name } });
     },

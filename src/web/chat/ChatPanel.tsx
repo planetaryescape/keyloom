@@ -1,5 +1,5 @@
 import { RetryOrRestart } from "../shell/UnexpectedWayOut.tsx";
-import { Activity, ArrowRightLeft, Cpu, Ellipsis, Keyboard, MessageSquare, MessagesSquare, Plus, ScrollText, SquarePen, X } from "lucide-react";
+import { Activity, ArrowRightLeft, Cpu, Ellipsis, History, Library, SlidersHorizontal, Spline, Keyboard, MessageSquare, MessagesSquare, Plus, ScrollText, SquarePen, X } from "lucide-react";
 import { Menu } from "../shell/Menu.tsx";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ApplyResponse, ChatPresentation, ChatSelection, ProposalCard } from "../../api/http.ts";
@@ -18,7 +18,7 @@ import { AgentMotionToggle } from "./AgentWorking.tsx";
 import { ConversationList } from "./ConversationList.tsx";
 import { EmptyChat, MissingKey, ProblemNotice, SwitchFailed } from "./ChatStates.tsx";
 import { ModelSetup } from "./ModelSetup.tsx";
-import { CREDITS_PAGES, PROVIDER_NAMES } from "./setup-words.ts";
+import { CREDITS_PAGES, PROVIDER_NAMES, providerName } from "./setup-words.ts";
 import { ProviderPicker } from "./ProviderPicker.tsx";
 import { chooseProvider, fetchConversation } from "./api-chat.ts";
 
@@ -490,6 +490,9 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   const retryDraft = draft.trim() === "" ? undefined : () => send(draft);
   // A conversation keeps its provider, so switching after an account failure starts a new one with the failed message back in the box.
   const usedProvider = transcript.pinned?.provider ?? status?.active?.provider;
+  const answering = status?.providers.find((candidate) => candidate.id === usedProvider);
+  const modelName = transcript.pinned ? transcript.pinned.model : status?.active?.model;
+  const labCommand = empty && !draft && !selection ? findCommands?.("typing lab").find((command) => command.kind === "lab") : undefined;
   const readyOthers = (status?.providers ?? []).filter((p) => p.ready && p.id !== usedProvider).map((p) => ({ id: p.id, name: PROVIDER_NAMES[p.id] }));
   const setup = { token, status, reading: provider.reading, onChanged: provider.replace, onReload: reloadProvider };
   // A message refused for a missing key stays in the box; a ready provider takes it in a new conversation, sent when BK is ready.
@@ -607,7 +610,6 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   return (
     <section className="chat" data-streaming={streaming} data-variant={variant} data-presentation={variant === "bar" ? presentation : undefined} data-folded={folded} data-overlap={variant === "bar" && collapsed && !folded && presentation === "bar"} aria-label="Ask keyloom">
       {variant === "bar" ? (
-        // The model surfaces only from the menu or when it fails (P3 review); its picker opens above the bar.
         <ProviderPicker token={token} reading={provider.reading} status={provider.status} pinned={transcript.pinned} onChanged={provider.replace} onReload={reloadProvider} menuOpened={{ open: modelOpen, onClose: () => setModelOpen(false) }} />
       ) : null}
       {/* The bar hides the panel's head, so its states' h3s keep a parent heading for a screen reader. */}
@@ -636,7 +638,18 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
       </header>
 
       {view === "chat" && variant !== "bar" ? <ProviderPicker token={token} reading={provider.reading} status={provider.status} pinned={transcript.pinned} onChanged={provider.replace} onReload={reloadProvider} /> : null}
-      {view !== "chat" ? null : <div className="chat-context"><p>Editing {board.name} · {configName ?? layoutRef}</p>{streaming ? <AgentMotionToggle paused={motionPaused} onChange={setMotionPaused} /> : null}</div>}
+      {view !== "chat" ? null : (
+        <div className="chat-context">
+          <p>Editing {board.name} · {configName ?? layoutRef}</p>
+          {streaming ? <AgentMotionToggle paused={motionPaused} onChange={setMotionPaused} /> : variant !== "bar" ? null : (
+            <button type="button" className="chat-model" aria-haspopup="dialog" aria-expanded={modelOpen} onClick={() => setModelOpen(!modelOpen)}>
+              <Cpu size={14} aria-hidden="true" />
+              <span>{answering ? providerName(answering) : usedProvider ? PROVIDER_NAMES[usedProvider] : "Set up a model"}</span>
+              {modelName ? <small title={modelName}>{modelName}</small> : null}
+            </button>
+          )}
+        </div>
+      )}
 
       {view === "decisions" ? (
         <DecisionsView
@@ -734,12 +747,21 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             ) : needsModel && chat.problem === null ? (
               <MissingKey setup={setup} />
             ) : empty && chat.problem === null && carried === null ? (
-              <EmptyChat
-                onPick={(prompt) => {
-                  setDraft(prompt);
-                  input.current?.focus();
-                }}
-              />
+              draft.trim() ? <p className="chat-draft-hint">Select keys to include them in your message. You can review any proposed changes before you apply them.</p> : (
+                <>
+                  <EmptyChat selection={chips} onPick={(prompt) => {
+                    setDraft(prompt);
+                    input.current?.focus();
+                  }} />
+                  {!chips && variant === "bar" ? (
+                    <nav className="chat-shortcuts" aria-label="Layout tools">
+                      <button type="button" onClick={showHistory}><MessagesSquare size={14} /> Conversations</button>
+                      <button type="button" onClick={() => setView("decisions")}><ScrollText size={14} /> Decisions</button>
+                      {labCommand ? <button type="button" onClick={() => runCommand(labCommand)}><Activity size={14} /> Typing lab</button> : null}
+                    </nav>
+                  ) : null}
+                </>
+              )
             ) : (
               <>
               {carried === null ? null : <CarriedThreadView thread={carried} boardName={board.name.replace(/ keyboard \(ANSI\)$/, "")} {...(configCards === undefined ? {} : { configCards })} reference={drawCarriedReference} />}
@@ -893,6 +915,6 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
 }
 
 function CommandIcon({ kind }: { kind: Command["kind"] }) {
-  const Icon = kind === "lab" ? Activity : kind === "new-config" ? Plus : kind === "switch" ? ArrowRightLeft : Keyboard;
+  const Icon = { lab: Activity, "new-config": Plus, switch: ArrowRightLeft, "put-on": Keyboard, settings: SlidersHorizontal, history: History, library: Library, combos: Spline }[kind];
   return <Icon size={14} aria-hidden="true" />;
 }

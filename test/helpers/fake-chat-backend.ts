@@ -187,7 +187,7 @@ export class FakeChat implements ChatBackend {
     const providers: ChatProviderStatus["providers"] = [
       { id: "anthropic", label: "Anthropic API key", defaultModel: "claude-opus-5-5", ready: this.ready("anthropic"), setup: "Start keyloom with ANTHROPIC_API_KEY set.", command: "ANTHROPIC_API_KEY=<your key> keyloom serve", credential: credential("anthropic"), installed: true, canInstall: false },
       { id: "openrouter", label: "OpenRouter API key", defaultModel: "anthropic/claude-opus-5.5", ready: this.ready("openrouter"), setup: "Start keyloom with OPENROUTER_API_KEY set.", command: "OPENROUTER_API_KEY=<your key> keyloom serve", credential: credential("openrouter"), installed: true, canInstall: false },
-      { id: "codex", label: "Codex (ChatGPT login)", defaultModel: "gpt-6.1-sol", ready: this.ready("codex"), setup: "Sign in once with the Codex CLI, then start keyloom.", command: "codex login", credential: null, installed: true, canInstall: false },
+      { id: "codex", label: "Codex", defaultModel: "gpt-6.1-sol", ready: this.ready("codex"), setup: "Sign in once with the Codex CLI, then start keyloom.", command: "codex login", credential: null, installed: true, canInstall: false },
     ];
     const locked = this.options.codexLocked;
     if (locked !== null) {

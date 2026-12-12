@@ -7,6 +7,12 @@ export type KeyProvider = ChatProviderKey["provider"];
 
 export const PROVIDER_NAMES: Record<Provider["id"], string> = { anthropic: "Anthropic", openrouter: "OpenRouter", codex: "Codex" };
 
+export function providerName(provider: Provider): string {
+  if (provider.id !== "codex") return PROVIDER_NAMES[provider.id];
+  if (provider.codexAuth === "api_key") return "Codex · API key";
+  return provider.codexAuth === "chatgpt" || !provider.ready ? "ChatGPT via Codex" : "Codex";
+}
+
 /** Where each provider hands out keys, for the "Get a key" link. */
 export const KEY_PAGES: Record<KeyProvider, string> = {
   anthropic: "https://console.anthropic.com/settings/keys",
@@ -37,7 +43,6 @@ export type SetupView =
   /** No key store on this computer: the environment variable is the only way, so the command is shown to copy. */
   | { kind: "env-only"; text: string; command: string; keyPage: string }
   | { kind: "codex-sign-in"; text: string; failed: string | null }
-  /** Codex has to answer (it is locked) but its CLI isn't on this computer. `canInstall`: keyloom can install it here. */
   | { kind: "codex-install"; text: string; page: string; canInstall: boolean }
   | { kind: "codex-waiting"; url: string | null };
 
@@ -46,12 +51,15 @@ export type SetupView =
  * `desktop` is true in the desktop app, which takes the variable from the shell profile when it opens (D-443), so the way to a new
  * variable is the profile line and reopening the app, not a terminal `serve` command (R3-07).
  */
-export function setupView(provider: Provider, status: Pick<ChatProviderStatus, "keyStore" | "codexSignIn" | "lockedBy" | "active">, refused = false, desktop = false): SetupView {
+export function setupView(provider: Provider, status: Pick<ChatProviderStatus, "keyStore" | "codexSignIn" | "lockedBy" | "active">, refused = false, desktop = false, selected = false): SetupView {
   if (provider.id === "codex") {
     if (status.codexSignIn.state === "waiting") return { kind: "codex-waiting", url: status.codexSignIn.url };
-    if (provider.ready) return { kind: "ready", text: "Ready. Signed in to Codex with ChatGPT.", forget: false };
+    if (provider.ready) {
+      const text = provider.codexAuth === "chatgpt" ? "Signed in with ChatGPT." : provider.codexAuth === "api_key" ? "Codex is using an API key." : "Codex is ready.";
+      return { kind: "ready", text, forget: false };
+    }
     if (!provider.installed) {
-      return lockedProvider(status) === "codex"
+      return selected || lockedProvider(status) === "codex"
         ? provider.canInstall
           ? { kind: "codex-install", text: "The Codex CLI isn't installed on this computer. keyloom can install it with Homebrew.", page: CODEX_INSTALL_PAGE, canInstall: true }
           : { kind: "codex-install", text: "The Codex CLI isn't installed on this computer. Install it, then check again here.", page: CODEX_INSTALL_PAGE, canInstall: false }
@@ -134,9 +142,9 @@ export function setupLead(status: ChatProviderStatus | null): string {
   if (status === null) return "Set up a model, and chat can use it straight away.";
   const locked = lockedProvider(status);
   const codex = status.providers.find((p) => p.id === "codex");
-  if (locked === "codex") return codex?.installed === false ? "Chat answers with Codex, which needs installing first." : "Sign in with Codex, and chat can use it straight away.";
+  if (locked === "codex") return codex?.installed === false ? "Chat answers with Codex, which needs installing first." : "Sign in with ChatGPT, and chat can use it straight away.";
   const key = status.keyStore === null ? "Start keyloom with an API key set" : "Paste an API key";
   if (locked !== null) return status.keyStore === null ? `Start keyloom with ${PROVIDER_NAMES[locked]}'s API key set.` : `Paste an ${PROVIDER_NAMES[locked]} API key, and chat can use it straight away.`;
-  const ways = codex?.installed === false ? key : `${key}, or sign in with Codex`;
+  const ways = codex?.installed === false ? key : `${key}, or sign in with ChatGPT`;
   return status.keyStore === null ? `${ways}.` : `${ways}. Chat can use it straight away.`;
 }
