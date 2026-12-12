@@ -74,6 +74,7 @@ import { useChange, type ChangeOutcome } from "./editor/useChange.ts";
 import { functionName } from "./editor/function-label.ts";
 import type { Placement } from "./editor/lost-functions.ts";
 import { RepeatPanel } from "./editor/RepeatPanel.tsx";
+import { keyPressTitle } from "./card/card-words.ts";
 import type { LastChange } from "./editor/repeat-plan.ts";
 import { advancedLegend } from "./keyboard/advanced-legend.ts";
 import type { ComboLine } from "./keyboard/ComboLines.tsx";
@@ -334,7 +335,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const [hoveredProposal, setHoveredProposal] = useState<ProposalCard | null>(null);
   const [pinnedProposal, setPinnedProposal] = useState<ProposalCard | null>(null);
   // The editor's last applied change, and whether the panel that repeats it on the chips' keys is open.
-  const [lastChange, setLastChange] = useState<(LastChange & { revisionId: string | null }) | null>(null);
+  const [lastChange, setLastChange] = useState<(LastChange & { revisionId: string | null; beforeTitle: string }) | null>(null);
   const repeating = sidebar === "repeat";
   const setRepeating = sidebarSetter("repeat");
   // The keys of the decision being pointed at in the decisions list.
@@ -1487,7 +1488,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     if (editing === null) return;
     const { layerId: appliedLayer, position } = editing;
     rememberSavedSlots(result);
-    setLastChange({ layerId: appliedLayer, position, ...change, revisionId: result.revisionId });
+    setLastChange({ layerId: appliedLayer, position, ...change, beforeTitle: keyPressTitle(change.before, layout), revisionId: result.revisionId });
     const shown = await readAfterApply(onChanged, showAppliedNotShown);
     if (!shown) {
       closeUnshownCard();
@@ -1991,7 +1992,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 onPlace={setPlacing}
                 onUnplace={(fn) => setPlacements((previous) => previous.filter((candidate) => candidate.function !== fn))}
                 onClose={() => closeEditor(true)}
-                savedBefore={savedKey ? lastChange.before : undefined}
+                savedBeforeTitle={savedKey ? lastChange.beforeTitle : undefined}
                 saved={savedKey ? (
                   <AfterApplyNote board={afterApplyKeyboard.board} onOpenRelease={() => onOpenRelease()} compact />
                 ) : null}

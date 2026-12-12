@@ -186,7 +186,8 @@ describe("agent turn composition", () => {
 
   test("Stop is in the composer, including quiet phone mode with no sendable draft", async () => {
     const html = renderToStaticMarkup(createElement(Composer, { value: "", onChange: () => {}, onSend: () => {}, onStop: () => {}, streaming: true, selection: null, onRemoveKey: () => {}, onClearSelection: () => {}, inputRef: { current: null }, quiet: { menu: null, placeholder: "Reply" } }));
-    expect(await count(html, "form.composer .composer-row button.composer-stop")).toBe(1);
+    expect(await count(html, "form.composer .composer-actions button.composer-stop")).toBe(1);
+    expect(await count(html, ".composer-running-label")).toBe(0);
     expect(html).toContain('data-streaming="true"');
     expect(html).toContain(">Stop</button>");
   });

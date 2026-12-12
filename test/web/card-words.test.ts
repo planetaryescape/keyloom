@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { applyWords, cardTitle, modWords } from "../../src/web/card/card-words.ts";
+import { applyWords, cardTitle, keyPressTitle, modWords } from "../../src/web/card/card-words.ts";
 import { seatCard } from "../../src/web/card/card-seat.ts";
 import type { Binding } from "../../src/layout/schema.ts";
 
@@ -12,6 +12,17 @@ const layout = {
 const ht = (hold: Binding extends never ? never : { mods: ("LCTL" | "RALT")[] } | { layerId: string }): Binding => ({ kind: "holdTap", tap: { code: "I" }, hold, profileId: "p" });
 
 describe("the key card's words", () => {
+  test("the same dance ID can change its hold, double tap and tap then hold", () => {
+    const binding = { kind: "tapDance", tapDanceId: "d" } as const;
+    const dance = { id: "d", name: "x", tap: { kind: "key", code: "A" }, doubleTap: { kind: "key", code: "B" } } as const;
+    const before = keyPressTitle(binding, { ...layout, tapDances: [dance] });
+    const after = keyPressTitle(binding, { ...layout, tapDances: [{
+      ...dance, hold: { kind: "key", code: "H" }, doubleTap: { kind: "key", code: "C" }, tapThenHold: { kind: "key", code: "T" },
+    }] });
+    expect(before).toBe("A, twice for B");
+    expect(after).toBe("A, twice for C, hold for H, tap then hold for T");
+  });
+
   test("titles say what the key is", () => {
     expect(cardTitle({ kind: "key", code: "I" }, layout)).toBe("I");
     expect(cardTitle(ht({ mods: ["RALT"] }), layout)).toBe("I, or hold for Option");

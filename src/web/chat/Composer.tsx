@@ -81,7 +81,7 @@ export function Composer({ value, onChange, onSend, onStop, streaming, selection
         </div>
       )}
       <div className="composer-row">
-        {streaming ? <span className="composer-running-label">Working…</span> : null}
+        {streaming && quiet === undefined ? <span className="composer-running-label">Working…</span> : null}
         <textarea
           ref={(element) => {
             fit(element);

@@ -155,6 +155,14 @@ describe("afterApply", () => {
     expect(afterApply(GLOVE, undefined, "lay_1")).toMatchObject({ text: "It isn't on your keyboard yet, and Undo above the board takes it back.", action: { id: "open_release", label: "Build and flash" } });
   });
 
+  test("a board that needs its first flash may already be plugged in", () => {
+    for (const auto of [{ on: false }, { paused: true }, { on: true }]) {
+      const line = afterApply(GLOVE, synced({ state: { kind: "not_connected", firstFlash: true } }, auto), "lay_1");
+      expect(line.toast).toBe("Flash your Glove80 once so keyloom can detect it.");
+      expect(line.action?.id).toBe("open_release");
+    }
+  });
+
   test("a disconnected manual board names the connection needed before flashing", () => {
     for (const auto of [{ on: false }, { paused: true }]) {
       const line = afterApply(GLOVE, synced({ state: { kind: "not_connected", changes: 1 } }, auto), "lay_1");

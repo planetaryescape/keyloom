@@ -51,6 +51,15 @@ export function macroWords(macro: Pick<Macro, "name" | "steps"> | undefined): st
   return sends.length === 0 ? "A macro" : sends.join(", then ");
 }
 
+export function keyPressTitle(binding: Binding, layout: Parameters<typeof cardTitle>[1]): string {
+  const title = cardTitle(binding, layout);
+  if (binding.kind !== "tapDance") return title;
+  const dance = layout.tapDances.find((candidate) => candidate.id === binding.tapDanceId);
+  const hold = dance?.hold ? `, hold for ${slotPhrase(dance.hold, layout)}` : "";
+  const tapThenHold = dance?.tapThenHold ? `, tap then hold for ${slotPhrase(dance.tapThenHold, layout)}` : "";
+  return `${title}${hold}${tapThenHold}`;
+}
+
 /** The card's title: what the key is, said plainly ("S, or hold for Option", "Go to Navigation"). */
 export function cardTitle(binding: Binding, layout: Pick<Layout, "layers" | "macros" | "tapDances" | "passthrough">): string {
   switch (binding.kind) {
