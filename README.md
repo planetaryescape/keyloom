@@ -35,6 +35,8 @@ The same board in the light theme.
 
 Press ⌘K to open the conversation column. Describe what's wrong, or pick a suggestion.
 
+Press `⌘K` and type `proposals` to see pending changes. Check the highlighted row before you press Enter. [Local commands](docs/agent-views.md#open-a-panel-without-sending-a-message) run without sending a message.
+
 You can also ask it to open History, the typing lab, Decisions or settings. These requests only open the existing view; they do not record, change settings or apply anything. See [ask the agent to open a view](docs/agent-views.md).
 
 If a background read fails, keep the loaded editor open and use its recovery control. `Resume reply` reads accepted work without sending it again. [Recover work after a failed read](docs/recover-work.md) covers chat, model setup, install tracking and archived config cards.
@@ -78,6 +80,13 @@ keyloom web
 ```
 
 This opens the web app at `http://127.0.0.1:4477`. `keyloom serve` is the same command. Use `--port` to change the port and `--no-open` to skip opening the browser. Once you have a config, the app opens on a pegboard wall that holds up to four of your most recently used keyboards. Pick one to open it in the editor; the home button in the top bar takes you back to the wall.
+
+If the browser shows different keyboards from the desktop app, check which server you opened. A server started with `--data-dir` reads the library in that directory. The desktop app normally uses `$XDG_DATA_HOME/keyloom`, or `~/.local/share/keyloom` when the variable is unset. To compare the saved layouts with the four most recent boards, run these commands in the same environment as the server.
+
+```sh
+keyloom layout list
+keyloom layout recent
+```
 
 Building firmware needs Docker: Docker Desktop, OrbStack, Colima or the Linux `docker` service all work. If it isn't running, keyloom starts it itself (Docker Desktop and OrbStack here, Colima through `colima start` or `colima restart`, the service through `systemctl`; `KEYLOOM_DOCKER_AUTOSTART=0` turns that off). If you have no Docker yet, Build and flash installs it: on a Mac with Homebrew, **Install Docker** runs `brew install colima docker` and starts Colima. Elsewhere it links the install page, and `keyloom doctor` prints the command. Flashing a Moonlander needs [Zapp](https://github.com/zsa/zapp), which Build and flash also installs with Homebrew. On a Mac without Homebrew, **Get Zapp** downloads Zapp's release from GitHub, checks it against a checksum keyloom carries and keeps it in `~/Library/Application Support/keyloom/bin`; the MacBook's **Get kanata** does the same for kanata, and `keyloom doctor --download zapp` or `--download kanata` does it from the terminal. `keyloom doctor` checks both, along with the bundled device helper. `keyloom doctor --start-docker` starts the engine before it checks, and `keyloom doctor --install-docker` installs it first.
 
@@ -134,17 +143,17 @@ Open **Settings → Agent for new conversations** or select the model beside Sen
 | Codex CLI | Install `codex` and choose **Sign in with ChatGPT**, run `codex login`, or set `CODEX_API_KEY` for API billing |
 | OpenAI compatible | A Chat Completions base URL, a model that supports function calls and an API key if the server requires one |
 
-Choose **OpenAI compatible** explicitly. Enter the base URL without `/chat/completions`. Use HTTPS for remote servers. For a local server, replace `MODEL` with the model ID it serves.
+For a local server, replace `MODEL` with a model ID that supports function calls. [Check the connection and switch servers](docs/connect-a-model.md) before you share a real layout.
 
 ```sh
 keyloom provider use openai --base-url http://localhost:11434/v1 --model MODEL
 ```
 
-To save a key for that URL, pipe the key into the same command with `--key-stdin`. To remove it, use `--forget-key`. You can also set `KEYLOOM_OPENAI_BASE_URL` and `KEYLOOM_OPENAI_API_KEY` together. Each chat keeps its original server when you change the default. The server receives your messages and the layout information the agent requests. The first message tests the connection.
+The first message tests the connection. The server receives your messages and any layout information the agent requests. Changing the default leaves existing chats on their original server.
 
-For the other providers, keyloom uses the first provider it finds a credential for. Pick one with `--provider` on `chat` or `serve`, or set `agent.provider` in `config.json` in the data directory.
+For new chats, `--provider` on `chat` or `serve` takes precedence over `KEYLOOM_PROVIDER`, then the saved choice. Without a choice, keyloom checks Anthropic, OpenRouter and Codex in that order. Choose OpenAI compatible explicitly.
 
-keyloom checks pasted Anthropic and OpenRouter keys with a models read that spends no tokens. It keeps pasted keys in the macOS Keychain, or the system keyring through `secret-tool` on Linux. Chat uses it from the next message, with no restart. A key in the environment wins over a saved one. keyloom never writes a key to its database, its logs or its answers to the app; `keyloom provider` shows where each key comes from and its last four characters. On a computer with no keyring, set the environment variable instead.
+keyloom checks pasted Anthropic and OpenRouter keys with a models read that spends no tokens. Saved keys live in the macOS Keychain or Linux Secret Service. Run `keyloom provider status --json` to see the source of each credential. The [provider guide](docs/connect-a-model.md) covers setup without a key store.
 
 The agent only proposes. A validator checks every change set against the board and the layout, and nothing is applied until you accept it.
 
@@ -156,6 +165,7 @@ Everything the web app does has a CLI command. Output is a table in a terminal a
 |---|---|
 | `keyloom import` | Import a layout |
 | `keyloom layout`, `boards`, `config`, `version` | List layouts and boards, read a layout's firmware settings, manage configs, and move between versions |
+| `keyloom provider status`, `keyloom provider use` | Inspect model settings and choose a default for new conversations |
 | `keyloom chat` | Talk to the agent from the terminal |
 | `keyloom agent show` | Inspect saved agent work without executing it again |
 | `keyloom change` | Check, propose and apply changes |
@@ -181,7 +191,7 @@ Network traffic happens only in these cases:
 - Chat sends your messages, the layouts and board descriptions the agent reads, and your recorded decisions to the provider you picked.
 - Typing lab recordings never go to a model. The agent sees aggregated findings and key names, never the passage, the typed text or the raw recording.
 - Building firmware fetches pinned firmware sources and Docker images.
-- Board geometry/default-keymap lookups can fetch pinned source files. `doctor` reads provider model metadata to check configured API keys, without generating text.
+- Board geometry/default-keymap lookups can fetch pinned source files. `doctor` reads model metadata to check configured Anthropic and OpenRouter keys, without generating text.
 
 ## Learn more
 

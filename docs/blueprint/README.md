@@ -37,7 +37,7 @@ To navigate from a conversation, follow [ask the agent to open a view](../agent-
 | 16 | [Key editor](16-key-editor.md) | The Oryx-style key panel, tap dance, macros, combos and layers made on the board, and the parity matrix against keymap-editor, Oryx and Vial |
 | 17 | [Keyboard sync](17-keyboard-sync.md) | Apply ends on the keyboard: hands-free flashing on every board, the ZMK module, auto-sync, and live writes if they're needed |
 | 18 | [Visual design](18-visual-design.md) | The UI audit's findings, layout, keycaps, the visual system, words, states, phones and the screenshot gate |
-| 19 | [Model providers](19-model-providers.md) | Running the agent on a Codex subscription, an OpenRouter key or an Anthropic key |
+| 19 | [Model providers](19-model-providers.md) | Choosing Anthropic, OpenRouter, Codex or an OpenAI-compatible server |
 | 20 | [Copying from my other keyboard](20-cross-board.md) | The agent sees every layout, deterministic key and layer correspondence across boards, board capabilities, copying colours, behaviours and combos, and why the Glove80 has no lighting |
 | 21 | [MacBook keyboard](21-macbook-keyboard.md) | The built-in keyboard as a board through kanata: apply by reload, safety, importing BK's Karabiner rules |
 | 22 | [New keyboard](22-new-keyboard.md) | Recognising a QMK or ZMK board on USB, building its definition, and putting BK's config on it |
@@ -79,9 +79,9 @@ Research behind these decisions:
 
 - **Stack:** TypeScript (strict, ESM) on bun, React through Bun's HTML imports, `bun:sqlite`, zod, `web-tree-sitter` and `@anthropic-ai/sdk` (D-029).
 - **Runtime:** `keyloom serve` runs a localhost web app while BK edits. The CLI calls the same use cases in-process. There's no daemon and no hosted backend (D-028, D-030).
-- **Boards:** the ZSA Moonlander on QMK and the MoErgo Glove80 on ZMK (D-027). Others are added as data plus an optional skill (D-008, D-009).
+- **Boards:** Moonlander and Ploopy A+ use QMK. Glove80, foostan Corne and Keebart Corne Choc Pro BT use ZMK. The MacBook keyboard uses kanata. Run `keyloom boards list` for the installed definitions.
 - **The core rule:** the agent proposes structured change sets; a pure validator decides whether they're valid, and nothing is lost silently (D-014, D-020).
-- **Model:** `claude-opus-5-5` through the Tool Runner, on the user's own key (D-031).
+- **Model:** `keyloom provider status --json` shows the default for new conversations. Each conversation keeps its provider, model and compatible server URL where applicable (D-111, D-698).
 - **Memory:** every applied change records its goal and reason, which come back as reminders when that key is about to change (D-022, D-023).
 - **QMK:** import Oryx's C export, generate C, build ZSA's fork in Docker, flash with Zapp (D-040 to D-043).
 - **ZMK:** import the Layout Editor's `.keymap`, build MoErgo's fork in Docker, copy the UF2 to each half (D-036 to D-038).
@@ -94,9 +94,9 @@ Research behind these decisions:
   - Oryx GraphQL import (D-041)
 
 - **Configurator parity (2026-10-15):** a key is built on the key, as in Oryx: tap, hold, double-tap and tap-then-hold slots, macros in the picker, combos from a selection, and nothing created elsewhere first (D-085 to D-093, [16](16-key-editor.md)).
-- **Apply ends on the keyboard:** hands-free flashing on all three boards, through a `keyloom-zmk` module for ZMK, and auto-sync. Live writes come only if the wait hurts (D-094 to D-097, [17](17-keyboard-sync.md)).
+- **Apply and sync:** Apply saves a revision. Check the keyboard status separately. See [keyboard sync](17-keyboard-sync.md) for auto-sync and first flashes.
 - **The UI:** the board is the page, one click does one job, kind is shown by shape, plain words first, and every visual rung passes a screenshot gate (D-098 to D-102, [18](18-visual-design.md)).
-- **Providers:** the agent runs on an Anthropic key, an OpenRouter key or BK's Codex subscription. A Claude subscription isn't allowed for third-party apps (D-106 to D-111, [19](19-model-providers.md)).
+- **Providers:** choose a model beside Send or in Settings. [Connect a model](../connect-a-model.md) covers ChatGPT through Codex and compatible servers. [Model providers](19-model-providers.md) explains the adapters.
 
 ## Rust device-helper track (proposed 2026-10-20; arm64 default shipped)
 

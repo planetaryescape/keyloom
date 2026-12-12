@@ -200,8 +200,13 @@ conversations(
   id TEXT PRIMARY KEY,                 -- conv_…
   layout_id TEXT NOT NULL REFERENCES layouts(id),
   title TEXT NOT NULL,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  provider TEXT NOT NULL DEFAULT 'anthropic' CHECK (provider IN ('anthropic','openrouter','codex','openai')),
+  model TEXT NULL,
+  endpoint TEXT NULL,
+  CHECK ((provider = 'openai') = (endpoint IS NOT NULL))
 );
+CREATE INDEX conversations_layout ON conversations(layout_id, created_at);
 
 messages(
   id TEXT PRIMARY KEY,                 -- msg_…
@@ -241,7 +246,7 @@ flashes(
 - **Apply** runs in one transaction. It re-validates the change set against the current head. It writes a new revision with `parent_id = head`, `origin` from the change set's `source` and `change_set_id` set. Then it moves `layouts.head_revision_id`, marks the change set `applied`, marks the other members of its `proposal_group` `superseded`, and writes the decision ([08](08-decision-memory.md)). If any step fails, nothing changes.
 - **Undo** of revision R writes a new revision whose document equals R's parent's document, with `origin = 'undo'` and `undoes_revision_id = R`. A multi-key rearrangement is one revision, so it undoes as one (D-015).
 - **A stale base.** If the head moved after a change set was proposed, apply re-validates the ops against the new head. Ops that touch only positions unchanged since the base apply cleanly. Otherwise apply fails with `stale_base`, and the editor or agent re-proposes.
-- **Messages store the exact Anthropic content blocks**, including thinking blocks, so the conversation can be resumed append-only. Current models reject edited history that carries thinking blocks (claude-api skill, cached 2026-10-06), so keyloom never rewrites stored messages.
+- [Migration 24](../../src/persistence/migrations/0024_openai_conversations.sql) keeps existing conversations and requires an endpoint for `openai`. Older rows can have a null model. Messages store text, tool calls, tool results and optional provider data. The [block reader](../../src/agent/blocks.ts) also accepts older Anthropic blocks.
 
 ### Retention and deletion
 

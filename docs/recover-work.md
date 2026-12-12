@@ -6,7 +6,7 @@ Use the recovery control beside the failure before repeating a request or starti
 
 If a background layout read fails, leave the loaded page open. The notice says that keyloom keeps your draft. Choose `Try again` when the notice offers it. A successful read updates the page in place.
 
-The shown layout can lag behind a saved change. A failed refresh alone does not mean that Apply failed. Read the layout again before repeating the change.
+If Apply or Undo succeeded but the layout did not reload, choose `Show the new layout`. This repeats the read. Check the binding before you edit again. In 0.84.0 and later, the editor remembers which keys changed while it waits for the saved revision. Undo clears the previous change markers as soon as it succeeds. To check whether the board received the change, read the sync status in the header or run `keyloom sync status`.
 
 If keyloom reports a deleted layout, choose `Show your other layouts`. If no page loaded yet, use the initial error screen's recovery controls. Draft retention here covers an already-mounted editor. It does not promise recovery of unsent text after a browser reload.
 

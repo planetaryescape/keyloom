@@ -2,6 +2,12 @@
 
 Open History, the typing lab, Decisions or settings from the conversation on your current config. This capability shipped in v0.66.0. It opens an existing view; it does not start recording, save settings, apply changes or control hardware.
 
+## Open a panel without sending a message
+
+Finish any reply and clear the key selection. Press `⌘K`, type `review`, `proposals`, `settings`, `history`, `library` or `combos`, then inspect the highlighted row. If another config has that name, it takes priority. Use the arrow keys to select an offered action and press Enter. Press Escape to close Proposals.
+
+For example, `typing lab` selects the lab. Add a question mark to get `Typing lab?` and the default changes to `Ask keyloom`. Pressing Enter on that row sends a message to the model. If you only want to navigate, choose a local action or dismiss the menu.
+
 ## Send the request
 
 Use the web or desktop app with an existing config and a configured [AI provider](../README.md#ai-providers). Use a config without unfinished edits or an active recording.

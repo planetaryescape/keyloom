@@ -2,7 +2,7 @@
 
 keyloom is an open-source, local-first keyboard configurator. You describe a frustration with your layout, an agent proposes validated changes you can preview on the keys, and keyloom builds the firmware and puts it on the keyboard. It runs on QMK boards (ZSA Moonlander and Ploopy A+ trackball), ZMK boards (MoErgo Glove80, foostan Corne, Keebart Corne Choc Pro BT) and the MacBook's built-in keyboard through kanata. It is a bun web app on localhost plus a CLI. There is no hosted backend.
 
-The code is built and released (v0.81.0 on 15 November 2026). The blueprint in `docs/blueprint/` is the design it follows and the record of why. `docs/blueprint/13-roadmap.md` says what each rung shipped in and what was checked on hardware. If the code and a document disagree, the code is current. Fix the document.
+Check `package.json` for the checkout version and `gh release view` for published assets. Verify both installs separately with `docs/verify-desktop-install.md`. The blueprint in `docs/blueprint/` is the design it follows and the record of why. `docs/blueprint/13-roadmap.md` says what each rung shipped in and what was checked on hardware. If the code and a document disagree, the code is current. Fix the document.
 
 ## Where to start
 
@@ -51,7 +51,7 @@ Elsewhere: `boards/` holds one data folder per board (no code), `firmware/zmk/` 
 
 - `bun install`, then `bun src/cli/main.ts <command>` runs the CLI from the clone. `bun src/cli/main.ts serve` starts the app. `bun scripts/dev-editor.ts` runs the editor over a fake backend, with no Docker or keyboard, on the synchronized Oryx layout (`test/fixtures/oryx/synchronized`) and the live Moonlander board.
 - `bun test` runs the suite. The preload in `bunfig.toml` blocks real flashing, real credentials and paid models. `bunx tsc --noEmit` type-checks. `bun run depcruise` checks the module table. CI runs all three.
-- Live agent evals in `evals/scenarios/` are skipped unless a provider credential is set. `KEYLOOM_EVAL_PROVIDER=anthropic|openrouter|codex` picks the provider. They cost money.
+- Live scenarios require `KEYLOOM_LIVE_EVALS=1` and the selected provider’s setup. `KEYLOOM_EVAL_PROVIDER=anthropic|openrouter|codex|openai` selects the provider. See `evals/provider.ts` for the gate. Requests can cost money.
 - Docker tests are gated by `KEYLOOM_DOCKER_TESTS`.
 - `bun run gen:keycodes` and `bun run gen:keyboard-index` regenerate checked-in tables.
 - Release binaries come from `bun run scripts/build-binaries.ts`. The importer and the web app work in the compiled binary because of how they import `.wasm`, SQL and `boards/` (S10). Don't replace those imports with paths built from `import.meta`.
