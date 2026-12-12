@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.84.2](https://github.com/planetaryescape/keyloom/compare/v0.84.1...v0.84.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* keep Corne homing bars clear of firmware labels ([028c68c](https://github.com/planetaryescape/keyloom/commit/028c68c581cd274e9a9f8511202ae771ee68bcca))
+* keep the Corne’s index marks on their physical keys ([f4e4c84](https://github.com/planetaryescape/keyloom/commit/f4e4c844427056cfbb53e17bb07f5384d2acdb59))
+* leave space for hold text below Corne homing bars ([07985cc](https://github.com/planetaryescape/keyloom/commit/07985cc7b2255b5082dc31853b0722cff0042657))
+* show the Corne homing bars without covering key labels ([6b38b8a](https://github.com/planetaryescape/keyloom/commit/6b38b8a81331a1b85b242f3474ee2067f25f486f))
+
 ## [0.84.1](https://github.com/planetaryescape/keyloom/compare/v0.84.0...v0.84.1) (2026-12-12)
 
 
