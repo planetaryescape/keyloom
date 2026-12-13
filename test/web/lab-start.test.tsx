@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
+import type { LabPassage } from "../../src/api/lab.ts";
 import { LabStage } from "../../src/web/lab/LabScreens.tsx";
 import { useLab } from "../../src/web/lab/useLab.ts";
 import { act, button, mount, press, setUpDom, type } from "../helpers/dom.tsx";
@@ -13,11 +14,12 @@ function Harness({ open, onClose = () => {} }: { open: boolean; onClose?: () => 
   return open ? <LabStage lab={lab} boardName="Moonlander" phone={false} onClose={onClose} onType={() => {}} fixes={fixes} /> : null;
 }
 
-function fakeLab({ delayedPassages = false, failCancel = false } = {}) {
+function fakeLab({ delayedPassages = false, failCancel = false, loseStop = false } = {}) {
   const passages = Promise.withResolvers<Response>();
   const start = Promise.withResolvers<Response>();
   const cancel = Promise.withResolvers<Response>();
   const writes: string[] = [];
+  const typed: string[] = [];
   const list = () => Response.json({ passages: [starter], canRecord: true, why: null });
   const route = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const path = String(input);
@@ -25,14 +27,19 @@ function fakeLab({ delayedPassages = false, failCancel = false } = {}) {
     if (path === "/api/lab/daily/passages") return delayedPassages ? passages.promise : list();
     if (path === "/api/lab/daily/sessions") return Response.json({ sessions: [] });
     if (path === "/api/lab/daily/recording") return start.promise;
+    if (path === "/api/lab/recording/stop") {
+      typed.push(JSON.parse(String(init?.body)).typedText);
+      if (loseStop) throw new TypeError("Network error");
+      return Response.json({ error: { code: "not_recording", message: "No recording is running." } }, { status: 409 });
+    }
     if (path === "/api/lab/recording/cancel") return failCancel && writes.filter((value) => value === path).length === 1 ? cancel.promise : Response.json({});
     throw new Error(`Unexpected lab request ${path}`);
   };
   const fetch = spyOn(globalThis, "fetch").mockImplementation(Object.assign(route, { preconnect: globalThis.fetch.preconnect }));
   return {
-    writes, fetch,
+    writes, typed, fetch,
     loadPassages: () => act(async () => passages.resolve(list())),
-    acceptStart: () => act(async () => start.resolve(Response.json({ recording: { passage: starter, startedAt: Date.now() } }))),
+    acceptStart: (passage: LabPassage = starter) => act(async () => start.resolve(Response.json({ recording: { passage, startedAt: Date.now() } }))),
     failCancel: () => act(async () => cancel.resolve(Response.json({ error: { code: "unreachable", message: "The server did not answer." } }, { status: 503 }))),
   };
 }
@@ -89,6 +96,65 @@ test("if a discard after closing the lab fails, reopening offers a retry before 
     expect(button("Start listening")?.disabled).toBe(true);
     await press("Stop and discard that recording");
     expect(fake.writes).toEqual(["/api/lab/daily/recording", "/api/lab/recording/cancel", "/api/lab/recording/cancel"]);
+    expect(button("Start listening")?.disabled).toBe(false);
+  } finally {
+    fake.fetch.mockRestore();
+  }
+});
+
+test("losing focus during startup discards the late recording", async () => {
+  const fake = fakeLab();
+  try {
+    await mount(<Harness open />);
+    await press("Start listening");
+    await act(async () => { window.dispatchEvent(new Event("blur")); });
+    await fake.acceptStart();
+    expect(fake.writes).toEqual(["/api/lab/daily/recording", "/api/lab/recording/cancel"]);
+    expect(document.querySelector(".lab-listening")).toBeNull();
+  } finally {
+    fake.fetch.mockRestore();
+  }
+});
+
+test("a hold moves on only at the requested tap and leaves the first word intact", async () => {
+  const fake = fakeLab();
+  try {
+    await mount(<Harness open />);
+    await press("Start listening");
+    await fake.acceptStart({ ...starter, steps: [{ kind: "hold", key: "s", then: "j" }, { kind: "text", text: "desk" }] });
+    const input = document.querySelector<HTMLTextAreaElement>(".lab-typing");
+    expect(document.activeElement).toBe(input);
+    await type(".lab-typing", "m");
+    await act(async () => { input?.dispatchEvent(new KeyboardEvent("keyup", { key: "m", bubbles: true })); });
+    expect(document.querySelector(".lab-instruction")?.textContent).toContain("Hold S and tap J");
+    await type(".lab-typing", "mJ");
+    await act(async () => { input?.dispatchEvent(new KeyboardEvent("keyup", { key: "J", bubbles: true })); });
+    expect(document.querySelector(".lab-passage-done")?.textContent).toBe("");
+    await type(".lab-typing", "mJdex");
+    expect(document.querySelector(".lab-mismatch")?.textContent).toBe("s");
+    await type(".lab-typing", "mJdesk");
+    expect(document.querySelector(".lab-mismatch")).toBeNull();
+    await act(async () => { window.dispatchEvent(new Event("blur")); input?.blur(); });
+    expect(fake.typed).toEqual(["mJdesk"]);
+    expect(fake.writes).toEqual(["/api/lab/daily/recording", "/api/lab/recording/stop"]);
+    expect(button("Start listening")?.disabled).toBe(false);
+  } finally {
+    fake.fetch.mockRestore();
+  }
+});
+
+test("a lost Stop reply keeps a recovery action visible and blocks a new recording", async () => {
+  const fake = fakeLab({ loseStop: true });
+  try {
+    await mount(<Harness open />);
+    await press("Start listening");
+    await fake.acceptStart();
+    await type(".lab-typing", "desk");
+    await press("Stop");
+    expect(fake.typed).toEqual(["desk"]);
+    expect(document.body.textContent).toContain("may still be recording");
+    expect(button("Start listening")?.disabled).toBe(true);
+    await press("Stop and discard that recording");
     expect(button("Start listening")?.disabled).toBe(false);
   } finally {
     fake.fetch.mockRestore();

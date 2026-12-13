@@ -2,6 +2,10 @@
    two questions, the board as keyloom read it, and putting a config on it. Every action is a visible button or row; nothing waits for a
    hover (the gate since v0.32.1). Amber is the chip for a keyboard keyloom hasn't met, as it is for "not on your keyboard yet". */
 
+.stage[data-defer-setup] > .nb-card {
+  display: none;
+}
+
 .nb-card {
   position: absolute;
   z-index: 9;
@@ -554,13 +558,6 @@
   cursor: pointer;
 }
 
-.nb-chip i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--pending);
-}
-
 /* While the new board is drawn on the stage, the open config's caption, strip and hint step aside: it isn't that config's board. */
 .workbench[data-newboard] .caption,
 .workbench[data-newboard] .layer-tabs-wrap,
@@ -573,6 +570,14 @@
   .nb-card {
     top: auto;
     bottom: var(--space-3);
+  }
+
+  .nb-chip {
+    justify-content: center;
+    min-width: 32px;
+    height: 32px;
+    margin-left: 0;
+    padding: 0 var(--space-1);
   }
 
   .nb-chip span {

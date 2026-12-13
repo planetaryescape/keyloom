@@ -10,23 +10,121 @@
   background: var(--color-surface);
 }
 
-.repair-request {
-  flex: 0 1 auto;
-  min-height: 0;
-  display: grid;
+.repair-provider,
+.repair-request-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--color-border);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.repair-provider .chat-model {
+  flex: 1 1 140px;
+  max-width: 100%;
+}
+
+.repair-provider .chat-model:hover {
   background: var(--surface-2);
 }
 
-.repair-request-title { margin: 0; font-weight: 600; }
-.repair-request-scope { margin: 0; color: var(--ink-2); }
-.repair-request label { font-size: var(--text-sm); }
-.repair-request textarea { width: 100%; min-height: 7rem; resize: vertical; }
-.repair-request-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.repair-request {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.repair-request[data-editing="true"] {
+  flex: 1 1 auto;
+}
+
+.repair-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 96px;
+  padding: var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+
+.repair-request-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  letter-spacing: -.02em;
+}
+
+.repair-request-scope {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.repair-request label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.repair-request textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 7rem;
+  resize: vertical;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.5;
+}
+
+.repair-request[data-editing="true"] .repair-body {
+  flex: 1 1 auto;
+}
+
+.repair-request[data-editing="true"] textarea {
+  flex: 1 0 7rem;
+  max-height: 21rem;
+}
+
+.repair-request-actions {
+  flex: none;
+  border-top: 1px solid var(--line);
+  padding-block: var(--space-3);
+}
+
+.repair-request-actions button {
+  min-height: 40px;
+}
+
+@media (max-width: 600px) {
+  .repair-provider,
+  .repair-request-actions {
+    padding-block: var(--space-1);
+  }
+
+  .repair-request-actions button {
+    min-height: 44px;
+  }
+
+  .repair-body {
+    padding-block: var(--space-2);
+  }
+
+  .repair-request textarea {
+    font-size: 16px;
+  }
+}
+
 .repair-request-problem { display: grid; gap: var(--space-2); }
 .repair-request-problem p { margin: 0; color: var(--color-error); }
 .repair-request:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -3px; }
@@ -580,6 +678,17 @@
   font-weight: var(--weight-medium);
 }
 
+.selected-chip:has(.chip-open) {
+  padding-inline-start: 2px;
+}
+
+.composer-selection .link-button,
+.composer-selection .chip-open {
+  min-height: 24px;
+  min-width: 24px;
+  border-radius: var(--radius-pill);
+}
+
 .chip-remove {
   display: inline-grid;
   width: 24px;
@@ -691,6 +800,16 @@
 
   .composer .button {
     min-height: 44px;
+  }
+
+  .composer-selection-label {
+    font-weight: var(--weight-medium);
+  }
+
+  .composer-selection .chip-open,
+  .composer-selection .link-button {
+    min-width: 32px;
+    min-height: 32px;
   }
 
   .chip-remove {

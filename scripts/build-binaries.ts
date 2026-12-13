@@ -103,6 +103,7 @@ for (const target of opts.targets) {
   const outfile = join(opts.outDir, RELEASE_TARGETS[target].name);
   const result = await Bun.build({
     entrypoints: [opts.entry], target: "bun", minify: true,
+    define: { "process.env.NODE_ENV": JSON.stringify("production") },
     compile: { target, outfile },
     plugins: [{
       name: "paired-device-helper",

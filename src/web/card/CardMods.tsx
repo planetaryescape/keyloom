@@ -22,7 +22,7 @@ export function CardMods({ mods, onToggle, label, row = false }: { mods: readonl
           title={word}
           onClick={() => onToggle(mods.includes(right) ? right : left)}
         >
-          {mark}
+          <span aria-hidden="true">{mark}</span>
         </button>
       ))}
     </div>

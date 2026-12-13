@@ -56,12 +56,12 @@ export function FloatingCard({ light, stage, position, placeKey, layout, onLayou
   // The content at its own height (capped by the stage); the card springs to it, so a picker opening grows the card instead of
   // jumping it in one frame (BK, 2026-10-16: "it sorta flickers or flashes").
   const content = useRef<HTMLDivElement>(null);
-  const [contentH, setContentH] = useState<number | null>(null);
+  const surface = useRef<HTMLDivElement>(null);
   const shown = useRef(false);
   const [seat, setSeat] = useState<{ x: number; y: number; maxH: number; from: number; cutouts: string; key: { x: number; y: number; hw: number; hh: number } } | null>(null);
   const reduce = useReducedMotion() === true;
   const latest = useRef(layout);
-  latest.current = layout;
+  useLayoutEffect(() => { latest.current = layout; }, [layout]);
 
   // The seat last chosen, so the card growing (a picker opening) keeps it instead of choosing again: a new choice moved the card and
   // the board out from under the pointer (BK, 2026-10-16).
@@ -101,7 +101,7 @@ export function FloatingCard({ light, stage, position, placeKey, layout, onLayou
         caseUnit: svg === null || svg === undefined || svg.viewBox.baseVal.width === 0 ? 1 : svg.getBoundingClientRect().width / scaleNow / svg.viewBox.baseVal.width,
       };
       const boardBox = { x: motion.cx - motion.tx - br.width / scaleNow / 2 - origin.left, y: motion.cy - br.height / scaleNow / 2 - origin.top, w: br.width / scaleNow, h: br.height / scaleNow };
-      const parts = [...board.querySelectorAll("[data-hand]"), ...board.querySelectorAll(".keyboard-case path:not([data-hand]):not([data-hand] path), button.cap:not([data-hand])")];
+      const parts = [...board.querySelectorAll(".keyboard-case [data-hand], button.cap[data-hand]"), ...board.querySelectorAll(".keyboard-case path:not([data-hand]):not([data-hand] path), button.cap:not([data-hand])")];
       const left: Box[] = [];
       const right: Box[] = [];
       const neighbours: Box[] = [];
@@ -144,19 +144,44 @@ export function FloatingCard({ light, stage, position, placeKey, layout, onLayou
       if (!samePart || Math.abs(now.shift - seated.shift) > 1 || Math.abs(now.scale - seated.scale) > 0.005) onLayout({ shift: seated.shift, part: seated.part, scale: seated.scale });
     };
     place();
+    let height = content.current?.offsetHeight ?? 0;
+    let stretch: Animation | undefined;
+    let reveal: Animation | undefined;
     const observer = new ResizeObserver((entries) => {
-      if (content.current !== null) setContentH(content.current.offsetHeight);
+      const paper = surface.current;
+      const body = content.current;
+      if (paper && body && paper.animate && shown.current && !reduce && height > 0 && body.offsetHeight > 0 && height !== body.offsetHeight) {
+        const transform = getComputedStyle(paper).transform;
+        const start = transform === "none" ? height : height * new DOMMatrixReadOnly(transform).m22;
+        const end = body.offsetHeight;
+        stretch?.cancel();
+        reveal?.cancel();
+        const timing = { duration: 232, easing: getComputedStyle(paper).getPropertyValue("--ease-out").trim() };
+        stretch = paper.animate([{ transform: `scaleY(${start / end})` }, { transform: "scaleY(1)" }], timing);
+        if (end > start) {
+          const radius = getComputedStyle(paper).borderRadius;
+          reveal = body.animate([
+            { clipPath: `inset(0 0 ${end - start}px round ${radius})` },
+            { clipPath: `inset(0 0 0 round ${radius})` },
+          ], timing);
+        }
+      }
+      height = body?.offsetHeight ?? 0;
       // The stage resizing (a window change) seats the card afresh; the card alone resizing only settles it.
       if (chosen.current === null || entries.some((entry) => entry.target === stage.current)) place();
       else settle();
     });
     if (stage.current !== null) observer.observe(stage.current);
     if (content.current !== null) observer.observe(content.current);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      stretch?.cancel();
+      reveal?.cancel();
+    };
     // Seated again when the key or its layer changes, and once more after the board is redrawn at a new scale, on its real geometry.
     // The observer covers size changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [placeKey, layout.scale]);
+  }, [placeKey, layout.scale, reduce]);
 
   // The thread runs from the card's near edge to the key.
   const cardW = card.current?.offsetWidth ?? 352;
@@ -201,9 +226,10 @@ export function FloatingCard({ light, stage, position, placeKey, layout, onLayou
       <motion.div
         ref={card}
         className="floating-card"
-        style={{ left: seat?.x ?? 0, maxHeight: seat?.maxH, visibility: seat === null ? "hidden" : "visible" }}
+        data-landing={seat?.y}
+        style={{ left: seat?.x ?? 0, top: 0, maxHeight: seat?.maxH, pointerEvents: seat === null ? "none" : "auto" }}
         initial={reduce ? false : { opacity: 0, scale: 0.97, x: seat?.from ?? 0 }}
-        animate={{ opacity: 1, scale: 1, x: 0, top: seat?.y ?? 0, ...(contentH === null ? {} : { height: contentH }) }}
+        animate={{ opacity: seat === null ? 0 : 1, scale: 1, x: 0, y: seat?.y ?? 0 }}
         transition={
           reduce
             ? { duration: 0 }
@@ -213,14 +239,14 @@ export function FloatingCard({ light, stage, position, placeKey, layout, onLayou
                 damping: 34,
                 mass: 0.8,
                 // The first seat is taken at once; after that the card glides to a new height and top.
-                top: shown.current ? { type: "spring", stiffness: 420, damping: 38 } : { duration: 0 },
-                height: shown.current ? { type: "spring", stiffness: 420, damping: 38 } : { duration: 0 },
+                y: shown.current ? { type: "spring", stiffness: 420, damping: 38 } : { duration: 0 },
               }
         }
         onAnimationComplete={() => {
-          if (seat !== null && contentH !== null) shown.current = true;
+          if (seat !== null) shown.current = true;
         }}
       >
+        <div ref={surface} className="floating-card-surface" aria-hidden="true" />
         <div ref={content} className="floating-card-content" style={{ maxHeight: seat?.maxH }}>
           {children}
         </div>

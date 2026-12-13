@@ -177,6 +177,7 @@ interface Props {
   layoutId: string;
   layoutName: string;
   boardId: string;
+  revisionId?: string;
   onOpenRelease: (buildId?: string) => void;
   onPutOn: (target: { id: string; name: string }) => void;
   onUndo: () => void;
@@ -215,33 +216,34 @@ export function openKeyboardStatus(): void {
 
 // One quiet line for the keyboard of the layout on screen (23#chrome-recedes). It opens to say why, what to do, and auto-sync.
 // Other connected keyboards show their light on their silhouette in the board switcher.
-export function SyncStatus({ sync, layoutId, layoutName, boardId, onOpenRelease, onPutOn, onUndo, onOpenHistory }: Props) {
-  const shown = sync.boards.filter((b) => b.boardId === boardId);
-  if (shown.length === 0) return null;
+export function SyncStatus({ sync, layoutId, layoutName, boardId, revisionId, onOpenRelease, onPutOn, onUndo, onOpenHistory }: Props) {
+  const board = sync.boards.find((candidate) => candidate.boardId === boardId);
+  if (board === undefined) return null;
+  const previous = board.layoutId === layoutId && revisionId !== undefined && board.headRevisionId !== revisionId;
+  const line: SyncLine = sync.live === false
+    ? { tone: "busy", label: "Reconnecting to keyloom", short: "Reconnecting", detail: "Waiting for the keyboard status.", action: null }
+    : previous && board.state.kind === "in_sync"
+      ? { tone: "busy", label: "Checking the latest change", short: "Checking", detail: "The keyboard has not confirmed this version yet.", action: null }
+      : syncLine(board, layoutId);
   return (
     <div className="sync-status">
       {/* The pill is a button, so the change of state is announced from here. */}
       <p className="sr-only" role="status">
-        {(() => {
-          const mine = shown.find((b) => b.boardId === boardId);
-          return mine === undefined ? "" : `${mine.boardName}: ${syncLine(mine, layoutId).label}`;
-        })()}
+        {board.boardName}: {line.label}
       </p>
-      {shown.map((board) => (
-        <BoardPill
-          key={board.boardId}
-          board={board}
-          line={syncLine(board, board.boardId === boardId ? layoutId : null)}
-          selected={board.boardId === boardId}
-          sync={sync}
-          layoutId={layoutId}
-          layoutName={layoutName}
-          onOpenRelease={onOpenRelease}
-          onPutOn={onPutOn}
-          onUndo={onUndo}
-          onOpenHistory={onOpenHistory}
-        />
-      ))}
+      <BoardPill
+        key={board.boardId}
+        board={board}
+        line={line}
+        selected
+        sync={sync}
+        layoutId={layoutId}
+        layoutName={layoutName}
+        onOpenRelease={onOpenRelease}
+        onPutOn={onPutOn}
+        onUndo={onUndo}
+        onOpenHistory={onOpenHistory}
+      />
       <ReplaceForeignHost sync={sync} boardId={boardId} />
     </div>
   );

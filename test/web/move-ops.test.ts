@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { applyOps } from "../../src/layout/apply-ops.ts";
 import {
-  copyOps, copySummary, pasteOps, pasteSummary, quickAssignOps, quickAssignSummary, sameSlot, swapOps, swapSummary,
+  copyOps, copySummary, matchingSwap, pasteOps, pasteSummary, quickAssignOps, quickAssignSummary, sameSlot, swapOps, swapSummary,
 } from "../../src/web/editor/move-ops.ts";
 import { validate } from "../../src/validation/validate.ts";
 import { key, tiny, tinyBoard } from "../helpers/tiny.ts";
@@ -10,7 +10,7 @@ const at = (layerId: string, position: number) => ({ layerId, position });
 
 describe("swapping", () => {
   test("two keys on different layers are one swapBindings op, and it swaps both", () => {
-    const ops = swapOps(at("base", 0), at("num", 3));
+    const ops = swapOps(tiny(), at("base", 0), at("num", 3));
     expect(ops).toEqual([{ op: "swapBindings", a: at("base", 0), b: at("num", 3) }]);
     const out = applyOps(tiny(), ops ?? []);
     expect(out.ok && out.layout.layers[0]?.bindings[0]).toEqual(key("N4"));
@@ -18,9 +18,44 @@ describe("swapping", () => {
     expect(validate(tinyBoard, tiny(), ops ?? []).diff.changed).toEqual([at("base", 0), at("num", 3)]);
   });
 
+  test("a direct remap to one other letter offers the same reversible exchange as a drag", () => {
+    const edit = { op: "setBinding", at: at("base", 0), binding: key("B") } as const;
+    const match = matchingSwap(tiny(), [edit]);
+    expect(match?.ops).toEqual([{ op: "swapBindings", a: at("base", 0), b: at("base", 1) }]);
+    expect(match?.summary).toBe("Swapped A on Base and B on Base");
+    expect(validate(tinyBoard, tiny(), match?.ops ?? []).ok).toBe(true);
+    expect(matchingSwap(tiny(), [edit, { ...edit, at: at("base", 3) }])).toBeNull();
+    expect(matchingSwap(tiny(), [{ ...edit, binding: key("A") }])).toBeNull();
+    expect(matchingSwap(tiny(), [{ ...edit, binding: key("Z") }])).toBeNull();
+    expect(matchingSwap(tiny(), [{ ...edit, binding: { kind: "key", code: "B", mods: ["LCTL"] } }])).toBeNull();
+    expect(matchingSwap(tiny(), [{ ...edit, at: at("base", 2) }])).toBeNull();
+  });
+
+  test("a matching tap alone cannot swap away a hold or choose between duplicates", () => {
+    const edit = { op: "setBinding", at: at("base", 0), binding: key("B") } as const;
+    for (const position of [1, 3]) {
+      const layout = tiny();
+      layout.layers[0]!.bindings[position] = { kind: "holdTap", tap: { code: "B" }, hold: { mods: ["LSFT"] }, profileId: "home" };
+      expect(matchingSwap(layout, [edit])).toBeNull();
+    }
+    const layout = tiny();
+    layout.layers[0]!.bindings[3] = key("B");
+    expect(matchingSwap(layout, [edit])).toBeNull();
+  });
+
   test("a key swapped with itself is nothing", () => {
-    expect(swapOps(at("base", 1), at("base", 1))).toBeNull();
+    expect(swapOps(tiny(), at("base", 1), at("base", 1))).toBeNull();
     expect(sameSlot(at("base", 1), at("base", 1))).toBe(true);
+  });
+
+  test("moving identical or missing bindings never submits a change", () => {
+    const layout = tiny();
+    layout.layers[1]!.bindings[3] = key("A");
+    for (const move of [copyOps, swapOps]) {
+      expect(move(layout, at("base", 0), at("num", 3))).toBeNull();
+      expect(move(layout, at("base", 0), at("removed", 0))).toBeNull();
+      expect(move(layout, at("base", 9), at("num", 2))).toBeNull();
+    }
   });
 
   test("the history line names both keys and what they held", () => {

@@ -214,6 +214,10 @@
   outline-offset: 1px;
 }
 
+.picker-category {
+  display: none;
+}
+
 .picker-tabs {
   display: flex;
   flex-wrap: wrap;

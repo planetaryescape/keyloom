@@ -1,6 +1,8 @@
-import { Hammer, Play, Replace, Settings2, Upload } from "lucide-react";
+import { Check, CircleAlert, Hammer, HardDrive, Keyboard, Play, Replace, Settings2, Undo2, Upload } from "lucide-react";
 import { createContext, useContext } from "react";
 import type { BoardSync } from "../../api/http.ts";
+import { keyDelivery } from "../sync/key-delivery.ts";
+import "../sync/key-delivery.css";
 import { type AfterApply, afterApply } from "./flash-words.ts";
 
 /**
@@ -13,6 +15,8 @@ export type AfterApplyKeyboard = {
   /** The revision the page shows now, so the line can tell a sync view that already has this change from one that doesn't yet. */
   revisionId: string;
   sync: BoardSync | undefined;
+  live?: boolean;
+  requesting?: boolean;
   onApplyNow: () => void;
   onPutOn: () => void;
   /** Opens the keyboard's status popover, with kanata's setup checklist (R3-03). */
@@ -38,20 +42,40 @@ export function afterApplyRun(action: AfterApply["action"], keyboard: AfterApply
 }
 
 /** The sentence and its one button. Without a page around it, a board that is built offers Build and flash, as before. */
-export function AfterApplyNote({ board, onOpenRelease, compact = false }: { compact?: boolean; board: { firmware: string; name: string }; onOpenRelease: () => void }) {
+export function AfterApplyNote({ board, onOpenRelease, compact = false, undo }: {
+  compact?: boolean;
+  board: { firmware: string; name: string };
+  onOpenRelease: () => void;
+  undo?: { busy: boolean; run: () => void } | null;
+}) {
   const keyboard = useContext(AfterApplyContext);
-  const line = afterApply(keyboard?.board ?? board, keyboard?.sync, keyboard?.layoutId ?? "", keyboard?.revisionId);
-  const run = afterApplyRun(line.action, keyboard, onOpenRelease);
-  const Icon = line.action === null ? null : ICONS[line.action.id];
+  const current = keyboard?.board ?? board;
+  const line = afterApply(current, keyboard?.sync, keyboard?.layoutId ?? "", keyboard?.revisionId);
+  const delivery = compact || keyboard?.live === false ? keyDelivery(current, keyboard?.sync, keyboard?.layoutId ?? "", keyboard?.revisionId ?? "", keyboard?.live) : null;
+  const action = delivery === null ? line.action : delivery.action;
+  const run = afterApplyRun(action, keyboard, onOpenRelease);
+  const requesting = action?.id === "apply_now" && keyboard?.requesting === true;
+  const Icon = action === null ? null : ICONS[action.id];
   return (
     <>
-      <p>
-        <strong>{compact ? "Saved" : line.lead}</strong> {compact ? line.toast : line.text}
-      </p>
-      {line.action === null || run === null || Icon === null ? null : (
-        <button type="button" className="button" onClick={() => run()}>
+      {delivery === null ? <p><strong>{line.lead}</strong> {line.text}</p> : (
+        <div className="key-delivery" data-phase={delivery.phase}>
+          <span className="delivery-path" aria-hidden="true">
+            <HardDrive size={16} />
+            <i />
+            {delivery.phase === "confirmed" ? <Check size={17} /> : delivery.phase === "attention" ? <CircleAlert size={17} /> : <Keyboard size={18} />}
+          </span>
+          <p>
+            <strong>{delivery.title}</strong>
+            {undo ? <button type="button" className="delivery-undo" disabled={undo.busy} onClick={undo.run}><Undo2 size={13} aria-hidden="true" />Undo</button> : null}
+            <span>{delivery.detail}</span>
+          </p>
+        </div>
+      )}
+      {action === null || run === null || Icon === null ? null : (
+        <button type="button" className="button" disabled={requesting} onClick={() => run()}>
           <Icon size={14} aria-hidden="true" />
-          {line.action.label}
+          {requesting ? "Requesting…" : action.label}
         </button>
       )}
     </>

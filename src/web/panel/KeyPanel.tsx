@@ -1,7 +1,7 @@
 import type { ApplyResponse } from "../../api/http.ts";
 import { keyIn } from "../../validation/words.ts";
-import { ArrowRight, LoaderCircle, Plus, Timer, TriangleAlert, X } from "lucide-react";
-import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import { ArrowLeftRight, ArrowRight, LoaderCircle, Plus, Timer, TriangleAlert, X } from "lucide-react";
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { describeKey, modsWords } from "../../layout/describe.ts";
 import { bindingLegend } from "../../layout/legend.ts";
 import { deepEqual } from "../../layout/equal.ts";
@@ -22,6 +22,7 @@ import { usersOf } from "../editor/tuning.ts";
 import {
   type LostFunction, type Placement, canDrop, dropReason, keyName, lostFunctionsIn, placeableBinding, splitLost,
 } from "../editor/lost-functions.ts";
+import { matchingSwap } from "../editor/move-ops.ts";
 import { useOpsCheck } from "../editor/useCheck.ts";
 import { Validation } from "../editor/Validation.tsx";
 import { advancedLegend } from "../keyboard/advanced-legend.ts";
@@ -104,7 +105,8 @@ interface Props {
   onUnplace: (fn: string) => void;
   onClose: () => void;
   /** Shows the new layout. Never rejects for a failed read: the change is written, so the Viewer says so with Show the new layout (R6-03). `change` is what the key was and became, for "repeat on selection". */
-  onApplied: (result: ApplyResponse, change: { before: Binding; after: Binding }) => Promise<void>;
+  hasDraft?: (slot: Slot) => boolean;
+  onApplied: (result: ApplyResponse, change: { before: Binding; after: Binding }, exchanged?: Slot) => Promise<void>;
   /** A hold-tap's timing was tuned. Never rejects for a failed read, like `onApplied`. */
   onTuned: (summary: string) => Promise<void>;
   /** The layout moved on under this panel; the parent reloads and closes it. */
@@ -188,7 +190,7 @@ export function KeyPanel(props: Props) {
     setFocusPicker(false);
     // After an apply the panel is made again from the saved layout, and the focus that was in the old one is gone.
     const active = document.activeElement;
-    if (picker === null && (active === null || active === document.body)) root.current?.focus({ preventScroll: true });
+    if (picker === null && (active === null || active === document.body || (autoFocus && !root.current?.contains(active)))) root.current?.focus({ preventScroll: true });
     // Only on mount: later focus belongs to what the person is doing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -226,6 +228,8 @@ export function KeyPanel(props: Props) {
     [binding, draft, slot, placements, drops, replacedBy, layout],
   );
   const check = useOpsCheck({ token, layoutRef, revisionId, ops });
+  const match = useMemo(() => matchingSwap(layout, ops), [layout, ops]);
+  const swap = match && !props.hasDraft?.(match.to) && picker === null ? match : null;
   // The last answer's lost functions stay on screen while the next check runs, so the buttons don't flicker away.
   const [lostNow, setLostNow] = useState<LostRow[]>([]);
   const [strandedNow, setStrandedNow] = useState<LostFunction[]>([]);
@@ -243,7 +247,7 @@ export function KeyPanel(props: Props) {
   }, [check.state, slot, placements, layout]);
 
   const changeKey = binding === null || planned === null ? "" : JSON.stringify(planned.ops);
-  useEffect(() => {
+  useLayoutEffect(() => {
     onDraft({ binding, dirty, after });
     // The ops stand for the change, so a new object with the same content doesn't re-fire.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -354,14 +358,16 @@ export function KeyPanel(props: Props) {
   const turnsOnly = draft.sensorBindings !== undefined && binding !== null && deepEqual(binding, original);
   const summary = binding === null ? null : withChoices(turnsOnly ? `Encoder turns on ${layer.name}` : `${draft.sensorBindings === undefined ? "" : `Encoder turns on ${layer.name}; `}${changeSummary(after ?? layout, layerId, position, binding, layout)}`, after ?? layout, placements, drops);
   const result = check.state.status === "done" ? check.state.result : null;
-  const canApply = binding !== null && result !== null && result.ok && !applying;
+  const checking = check.state.status === "checking";
+  const canApply = binding !== null && (checking || result?.ok === true) && !applying;
   const warnings = result?.warnings.length ?? 0;
   // A one-shot modifier keyloom reads opens as a modifier (D-568), so changing it drops nothing keyloom can't rebuild.
   const replacesNative = original.kind === "native" && initial?.kind === "native" && binding !== null && binding.kind !== "native";
   const profile = layout.holdTapProfiles.find((candidate) => candidate.id === draft.profileId);
 
-  async function apply() {
-    if (!canApply || binding === null || summary === null || original === undefined || ops === null) return;
+  async function apply(exchange: typeof swap = null) {
+    if (applying || (!exchange && !canApply) || binding === null || summary === null || original === undefined || ops === null) return;
+    onPointAt?.(null);
     if (replacesNative && !confirmingNative) {
       setConfirmingNative(true);
       return;
@@ -370,18 +376,27 @@ export function KeyPanel(props: Props) {
     setApplyError(null);
     setApplyCode(undefined);
     try {
+      if (!exchange && checking) {
+        const checked = await check.checkNow();
+        if (!checked?.ok || checked.warnings.length > 0) return;
+      }
       const result = await applyChange(token, layoutRef, {
         baseRevisionId: revisionId,
-        ops: ops ?? [],
-        summary,
+        ops: exchange?.ops ?? ops,
+        summary: exchange?.summary ?? summary,
         ...(reason.trim() === "" ? {} : { reason: reason.trim() }),
       });
       if (turnsOnly) await onTuned(summary);
-      else await onApplied(result, { before: original, after: binding });
+      else await onApplied(result, { before: original, after: binding }, exchange?.to);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && error.code?.startsWith("stale")) {
         onStale();
       } else if (error instanceof ApiError) {
+        if (exchange && error.validation) {
+          const first = error.validation.errors[0];
+          setApplyError(first?.plain ?? first?.message ?? "These keys couldn’t be swapped. Nothing was saved.");
+          return;
+        }
         if (error.validation !== undefined) check.show(error.validation);
         // The server's message quotes the validator's own text; the problems are listed in words above.
         setApplyError(error.validation === undefined ? error.message : "This change has problems, listed above. Nothing was saved.");
@@ -414,7 +429,7 @@ export function KeyPanel(props: Props) {
   const unplaced = lostNow.length > 0 && lostNow.every((row) => drops.has(row.lost.function) || placements.some((p) => p.function === row.lost.function)) === false;
   const whyNot = ((): string | null => {
     if (binding === null) return dirty ? (incomplete ?? "This is the same as the key now.") : null;
-    if (check.state.status === "checking") return "Checking the change.";
+    if (checking) return null;
     // The check couldn't run, so nothing says whether the change is safe; the card says why and offers a way out (D-689).
     if (check.state.status === "error") return check.state.stale ? "Waiting for the latest version." : "Couldn't check this change, so it can't be applied yet. Why is shown above.";
     if (result === null || result.ok) return null;
@@ -426,7 +441,6 @@ export function KeyPanel(props: Props) {
   const whyShort = ((): string | null => {
     if (whyNot === null) return null;
     if (binding === null) return dirty ? incomplete : null;
-    if (check.state.status === "checking") return "Checking the change…";
     if (check.state.status === "error") return check.state.stale ? "Waiting for the latest version" : "Couldn't check this change";
     if (result?.errors.some((issue) => issue.code === "stale_base")) return "Waiting for the latest version";
     return unplaced ? "Place or drop what it replaces" : "Fix the problems above";
@@ -614,8 +628,9 @@ export function KeyPanel(props: Props) {
     ? <span className="card-previous">{previousTitle}<ArrowRight size={16} aria-hidden="true" /><span className="sr-only"> changes to </span></span>
     : null;
   const where2 = [finger === undefined ? undefined : `${finger.replace("-", " ")} finger`, layerDisplayName(layer.name)].filter(Boolean).join(" · ");
+  const showNoteInHeading = actionsNote !== null && !isEncoder && (dirty || actionsNote.length <= 35);
   const showFoot = dirty || blocked || applyError !== null || confirmingNative || applying;
-  const applyText = applying ? "Applying" : confirmingNative ? "Replace and apply" : turnsOnly ? "Apply encoder turns" : binding === null ? "Apply" : applyWords(original, binding, drawn);
+  const applyText = applying ? (checking ? "Checking…" : "Saving…") : confirmingNative ? "Replace and apply" : turnsOnly ? "Apply encoder turns" : binding === null ? "Apply" : applyWords(original, binding, drawn);
   const before = current?.headline ?? "";
   const lowered = `${before.charAt(0).toLowerCase()}${before.slice(1)}`;
   // A firmware-only key and a macro say what they do in their own words; their headlines quote firmware names (D-270).
@@ -662,7 +677,11 @@ export function KeyPanel(props: Props) {
       <header className="card-head">
         <div className="card-heading">
           <h2>{isEncoder ? null : transition}{title}</h2>
-          <p>{isEncoder && transition ? <>Press {transition}{pressTitle} · </> : null}{where2}{advanced ? ` · key ${position + 1}` : ""}</p>
+          <p>
+            {isEncoder && transition ? <>Press {transition}{pressTitle} · </> : null}
+            <span className={showNoteInHeading ? "sr-only" : undefined}>{where2}{advanced ? ` · key ${position + 1}` : ""}</span>
+            {showNoteInHeading ? <span className="card-tools-note">{actionsNote}</span> : null}
+          </p>
         </div>
         <div className="card-tools">
           {actions}
@@ -671,9 +690,8 @@ export function KeyPanel(props: Props) {
           </button>
         </div>
       </header>
-      {actionsNote === null ? null : <p className="card-tools-note">{actionsNote}</p>}
-
       <div className="card-scroll">
+      {showNoteInHeading || actionsNote === null ? null : <p className="card-tools-note">{actionsNote}</p>}
       <fieldset className="card-body" disabled={applying}>
         {props.board === undefined ? null : <EncoderTurns board={props.board} layer={layer} position={position} draft={draft.sensorBindings} onChange={(sensorBindings) => update((previous) => ({ ...previous, sensorBindings, sensorBindingsOriginal: previous.sensorBindingsOriginal === undefined ? layer.sensorBindings ?? null : previous.sensorBindingsOriginal }))} />}
         <div className="card-hero">
@@ -721,6 +739,21 @@ export function KeyPanel(props: Props) {
           ) : null}
         </div>
 
+        {swap ? (
+          <div className="card-swap-offer">
+            <span>{swap.toLabel} is already on this layer.</span>
+            <button
+              type="button"
+              onPointerEnter={() => onPointAt?.(swap.to)}
+              onPointerLeave={() => onPointAt?.(null)}
+              onFocus={() => onPointAt?.(swap.to)}
+              onBlur={() => onPointAt?.(null)}
+              onClick={() => void apply(swap)}
+            >
+              <ArrowLeftRight size={14} aria-hidden="true" />Swap {swap.fromLabel} and {swap.toLabel}
+            </button>
+          </div>
+        ) : null}
         {openSlotPicker()}
 
         {/* Empty slots get named buttons: the cap's corners are too small for words, and hidden corners went unfound (BK, 2026-10-16). */}
@@ -741,7 +774,7 @@ export function KeyPanel(props: Props) {
         {draft.kind === "modifier" && !isDance(draft) && picker === null && draft.modifier.length > 0 ? (
           <OneShotChoice mods={draft.modifier} on={isOneShotMod(draft)} firmware={layout.firmware} passthrough={layout.passthrough} onChange={(on) => update((previous) => setOneShot(previous, on))} />
         ) : null}
-        {sentence === "" || (draft.kind === "macro" && picker === null && !dirty) ? null : <p className="card-sentence" aria-live="polite">{sentence}</p>}
+        {swap || sentence === "" || (draft.kind === "macro" && picker === null && !dirty) ? null : <p className="card-sentence" aria-live="polite">{sentence}</p>}
         {draft.kind === "macro" && picker === null && !dirty ? <MacroSteps macro={layout.macros.find((macro) => macro.id === draft.macroId)} /> : null}
         {draft.kind === "native" && draft.native !== null ? (
           <p className="card-note">
@@ -839,9 +872,14 @@ export function KeyPanel(props: Props) {
       </fieldset>
       </div>
 
-      {!showFoot && picker === null && props.saved ? <footer className="card-foot card-saved" role="status">{props.saved}</footer> : null}
+      {!showFoot && picker === null && props.saved ? <div className="card-foot card-saved" role="status" aria-atomic="true">{props.saved}</div> : null}
       {showFoot ? (
         <footer className="card-foot">
+          {warnings > 0 && result?.ok && !confirmingNative && !applyError ? (
+            <button type="button" className="card-foot-note link-button" onClick={showExplanation}>
+              <TriangleAlert size={14} aria-hidden="true" />Review {warnings === 1 ? "one warning" : `${warnings} warnings`} before saving
+            </button>
+          ) : null}
           {confirmingNative || blocked || applyError !== null ? (
             <p className="card-foot-note" role={applyError !== null || confirmingNative ? "alert" : undefined}>
               <TriangleAlert size={14} aria-hidden="true" />

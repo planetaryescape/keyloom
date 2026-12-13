@@ -2,6 +2,7 @@
 // one change set, so a swap, a drag, a paste and a quick-assign run each undo in one step.
 import type { ChangeOp, Slot } from "../../layout/change.ts";
 import type { Binding, Layout } from "../../layout/schema.ts";
+import { bindingLegend } from "../../layout/legend.ts";
 import { bindingSummary, sameBinding } from "./draft.ts";
 import { keyIn, layerName } from "../../validation/words.ts";
 
@@ -12,9 +13,33 @@ export const bindingAt = (layout: Layout, slot: Slot): Binding | undefined => la
 // A key by what it prints, never its number (D-279).
 const slotName = (layout: Layout, slot: Slot) => keyIn(layout, slot);
 
-/** Two keys exchange bindings, on this layer or across layers. Null for the same key twice. */
-export function swapOps(a: Slot, b: Slot): ChangeOp[] | null {
-  return sameSlot(a, b) ? null : [{ op: "swapBindings", a, b }];
+function transferable(layout: Layout, from: Slot, to: Slot): Binding | null {
+  const binding = bindingAt(layout, from);
+  const current = bindingAt(layout, to);
+  if (binding === undefined || current === undefined || sameBinding(binding, current)) return null;
+  return binding;
+}
+
+export function swapOps(layout: Layout, a: Slot, b: Slot): ChangeOp[] | null {
+  return transferable(layout, a, b) === null ? null : [{ op: "swapBindings", a, b }];
+}
+
+export function matchingSwap(layout: Layout, ops: readonly ChangeOp[] | null) {
+  const change = ops?.[0];
+  if (!ops || ops.length !== 1 || change?.op !== "setBinding") return null;
+  const { at, binding } = change;
+  const layer = layout.layers.find((item) => item.id === at.layerId);
+  const before = layer?.bindings[at.position];
+  if (!layer || before?.kind !== "key" || binding.kind !== "key" || before.mods?.length || binding.mods?.length) return null;
+  if (before.code === binding.code || !/^[A-Z0-9]$/.test(before.code) || !/^[A-Z0-9]$/.test(binding.code)) return null;
+  const labels = layer.bindings.map((item) => bindingLegend(item, layout).tap);
+  const unique = (name: string) => labels.indexOf(name) === labels.lastIndexOf(name);
+  const position = labels.indexOf(binding.code);
+  const target = layer.bindings[position];
+  if (!target || !unique(before.code) || !unique(binding.code) || !sameBinding(binding, target)) return null;
+  const to = { layerId: at.layerId, position };
+  const swap = swapOps(layout, at, to);
+  return swap && { to, ops: swap, summary: swapSummary(layout, at, to), fromLabel: before.code, toLabel: binding.code };
 }
 
 export function swapSummary(layout: Layout, a: Slot, b: Slot): string {
@@ -29,10 +54,8 @@ const summaryAt = (layout: Layout, slot: Slot) => {
 
 /** One key's binding copied onto another. Null when they are the same key or already alike. */
 export function copyOps(layout: Layout, from: Slot, to: Slot): ChangeOp[] | null {
-  const binding = bindingAt(layout, from);
-  const current = bindingAt(layout, to);
-  if (binding === undefined || current === undefined || sameSlot(from, to) || sameBinding(binding, current)) return null;
-  return [{ op: "setBinding", at: to, binding: structuredClone(binding) }];
+  const binding = transferable(layout, from, to);
+  return binding === null ? null : [{ op: "setBinding", at: to, binding: structuredClone(binding) }];
 }
 
 export function copySummary(layout: Layout, from: Slot, to: Slot): string {

@@ -53,9 +53,11 @@ describe("a session through the routes", () => {
     expect(passages.canRecord).toBe(true);
     expect(passages.passages.map((p) => p.id)).toContain("finger-drill");
 
-    const started = await post(`/api/lab/${layoutId}/recording`, { text: SCRIPT });
+    const started = await post(`/api/lab/${layoutId}/recording`, { text: `  ${SCRIPT.toUpperCase()}!   ` });
     expect(started.status).toBe(201);
-    RecordingResponseSchema.parse(await started.json());
+    const { recording } = RecordingResponseSchema.parse(await started.json());
+    expect(recording.passage.text).toEqual(SCRIPT);
+    expect(recording.passage.steps).toEqual([{ kind: "text", text: SCRIPT }]);
     // One keyboard, one recording.
     expect((await post(`/api/lab/${layoutId}/recording`, { text: SCRIPT })).status).toBe(409);
 

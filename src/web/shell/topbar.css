@@ -24,6 +24,7 @@
 
 .topbar-home-btn {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: var(--space-2);
   background: transparent;
@@ -353,7 +354,7 @@
 .board-menu-trigger {
   background: var(--line);
   color: var(--ink);
-  max-width: min(28vw, 280px);
+  max-width: min(28vw, 280px, 100%);
 }
 
 .board-menu-trigger .board-switch-name {
@@ -394,7 +395,18 @@
 }
 
 @media (max-width: 600px) {
-  .board-menu-trigger { max-width: 48vw; }
+  .board-menu-trigger { max-width: min(48vw, 100%); }
+}
+
+@media (max-width: 380px) {
+  .topbar-start:has(.nb-chip),
+  .topbar-start:has(.nb-chip) .board-menu-trigger {
+    gap: var(--space-1);
+  }
+
+  .topbar-start:has(.nb-chip) .board-menu-trigger .silhouette {
+    display: none;
+  }
 }
 
 .board-menu-trigger .silhouette {

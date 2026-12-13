@@ -187,8 +187,9 @@ export function afterApply(board: { firmware: string; name: string }, sync: Boar
   const name = board.name;
   const kanata = board.firmware === "kanata";
   if (sync !== undefined && sync.layoutId !== layoutId) {
-    const text = `Your ${name} runs “${sync.layoutName}”, so this one isn't on it.`;
-    const toast = `Your ${name} runs “${sync.layoutName}”.`;
+    const verified = sync.state.kind === "in_sync" && !sync.needsMac;
+    const toast = verified ? `Your ${name} runs “${sync.layoutName}”.` : `“${sync.layoutName}” is selected for your ${name}.`;
+    const text = verified ? `Your ${name} runs “${sync.layoutName}”, so this one isn't on it.` : toast;
     return board.firmware === "kanata"
       ? { lead: "Applied to this layout.", text, toast, action: { id: "put_on", label: "Put this layout on it" } }
       : { lead: "Applied to this layout.", text: `${text} ${UNDO}`, toast, action: { id: "open_release", label: "Build and flash" } };

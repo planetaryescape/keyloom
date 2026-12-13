@@ -1,7 +1,10 @@
 // ⌘K commands (24#how-it-fits, D-315): when what's typed names something keyloom can just do, the bar offers it as a row above
 // "Ask keyloom", and Enter runs it. Matching is plain words, not a model, so it works with no model set up and never guesses wide.
 
+import type { KeyMove } from "./key-move.ts";
+
 export type Command =
+  | KeyMove
   | { kind: "review"; label: string; detail: string }
   | { kind: "proposals"; label: string; detail: string }
   | { kind: "settings"; label: string; detail: string }

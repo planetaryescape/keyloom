@@ -1,6 +1,5 @@
 import { Bookmark, Check } from "lucide-react";
-import { animate } from "motion";
-import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode, type Ref } from "react";
+import { useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode, type Ref } from "react";
 import type { Legend } from "../../layout/legend.ts";
 import type { KeycapColour } from "../../boards/schema.ts";
 import { defaultShortLabel } from "../../layout/legend.ts";
@@ -39,6 +38,7 @@ interface CapProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style"
   gap?: number;
   /** The key's LED colour on this layer as a hex: it bleeds onto the plate under the cap and tints the skirt (D-263). */
   led?: string;
+  previousLed?: string | undefined;
   /** The physical keycap's colour (the Moonlander's red thumb keys). */
   keycap?: KeycapColour;
   /** For a key that reaches a layer: that layer's light, drawn as a dot on the front print. Null is a layer with no light. */
@@ -49,8 +49,6 @@ interface CapProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style"
   rippleMs?: number;
   /** How a held modifier is printed on the front ("⌥ option", "option" or "⌥"): one choice for the whole board. */
   frontMode?: FrontMode;
-  /** Change counter for the press: each new value presses the key down once (D-268). */
-  pressed?: number;
   pending?: boolean;
   /** The remembered mark: keyloom keeps a reason for this key. */
   remembered?: boolean;
@@ -189,20 +187,8 @@ function Print({ legend, compactTap, unit, width, height, surface, short, floorP
 // draft and remembered marks are each their own element so they can show together.
 export function Cap({
   tone, legend, compactTap, unit, floorPx, width, height = 1, surface = "sculpted", as = "button", legendTurn, printBox, printArea, gap = 0.09, keycap, led, reach, outgoing = null,
-  rippleMs = 0, frontMode = "both", pressed, pending = false, remembered = false, breakable = false, shape, style, ...rest
+  previousLed, rippleMs = 0, frontMode = "both", pending = false, remembered = false, breakable = false, shape, style, ...rest
 }: CapProps) {
-  const body = useRef<HTMLSpanElement>(null);
-  const last = useRef(pressed);
-  // Applying presses the key down past rest and lets it spring back, the way a switch moves (D-268).
-  useEffect(() => {
-    if (pressed === undefined || pressed === last.current) return;
-    last.current = pressed;
-    const element = body.current;
-    if (element === null || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const controls = animate(element, { y: [0, unit * 0.08, 0], scale: [1, 0.96, 1] }, { duration: 0.42, ease: [0.3, 1.4, 0.4, 1] });
-    return () => controls.stop();
-  }, [pressed, unit]);
-
   const turn = legendTurn === undefined ? undefined : ({ "--turn": `${legendTurn}deg`, ...(printBox === undefined ? {} : { "--print-w": `${printBox.w * unit}px`, "--print-h": `${printBox.h * unit}px` }) } as CSSProperties);
   const print = (value: CapLegend, className: string) => (
     <Print legend={value} compactTap={value === legend ? compactTap : undefined} unit={unit} width={printArea === undefined ? (printBox?.w ?? width) : (width - gap) * printArea.w + CAP_INSET} height={printArea === undefined ? (printBox?.h ?? height - gap) : null} surface={surface} short={value.kind === "layer" ? value.short : (value.kind ?? tone) === "layer" ? defaultShortLabel(value.tap) : undefined} floorPx={floorPx} reach={reach} breakable={breakable} symbols={frontMode} className={className} />
@@ -215,13 +201,14 @@ export function Cap({
   const clip = (x: number, y: number, w: number, h: number, r: number) => (shape === undefined ? undefined : `path("${shapePath(shape.outline, x, y, w, h, r)}")`);
   const ring = shape === undefined ? null : shapePath(shape.outline, 0, 0, shape.w, shape.h, unit * 0.13);
   const bleedPad = unit * 0.03;
+  const oldLight = previousLed && previousLed !== led ? previousLed : null;
+  const bleedShape = shape === undefined ? null : <span className="cap-bleed-shape" style={{ clipPath: clip(0, 0, shape.w + 2 * bleedPad, shape.h + 2 * bleedPad, unit * 0.16) }} />;
   const children = (
     <>
       <span className="cap-seat" aria-hidden="true" />
-      <span className="cap-bleed" aria-hidden="true">
-        {shape === undefined ? null : <span className="cap-bleed-shape" style={{ clipPath: clip(0, 0, shape.w + 2 * bleedPad, shape.h + 2 * bleedPad, unit * 0.16) }} />}
-      </span>
-      <span ref={body} className="cap-body" style={shape === undefined ? turn : { ...turn, clipPath: clip(0, 0, shape.w, shape.h, unit * 0.13) }}>
+      {oldLight === null ? null : <span key={oldLight} className="cap-bleed light-out" aria-hidden="true" style={{ "--led": oldLight } as CSSProperties}>{bleedShape}</span>}
+      <span key={oldLight && led ? `incoming-${led}` : undefined} className="cap-bleed" data-fade={oldLight !== null && led !== undefined || undefined} aria-hidden="true">{bleedShape}</span>
+      <span className="cap-body" style={shape === undefined ? turn : { ...turn, clipPath: clip(0, 0, shape.w, shape.h, unit * 0.13) }}>
         <span
           className="cap-top"
           aria-hidden="true"

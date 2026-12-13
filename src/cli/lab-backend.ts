@@ -1,7 +1,7 @@
 // The server's typing lab over the app (rung 22, D-314): it holds the one recording in progress, so the browser starts and stops it
 // and the keyboard's stream lives in this process. The keyboard and the emulator come from LabDeps, so tests run on a fake keyboard.
 import {
-  EmulateFailedError, LabCaptureError, LabStartError, NotFoundError, UsageError, analyseSession, beginRecording, cannotRecord, deleteSession, endRecording, getLayout, incompleteRecording, labPassages, labReadout, labSessions,
+  EmulateFailedError, LabCaptureError, LabStartError, NotFoundError, UsageError, analyseSession, beginRecording, cannotRecord, deleteSession, endRecording, getLayout, incompleteRecording, labPassages, labReadout, labSessions, passageView,
   type App, type LabDeps, type RecordingInProgress,
 } from "../app/index.ts";
 import { LabError, type LabBackend } from "../server/lab-backend.ts";
@@ -57,9 +57,8 @@ export function appLabBackend(app: App, deps: LabDeps): LabBackend {
         const why = cannotRecord(getLayout(app, ref).board.definition);
         if (why !== null) throw new UsageError(why);
         recording = await beginRecording(app, ref, deps, { ...(request.passageId ? { passageId: request.passageId } : {}), ...(request.text !== undefined ? { text: request.text } : {}) });
-        const p = recording.passage;
-        const passage = labPassages(app, ref).find((x) => x.id === p.id) ?? { id: p.id, title: p.title, why: p.why, text: request.text ?? "" };
-        return { passage, startedAt: recording.startedAt };
+        const { passage, startedAt } = recording;
+        return { passage: { ...passageView(passage), steps: passage.steps }, startedAt };
       });
       starting.add(operation);
       void operation.then(() => { starting.delete(operation); }, () => { starting.delete(operation); });

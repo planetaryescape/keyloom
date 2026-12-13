@@ -1,4 +1,5 @@
 import { useCallback, useRef } from "react";
+import type { ApplyResponse } from "../../api/http.ts";
 import type { ChangeOp } from "../../layout/change.ts";
 import { ApiError } from "../api.ts";
 import { applyChange } from "../api-write.ts";
@@ -17,7 +18,7 @@ interface Input {
   layoutRef: string;
   revisionId: string;
   /** Resolves once the new layout is on screen. */
-  onChanged: () => Promise<void>;
+  onChanged: (applied: ApplyResponse) => Promise<void>;
   /** The change was written but the new layout couldn't be read back: say it is applied, with a way to show it. */
   onNotShown: (error: unknown) => void;
   /** The layout moved on under the change: nothing was written. */
@@ -36,7 +37,7 @@ export async function applyOps({ token, layoutRef, revisionId, onChanged, onNotS
   try {
     const applied = await applyChange(token, layoutRef, { baseRevisionId: revisionId, ops, summary: summary.slice(0, 200) });
     // Once the change is written, a failed read must not come back as "not applied".
-    const shown = await readAfterApply(onChanged, onNotShown);
+    const shown = await readAfterApply(() => onChanged(applied), onNotShown);
     return { ok: true, shown, warnings: applied.validation.warnings.filter((issue) => !issue.message.includes(ALREADY_SO)).map((issue) => issue.plain ?? issue.message) };
   } catch (error) {
     if (error instanceof ApiError && error.status === 409 && error.code?.startsWith("stale")) {

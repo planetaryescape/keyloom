@@ -1,26 +1,31 @@
 import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref } from "react";
 import type { BoardDefinition, GeometryKey, KeycapColour } from "../../boards/schema.ts";
-import type { Legend } from "../../layout/legend.ts";
+import { RIPPLE_MS_PER_UNIT, useRipple } from "./useRipple.ts";
 import type { KeyDescription } from "../../layout/describe.ts";
 import { Cap } from "./Cap.tsx";
+import { CaseFinish } from "./CaseFinish.tsx";
+import { Underglow } from "./Underglow.tsx";
+import { wellSlopes } from "./well-slope.ts";
+import { useKeyTravel, type KeyTravel } from "./useKeyTravel.ts";
 import { ComboLines, type ComboLine } from "./ComboLines.tsx";
 import { MoveArrows } from "./MoveArrows.tsx";
 import { TouchChooser } from "./TouchChooser.tsx";
 import { touchGroups } from "./touch-groups.ts";
 import { LEGEND_FLOOR_PX, tapsFit } from "./fit.ts";
-import { useKeyDrag } from "./useKeyDrag.ts";
+import { KeyTransfer, type TransferHandle } from "./KeyTransfer.tsx";
 import { COARSE, PHONE, useMediaQuery } from "../shell/useMediaQuery.ts";
 import { GAP, canvasAround } from "./canvas.ts";
 import { caseParts } from "./case-shape.ts";
 import { frontMode, WIDEST_WITH_SYMBOL, WIDEST_WORD } from "./front-words.ts";
 import { measureText } from "./measure.ts";
-import { keyCenter, keyRect, type Bounds, type KeyRect } from "./geometry.ts";
+import { keyRect, type Bounds, type KeyRect } from "./geometry.ts";
 import { neighbour, type Direction } from "./navigate.ts";
 import { minUnit, useFitUnit } from "./useFitUnit.ts";
 import { colourwayAttributes, type Tones } from "./colourway.ts";
 import { useRoom } from "../shell/theme.ts";
 import "./keyboard.css";
 import "./colourway.css";
+import "./key-profile.css";
 import { materialStyle } from "./materials.ts";
 
 export { GAP };
@@ -55,7 +60,7 @@ interface KeyboardProps {
   /** Keys that belong to a combo active on this layer. */
   comboKeys: ReadonlySet<number>;
   onSelect: (index: number | null) => void;
-  onHover: (index: number | null) => void;
+  onHover?: ((index: number | null) => void) | undefined;
   /** A click or Enter on a key. Whether it opens the key's panel or adds it to the chat is the caller's rule (D-099). */
   onPress: (index: number, via: "pointer" | "keyboard", extend?: boolean) => void;
   /** The key whose panel is open, drawn with an outline; `selected` still decides the one tab stop. */
@@ -70,11 +75,10 @@ interface KeyboardProps {
   /** The key whose draft is not applied yet, drawn with a pending mark. */
   pendingIndex?: number | null;
   /** The keys just changed by an apply, which press down once together (a proposal can change several). */
-  appliedKeys?: ReadonlySet<number>;
+  travel?: KeyTravel | null;
   /** Keys changed since the keyboard last had the layout: an amber dot until it does (D-263, P3 review). */
-  unsynced?: ReadonlySet<number>;
-  /** Counts applies, so applying the same key twice presses it twice (D-268). */
-  pressSeq?: number;
+  unsynced?: ReadonlySet<number> | undefined;
+  verified?: ReadonlySet<number> | undefined;
   /** Keys in the chat's "Asking about" chips. */
   chatSelected?: ReadonlySet<number>;
   /** Keys a hovered proposal changes, and where a displaced function lands. */
@@ -104,6 +108,7 @@ interface KeyboardProps {
   comboLabels?: boolean;
   /** Whether a key can be dragged onto another, and what dropping does (swap, or copy with Option). */
   dragEnabled?: boolean;
+  revisionId?: string;
   onDropKey?: (from: number, to: number, copy: boolean) => void;
   /** The board's display hints: rotation modules and the case's surface. */
   display?: BoardDefinition["display"];
@@ -118,7 +123,7 @@ interface KeyboardProps {
   /** A key the person just pressed on the real keyboard, lit for a moment so it can be found. */
   found?: number | null;
   /** The typing lab (D-314): keys pressed just now, keys a finding is about (rose), and a heat 0..1 per key from below. */
-  lab?: { lit?: ReadonlySet<number>; findings?: ReadonlySet<number>; heat?: ReadonlyMap<number, number> } | undefined;
+  lab?: { findings?: ReadonlySet<number>; heat?: ReadonlyMap<number, number> } | undefined;
   /** The board review (D-340): keys a problem is about (rose) and keys a hint is about (a faint dot). */
   review?: { problems: ReadonlySet<number>; hints: ReadonlySet<number> } | undefined;
   /** Compare with now (D-315): what each marked key printed in the version being compared, drawn as a small "then" tag. */
@@ -170,9 +175,9 @@ export function Keyboard({
   legendOverrides,
   ledColors,
   pendingIndex = null,
-  appliedKeys,
+  travel = null,
   unsynced,
-  pressSeq = 0,
+  verified,
   chatSelected,
   marks,
   remembered,
@@ -190,6 +195,7 @@ export function Keyboard({
   onComboOpen,
   comboLabels = false,
   dragEnabled = false,
+  revisionId,
   onDropKey,
   display,
   layerKey,
@@ -216,12 +222,13 @@ export function Keyboard({
   }, [hands]);
   // A phone draws the board small, so its legend floor is 10 px; everywhere else 11 (18#legends-stay-readable).
   const floorPx = useMediaQuery(PHONE) ? PHONE_FLOOR_PX : LEGEND_FLOOR_PX;
-  const { drag, onPointerDown: dragStart, wasDrag } = useKeyDrag({ enabled: dragEnabled, onDrop: (from, to, copy) => onDropKey?.(from, to, copy) });
+  const transfer = useRef<TransferHandle>(null);
   // One hand's keys, when only one is shown. The canvas, the trays, the caps and the arrow keys all follow it.
   const visible = useMemo(() => (half === null ? null : new Set(hands[half])), [half, hands]);
   const shownKeys = useMemo(() => (visible === null ? keys : keys.filter((_, index) => visible.has(index))), [keys, visible]);
   const parts = useMemo(() => caseParts(keys, hands, display, half), [keys, hands, display, half]);
   const canvas = canvasAround(shownKeys, parts);
+  const viewBox = `${canvas.minX} ${canvas.minY} ${canvas.width} ${canvas.height}`;
   const { ref, unit: fitUnit, overflowing, available } = useFitUnit({ width: canvas.width, height: canvas.height }, fitMin);
   useEffect(() => {
     onStage?.(available);
@@ -232,11 +239,13 @@ export function Keyboard({
   // the card shouldn't be what shrinks the legends.
   const unit = scale === 1 ? fitUnit : Math.max(Math.min(fitUnit, Math.max(44, minUnit())), Math.floor(fitUnit * scale));
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  useKeyTravel(buttons, travel);
+  const slopes = useMemo(() => display?.surface === "wells" ? wellSlopes(keys) : null, [keys, display?.surface]);
   const shapes = display?.keyShapes;
   const caseId = useId().replace(/:/g, "");
   const generatedBody = (display?.case?.length ?? 0) === 0 && parts.some((part) => part.kind === "body");
   const physicalMaterials = display?.materials !== undefined;
-  const { delays, outgoing, origin: rippleOrigin } = useRipple(keys, canvas, layerKey, descriptions, legendOverrides, rippleFrom);
+  const { delays, outgoing, origin: rippleOrigin, previousLeds } = useRipple(keys, canvas, layerKey, descriptions, legendOverrides, ledColors, rippleFrom);
   // Only a board whose case is in two pieces can part; a laptop's keys belong to hands but sit on one deck.
   const parts2 = parts.some((part) => part.hand !== null);
   // Measured once the web font is in, since the fallback font is a different width.
@@ -289,14 +298,14 @@ export function Keyboard({
   const tabStop = selected !== null && (visible === null || visible.has(selected)) ? selected : (visible === null ? 0 : (hands[half ?? "left"][0] ?? 0));
 
   // A swipe is a mostly sideways drag of a finger. Mouse drags are left to text selection and the caps' clicks.
-  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const swipe = useRef<{ id: number; x: number; y: number; onKey: boolean } | null>(null);
   const swipeStart = (event: PointerEvent) => {
-    swipe.current = event.pointerType === "touch" ? { x: event.clientX, y: event.clientY } : null;
+    swipe.current = event.pointerType === "touch" && event.isPrimary ? { id: event.pointerId, x: event.clientX, y: event.clientY, onKey: event.target instanceof Element && event.target.closest("button.cap") !== null } : null;
   };
   const swipeEnd = (event: PointerEvent) => {
     const from = swipe.current;
     swipe.current = null;
-    if (from === null || onSwipe === undefined) return;
+    if (from === null || from.id !== event.pointerId || onSwipe === undefined || (from.onKey && transfer.current?.wasDrag())) return;
     const dx = event.clientX - from.x;
     const dy = event.clientY - from.y;
     if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > 2 * Math.abs(dy)) onSwipe(dx < 0 ? "left" : "right");
@@ -318,8 +327,6 @@ export function Keyboard({
 
   return (
     <div ref={ref} className="keyboard-well" data-overflowing={overflowing} data-half={half ?? undefined} onPointerDown={swipeStart} onPointerUp={swipeEnd} onPointerCancel={() => { swipe.current = null; }}>
-      {/* The light is the row's background, not part of the board: a glow larger than the board would make the row scroll. */}
-      <Underglow light={light} />
       <div
         className="keyboard"
         data-inspect={inspect}
@@ -333,12 +340,14 @@ export function Keyboard({
         style={{ ...materialStyle(display?.materials), width: canvas.width * unit, height: canvas.height * unit, transform: shiftPx === 0 ? undefined : `translateX(${shiftPx}px)`, "--part": `${part?.px ?? 0}px`, "--part-units": `${(part?.px ?? 0) / unit}` } as CSSProperties}
       >
         <span className="keyboard-contact" aria-hidden="true" />
-        <svg className="keyboard-case" aria-hidden="true" viewBox={`${canvas.minX} ${canvas.minY} ${canvas.width} ${canvas.height}`} data-surface={display?.surface ?? "slab"}>
+        <Underglow light={light} viewBox={viewBox} unit={unit} parts={parts} />
+        <svg className="keyboard-case" aria-hidden="true" viewBox={viewBox} data-surface={display?.surface ?? "slab"}>
           {generatedBody || physicalMaterials ? <defs><linearGradient id={`${caseId}-body`} x1="0" y1="0" x2={physicalMaterials ? "0.65" : "0.2"} y2="1"><stop offset="0" className="case-top-hi" /><stop offset="1" className="case-top-lo" /></linearGradient><pattern id={`${caseId}-grain`} width={0.035} height={0.035} patternUnits="userSpaceOnUse"><path d="M0,0.0175 H0.035" stroke="#603600" strokeOpacity="0.08" strokeWidth={0.007} /></pattern></defs> : null}
           {/* Shared materials (D-674): every board's case is lit from above with a bright top edge, a display cover is glass, and a leg or
               knob is turned metal. Bounding-box gradients, so one set lights any part of any board. */}
           <defs>
-            <linearGradient id={`${caseId}-lit`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="mat-lit-hi" /><stop offset="1" className="mat-lit-lo" /></linearGradient>
+            <CaseFinish id={caseId} />
+            <linearGradient id={`${caseId}-lit`} x1="0.28" y1="0" x2="0.58" y2="1"><stop offset="0" className="mat-lit-hi" /><stop offset="0.58" className="mat-lit-mid" /><stop offset="1" className="mat-lit-lo" /></linearGradient>
             {parts.some((part) => part.kind === "inset") ? (
               <linearGradient id={`${caseId}-inset`} x2="0.65" y2="1">
                 <stop className="mat-inset-hi" />
@@ -422,8 +431,9 @@ export function Keyboard({
             ) : part.kind === "body" || part.kind === "module" || part.kind === "plate" || part.kind === "deck" ? (
               // A drawn case piece: its sidewall below, the top lit from above, and a bright edge where the light catches it (D-674).
               <g key={i} data-hand={part.hand ?? undefined}>
-                <path className="case-side" d={part.d} transform={`translate(0 ${part.kind === "deck" ? 0.1 : 0.08})`} />
+                <path className="case-side" d={part.d} transform={`translate(0 ${part.kind === "deck" ? 0.1 : display?.surface === "wells" ? 0.15 : 0.13})`} style={{ fill: `url(#${caseId}-edge)` }} />
                 <path className={`case-${part.kind}`} d={part.d} style={{ fill: `url(#${caseId}-${part.kind === "deck" ? "alu" : "lit"})` }} />
+                {part.kind === "plate" ? null : <path className="case-bevel" d={part.d} stroke={`url(#${caseId}-bevel)`} />}
                 <path className="case-rimlight" d={part.d} style={{ stroke: `url(#${caseId}-rim)` }} />
               </g>
             ) : part.kind === "screen" ? (
@@ -450,6 +460,7 @@ export function Keyboard({
           const gap = shapes?.[String(index)]?.profile === "flat" ? 0 : GAP;
           const style = keyStyle(rect, unit, gap);
           if (display?.surface === "choc") Object.assign(style, { "--column": geometryKey.x });
+          if (slopes) Object.assign(style, { "--slope": slopes[index] });
           return (
             <Cap
               key={index}
@@ -468,9 +479,9 @@ export function Keyboard({
               {...(ledColors?.has(index) ? { led: ledColors.get(index) as string } : {})}
               {...(reach?.has(index) ? { reach: reach.get(index) ?? null } : {})}
               outgoing={outgoing?.[index] ?? null}
+              previousLed={previousLeds?.get(index)}
               frontMode={symbols}
               rippleMs={delays?.[index] ?? 0}
-              {...(appliedKeys?.has(index) ? { pressed: pressSeq } : {})}
               pending={pendingIndex === index || marks?.get(index) === "changed" || unsynced?.has(index) === true}
               remembered={remembered?.has(index) ?? false}
               title={description.headline}
@@ -492,10 +503,10 @@ export function Keyboard({
               data-pending={pendingIndex === index || marks?.get(index) === "changed"}
               data-home={marks?.get(index) === "home"}
               data-draft={marks?.get(index) === "draft"}
-              data-applied={appliedKeys?.has(index) ?? false}
+              data-applied={travel?.positions.includes(index) ?? false}
               data-unsynced={unsynced?.has(index) ?? false}
+              data-verified={verified?.has(index) && pendingIndex !== index && !marks?.has(index) && !previewing || undefined}
               data-found={found === index}
-              data-lab-lit={lab?.lit?.has(index) ?? false}
               data-lab-finding={lab?.findings?.has(index) ?? false}
               {...(lab?.heat?.has(index) ? { "data-lab-heat": "true", style: { ...style, "--heat": String(lab.heat.get(index)) } as CSSProperties } : {})}
               {...(then?.has(index) ? { "data-then": `then: ${then.get(index) || "nothing"}` } : {})}
@@ -504,11 +515,9 @@ export function Keyboard({
               data-hand={parts2 ? handOf.get(index) : undefined}
               data-combo-hover={comboLit?.has(index) ?? false}
               data-highlight={highlighted?.has(index) ?? false}
-              data-dragging={drag?.from === index}
-              data-drop={drag !== null && drag.over === index}
               onPointerDown={(event) => {
                 extendNext.current = event.shiftKey || event.metaKey || event.ctrlKey;
-                dragStart(event, index);
+                transfer.current?.onPointerDown(event, index);
               }}
               onFocus={() => {
                 if (!extendNext.current) onSelect(index);
@@ -516,7 +525,7 @@ export function Keyboard({
               onClick={(event) => {
                 const extend = extendNext.current || event.shiftKey || event.metaKey || event.ctrlKey;
                 extendNext.current = false;
-                if (wasDrag()) return;
+                if (event.detail > 0 && transfer.current?.wasDrag()) return;
                 // Safari doesn't focus a button on click, so the click selects as well as the focus.
                 if (!extend) onSelect(index);
                 onPress(index, "pointer", extend);
@@ -526,9 +535,9 @@ export function Keyboard({
                 onKeyDown(event, index);
               }}
               onPointerEnter={(event) => {
-                if (event.pointerType === "mouse") onHover(index);
+                if (event.pointerType === "mouse" && !event.buttons) onHover?.(index);
               }}
-              onPointerLeave={() => onHover(null)}
+              onPointerLeave={() => onHover?.(null)}
             />
           );
         })}
@@ -547,11 +556,17 @@ export function Keyboard({
         )}
         <ComboLines keys={keys} canvas={canvas} unit={unit} lines={visibleLines} hovered={comboHovered} onHover={(id) => onComboHover?.(id)} onOpen={(id) => onComboOpen?.(id)} labels={comboLabels} />
       </div>
-      {drag === null ? null : (
-        <div className="key-ghost" role="status" style={{ left: drag.x, top: drag.y }}>
-          {drag.over === null ? "Drop on a key" : `${drag.copy ? "Copy to" : "Swap with"} key ${drag.over + 1}`}
-        </div>
-      )}
+      <KeyTransfer
+        ref={transfer}
+        enabled={dragEnabled}
+        scope={JSON.stringify([revisionId, layerKey, half])}
+        face={(position) => {
+          const detail = descriptions[position];
+          if (detail == null) return null;
+          return { kind: detail.kind, headline: detail.headline, legend: overrideLegend(legendOverrides?.[position], short) ?? detail.legend };
+        }}
+        onDrop={(from, to, copy) => onDropKey?.(from, to, copy)}
+      />
     </div>
   );
 }
@@ -602,67 +617,6 @@ function uprightBox(rect: KeyRect): { printBox?: { w: number; h: number } } {
 // Real caps print their legends turned with the cap; the Moonlander's 30 degree thumbs read fine that way. Past this, the
 // Glove80's fan, the legend is turned back upright.
 const UPRIGHT_ABOVE_DEG = 32;
-// The ripple's speed, in ms per key unit of distance from the key the layer change starts at (D-265).
-const RIPPLE_MS_PER_UNIT = 18;
-// How long the outgoing legend is kept, past the last key's delay, for it to fade.
-const RIPPLE_TAIL_MS = 320;
-
-type Print = Pick<Legend, "tap" | "hold" | "double" | "tapHold">;
-
-// When the layer changes, each key's new legend and light arrive after a delay that grows with its distance from the key that holds
-// the layer, and the old legend fades out at the same moment. Keys never move. With reduced motion every delay is zero.
-function useRipple(
-  keys: readonly GeometryKey[],
-  canvas: Bounds,
-  layerKey: string | undefined,
-  descriptions: readonly (KeyDescription | null)[],
-  overrides: KeyboardProps["legendOverrides"],
-  from: number | null,
-): { delays: readonly number[] | null; outgoing: readonly (Print | null)[] | null; origin: { x: number; y: number } | null } {
-  const shownPrints = descriptions.map((description, index) => overrides?.[index] ?? description?.legend ?? null);
-  // What the previous render drew, and for which layer; read before this render's values replace it.
-  const last = useRef<{ key: string | undefined; prints: (Print | null)[] }>({ key: layerKey, prints: shownPrints });
-  const timer = useRef<number | undefined>(undefined);
-  const [ripple, setRipple] = useState<{ delays: number[]; outgoing: (Print | null)[]; origin: { x: number; y: number } } | null>(null);
-  useEffect(() => {
-    const before = last.current;
-    last.current = { key: layerKey, prints: shownPrints };
-    if (before.key === layerKey) return;
-    if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const origin = from !== null && keys[from] !== undefined ? keyCenter(keys[from] as GeometryKey, canvas) : { x: canvas.width / 2, y: canvas.height };
-    const delays = keys.map((key) => {
-      const c = keyCenter(key, canvas);
-      return Math.hypot(c.x - origin.x, c.y - origin.y) * RIPPLE_MS_PER_UNIT;
-    });
-    setRipple({ delays, outgoing: before.prints, origin });
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setRipple(null), Math.max(0, ...delays) + RIPPLE_TAIL_MS);
-  });
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  // The legend a key keeps showing while its delay runs is the one it had; the same legend on both layers needs no fade.
-  const outgoing = ripple === null ? null : ripple.outgoing.map((old, i) => (old !== null && !samePrint(old, shownPrints[i] ?? null) ? old : null));
-  return { delays: ripple?.delays ?? null, outgoing, origin: ripple?.origin ?? null };
-}
-
-const samePrint = (a: Print, b: Print | null) => b !== null && a.tap === b.tap && a.hold === b.hold && a.double === b.double && a.tapHold === b.tapHold;
-
-// The board's own light, cast on the backdrop below it. Two layers cross-fade so one colour gives way to the next.
-function Underglow({ light }: { light: string | null }) {
-  const [shown, setShown] = useState<{ a: string | null; b: string | null; front: "a" | "b" }>({ a: light, b: null, front: "a" });
-  useEffect(() => {
-    setShown((current) => {
-      const lit = current.front === "a" ? current.a : current.b;
-      if (lit === light) return current;
-      return current.front === "a" ? { a: current.a, b: light, front: "b" } : { a: light, b: current.b, front: "a" };
-    });
-  }, [light]);
-  return (
-    <>
-      <span className="keyboard-glow" aria-hidden="true" data-on={shown.front === "a" && shown.a !== null} style={{ "--glow-colour": shown.a ?? "transparent" } as CSSProperties} />
-      <span className="keyboard-glow" aria-hidden="true" data-on={shown.front === "b" && shown.b !== null} style={{ "--glow-colour": shown.b ?? "transparent" } as CSSProperties} />
-    </>
-  );
-}
 const PHONE_FLOOR_PX = 10;
 const SWIPE_PX = 48;
 

@@ -1,10 +1,12 @@
 import { ArrowLeft, LoaderCircle, Play, RotateCw, Trash2, X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState } from "react";
 import type { FingerReadout, LabReadout } from "../../api/lab.ts";
 import type { ProposalCard } from "../../api/http.ts";
 import { formatWhen } from "../history/words.ts";
 import type { Lab } from "./useLab.ts";
-import { LAB_NEEDS_DOCKER, labApplyFailure, labFixClosed, labFixes, labNeedsDocker, labProblemText, noProposalWords, notProposed, READ_WITH_FIXES } from "./lab-words.ts";
+import { Listening } from "./Listening.tsx";
+import type { Pair } from "./usePracticeKeys.ts";
+import { clock, LAB_NEEDS_DOCKER, labApplyFailure, labFixClosed, labFixes, labNeedsDocker, labProblemText, noProposalWords, notProposed, READ_WITH_FIXES } from "./lab-words.ts";
 import { NeedsDocker } from "../review/WorkloadTests.tsx";
 import { ApiError } from "../api.ts";
 import { RestartKeyloom } from "../shell/RestartKeyloom.tsx";
@@ -15,9 +17,6 @@ import "./lab.css";
 const FINGER_ORDER = ["left-pinky", "left-ring", "left-middle", "left-index", "left-thumb", "right-thumb", "right-index", "right-middle", "right-ring", "right-pinky"];
 const fingerWords = (f: string) => f.replace("-", " ");
 
-/** A recording's minutes and seconds, as the pill says it. */
-const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}`;
-
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Over the stage: choosing a passage, the passage while listening, and reading it back (l1, l2 in the comps).
 
@@ -27,10 +26,10 @@ const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor((m
  */
 type LabFixHandlers = { onSync: () => void; onOpenRelease: () => void; onOpenInputMonitoring: () => void };
 
-export function LabStage({ lab, boardName, phone, onClose, onType, fixes }: { lab: Lab; boardName: string; phone: boolean; onClose: () => void; onType: (ch: string) => void; fixes: LabFixHandlers }) {
+export function LabStage({ lab, boardName, phone, onClose, onType, onPrompt, fixes }: { lab: Lab; boardName: string; phone: boolean; onClose: () => void; onType: (ch: string) => void; onPrompt?: (pair: Pair) => () => void; fixes: LabFixHandlers }) {
   const { phase } = lab;
   if (phase.kind === "start") return <StartCard lab={lab} boardName={boardName} phone={phone} onClose={onClose} fixes={fixes} />;
-  if (phase.kind === "listening") return <Listening lab={lab} boardName={boardName} startedAt={phase.startedAt} text={phase.passage.text} onType={onType} />;
+  if (phase.kind === "listening") return <Listening lab={lab} boardName={boardName} startedAt={phase.startedAt} passage={phase.passage} onType={onType} onPrompt={onPrompt} />;
   if (phase.kind === "reading") {
     return (
       <div className="lab-pill-row">
@@ -85,16 +84,16 @@ function StartCard({ lab, boardName, phone, onClose, fixes }: { lab: Lab; boardN
               <span>Paste something you write.</span>
             </label>
           </fieldset>
-          {choice === "own" ? <textarea className="lab-own" aria-label="Your own text" value={own} disabled={pending} placeholder="Paste a paragraph you would normally type" onChange={(e) => setOwn(e.target.value)} /> : null}
+          {choice === "own" ? <textarea className="lab-own" aria-label="Your own text" maxLength={4000} value={own} disabled={pending} placeholder="Paste a paragraph you would normally type" onChange={(e) => setOwn(e.target.value)} /> : null}
           <div className="lab-actions">
-            <span className="lab-note">Recording starts when you choose Start listening. Do not type passwords in the lab.</span>
+            <span className="lab-note">Start listening records this keyboard. Press Esc to discard. Never type a password here.</span>
             <button type="button" className="sheet-action" onClick={onClose}>Not now</button>
             <button type="button" className="bar-apply" disabled={blocked || needsText} aria-describedby={needsText ? "lab-own-why" : undefined} onClick={() => void lab.start(choice === "own" ? { text: own } : { passageId: choice })}>
               {lab.discardPending ? "Discarding…" : lab.startPending ? "Starting…" : "Start listening"}
             </button>
           </div>
           {/* Your own text needs the text before keyloom can listen; the line says so (R6-24). */}
-          {needsText ? <p id="lab-own-why" className="lab-note">Paste the text you want to type, then start listening.</p> : null}
+          {needsText ? <p id="lab-own-why" className="lab-note">Paste up to 4,000 characters. The lab uses lowercase letters, digits and basic punctuation.</p> : null}
         </>
       ) : null}
       {lab.problem === null ? null : labNeedsDocker(lab.problemCode) ? (
@@ -139,55 +138,6 @@ function StartCard({ lab, boardName, phone, onClose, fixes }: { lab: Lab; boardN
         </div>
       )}
     </section>
-  );
-}
-
-function Listening({ lab, boardName, startedAt, text, onType }: { lab: Lab; boardName: string; startedAt: number; text: string; onType: (ch: string) => void }) {
-  const input = useRef<HTMLTextAreaElement>(null);
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    input.current?.focus();
-    const t = window.setInterval(() => setNow(Date.now()), 500);
-    return () => window.clearInterval(t);
-  }, []);
-  // What's typed is ink, the rest of the passage grey; the box itself is invisible, so the passage is what's read.
-  const done = text.slice(0, lab.typed.length);
-  const rest = text.slice(lab.typed.length);
-  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Escape") void lab.cancel();
-    else if (e.key.length === 1) onType(e.key.toLowerCase());
-  };
-  return (
-    <div className="lab-listening">
-      <p className="lab-passage" aria-hidden="true">
-        <span className="lab-passage-done">{done}</span>
-        <span className="lab-caret" />
-        <span>{rest}</span>
-      </p>
-      <textarea
-        ref={input}
-        className="lab-typing"
-        aria-label="Type the passage"
-        value={lab.typed}
-        spellCheck={false}
-        autoCorrect="off"
-        autoCapitalize="off"
-        onChange={(e) => lab.setTyped(e.target.value)}
-        onKeyDown={onKey}
-        // Leaving the box stops listening, so a password typed elsewhere is never recorded (24#privacy).
-        onBlur={() => void lab.stop()}
-      />
-      <div className="lab-pill-row">
-        <span className="lab-pill" role="status">
-          <i className="lab-rec" aria-hidden="true" />
-          Listening to your {boardName}
-          <span className="lab-sep">·</span>
-          {clock(now - startedAt)}
-          <span className="lab-sep">·</span>
-          <button type="button" className="lab-stop" onMouseDown={(e) => e.preventDefault()} onClick={() => void lab.stop()}>Stop</button>
-        </span>
-      </div>
-    </div>
   );
 }
 

@@ -9,7 +9,7 @@ import type { Problem } from "./useChat.ts";
 import { RetryOrRestart, UnexpectedWayOut } from "../shell/UnexpectedWayOut.tsx";
 import { type PageFailure, wayOutFor } from "../shell/unexpected.ts";
 
-export function EmptyChat({ selection, onPick }: { selection: SelectedKeys | null; onPick: (prompt: string) => void }) {
+export function EmptyChat({ selection, onPick, promptsOnly }: { selection: SelectedKeys | null; promptsOnly?: boolean; onPick: (prompt: string) => void }) {
   const count = selection?.keys.length ?? 0;
   const target = count === 1 ? "this key" : "these keys";
   const prompts = count > 0 ? [
@@ -23,8 +23,10 @@ export function EmptyChat({ selection, onPick }: { selection: SelectedKeys | nul
   ] as const;
   return (
     <div className="chat-empty" data-selection={count > 0}>
+      {promptsOnly ? null : <>
       <h3>{count > 0 ? `${count === 1 ? selection?.keys[0]?.label : `${count} keys`} on ${selection?.layerName}` : "What gets in your way?"}</h3>
       <p>{count ? "Your selection goes with your next message." : "Select keys on the board or describe a problem. You can preview changes before you apply them."}</p>
+      </>}
       <ul className="prompt-list" aria-label="Example messages">
         {prompts.map(([label, prompt], index) => {
           const Icon = [ScanSearch, Keyboard, Layers][index] ?? Keyboard;

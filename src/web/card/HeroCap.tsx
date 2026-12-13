@@ -58,6 +58,19 @@ const withSpaceMark = (text: string): ReactNode[] =>
 // on the cap, never a row of dashed boxes. Each part is a button that opens that slot's picker under the cap.
 export function HeroCap({ capTone, deck, legend, compactTap, tone, keycap, led, reach, hold, staticFront = null, doubleTap, tapThenHold, open, draft, changed, onOpen, label, size = 112, shape, materials }: Props) {
   const room = useRoom();
+  const face = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const cap = face.current;
+    if (!cap?.animate || !draft || typeof matchMedia !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const targets = cap.querySelectorAll<HTMLElement>(".cap-top, .hero-tap > .cap-tap:not(.hero-fit-probe)");
+    const press = Array.from(targets, (surface) => surface.animate([
+      { translate: "0 0" },
+      { translate: "0 3px", offset: 0.28 },
+      { translate: "0 -0.6px", offset: 0.73 },
+      { translate: "0 0" },
+    ], { duration: 164, easing: "ease-out" }));
+    return () => press.forEach((movement) => movement.cancel());
+  }, [draft, legend.tap, legend.hold, legend.double, legend.tapHold]);
   const probe = useRef<HTMLSpanElement>(null);
   const compactProbe = useRef<HTMLSpanElement>(null);
   const [needsCaption, setNeedsCaption] = useState(false);
@@ -130,7 +143,7 @@ export function HeroCap({ capTone, deck, legend, compactTap, tone, keycap, led, 
     <div className="hero-cap cap" data-caps-room={capTone === room ? undefined : capTone} data-surface={deck ? "deck" : undefined} data-tone={tone} data-keycap={keycap} data-profile={shape?.profile} data-rotary={shape?.kind === "rotary-encoder" || undefined} data-shaped={outline !== null} data-led={led !== undefined} data-draft={draft} style={capStyle}>
       <span className="sr-only">{label}</span>
       <span className="cap-bleed" aria-hidden="true" />
-      <span className="cap-body" data-corners={hasCorners} style={outline === null ? undefined : { clipPath: `path("${outline}")` }}>
+      <span ref={face} className="cap-body" data-corners={hasCorners} style={outline === null ? undefined : { clipPath: `path("${outline}")` }}>
         <span className="cap-top" aria-hidden="true" />
         {externalTap ? null : region("tap", { text: legend.tap, name: "When tapped" }, "hero-tap", <>
           <span ref={probe} className="cap-tap hero-fit-probe" aria-hidden="true" data-stretch={isCondensed(legend.tap) ? "condensed" : undefined} style={{ fontSize: size * tapFit.size }}>{print(legend.tap === "" ? "·" : legend.tap)}</span>

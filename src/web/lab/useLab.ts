@@ -12,6 +12,14 @@ export type LabPhase =
   | { kind: "reading" }
   | { kind: "readout"; session: LabSession; readout: LabReadout; open: string | null; trying: number | null };
 
+const lostReply = (error: unknown) => !(error instanceof ApiError)
+  || error.status === 0 || error.status < 300 || (error.generic && error.status >= 500);
+
+const discardFailure = (error: unknown) => ({
+  message: error instanceof Error ? error.message : "The server did not answer.",
+  code: labCancelCode(error),
+});
+
 export function useLab(token: string, layoutRef: string, open: boolean) {
   const [phase, setPhase] = useState<LabPhase>({ kind: "start" });
   const [passages, setPassages] = useState<LabPassage[]>([]);
@@ -24,7 +32,6 @@ export function useLab(token: string, layoutRef: string, open: boolean) {
   const [loads, setLoads] = useState(0);
   // The saved session whose read-out failed, so Read it again reads that one (R6-02).
   const [failedRead, setFailedRead] = useState<string | null>(null);
-  const [typed, setTyped] = useState("");
   const listening = useRef(false);
   const cancelling = useRef(false);
   const starting = useRef<{ abandoned: boolean } | null>(null);
@@ -48,7 +55,7 @@ export function useLab(token: string, layoutRef: string, open: boolean) {
       setProblemCode(null);
       setLoadFailed(false);
     } catch (error) {
-      setDiscardProblem({ message: error instanceof Error ? error.message : "The server did not answer.", code: labCancelCode(error) });
+      setDiscardProblem(discardFailure(error));
     } finally {
       cancelling.current = false;
       setDiscardPending(false);
@@ -102,6 +109,8 @@ export function useLab(token: string, layoutRef: string, open: boolean) {
   const start = useCallback(async (choice: { passageId?: string; text?: string }) => {
     if (!open || canRecord?.ok !== true || starting.current !== null || listening.current || cancelling.current || discardProblem !== null) return;
     const attempt = { abandoned: false };
+    const abandon = () => { attempt.abandoned = true; };
+    window.addEventListener("blur", abandon);
     starting.current = attempt;
     setStartPending(true);
     lastChoice.current = choice;
@@ -111,18 +120,21 @@ export function useLab(token: string, layoutRef: string, open: boolean) {
     setFailedRead(null);
     try {
       const r = await api.startRecording(token, layoutRef, choice);
-      if (attempt.abandoned) {
+      if (attempt.abandoned || document.hidden) {
         await cancel();
         return;
       }
       listening.current = true;
-      setTyped("");
       setPhase({ kind: "listening", passage: r.recording.passage, startedAt: r.recording.startedAt });
     } catch (error) {
-      if (!attempt.abandoned) say(error);
+      if (lostReply(error)) setDiscardProblem(discardFailure(error));
+      else if (!attempt.abandoned) say(error);
     } finally {
-      starting.current = null;
-      setStartPending(false);
+      window.removeEventListener("blur", abandon);
+      if (starting.current === attempt) {
+        starting.current = null;
+        setStartPending(false);
+      }
     }
   }, [open, canRecord, discardProblem, token, layoutRef, cancel]);
 
@@ -147,7 +159,7 @@ export function useLab(token: string, layoutRef: string, open: boolean) {
     }
   }, [token, layoutRef]);
 
-  const stop = useCallback(async () => {
+  const stop = useCallback(async (typed: string) => {
     if (phase.kind !== "listening" || !listening.current) return;
     listening.current = false;
     setPhase({ kind: "reading" });
@@ -155,10 +167,11 @@ export function useLab(token: string, layoutRef: string, open: boolean) {
       const session = await api.stopRecording(token, typed);
       await showSession(session.id, true);
     } catch (error) {
-      say(error);
+      if (lostReply(error)) setDiscardProblem(discardFailure(error));
+      else say(error);
       setPhase({ kind: "start" });
     }
-  }, [phase, token, typed, showSession]);
+  }, [phase, token, showSession]);
 
   // A session leaves the list only once the server has deleted it; a failed delete keeps the row and says why (R3-23).
   const remove = useCallback(async (id: string) => {
@@ -177,7 +190,7 @@ export function useLab(token: string, layoutRef: string, open: boolean) {
 
   return {
     token, phase, passages, canRecord, sessions, problem: discardProblem?.message ?? problem, problemCode: discardProblem?.code ?? problemCode,
-    loadFailed: discardProblem === null && loadFailed, startPending, discardPending, reload: () => setLoads((n) => n + 1), typed, setTyped, start, retry: () => start(lastChoice.current),
+    loadFailed: discardProblem === null && loadFailed, startPending, discardPending, reload: () => setLoads((n) => n + 1), start, retry: () => start(lastChoice.current),
     stop, cancel, showSession, remove, openFinding, tryFix, again: () => setPhase({ kind: "start" }),
     readAgain: failedRead === null ? null : () => void showSession(failedRead, true),
   };

@@ -82,9 +82,13 @@ export const realLabDeps = (): LabDeps => ({ startCapture: startRealCapture, rep
 
 export type PassageView = { id: string; title: string; why: string; text: string };
 
+export function passageView(passage: Passage): PassageView {
+  return { id: passage.id, title: passage.title, why: passage.why, text: passageLines(passage) };
+}
+
 export function labPassages(app: App, ref: string): PassageView[] {
   const view = getLayout(app, ref);
-  return builtinPassages(view.document, view.board.definition).map((p) => ({ id: p.id, title: p.title, why: p.why, text: passageLines(p) }));
+  return builtinPassages(view.document, view.board.definition).map(passageView);
 }
 
 /** The passage a session will ask for: a built-in by ID, the person's own text, or the starter. */

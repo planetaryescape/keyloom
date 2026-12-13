@@ -1317,6 +1317,25 @@ a.menu-item {
 }
 
 /* The one hint, a quiet sentence above the strip. */
+.stage .swap-banner {
+  order: -1;
+  gap: var(--space-2);
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-size: var(--text-sm);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.stage .swap-banner .button {
+  flex: none;
+  min-height: 40px;
+}
+
 .stage-hint {
   margin: 0;
   color: var(--ink-3);
@@ -1339,14 +1358,59 @@ a.menu-item {
   margin: 0;
 }
 
-/* The selection bar floats over the top of the stage while keys are selected. */
-.stage > .selection-bar {
-  position: absolute;
-  z-index: 8;
-  top: var(--space-4);
-  left: 50%;
-  max-width: calc(100% - 2 * var(--space-5));
-  transform: translateX(-50%);
+.selection-menu {
+  flex: none;
+  margin-left: auto;
+}
+
+.selection-trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 30px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  padding: 0 var(--space-3);
+  background: var(--ink);
+  color: var(--surface);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.selection-menu .menu-list {
+  width: min(300px, calc(100vw - 40px));
+}
+
+.selection-menu .selection-bar {
+  box-shadow: none;
+}
+
+.selection-menu .selection-actions {
+  display: grid;
+  width: 100%;
+}
+
+.selection-menu .selection-actions button {
+  min-height: 40px;
+}
+
+.caption-aside:has(.selection-bar) {
+  max-width: min(62%, 660px);
+}
+
+@media (max-width: 600px) {
+  .caption-layout:has(.selection-menu) .caption-layout-word {
+    display: none;
+  }
+
+  .caption-layout:has(.selection-menu) .br-marker {
+    margin-inline-start: auto;
+  }
+
+  .caption-layout:has(.selection-menu) .br-count::after {
+    content: none;
+  }
 }
 
 /* A notice that belongs to the layout, quiet under the caption. */
@@ -1629,6 +1693,47 @@ a.menu-item {
 
   .stage > .stage-floor {
     padding-bottom: var(--space-3);
+  }
+}
+
+@media (max-width: 900px) and (min-height: 620px) {
+  .workbench[data-sheet="half"]:has(.side[data-mode="chat"]) .stage {
+    grid-template-rows: auto minmax(0, 1fr) var(--sheet-h);
+  }
+
+  .workbench[data-sheet="half"]:has(.side[data-mode="chat"]) .keyboard-well {
+    scroll-padding-bottom: 0;
+    padding-block: var(--space-1);
+  }
+
+  .workbench[data-sheet="half"]:has(.side[data-mode="chat"]) .keyboard {
+    margin-block: auto;
+  }
+
+  .workbench[data-sheet="half"]:has(.side[data-mode="chat"]) .stage-floor {
+    align-self: end;
+  }
+
+  .side[data-mode="chat"][data-size="half"]:has(.chat-context) .sheet-bar {
+    position: relative;
+    z-index: 1;
+    width: min(96px, calc(100% - 280px));
+    min-width: 44px;
+    padding: 0;
+    margin-inline: auto;
+    margin-bottom: calc(-1 * var(--space-6));
+  }
+
+  .side[data-mode="chat"][data-size="half"]:has(.chat-context) .sheet-grabber {
+    align-items: flex-start;
+    padding-top: var(--space-2);
+    box-sizing: border-box;
+  }
+}
+
+@media (max-width: 600px) and (max-height: 760px) {
+  .workbench[data-sheet="half"]:has(.side[data-mode="chat"]) .caption-reach {
+    display: none;
   }
 }
 

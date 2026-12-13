@@ -75,7 +75,7 @@ export function addToast<T extends ToastInput>(all: readonly T[], toast: T, max:
  */
 export const focusLeftToast = (movedInside: boolean, documentFocused: boolean): boolean => !movedInside && documentFocused;
 
-export function useToasts(): { toasts: Toast[]; show: (toast: ToastInput) => void; dismiss: (id: number) => void } {
+export function useToasts(): { toasts: Toast[]; show: (toast: ToastInput) => number; dismiss: (id: number) => void } {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const next = useRef(0);
   const dismiss = useCallback((id: number) => setToasts((all) => all.filter((toast) => toast.id !== id)), []);
@@ -83,6 +83,7 @@ export function useToasts(): { toasts: Toast[]; show: (toast: ToastInput) => voi
     next.current += 1;
     const id = next.current;
     setToasts((all) => addToast(all, { ...toast, id }, MAX_SHOWN));
+    return id;
   }, []);
   return { toasts, show, dismiss };
 }

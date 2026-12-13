@@ -61,7 +61,7 @@ export function Composer({ value, onChange, onSend, onStop, streaming, selection
     >
       {selection === null ? null : (
         <div className="composer-selection">
-          <span className="composer-selection-label">Asking about, on {selection.layerName}</span>
+          <span className="composer-selection-label">On {selection.layerName}</span>
           <ul aria-label="Keys sent with your next message">
             {selection.keys.map((key) => (
               <li key={key.position} className="selected-chip">
