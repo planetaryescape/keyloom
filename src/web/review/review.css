@@ -42,11 +42,25 @@
   }
 
   .br-headline {
-    max-width: none;
+    display: -webkit-box;
+    max-width: 53vw;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.2;
+    text-align: left;
   }
 
   .caption-layout:has(.selection-menu) .br-headline,
   .caption-layout:not(:has(.selection-menu)) .br-count:has(+ .br-headline) {
+    display: none;
+  }
+}
+
+@media (max-width: 365px) {
+  .caption-layout:has(.br-headline) .caption-layout-word {
     display: none;
   }
 }

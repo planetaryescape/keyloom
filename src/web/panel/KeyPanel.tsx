@@ -426,7 +426,10 @@ export function KeyPanel(props: Props) {
   const ctx = { layers: drawn.layers, macros: drawn.macros, tapDances: drawn.tapDances, passthrough: drawn.passthrough };
   const shownLegend = bindingLegend(binding ?? draftBinding ?? original, ctx);
   const shownTone = (binding ?? draftBinding ?? original).kind;
-  const unplaced = lostNow.length > 0 && lostNow.every((row) => drops.has(row.lost.function) || placements.some((p) => p.function === row.lost.function)) === false;
+  const missing = lostNow
+    .filter(({ lost }) => !drops.has(lost.function) && !placements.some((p) => p.function === lost.function))
+    .map(({ lost }) => functionName(lost.function, layout));
+  const unplaced = missing.length > 0;
   const whyNot = ((): string | null => {
     if (binding === null) return dirty ? (incomplete ?? "This is the same as the key now.") : null;
     if (checking) return null;
@@ -435,7 +438,7 @@ export function KeyPanel(props: Props) {
     if (result === null || result.ok) return null;
     // A check against an older head: the latest version is on its way, and the draft is checked again on it (R8-13).
     if (result.errors.some((issue) => issue.code === "stale_base")) return "Waiting for the latest version.";
-    return unplaced ? `Drop ${lostNow.map((row) => functionName(row.lost.function, layout)).join(" and ")} or put it somewhere first.` : "Fix the problems above first.";
+    return unplaced ? `Choose what to do with ${missing.join(" and ")} first.` : "Fix the problems above first.";
   })();
   // The reason Apply is off, on one line beside it at every size; the full explanation stays in the card, a tap away (D-689).
   const whyShort = ((): string | null => {
@@ -443,7 +446,8 @@ export function KeyPanel(props: Props) {
     if (binding === null) return dirty ? incomplete : null;
     if (check.state.status === "error") return check.state.stale ? "Waiting for the latest version" : "Couldn't check this change";
     if (result?.errors.some((issue) => issue.code === "stale_base")) return "Waiting for the latest version";
-    return unplaced ? "Place or drop what it replaces" : "Fix the problems above";
+    if (!unplaced) return "Fix the problems above";
+    return missing.length === 1 && missing[0] && missing[0].length <= 12 ? `You’d lose ${missing[0]}` : "Review lost actions";
   })();
   // A function the change would lose is explained, with its Place and Drop, in the lost list; anything else in the validator's block. The
   // lost rows belong to the last finished check, so a check still running or one that failed points at nothing or at its error.
@@ -453,7 +457,7 @@ export function KeyPanel(props: Props) {
     const lost = lostExplains ? root.current?.querySelector<HTMLElement>(".lost") : null;
     const target = lost ?? explanation.current;
     target?.scrollIntoView({ block: "nearest" });
-    (lost?.querySelector<HTMLElement>("button") ?? explanation.current)?.focus({ preventScroll: true });
+    target?.focus({ preventScroll: true });
   };
 
   const holdText = holdSlotText(draft, layout);

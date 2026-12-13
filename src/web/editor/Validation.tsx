@@ -193,7 +193,7 @@ export function Validation({ token, layout, slot, idleNote, state, onRecheck, sh
     );
   }
   return (
-    <div className="validation" aria-live="polite" aria-label="Validation">
+    <div className="validation" role="group" aria-live="polite" aria-label="Validation">
       {body}
     </div>
   );

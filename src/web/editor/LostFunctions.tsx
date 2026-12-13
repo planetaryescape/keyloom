@@ -36,7 +36,7 @@ export function LostFunctions({
   const nothing = rows.length === 0 && drops.size === 0 && placements.length === 0 && strandedCount === 0 && placing === null;
   if (nothing) return null;
   return (
-    <div className="lost" role="group" aria-label="Keys that would be lost" aria-live="polite">
+    <div className="lost" role="group" tabIndex={-1} aria-label="Keys that would be lost" aria-live="polite">
       <ul className="lost-list">
         {rows.map(({ lost, droppable: canDrop }) => {
           const name = functionName(lost.function, layout);

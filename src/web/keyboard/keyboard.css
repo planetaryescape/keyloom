@@ -683,14 +683,18 @@ button.cap {
 }
 
 @media (hover: hover) {
-  button.cap:hover {
-    --cap-glint: "";
+  button.cap:hover .cap-top::after {
+    visibility: visible;
+  }
+
+  button.cap:hover > .cap-seat {
     --lift-shadow: 0 calc(var(--u) * 0.06) calc(var(--u) * 0.14) var(--cap-drop);
   }
 }
 
-.keyboard:not([data-inspect="true"]) button.cap:not([data-profile="flat"]) .cap-top::after {
-  content: var(--cap-glint, none);
+:where(.keyboard:not([data-inspect="true"])) button.cap:where(:not([data-profile="flat"])) .cap-top::after {
+  content: "";
+  visibility: hidden;
   position: absolute;
   inset: 0;
   border-radius: inherit;
@@ -699,8 +703,11 @@ button.cap {
   pointer-events: none;
 }
 
+button.cap:focus-visible .cap-top::after {
+  visibility: visible;
+}
+
 button.cap:focus-visible {
-  --cap-glint: "";
   z-index: 3;
   outline: none;
 }

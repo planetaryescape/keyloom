@@ -18,6 +18,7 @@ const render = (error: unknown) => renderToStaticMarkup(createElement(Validation
 
 test("an exception gets Check again and Restart keyloom", () => {
   const html = render(new ApiError(500, INTERNAL_WORDS, { code: "internal" }));
+  expect(html).toContain('role="group" aria-live="polite" aria-label="Validation"');
   expect(html).toContain(INTERNAL_WORDS.replace(/'/g, "&#x27;"));
   expect(html).toContain("Check again");
   expect(html).toContain("Restart keyloom");
