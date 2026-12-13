@@ -76,7 +76,7 @@ async function flash(opts: Options = {}) {
       artifactPath, steps: recipe.steps, hooks, findVolume, log: new LogSink(join(dir, "flash.log")),
       onLine: (l) => lines.push(l),
       onState: (s, i) => { states.push([s, i]); if (i) opts.instruction?.(w, i); },
-      bootloaderWaitMs: 100, pollMs: 5, unmountWaitMs: 200, goneWaitMs: 20, writeRetryMs: 0,
+      bootloaderWaitMs: 100, pollMs: 5, unmountWaitMs: 1500, goneWaitMs: 20, writeRetryMs: 0,
       ...(opts.write ? { writeImage: opts.write } : {}),
     });
     return { result, saved, states, lines, w };
