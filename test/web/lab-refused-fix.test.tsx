@@ -6,6 +6,9 @@ import type { LabReadout, LabSession } from "../../src/api/lab.ts";
 import { LabPanel } from "../../src/web/lab/LabScreens.tsx";
 import { NOT_PROPOSED, READ_WITH_FIXES, noProposalWords } from "../../src/web/lab/lab-words.ts";
 import type { Lab } from "../../src/web/lab/useLab.ts";
+import { act, button, mount, setUpDom } from "../helpers/dom.tsx";
+
+await setUpDom();
 
 const suggestion = (problem: string | null | undefined): LabReadout["suggestions"][number] => ({
   title: "Raise the tapping term", before: 4, after: 0, removed: 4, introduced: 0, example: null, proposal: null, ...(problem === undefined ? {} : { problem }),
@@ -53,12 +56,11 @@ test("a fix keyloom never proposed says so, never that a check refused it", () =
   }
 });
 
-test("a read-out with a fix never proposed offers Read it again with fixes, which reads the session again with proposals", () => {
+test("a read-out with a fix never proposed offers Read it again with fixes, which reads the session again with proposals", async () => {
   const calls: Array<[string, boolean]> = [];
-  const panel = LabPanel({ lab: lab(suggestion(null), null, async (id, run) => { calls.push([id, run]); }), heat: "speed", onHeat: () => {}, onTry: () => {}, onApply: async () => {}, onClose: () => {} });
-  const button = findButton(panel, READ_WITH_FIXES);
-  expect(button).not.toBeNull();
-  (button!.props as { onClick: () => void }).onClick();
+  const session = lab(suggestion(null), null, async (id, run) => { calls.push([id, run]); });
+  await mount(<LabPanel lab={session} heat="speed" onHeat={() => {}} onTry={() => {}} onApply={async () => {}} onClose={() => {}} />);
+  await act(async () => button(READ_WITH_FIXES)?.click());
   expect(calls).toEqual([["s1", true]]);
   // A refused fix was proposed and checked already, so reading again would refuse it the same way: no such button.
   expect(render(suggestion("You asked to keep this where it is"), null)).not.toContain(READ_WITH_FIXES);
@@ -71,11 +73,40 @@ test("a fix keyloom never proposed, being tried, offers Type again in Apply's pl
   expect(out).not.toMatch(/>Apply</);
 });
 
-type El = { type: unknown; props: { children?: unknown; onClick?: () => void } };
-function findButton(node: unknown, label: string): El | null {
-  if (node === null || typeof node !== "object") return null;
-  if (Array.isArray(node)) { for (const child of node) { const hit = findButton(child, label); if (hit) return hit; } return null; }
-  const el = node as El;
-  if (el.type === "button" && JSON.stringify(el.props.children ?? "").includes(label)) return el;
-  return findButton(el.props?.children, label);
-}
+test("a recording can be previewed without applying it and going back restores the right button", async () => {
+  const base = suggestion(null);
+  const proposal: NonNullable<typeof base.proposal> = {
+    changeSetId: "duration", proposalGroup: null, title: base.title, explanation: "Replay this example", status: "proposed", ops: [],
+    validation: { ok: true, errors: [], warnings: [], diff: { changed: [], displaced: [], dropped: [], relearnCount: 0, retuned: [], reminders: [] } },
+    decisionDraft: null, tradeoffs: { gains: [], costs: [] },
+  };
+  const s = { ...base, proposal };
+  const choices: Array<number | null> = [];
+  let applied = false;
+  const renderStage = (trying: number | null) => {
+    const current = lab(s, trying);
+    if (current.phase.kind !== "readout") throw new Error("Expected a readout");
+    current.phase.readout.suggestions.unshift({ ...s, title: "Another option" });
+    current.tryFix = (index) => choices.push(index);
+    return <LabPanel lab={current} heat="speed" onHeat={() => {}} onTry={() => {}} onApply={async () => { applied = true; }} onClose={() => {}} />;
+  };
+  const { render } = await mount(renderStage(null));
+  const second = () => document.querySelectorAll<HTMLButtonElement>(".lab-fix .bar-apply").item(1);
+  await act(async () => second()?.click());
+  await render(renderStage(1));
+  expect(document.activeElement?.textContent).toBe(s.title);
+  await act(async () => button("Not this")?.click());
+  await render(renderStage(null));
+  expect(document.activeElement).toBe(second());
+  expect(choices).toEqual([1, null]);
+  expect(applied).toBe(false);
+});
+
+test("a replay names all four counts even when a change removes some misfires and adds another", async () => {
+  const s = { ...suggestion(null), before: 6, after: 3, removed: 4, introduced: 1 };
+  await mount(<LabPanel lab={lab(s, 0)} heat="speed" onHeat={() => {}} onTry={() => {}} onApply={async () => {}} onClose={() => {}} />);
+  const table = document.querySelector("table.lab-count");
+  expect(table?.querySelector("caption")?.textContent).toBe("Misfires on these keys");
+  expect([...document.querySelectorAll("table thead th[scope=col]")].map((cell) => cell.textContent)).toEqual(["Before", "After", "Removed", "New"]);
+  expect([...document.querySelectorAll("table tbody tr td")].map((cell) => cell.textContent)).toEqual(["6", "3", "4", "1"]);
+});

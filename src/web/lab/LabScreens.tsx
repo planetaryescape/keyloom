@@ -1,10 +1,11 @@
 import { ArrowLeft, LoaderCircle, Play, RotateCw, Trash2, X } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import type { FingerReadout, LabReadout } from "../../api/lab.ts";
 import type { ProposalCard } from "../../api/http.ts";
 import { formatWhen } from "../history/words.ts";
 import type { Lab } from "./useLab.ts";
 import { Listening } from "./Listening.tsx";
+import { ReplayCounts, TimingExample } from "./Replay.tsx";
 import type { Pair } from "./usePracticeKeys.ts";
 import { clock, LAB_NEEDS_DOCKER, labApplyFailure, labFixClosed, labFixes, labNeedsDocker, labProblemText, noProposalWords, notProposed, READ_WITH_FIXES } from "./lab-words.ts";
 import { NeedsDocker } from "../review/WorkloadTests.tsx";
@@ -152,6 +153,7 @@ export function LabPanel({ lab, heat, onHeat, onTry, onApply, onClose }: {
   onApply: (proposal: ProposalCard) => Promise<void>;
   onClose: () => void;
 }) {
+  const returnTo = useRef<string | null>(null);
   const { phase } = lab;
   if (phase.kind !== "readout") return null;
   const { readout, session } = phase;
@@ -159,6 +161,36 @@ export function LabPanel({ lab, heat, onHeat, onTry, onApply, onClose }: {
     const s = readout.suggestions[phase.trying];
     if (s !== undefined) return <TryFix token={lab.token} suggestion={s} onBack={() => { lab.tryFix(null); onTry(null); }} onAgain={() => { onTry(null); lab.again(); }} onApply={onApply} />;
   }
+  const renderFix = (i: number, place: "finding" | "list") => {
+    const s = readout.suggestions[i];
+    if (!s) return null;
+    const anchor = `${session.id}-${place}-${i}`;
+    return (
+      <div key={anchor} className="lab-fix">
+        <p><strong>{s.title}</strong></p>
+        <p className="lab-note">{s.removed} of {s.before} misfires gone, {s.introduced === 0 ? "none new" : `${s.introduced} new`}</p>
+        {s.proposal === null ? <p className="lab-note">{noProposalWords(s.problem)}</p> : (
+          <button
+            type="button"
+            className="bar-apply"
+            ref={(button) => {
+              if (button && returnTo.current === anchor) {
+                returnTo.current = null;
+                button.focus();
+              }
+            }}
+            onClick={() => {
+              returnTo.current = anchor;
+              lab.tryFix(i);
+              onTry(s.proposal);
+            }}
+          >
+            {s.proposal.status === "proposed" ? "Try the fix" : "View replay"}
+          </button>
+        )}
+      </div>
+    );
+  };
   const drill = readout.passageId === "finger-drill";
   const fingers = <Fingers readout={readout} heat={heat} onHeat={onHeat} />;
   // The per-finger findings are what the headline and the fingers block already say; listing them again would bury the misfires.
@@ -185,7 +217,7 @@ export function LabPanel({ lab, heat, onHeat, onTry, onApply, onClose }: {
                 {f.positions.length > 0 ? <i className="lab-dot" aria-hidden="true" /> : null}
                 <span>{f.sentence}</span>
               </button>
-              {phase.open === f.id ? <FindingMore positions={f.positions} suggestions={readout.suggestions} onTry={(i) => { lab.tryFix(i); onTry(readout.suggestions[i]?.proposal ?? null); }} /> : null}
+              {phase.open === f.id ? <FindingMore positions={f.positions} suggestions={readout.suggestions} renderFix={renderFix} /> : null}
             </li>
           ))}
         </ul>
@@ -193,16 +225,7 @@ export function LabPanel({ lab, heat, onHeat, onTry, onApply, onClose }: {
         {readout.suggestions.length === 0 ? null : (
           <div className="lab-fixes">
             <h3>Fixes keyloom tried on your typing</h3>
-            {readout.suggestions.map((s, i) => (
-              <div key={s.title} className="lab-fix">
-                <p><strong>{s.title}</strong></p>
-                <p className="lab-note">{s.removed} of {s.before} misfires gone, {s.introduced === 0 ? "none new" : `${s.introduced} new`}</p>
-                {/* A fix with no proposal can't be applied, so it says why instead of offering a dead button: refused, or never proposed. */}
-                {s.proposal === null
-                  ? <p className="lab-note">{noProposalWords(s.problem)}</p>
-                  : <button type="button" className="bar-apply" onClick={() => { lab.tryFix(i); onTry(s.proposal); }}>Try the fix</button>}
-              </div>
-            ))}
+            {readout.suggestions.map((_, i) => renderFix(i, "list"))}
             {/* A read-out made without proposals (`lab analyse --no-propose`) reads the recording again with them; the web route proposes. */}
             {readout.suggestions.some(notProposed) ? (
               <button type="button" className="sheet-action" onClick={() => void lab.showSession(session.id, true)}><RotateCw size={13} aria-hidden="true" />{READ_WITH_FIXES}</button>
@@ -254,42 +277,22 @@ function Fingers({ readout, heat, onHeat }: { readout: LabReadout; heat: "speed"
   );
 }
 
-/** One misfire slowed down: how long the held key was down, when the next key went down inside it, and where the tapping term falls. */
-function Timeline({ example: e }: { example: NonNullable<LabReadout["suggestions"][number]["example"]> }) {
-  const span = Math.max(e.heldMs, (e.termMs ?? 0) + 60);
-  const pct = (ms: number) => `${(ms / span) * 100}%`;
-  return (
-    <div className="lab-example">
-      <p className="lab-note">One of them, slowed down: {e.held} still down {e.overlapMs} ms after {e.next ?? "the next key"}.</p>
-      <div className="lab-timeline" aria-hidden="true">
-        <span className="lab-tbar lab-tbar-held" style={{ left: 0, width: pct(e.heldMs) }}>{e.held} held</span>
-        {e.next === null ? null : <span className="lab-tbar" style={{ left: pct(Math.max(0, e.heldMs - e.overlapMs - 40)), width: pct(40) }}>{e.next}</span>}
-        {e.termMs === null ? null : <span className="lab-term" style={{ left: pct(e.termMs) }}><span>{e.termMs} ms</span></span>}
-      </div>
-    </div>
-  );
-}
-
 /** A finding opened (l2): one of its misfires slowed down, and the fixes keyloom tried on those keys. */
-function FindingMore({ positions, suggestions, onTry }: { positions: number[]; suggestions: LabReadout["suggestions"]; onTry: (index: number) => void }) {
+function FindingMore({ positions, suggestions, renderFix }: { positions: number[]; suggestions: LabReadout["suggestions"]; renderFix: (index: number, place: "finding") => ReactNode }) {
   const related = suggestions.flatMap((s, i) => (s.example !== null && positions.includes(s.example.position) ? [{ s, i }] : []));
   const example = related.find(({ s }) => s.example !== null)?.s.example ?? null;
   if (related.length === 0) return null;
   return (
     <div className="lab-finding-more">
-      {example === null ? null : <Timeline example={example} />}
-      {related.map(({ s, i }) => (
-        <div key={s.title} className="lab-fix">
-          <p><strong>{s.title}</strong></p>
-          <p className="lab-note">{s.removed} of {s.before} misfires gone, {s.introduced === 0 ? "none new" : `${s.introduced} new`}</p>
-          {s.proposal === null ? <p className="lab-note">{noProposalWords(s.problem)}</p> : <button type="button" className="bar-apply" onClick={() => onTry(i)}>Try the fix</button>}
-        </div>
-      ))}
+      {example === null ? null : <TimingExample example={example} />}
+      {related.map(({ i }) => renderFix(i, "finding"))}
     </div>
   );
 }
 
 function TryFix({ token, suggestion: s, onBack, onAgain, onApply }: { token: string; suggestion: LabReadout["suggestions"][number]; onBack: () => void; onAgain: () => void; onApply: (p: ProposalCard) => Promise<void> }) {
+  const root = useRef<HTMLElement>(null);
+  useFocusOnOpen(root, s.title);
   const [applying, setApplying] = useState(false);
   // A failed Apply says why beside the button, with the way on (R3-02): Type again for a layout that changed, Try again otherwise.
   const [failed, setFailed] = useState<ReturnType<typeof labApplyFailure> | null>(null);
@@ -307,33 +310,23 @@ function TryFix({ token, suggestion: s, onBack, onAgain, onApply }: { token: str
   // A fix with no proposal to apply says why and offers Type again in Apply's place (R10-12).
   const shown = failed ?? (s.proposal === null ? { text: noProposalWords(s.problem), next: "again" as const } : closed === null ? null : { text: closed, next: "again" as const });
   return (
-    <section className="lab-panel" aria-label={s.title}>
+    <section ref={root} className="lab-panel lab-preview" aria-label={s.title}>
       <header className="lab-head">
-        <div>
-          <button type="button" className="sheet-action lab-back" onClick={onBack}><ArrowLeft size={13} aria-hidden="true" />What your hands do</button>
-          <h2>{s.title}</h2>
-          <p className="lab-lead">Your recording, played back through the board with this change, before you change anything.</p>
-        </div>
+        <button type="button" className="sheet-action lab-back" onClick={onBack}><ArrowLeft size={13} aria-hidden="true" />What your hands do</button>
       </header>
-      <div className="lab-body">
-        <div className="lab-count" role="table" aria-label="Before and after">
-          <span />
-          <span className="lab-note">Before</span>
-          <span className="lab-note">After</span>
-          <span />
-          <span>Misfires on these keys</span>
-          <span className="lab-num">{s.before}</span>
-          <span className="lab-num">{s.after}</span>
-          <span className="lab-gone">{s.removed} gone</span>
-          <span>New misfires</span>
-          <span className="lab-num">0</span>
-          <span className="lab-num">{s.introduced}</span>
-          <span className="lab-note">{s.introduced === 0 ? "none" : "new"}</span>
-        </div>
-        {e === null ? null : <Timeline example={e} />}
-        {s.proposal === null ? null : <p className="lab-explain">{s.proposal.explanation}</p>}
+      <section className="lab-body" aria-label="Replay results" tabIndex={0}>
+        <h2>{s.title}</h2>
+        <p className="lab-lead">We replayed your keys with this setting.</p>
+        <ReplayCounts suggestion={s} />
+        {e === null ? null : <TimingExample example={e} />}
+        {s.proposal !== null && (
+          <details className="lab-explain">
+            <summary>Replay details</summary>
+            <p>{s.proposal.explanation}</p>
+          </details>
+        )}
         {shown === null ? null : <p className="lab-problem" role={failed === null ? "status" : "alert"}>{shown.text}</p>}
-      </div>
+      </section>
       <footer className="lab-foot">
         <button type="button" className="sheet-action" onClick={onBack}>Not this</button>
         {/* Restart keyloom, and the log for an exception, beside a failure no screen planned for (R9-05). Apply stays the Try again. */}
