@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.87.0](https://github.com/planetaryescape/keyloom/compare/v0.86.0...v0.87.0) (2026-12-15)
+
+
+### Features
+
+* choose matching keys on the board and preview either modifier in Ask ([862d89e](https://github.com/planetaryescape/keyloom/commit/862d89ef6ea0f0487f4d7bffb032592b8553e90c))
+* keep the board's keycaps and lighting in move previews ([beb2a0d](https://github.com/planetaryescape/keyloom/commit/beb2a0dc87c1444c2757fb382aa0b64e272d4e65))
+* open review and keyboard status from the words on their buttons ([26dc0e1](https://github.com/planetaryescape/keyloom/commit/26dc0e11cd3b80a9fcf548a68364d7d4e57f270c))
+* preview key changes and follow each edit to the keyboard ([9fa2e8b](https://github.com/planetaryescape/keyloom/commit/9fa2e8b4682ba6e1d7e5b07039f879eb17c403c3))
+* preview key moves and track each edit through keyboard sync ([f2a5ba1](https://github.com/planetaryescape/keyloom/commit/f2a5ba129dc9859ea6fb937d921cbaf92aec9655))
+* preview named key edits in Ask and keep the key in view while editing ([c8fbf4a](https://github.com/planetaryescape/keyloom/commit/c8fbf4a35e081e86c9baf9b7321d727f2859fe1d))
+* show both keys trading places on hover, focus or touch ([95977e3](https://github.com/planetaryescape/keyloom/commit/95977e32272d020ec50ca2e8fa526f05a408390e))
+* show both physical positions in every swap preview on the key card ([27ff861](https://github.com/planetaryescape/keyloom/commit/27ff861760163bc2177ff3d9c0ce2e47af0372d1))
+* show which layers can handle a named edit in Ask ([e169dd3](https://github.com/planetaryescape/keyloom/commit/e169dd319d20b6d421e9c40abc567e0af675f0f5))
+* surface local review and typing actions ([f4c4aac](https://github.com/planetaryescape/keyloom/commit/f4c4aacef784e1c7bfc1bbe7e650fe851e8174f6))
+
+
+### Bug Fixes
+
+* fit the hold label to its key and mark the copy source as unchanged ([cfcd718](https://github.com/planetaryescape/keyloom/commit/cfcd71808fc43faa549ccff027bde15ff8d478ba))
+* follow the lifted key contour from board to editor ([f71849b](https://github.com/planetaryescape/keyloom/commit/f71849b92f68c7910f0d955e41ee669f1b7ebf81))
+* keep chosen hold timing when resuming a key from Ask ([e269447](https://github.com/planetaryescape/keyloom/commit/e2694476028ff23d616227300c27f05fe4fc9917))
+* keep each modifier's side and name from Ask through swap and History ([c7913cc](https://github.com/planetaryescape/keyloom/commit/c7913ccb259f669e63c8ae298a66e94ad6c5154d))
+* keep focus inside the copy preview on retry ([1f973b8](https://github.com/planetaryescape/keyloom/commit/1f973b865d96f20369f7c2a8a92f814978ccb55d))
+* keep listening visible when a previous session finishes deleting ([e375b73](https://github.com/planetaryescape/keyloom/commit/e375b73ea55917a901ed0d472f45bbbb1e379cf8))
+* keep the links to both keys separate in a swap ([8f7cc00](https://github.com/planetaryescape/keyloom/commit/8f7cc00ca5406372801780da9ce95ac7b7a0cbf5))
+* leave room for the draft and its save label on short screens ([c0b6a4c](https://github.com/planetaryescape/keyloom/commit/c0b6a4ccf8a79fdcfb965cd1b9238f01089c304a))
+* name keys at risk and avoid layout work on hover ([4aa781c](https://github.com/planetaryescape/keyloom/commit/4aa781c546754325e017c5af3dd20668e1b75e59))
+* require a fresh Enter after opening a menu ([73c9aa2](https://github.com/planetaryescape/keyloom/commit/73c9aa23f829bd46c4a0430282d306d34ea3764b))
+* resume unfinished keys from Ask with their reasons intact ([7e15740](https://github.com/planetaryescape/keyloom/commit/7e1574006c68ac7813ce367d94940c5e0db9ea5a))
+* show the measured start of a second key in typing replays ([a5680bf](https://github.com/planetaryescape/keyloom/commit/a5680bf10cab31632eda20918861b7dbcaef6375))
+* start the QMK clock before the first combo can expire ([40bc526](https://github.com/planetaryescape/keyloom/commit/40bc526f2485e14190cf4cc20b02b73d68b90eba))
+
+
+### Performance Improvements
+
+* keep key previews and message resizing responsive while typing ([20a619d](https://github.com/planetaryescape/keyloom/commit/20a619d1e003cb43a0dc0842a9750bc20621a0fb))
+
 ## [0.86.0](https://github.com/planetaryescape/keyloom/compare/v0.85.0...v0.86.0) (2026-12-12)
 
 
