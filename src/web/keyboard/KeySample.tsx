@@ -22,30 +22,40 @@ export function KeySamples({ board, keys, lights, tone, children }: BoardFinish 
   return <Samples.Provider value={value}>{children}</Samples.Provider>;
 }
 
+export function useKeyFinish(position: number | undefined) {
+  const samples = useContext(Samples);
+  const display = samples?.board.display;
+  const hand: "left" | "right" | undefined = samples && position !== undefined ? (samples.board.hands.left.includes(position) ? "left" : "right") : undefined;
+  return {
+    display,
+    room: samples?.tone ?? undefined,
+    hand,
+    light: position === undefined ? undefined : samples?.lights?.get(position),
+    style: {
+      "--slope": position === undefined ? 0 : samples?.slopes?.[position],
+      "--column": position === undefined ? 0 : samples?.keys[position]?.x,
+    },
+  };
+}
+
 export function KeySample({ position, unit, tone, legend }: Pick<ComponentProps<typeof Cap>, "unit" | "tone" | "legend"> & { position: number | undefined }) {
-  const set = useContext(Samples);
-  const display = set?.board.display;
+  const { display, room, hand, style, light } = useKeyFinish(position);
   const surface = display?.surface ?? "slab";
   const profile = display?.keyShapes?.[String(position)];
-  const style = {
-    ...materialStyle(display?.materials),
-    width: unit, height: unit,
-    "--slope": position === undefined ? 0 : set?.slopes?.[position],
-    "--column": position === undefined ? 0 : set?.keys[position]?.x,
-  };
   return <Cap
-    as="span" width={1} unit={unit} legend={legend} tone={tone} style={style}
+    as="span" width={1} unit={unit} legend={legend} tone={tone}
+    style={{ ...materialStyle(display?.materials), ...style, width: unit, height: unit }}
     sample={{
-      "data-caps-room": set?.tone ?? undefined,
+      "data-caps-room": room,
       "data-surface": surface,
       "data-profile": profile?.profile,
       "data-rotary": profile?.kind === "rotary-encoder" || undefined,
-      "data-hand": !set || position === undefined ? undefined : set.board.hands.left.includes(position) ? "left" : "right",
+      "data-hand": hand,
     }}
     surface={surface === "deck" ? "deck" : "sculpted"}
     shape={profile?.outline && { outline: profile.outline, w: unit, h: unit }}
     printArea={profile?.printArea}
-    led={position === undefined ? undefined : set?.lights?.get(position)}
+    led={light}
     keycap={display?.keycaps?.[String(position)]}
   />;
 }

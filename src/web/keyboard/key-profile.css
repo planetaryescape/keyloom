@@ -30,7 +30,7 @@
 }
 
 .keyboard[data-surface="wells"] .cap,
-span.cap[data-surface="wells"] {
+.cap[data-surface="wells"] {
   --seat-radius: calc(var(--u) * 0.1);
   --rear: max(0, -1 * var(--slope));
   --near: max(0, var(--slope));
@@ -39,12 +39,12 @@ span.cap[data-surface="wells"] {
 }
 
 .keyboard[data-surface="wells"] .cap-body,
-span.cap[data-surface="wells"] .cap-body {
+.cap[data-surface="wells"] .cap-body {
   border-radius: calc(var(--u) * 0.09);
 }
 
 .keyboard[data-surface="wells"] .cap[data-shaped="false"] .cap-top,
-span.cap[data-surface="wells"][data-shaped="false"] .cap-top {
+.cap[data-surface="wells"][data-shaped="false"] .cap-top {
   top: calc(var(--u) * (0.022 + var(--rear) * 0.103));
   bottom: calc(var(--u) * (0.202 + var(--near) * 0.074));
   inset-inline: calc(var(--u) * 0.055);
@@ -52,7 +52,7 @@ span.cap[data-surface="wells"][data-shaped="false"] .cap-top {
 }
 
 .keyboard[data-surface="wells"][data-inspect="false"] .cap:not([data-lab-heat="true"]) .cap-top::before,
-span.cap[data-surface="wells"] .cap-top::before {
+.cap[data-surface="wells"] .cap-top::before {
   content: "";
   position: absolute;
   inset: 0;

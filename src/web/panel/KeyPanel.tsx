@@ -738,6 +738,7 @@ export function KeyPanel(props: Props) {
         {props.board === undefined ? null : <EncoderTurns board={props.board} layer={layer} position={position} draft={draft.sensorBindings} onChange={(sensorBindings) => update((previous) => ({ ...previous, sensorBindings, sensorBindingsOriginal: previous.sensorBindingsOriginal === undefined ? layer.sensorBindings ?? null : previous.sensorBindingsOriginal }))} />}
         <div className="card-hero">
           <HeroCap
+            position={position}
             capTone={props.capTone}
             deck={props.board?.display?.surface === "deck"}
             shape={props.board?.display?.keyShapes?.[String(position)]}

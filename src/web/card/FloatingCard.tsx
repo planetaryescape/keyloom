@@ -1,5 +1,7 @@
 import { motion, useReducedMotion } from "motion/react";
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import type { BoardDefinition, GeometryKey } from "../../boards/schema.ts";
+import { capEdge, endOnEdge, maskFor, type Anchor } from "./cap-edge.ts";
 import { seatCard, type Box, type Seat } from "./card-seat.ts";
 
 export interface BoardLayout {
@@ -10,6 +12,8 @@ export interface BoardLayout {
 
 interface Props {
   light: "pending" | "ok" | undefined;
+  keys: readonly GeometryKey[];
+  display: BoardDefinition["display"];
   /** The stage the card floats in, with the board's row and keys inside it. */
   stage: RefObject<HTMLElement | null>;
   /** The key the card belongs to. */
@@ -28,15 +32,11 @@ const px = (value: string): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-interface Anchor { x: number; y: number; hw: number; hh: number }
-
 function threadTo(card: { x: number; y: number; width: number }, key: Anchor, height = key.y) {
   const x1 = key.x < card.x ? card.x : card.x + card.width;
   const y1 = Math.max(card.y + 28, Math.min(height, card.y + 120));
-  const dx = key.x - x1;
-  const dy = key.y - y1;
-  const reach = Math.max(Math.abs(dx) / Math.max(1, key.hw), Math.abs(dy) / Math.max(1, key.hh), 1);
-  return { x1, y1, x2: key.x - dx / reach, y2: key.y - dy / reach };
+  const edge = endOnEdge(key, { x: x1, y: y1 });
+  return { x1, y1, x2: edge.x, y2: edge.y };
 }
 
 interface BoardMotion {
@@ -62,7 +62,7 @@ function unmoved(element: Element, origin: DOMRect, m: BoardMotion): Box {
 
 // The key card floats in the stage and never covers the board (BK, P2: the halves part only when needed). A spotlight dims the board
 // around the key, a thread runs from the card to the key, and the card springs in as the halves part.
-export function FloatingCard({ light, stage, position, exchange, placeKey, layout, onLayout, children }: Props) {
+export function FloatingCard({ light, stage, keys, display, position, exchange, placeKey, layout, onLayout, children }: Props) {
   const threadMask = useId();
   const card = useRef<HTMLDivElement>(null);
   // The content at its own height (capped by the stage); the card springs to it, so a picker opening grows the card instead of
@@ -144,16 +144,24 @@ export function FloatingCard({ light, stage, position, exchange, placeKey, layou
       const bcx = boardBox.x + boardBox.w / 2;
       const bcy = boardBox.y + boardBox.h / 2;
       const visible = new Map<number, Anchor>();
+      const selected = getComputedStyle(keyEl);
+      const lift = px(selected.getPropertyValue("--cap-lift"));
+      const zoom = px(selected.getPropertyValue("--cap-zoom")) || 1;
       let anchor: Anchor | undefined;
       let cutouts = "";
       for (const [index, { box, hand }] of caps) {
+        const geometry = keys[index];
+        if (!geometry) continue;
         const part = seated.part?.hand === hand ? seated.part.px : 0;
         const x = bcx + (box.x - bcx) * seated.scale + seated.shift + part;
         const y = bcy + (box.y - bcy) * seated.scale;
         const width = box.w * seated.scale;
         const height = box.h * seated.scale;
-        cutouts += `M${x},${y}h${width}v${height}h${-width}Z`;
-        const at = { x: x + width / 2, y: y + height / 2, hw: width / 2, hh: height / 2 };
+        const center = { x: x + width / 2, y: y + height / 2 };
+        const at = capEdge(center, geometry, display, index, fitUnit * seated.scale, index === position ? lift : 0, index === position ? zoom : 1);
+        cutouts += index === position || geometry.r !== 0 || display?.keyShapes?.[String(index)]
+          ? maskFor(at)
+          : `M${x},${y}h${width}v${height}h${-width}Z`;
         if (index === position) anchor = at;
         if (x >= 0 && x + width <= area.w && y >= 0 && y + height <= area.h) visible.set(index, at);
       }
@@ -204,7 +212,7 @@ export function FloatingCard({ light, stage, position, exchange, placeKey, layou
     // Seated again when the key or its layer changes, and once more after the board is redrawn at a new scale, on its real geometry.
     // The observer covers size changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [placeKey, reduce]);
+  }, [placeKey, reduce, keys, display]);
 
   const thread = seat && threadTo(seat, seat.key);
   const partner = exchange === undefined ? undefined : seat?.visible.get(exchange);

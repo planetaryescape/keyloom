@@ -2524,7 +2524,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
           </div>
           {/* A combo's card opens in the side panel, like the list it comes from (D-311). */}
           {!narrow && editing !== null && keyCard !== null && !keyOverChat ? (
-            <FloatingCard light={keyLight} stage={stageRef} position={editing.position} exchange={exchange?.position} placeKey={`${editing.layerId}:${editing.position}:${layer.id}`} layout={boardLayout} onLayout={setBoardLayout}>
+            <FloatingCard light={keyLight} stage={stageRef} keys={keys} display={board.display} position={editing.position} exchange={exchange?.position} placeKey={`${editing.layerId}:${editing.position}:${layer.id}`} layout={boardLayout} onLayout={setBoardLayout}>
               {cardDock.outlet}
             </FloatingCard>
           ) : null}

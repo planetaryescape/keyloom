@@ -263,6 +263,15 @@
   opacity: var(--bleed);
 }
 
+.hero-cap[data-keycap="red"] {
+  --ghost: var(--red-front);
+}
+
+.hero-cap[data-keycap="red"] .hero-region {
+  outline-color: var(--red-legend);
+  opacity: 1;
+}
+
 .hero-cap[data-keycap="red"] .cap-body {
   background: linear-gradient(180deg, var(--red-skirt-hi), var(--red-skirt-lo));
 }
@@ -376,8 +385,8 @@
 }
 
 /* Physical buttons keep the board's contour and safe print area at both preview sizes. */
-.hero-cap[data-profile="flat"] .hero-tap,
-.hero-cap[data-profile="flat"] .cap-body[data-corners="true"] .hero-tap {
+.hero-cap:is([data-profile="flat"], [data-shaped="true"]) .hero-tap,
+.hero-cap:is([data-profile="flat"], [data-shaped="true"]) .cap-body[data-corners="true"] .hero-tap {
   inset: auto;
   top: calc(var(--hero-y) + var(--hero-corners));
   left: var(--hero-x);
@@ -385,7 +394,7 @@
   height: calc(var(--hero-h) - var(--hero-front) - var(--hero-corners));
   border-radius: 3px;
 }
-.hero-cap[data-profile="flat"] .hero-front {
+.hero-cap:is([data-profile="flat"], [data-shaped="true"]) .hero-front {
   inset: auto;
   top: calc(var(--hero-y) + var(--hero-h) - var(--hero-front));
   left: var(--hero-x);
