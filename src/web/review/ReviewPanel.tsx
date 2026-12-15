@@ -439,8 +439,8 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
   const fixed = (item: FixedItem) => (
     <article key={`fixed:${item.id}`} className="br-item" data-kind="fixed">
       <h4><CircleCheck size={14} className="br-tick" aria-hidden="true" /> <ReviewText text={item.title} layout={layout} rows={rows} /></h4>
-      <p>Fixed by your change.</p>
-      <div className="br-meta"><span className="br-src">{foundBy(item.source)}</span><span>just now</span></div>
+      <p>The latest review cleared this finding.</p>
+      <div className="br-meta"><span className="br-src">{foundBy(item.source)}</span></div>
     </article>
   );
 
@@ -469,9 +469,10 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
             <Check size={14} aria-hidden="true" /> No issues found in the saved layout. These checks can’t tell how your keyboard behaves or how it feels to type.
           </p>
         ) : null}
-        {g.problems.length === 0 && fixedNow.length === 0 ? null : group("Problems", g.problems.length, <>{fixedNow.filter((f) => f.kind === "problem").map(fixed)}{g.problems.map(finding)}</>)}
+        {g.problems.length === 0 ? null : group("Problems", g.problems.length, g.problems.map(finding))}
         {loose.length === 0 ? null : group("Suggestions", loose.length, loose.map(suggestion))}
-        {g.hints.length === 0 ? null : group("Hints", g.hints.length, <>{fixedNow.filter((f) => f.kind === "hint").map(fixed)}{g.hints.map(finding)}</>)}
+        {g.hints.length === 0 ? null : group("Hints", g.hints.length, g.hints.map(finding))}
+        {fixedNow.length === 0 ? null : group("Resolved", fixedNow.length, fixedNow.map(fixed))}
         {workloadTests}
 
         {r.stale ? null : review.ai.status === "done" && review.ai.reason !== null ? (

@@ -109,14 +109,24 @@ async function runChecks() {
     const next = response("done", "other"); next.headRevisionId = "rev-next"; next.review!.revisionId = "rev-next";
     retryRequest.finish(next); await frame();
     check(panel().textContent?.includes("Finding for other") === true, "Head-change retry did not restore current findings");
-    output.textContent = "PASS: initial read failure/retry, dismissal draft retention across windows, manual refresh, event-before-GET lockout, running lockout, late POST/GET rejection, foreign-event isolation, config switch, failed refresh lock, head-change read retry.";
+    current.reload(); await frame();
+    const doing = response("running", "other");
+    doing.headRevisionId = "rev-next";
+    doing.review!.revisionId = "rev-next";
+    take().finish(doing); await frame(); locked();
+    await new Promise((resolve) => setTimeout(resolve, 1750));
+    const recovery = take();
+    check(recovery.method === "GET", "Recovering a missed completion started another review");
+    recovery.finish(next); await frame();
+    check(panel().textContent?.includes("Finding for other") === true, "A missed completion left Review spinning");
+    output.textContent = "PASS. Initial read failure and retry, draft retention across windows, manual refresh, active review lock, late replies, unrelated events, config switch, failed refresh, revision change and lost completion.";
   } catch (error) { output.textContent = `FAIL: ${error instanceof Error ? error.message : String(error)}`; }
 }
 function Harness() {
   const [event, setEvent] = useState<ReviewEvent | null>(null);
   const [id, setId] = useState("lay");
   const [head, setHead] = useState("rev");
-  const review = useReview("synthetic", id, head, event);
+  const review = useReview("synthetic", id, head, event, false);
   useLayoutEffect(() => { current = review; sendEvent = setEvent; chooseLayout = setId; chooseHead = setHead; });
   return <main style={{ padding: 16, maxWidth: 520, margin: "auto", height: "100dvh", display: "flex", flexDirection: "column", gap: 12 }}>
     <header><button onClick={() => void runChecks()}>Run regression checks</button><ReviewMarker review={review} open onToggle={() => {}} /></header>

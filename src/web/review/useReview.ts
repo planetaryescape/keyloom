@@ -14,7 +14,7 @@ export const asFailure = (error: unknown): { code: string | undefined; status: n
 // The board review of the config on screen (D-340): read when the page opens, again whenever the head moves, and again on each `review`
 // frame for this config. Results stay non-interactive until the current run finishes. Only explicit UI actions request runs here;
 // the engine handles automatic refresh on connect, apply, import and changed inputs on connected configs.
-export function useReview(token: string, layoutId: string, headRevisionId: string, lastEvent: ReviewEvent | null) {
+export function useReview(token: string, layoutId: string, headRevisionId: string, lastEvent: ReviewEvent | null, live: boolean) {
   const [saved, setSaved] = useState<{ token: string; layoutId: string; headRevisionId: string; response: ReviewResponse } | null>(null);
   const response = saved?.token === token && saved.layoutId === layoutId ? saved.response : null;
   // The request that failed, in words, and the way on: the same request again, or a fresh read when it was refused (R5-10).
@@ -93,6 +93,15 @@ export function useReview(token: string, layoutId: string, headRevisionId: strin
 
   const review = response?.review ?? null;
   const refreshing = response === null || saved?.headRevisionId !== headRevisionId || event !== settledEvent || (busy && action?.kind === "run");
+  useEffect(() => {
+    if (busy || refreshing || failure || (review?.ai.status !== "running" && review?.ai.status !== "pending")) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => void load(controller.signal), live ? 12_000 : 1_500);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [busy, refreshing, failure, review, live, load]);
   const sameHead = response?.layoutId === layoutId && response.headRevisionId === headRevisionId;
   const stale = review !== null && (!sameHead || !isReviewCurrent(review, headRevisionId));
   const local = !refreshing && failure?.action !== "load" && sameHead && (!review || stale)

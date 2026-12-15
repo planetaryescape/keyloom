@@ -532,7 +532,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     return () => controller.abort();
   }, [token, layoutRef, revision.id, waitingRead]);
   // The board review (D-340): read without being asked, its marker by the config name, its marks on the caps and the strip.
-  const boardReview = useReview(token, summary.id, revision.id, sync.lastReview);
+  const boardReview = useReview(token, summary.id, revision.id, sync.lastReview, sync.live);
   const reviewOpen = sidebar === "review";
   const setReviewOpen = sidebarSetter("review");
   const reviewShown = reviewOpen && !newBoardPanel && !labPanelShown;

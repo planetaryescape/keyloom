@@ -67,6 +67,19 @@ test("a real finding is visible next to the count until the review expires", () 
   expect(marker()).not.toContain("An empty key");
 });
 
+test("resolving the last hint shows the finding without an empty Problems section", () => {
+  const r = populatedReview();
+  const item = r.review!.items[0]!;
+  r.review!.items = [];
+  r.justFixed = [{ ...item, fixedSince: "rev" }];
+  const html = panel(r);
+  expect(html).toContain("<b>Resolved</b> 1");
+  expect(html).toContain("Previous finding");
+  expect(html).not.toContain("<b>Problems</b>");
+  expect(html).not.toContain("<b>Hints</b>");
+  expect(html).not.toContain("br-nothing");
+});
+
 test("each row distinguishes a local check from a full review", () => {
   const r = populatedReview();
   r.justFixed = [{ id: "gone", source: "agent", kind: "problem", severity: "warning", code: "gone", title: "Fixed finding", body: "Fixed", keys: [], layers: [], proposalId: null, fixes: [], dismissedAt: null, fixedSince: "rev" }];
