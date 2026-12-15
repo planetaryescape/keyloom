@@ -64,3 +64,24 @@ export function endOnEdge(key: Anchor, from: Point): Point {
   });
   return { x: key.x + dx * reach, y: key.y + dy * reach };
 }
+
+function thread(key: Anchor, x1: number, y1: number) {
+  const edge = endOnEdge(key, { x: x1, y: y1 });
+  return { x1, y1, x2: edge.x, y2: edge.y };
+}
+
+export function cardThreads(card: Point & { width: number; key: Anchor }, partner?: Anchor) {
+  const { key } = card;
+  const side = (at: Anchor) => at.x < card.x ? card.x : card.x + card.width;
+  const top = card.y + 28;
+  const bottom = card.y + 120;
+  const single = (at: Anchor) => thread(at, side(at), Math.max(top, Math.min(at.y, bottom)));
+  const x = side(key);
+  if (!partner || x !== side(partner)) return { thread: single(key), second: partner && single(partner) };
+
+  const offset = 23;
+  const middle = Math.max(top + offset, Math.min((key.y + partner.y) / 2, bottom - offset));
+  const order = (key.y - middle) * Math.abs(partner.x - x) - (partner.y - middle) * Math.abs(key.x - x);
+  const dy = order < 0 || (order === 0 && key.x < partner.x) ? -offset : offset;
+  return { thread: thread(key, x, middle + dy), second: thread(partner, x, middle - dy) };
+}

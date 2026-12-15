@@ -1,7 +1,7 @@
 import { motion, useReducedMotion } from "motion/react";
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import type { BoardDefinition, GeometryKey } from "../../boards/schema.ts";
-import { capEdge, endOnEdge, maskFor, type Anchor } from "./cap-edge.ts";
+import { capEdge, cardThreads, maskFor, type Anchor } from "./cap-edge.ts";
 import { seatCard, type Box, type Seat } from "./card-seat.ts";
 
 export interface BoardLayout {
@@ -31,13 +31,6 @@ const px = (value: string): number => {
   const n = Number.parseFloat(value);
   return Number.isFinite(n) ? n : 0;
 };
-
-function threadTo(card: { x: number; y: number; width: number }, key: Anchor, height = key.y) {
-  const x1 = key.x < card.x ? card.x : card.x + card.width;
-  const y1 = Math.max(card.y + 28, Math.min(height, card.y + 120));
-  const edge = endOnEdge(key, { x: x1, y: y1 });
-  return { x1, y1, x2: edge.x, y2: edge.y };
-}
 
 interface BoardMotion {
   /** The board's rendered centre, its slide and its scale, read from computed style. */
@@ -214,9 +207,8 @@ export function FloatingCard({ light, stage, keys, display, position, exchange, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [placeKey, reduce, keys, display]);
 
-  const thread = seat && threadTo(seat, seat.key);
   const partner = exchange === undefined ? undefined : seat?.visible.get(exchange);
-  const second = seat && thread && partner && threadTo(seat, partner, thread.y1 > seat.y + 74 ? thread.y1 - 46 : thread.y1 + 46);
+  const { thread, second } = seat ? cardThreads(seat, partner) : { thread: null, second: null };
   const spot: CSSProperties & Record<`--${string}`, string> = seat ? { "--sx": `${seat.key.x}px`, "--sy": `${seat.key.y}px` } : { opacity: 0 };
   if (partner) spot.maskImage = `radial-gradient(circle at ${partner.x}px ${partner.y}px, transparent 32px, black 160px)`;
 
