@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { BoardChoice, FittingRevisionResponse, ImportResponse, LayoutDetail, LayoutSummary } from "../api/http.ts";
 import { ApiError, TOKEN_REJECTED, fetchLayout, fetchLayouts } from "./api.ts";
@@ -140,13 +140,21 @@ export function App({ token }: { token: string }) {
     return () => controller.abort();
   }, [token, attempt, sync.lastLayoutUpdated]);
 
+  const showLayout = useEffectEvent((id: string, detail: LayoutDetail, sequence: number, signal: AbortSignal) => {
+    const commit = () => {
+      if (!signal.aborted && sequence === requestSequence.current) setView({ id, detail });
+    };
+    if (onWall || view?.id === id || view === null) commit();
+    else crossfade(commit);
+  });
+
   useEffect(() => {
     if (selectedId === null) return;
     const controller = new AbortController();
     const sequence = ++requestSequence.current;
     fetchLayout(token, selectedId, controller.signal)
       .then((detail) => {
-        if (!controller.signal.aborted && sequence === requestSequence.current) crossfade(() => setView({ id: selectedId, detail }));
+        if (!controller.signal.aborted && sequence === requestSequence.current) showLayout(selectedId, detail, sequence, controller.signal);
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted && sequence === requestSequence.current) setView((now) => now?.id === selectedId && "detail" in now ? { ...now, error: describe(error) } : { id: selectedId, error: describe(error) });

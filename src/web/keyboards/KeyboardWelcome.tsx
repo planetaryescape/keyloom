@@ -14,7 +14,7 @@ import { SetupCard } from "./SetupCard.tsx";
 import { FlowProblem } from "./FlowProblem.tsx";
 import { NewBoardPanel, type PutSource } from "./NewBoardPanel.tsx";
 import { NewBoardKeyboard, newBoardHalf } from "./NewBoardKeyboard.tsx";
-import { Silhouette } from "../shell/TopBar.tsx";
+import { Silhouette } from "../keyboard/Silhouette.tsx";
 import { PHONE, useMediaQuery } from "../shell/useMediaQuery.ts";
 import { isOnePiece } from "../../boards/one-piece.ts";
 import { applyDisplayRotation } from "../keyboard/geometry.ts";

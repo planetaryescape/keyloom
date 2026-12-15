@@ -4,7 +4,7 @@
 import { macroWords } from "../card/card-words.ts";
 import type { Binding, Layout, Macro, Mod, SlotAction, TapDance, SensorBinding } from "../../layout/schema.ts";
 import { modsWords } from "../../layout/describe.ts";
-import { keyCodeLabel } from "../../layout/keycodes.ts";
+import { keyCodeLabel, type KeyCode } from "../../layout/keycodes.ts";
 import { keyOn } from "../../validation/words.ts";
 import { keptDefinitions } from "../../layout/kept-behaviours.ts";
 import { oneShotModsOf, oneShotRefusal, writeOneShot } from "../../layout/one-shot-mods.ts";
@@ -53,6 +53,11 @@ export const isDance = (draft: Draft): boolean => draft.doubleTap !== null || dr
 
 // Left side first, then right, the order the toggles are drawn in.
 export const MOD_ORDER: readonly Mod[] = ["LCTL", "LSFT", "LALT", "LGUI", "RCTL", "RSFT", "RALT", "RGUI"];
+
+export const MODIFIER_KEY = {
+  LCTL: "LEFT_CTRL", LSFT: "LEFT_SHIFT", LALT: "LEFT_ALT", LGUI: "LEFT_GUI",
+  RCTL: "RIGHT_CTRL", RSFT: "RIGHT_SHIFT", RALT: "RIGHT_ALT", RGUI: "RIGHT_GUI",
+} as const satisfies Record<Mod, KeyCode>;
 
 export function sortMods(mods: readonly Mod[]): Mod[] {
   return MOD_ORDER.filter((mod) => mods.includes(mod));

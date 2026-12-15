@@ -48,19 +48,22 @@ export function convexHull(points: readonly Point[]): Point[] {
 
 const f = (n: number) => Number(n.toFixed(3));
 
+export function corner(p: Point, neighbour: Point, radius: number): Point {
+  const dx = neighbour.x - p.x;
+  const dy = neighbour.y - p.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance === 0) return p;
+  const reach = Math.min(radius, distance / 2);
+  return { x: p.x + dx * reach / distance, y: p.y + dy * reach / distance };
+}
+
 /** A closed path through `points` with every corner rounded to at most `radius` (half the shorter edge, so short edges stay clean). */
 export function roundedPath(points: readonly Point[], radius: number): string {
   const n = points.length;
   if (n < 3) return "";
   const parts = points.map((p, i) => {
-    const a = points.at(i - 1) ?? p;
-    const b = points.at((i + 1) % n) ?? p;
-    const da = Math.hypot(p.x - a.x, p.y - a.y);
-    const db = Math.hypot(b.x - p.x, b.y - p.y);
-    const ra = Math.min(radius, da / 2);
-    const rb = Math.min(radius, db / 2);
-    const start = { x: p.x + ((a.x - p.x) * ra) / da, y: p.y + ((a.y - p.y) * ra) / da };
-    const end = { x: p.x + ((b.x - p.x) * rb) / db, y: p.y + ((b.y - p.y) * rb) / db };
+    const start = corner(p, points.at(i - 1) ?? p, radius);
+    const end = corner(p, points.at((i + 1) % n) ?? p, radius);
     return `${i === 0 ? "M" : "L"}${f(start.x)},${f(start.y)} Q${f(p.x)},${f(p.y)} ${f(end.x)},${f(end.y)}`;
   });
   return `${parts.join(" ")} Z`;

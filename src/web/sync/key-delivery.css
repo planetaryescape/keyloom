@@ -1,0 +1,213 @@
+.key-delivery {
+  --signal: var(--pending);
+  display: flex;
+  flex: 1 1 180px;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.key-delivery[data-phase="confirmed"] {
+  --signal: var(--ok);
+}
+
+.key-delivery[data-phase="attention"] {
+  --signal: var(--bad);
+}
+
+.key-delivery[data-phase="offline"] {
+  --signal: var(--ink-3);
+}
+
+.key-delivery p {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+
+.key-delivery p strong {
+  display: inline;
+  color: var(--ink);
+}
+
+.key-delivery p > span {
+  display: block;
+}
+
+.delivery-undo {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  gap: var(--space-1);
+  vertical-align: middle;
+  margin: calc(-1 * var(--space-1)) 0 calc(-1 * var(--space-1)) var(--space-2);
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  font-weight: var(--weight-medium);
+}
+
+.delivery-undo:hover {
+  background: var(--line);
+  color: var(--ink);
+}
+
+.caption-aside:has(.saved-strip, .swap-banner) {
+  min-width: 0;
+  max-width: min(50%, 570px);
+  align-self: center;
+}
+
+.caption-aside .saved-strip,
+.caption-aside .swap-banner {
+  max-width: 100%;
+}
+
+.saved-strip {
+  display: flex;
+  gap: var(--space-3);
+  width: max-content;
+  min-width: min(350px, calc(100% - 24px));
+  max-width: min(580px, calc(100% - 24px));
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: 0 2px 6px var(--cap-drop), inset 0 0 0 1px var(--line);
+}
+
+.saved-strip .button {
+  flex: none;
+}
+
+.card-saved:has(> .button) .key-delivery .delivery-path {
+  display: none;
+}
+
+.card-saved:has(> .button) .key-delivery strong::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: var(--space-2);
+  border-radius: 50%;
+  background: var(--signal);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal) 20%, transparent);
+}
+
+.card-saved:has(> .button) .key-delivery {
+  flex-basis: 160px;
+}
+
+.card-saved:has(> .button) .delivery-undo {
+  padding-inline: var(--space-1);
+}
+
+@media (max-width: 580px) {
+  .workbench .key-delivery .delivery-path {
+    display: none;
+  }
+
+  .key-delivery p strong::before {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: var(--space-2);
+    border-radius: 50%;
+    background: var(--signal);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal) 20%, transparent);
+  }
+
+  .delivery-undo {
+    min-height: 36px;
+    padding-inline: var(--space-1);
+  }
+}
+
+@media (max-width: 900px) and (min-height: 746px) {
+  .stage-floor > :is(.stage-hint, .saved-strip, .swap-banner) {
+    min-height: 80px;
+    box-sizing: border-box;
+  }
+
+  .stage-floor > .stage-hint {
+    display: flex;
+    align-items: center;
+    text-align: center;
+    padding-inline: var(--space-3);
+  }
+}
+
+@media (max-width: 365px) {
+  .stage-floor .saved-strip {
+    flex-wrap: wrap;
+  }
+}
+
+.key-delivery .delivery-path {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--ink-2);
+}
+
+.delivery-path i {
+  position: relative;
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--line-2);
+}
+
+.delivery-path i::after {
+  content: "";
+  position: absolute;
+  top: -1.5px;
+  left: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--signal);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--signal) 50%, transparent);
+}
+
+.key-delivery[data-phase="confirmed"] i,
+.key-delivery[data-phase="confirmed"] i::after {
+  background: var(--signal);
+}
+
+.key-delivery[data-phase="confirmed"] i::after {
+  transform: translateX(13px);
+}
+
+.key-delivery[data-phase="confirmed"] :is(strong, .delivery-path svg:last-child) {
+  color: var(--ok-ink);
+}
+
+.key-delivery[data-phase="attention"] .delivery-path svg:last-child {
+  color: var(--bad-ink);
+}
+
+.key-delivery:is([data-phase="building"], [data-phase="restarting"], [data-phase="writing"], [data-phase="verifying"]) i::after {
+  transform: translateX(6.5px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .key-delivery:is([data-phase="building"], [data-phase="restarting"], [data-phase="writing"], [data-phase="verifying"]) i::after {
+    animation: sync-travel 1060ms ease-in-out infinite;
+  }
+
+  @keyframes sync-travel {
+    from { transform: translateX(0); opacity: 0.5; }
+    60% { opacity: 1; }
+    to { transform: translateX(13px); opacity: 0.5; }
+  }
+}

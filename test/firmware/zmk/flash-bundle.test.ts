@@ -40,10 +40,12 @@ function fakeNiceNano(root: string, times: number, handsFree = false) {
       names.push(...other);
       received.push(new Uint8Array(readFileSync(join(drive, other[0] as string))));
       rmSync(drive, { recursive: true, force: true });
-      if (!handsFree && received.length < times) setTimeout(() => mkdirSync(drive, { recursive: true }), 80);
     }
   }, 10);
-  return { received, names, restart: async () => { mkdirSync(drive, { recursive: true }); return { ok: true as const }; }, stop: () => clearInterval(timer) };
+  const mountNext: Parameters<typeof flashUf2Drives>[0]["onState"] = (state) => {
+    if (state === "waiting_for_bootloader" && received.length > 0 && received.length < times) mkdirSync(drive, { recursive: true });
+  };
+  return { received, names, mountNext, restart: async () => { mkdirSync(drive, { recursive: true }); return { ok: true as const }; }, stop: () => clearInterval(timer) };
 }
 const readdirNames = (d: string): string[] => (existsSync(d) ? readdirSync(d) : []);
 
@@ -76,7 +78,7 @@ describe("flashUf2Drives with a bundle", () => {
   test("without hands-free hooks each half still receives its own UF2 through the manual flow", async () => {
     const s = await setup(zipSync({ "left.uf2": left, "right.uf2": right }));
     const boot = fakeNiceNano(s.root, 2);
-    const r = await s.flash();
+    const r = await s.flash({ onState: boot.mountNext });
     boot.stop();
     expect(r).toMatchObject({ state: "succeeded", error: null });
     expect(boot.received).toEqual([left, right]);
@@ -135,7 +137,7 @@ describe("flashUf2Drives with a bundle", () => {
     // (hook-enabled refusal is covered in mount-binding and split-rollback tests).
     const t = await setup(zipSync({ "left.uf2": left, "right.uf2": right }));
     const boot = fakeNiceNano(t.root, 2);
-    const manual = await t.flash();
+    const manual = await t.flash({ onState: boot.mountNext });
     boot.stop();
     expect(manual.state).toBe("succeeded");
     expect(boot.received).toHaveLength(2);

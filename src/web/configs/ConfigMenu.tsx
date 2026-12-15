@@ -13,6 +13,7 @@ interface Props {
   archived: readonly ApiConfig[];
   /** The config on screen, and its name for before the list arrives. */
   selectedId: string;
+  verified?: { id: string; revisionId: string } | null;
   selectedName: string;
   /** "Moonlander", for "On your Moonlander". */
   boardName: string;
@@ -40,7 +41,7 @@ export function configLine(config: ApiConfig, now: number): string {
 
 // The config switcher (D-315): the caption's layout menu, now this board's configs only (other boards are in the top bar's board
 // switch). The one on the keyboard is marked green; New, Rename, Archive and the archived ones follow, then Import.
-export function ConfigMenu({ live, archived, selectedId, selectedName, boardName, onSelect, onNew, onRename, onArchive, onRestore, onDelete, onImport, failure = null, onReadAgain, loaded = true, token }: Props) {
+export function ConfigMenu({ live, archived, verified, selectedId, selectedName, boardName, onSelect, onNew, onRename, onArchive, onRestore, onDelete, onImport, failure = null, onReadAgain, loaded = true, token }: Props) {
   const [showArchived, setShowArchived] = useState(false);
   const now = Date.now();
   const selected = live.find((c) => c.id === selectedId);
@@ -79,7 +80,9 @@ export function ConfigMenu({ live, archived, selectedId, selectedName, boardName
                 <span className="menu-item-label">
                   {config.name}
                   {config.onKeyboard ? (
-                    <span className="config-sub config-on"><i aria-hidden="true" />On your {boardName}</span>
+                    verified?.id === config.id && verified.revisionId === config.headRevisionId
+                      ? <span className="config-sub config-on"><i aria-hidden="true" />On your {boardName}</span>
+                      : <span className="config-sub">Selected for your {boardName}</span>
                   ) : (
                     <span className="config-sub">{configLine(config, now)}</span>
                   )}

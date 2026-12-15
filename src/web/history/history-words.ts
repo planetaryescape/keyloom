@@ -27,7 +27,18 @@ const MOD_WORDS: readonly [RegExp, string][] = [
   [/\b(?:Left |Right )?Shift\b/g, "shift"],
 ];
 
+function singleModifier(text: string): string | null {
+  const side = /^(Left|Right) /.exec(text)?.[1];
+  if (!side) return null;
+  for (const [pattern, word] of MOD_WORDS) {
+    if (text.replace(pattern, word) === word) return `${side} ${sentence(word)}`;
+  }
+  return null;
+}
+
 function peopleWords(text: string): string {
+  const key = singleModifier(text);
+  if (key) return key;
   let out = text;
   for (const [pattern, word] of MOD_WORDS) out = out.replace(pattern, word);
   // "Tap A, hold control" reads as the card does: "A, hold for control".
@@ -66,10 +77,11 @@ export function historyWords(summary: string, layout: Pick<Layout, "layers" | "m
   if (swapped !== null) {
     const [aLayer, aCap] = swapped[1] !== undefined ? [swapped[1], swapped[2]] : [swapped[4], swapped[3]];
     const [bLayer, bCap] = swapped[5] !== undefined ? [swapped[5], swapped[6]] : [swapped[8], swapped[7]];
+    if (!aLayer || !aCap || !bLayer || !bCap) return { how, cap: null, layer: null, text: rest };
     const same = aLayer === bLayer;
     return {
-      how, cap: null, layer: same ? layerDisplayName(aLayer as string) : `${layerDisplayName(aLayer as string)} and ${layerDisplayName(bLayer as string)}`,
-      text: "Swapped", swap: [aCap as string, bCap as string],
+      how, cap: null, layer: same ? layerDisplayName(aLayer) : `${layerDisplayName(aLayer)} and ${layerDisplayName(bLayer)}`,
+      text: "Swapped", swap: [singleModifier(aCap) ?? aCap, singleModifier(bCap) ?? bCap],
     };
   }
   // "Renamed layer-3 to Numbers": the id was never a name a person saw.

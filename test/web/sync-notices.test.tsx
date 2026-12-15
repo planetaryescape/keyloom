@@ -1,0 +1,57 @@
+import { expect, test } from "bun:test";
+import { BoardSyncSchema, type BoardSync } from "../../src/api/http.ts";
+import { useToasts } from "../../src/web/shell/Toasts.tsx";
+import { useSyncToasts } from "../../src/web/sync/useSyncToasts.ts";
+import { mount, setUpDom } from "../helpers/dom.tsx";
+
+await setUpDom();
+
+const report = (state: BoardSync["state"]) => BoardSyncSchema.parse({
+  boardId: "zsa/moonlander", boardName: "Moonlander", layoutId: "daily", layoutName: "Daily",
+  headRevisionId: "saved", otherLayouts: 1, state, last: null,
+  auto: { on: true, choice: true, paused: false, proven: true, provenAt: 1, dueAt: null },
+});
+const writing = [report({ kind: "syncing", step: "writing", syncId: "run", startedAt: 1, trigger: "auto" })];
+const confirmed = [report({ kind: "in_sync" })];
+
+function Screen({ boards, revisionId = "saved", layoutId = "daily", live = true }: {
+  boards: BoardSync[];
+  revisionId?: string;
+  layoutId?: string;
+  live?: boolean;
+}) {
+  const { toasts, show, dismiss } = useToasts();
+  const page = { boardId: "zsa/moonlander", layoutId, revisionId, openBoard() {}, openConfig() {} };
+  const remapperSetup = { openSettings: async () => { throw new Error("Unexpected settings request"); } };
+  useSyncToasts({ boards, live, error: null, remapperSetup }, { show, dismiss }, {}, page);
+  return <output>{toasts.map((toast) => toast.message).join(" ")}</output>;
+}
+
+const message = () => document.querySelector("output")?.textContent;
+
+test("Undo removes the success notice before the next device report arrives", async () => {
+  const { render } = await mount(<Screen boards={writing} />);
+  await render(<Screen boards={confirmed} />);
+  expect(message()).toBe("On your Moonlander");
+  await render(<Screen boards={confirmed} revisionId="undone" />);
+  expect(message()).toBe("");
+});
+
+test("another revision or config cannot announce that the visible one is on the keyboard", async () => {
+  const { render } = await mount(<Screen boards={writing} revisionId="new" />);
+  await render(<Screen boards={confirmed} revisionId="new" />);
+  expect(message()).toBe("");
+  await render(<Screen boards={writing} layoutId="other" />);
+  await render(<Screen boards={confirmed} layoutId="other" />);
+  expect(message()).toBe("");
+});
+
+test("disconnect clears a matching notice and reconnect does not replay it", async () => {
+  const { render } = await mount(<Screen boards={writing} />);
+  await render(<Screen boards={confirmed} />);
+  expect(message()).toBe("On your Moonlander");
+  await render(<Screen boards={confirmed} live={false} />);
+  expect(message()).toBe("");
+  await render(<Screen boards={confirmed} />);
+  expect(message()).toBe("");
+});

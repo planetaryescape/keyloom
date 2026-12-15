@@ -1,0 +1,42 @@
+.mat-base-end {
+  stop-color: color-mix(in srgb, var(--case-lo), #080b16 42%);
+}
+
+.mat-base-mid {
+  stop-color: color-mix(in srgb, var(--case-lo), #090c17 26%);
+}
+
+.mat-base-glint {
+  stop-color: color-mix(in srgb, var(--case-lo), #101424 18%);
+}
+
+.case-bevel {
+  stroke-linejoin: round;
+  stroke-width: 0.085;
+  fill: none;
+}
+
+.keyboard-case[data-surface="deck"] .case-bevel {
+  stroke-width: 0.042;
+}
+
+.keyboard-case[data-surface="wells"] .mat-lit-hi {
+  stop-color: color-mix(in srgb, var(--case-hi), white 17%);
+}
+
+.keyboard-case[data-surface="wells"] .mat-lit-mid {
+  stop-color: color-mix(in srgb, var(--case-lo), #0d1220 15%);
+}
+
+.keyboard-case[data-surface="wells"] .mat-lit-lo {
+  stop-color: color-mix(in srgb, var(--case-hi), white 4%);
+}
+
+.keyboard-case .case-led {
+  stroke-width: 0.016;
+  stroke: var(--case-rim);
+}
+
+.keyboard-case .case-led[data-lit="false"] {
+  fill: color-mix(in srgb, var(--case-lo), #060918 27%);
+}

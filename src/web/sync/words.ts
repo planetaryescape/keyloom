@@ -111,8 +111,9 @@ export function syncLine(board: BoardSync, selectedLayoutId: string | null): Syn
   const other = selectedLayoutId !== null && selectedLayoutId !== board.layoutId;
   if (other && (s.kind === "in_sync" || s.kind === "behind")) {
     return {
-      label: `Your ${name} runs “${board.layoutName}”`, short: "Other layout",
-      detail: `This layout isn't on it. Put it there and “${board.layoutName}” stops being what the ${name} runs.`,
+      label: s.kind === "in_sync" ? `Your ${name} runs “${board.layoutName}”` : `“${board.layoutName}” is selected for your ${name}`,
+      short: "Other layout",
+      detail: `Putting this layout on your ${name} replaces “${board.layoutName}” as the selected layout.`,
       tone: "neutral", action: { id: "put_on", label: "Put this layout on it" },
     };
   }

@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import type { BoardSync } from "../../api/http.ts";
-import type { ToastInput } from "../shell/Toasts.tsx";
+import type { useToasts } from "../shell/Toasts.tsx";
 import type { ConfirmProblem } from "../configs/ConfigDialogs.tsx";
 import type { PageFailure } from "../shell/unexpected.ts";
 import type { SettingsPaneName } from "../../api/system-remapper.ts";
@@ -47,30 +47,46 @@ export function refusalProblem(error: { code?: string | undefined }, handlers: R
 export type Elsewhere = { name: string; open: () => void };
 
 /** The board and config on screen, and how to open another board's or config's page, which a toast about that one offers. */
-export type SyncToastPage = { boardId: string; layoutId: string; openBoard: (boardId: string) => void; openConfig: (layoutId: string) => void };
+export type SyncToastPage = { boardId: string; layoutId: string; revisionId: string; openBoard: (boardId: string) => void; openConfig: (layoutId: string) => void };
+
+type SyncReports = Pick<SyncApi, "boards" | "live" | "error"> & { remapperSetup: Pick<SyncApi["remapperSetup"], "openSettings"> };
 
 // Says when a change reaches a keyboard, and when it doesn't. The first state after the page opens says nothing: it isn't news.
-export function useSyncToasts(sync: SyncApi, show: (toast: ToastInput) => void, handlers: RefusalHandlers = {}, page?: SyncToastPage): void {
+export function useSyncToasts(sync: SyncReports, { show, dismiss }: Pick<ReturnType<typeof useToasts>, "show" | "dismiss">, handlers: RefusalHandlers = {}, page?: SyncToastPage): void {
   const latest = useRef<RefusalHandlers>({});
-  latest.current = handlers;
   const current = () => latest.current;
   const pageNow = useRef<SyncToastPage | undefined>(page);
-  pageNow.current = page;
   const before = useRef<ReadonlyMap<string, BoardSync> | null>(null);
+  const active = useRef(new Map<string, { id: number; success: boolean }>());
+  const { boardId, layoutId, revisionId } = page ?? {};
   // A sync's toast opens the System Settings pane its flash was refused for; when that fails, the toast says where the setting is (R9-01).
   const openPane = (pane: SettingsPaneName) => {
     const failed = (reason: string) => show({ kind: "error", message: "keyloom couldn't open System Settings", detail: settingsOpenFailure(pane, reason) });
     sync.remapperSetup.openSettings(pane).then((r) => { if (!r.ok) failed(r.reason); }, (e: unknown) => failed(e instanceof Error ? e.message : "System Settings didn't open."));
   };
   const openPaneNow = useRef(openPane);
-  openPaneNow.current = openPane;
+  useLayoutEffect(() => {
+    latest.current = handlers;
+    pageNow.current = page;
+    openPaneNow.current = openPane;
+  });
   useEffect(() => {
-    if (!sync.live) return;
+    const relevant = (board: BoardSync) => board.boardId !== boardId || (board.layoutId === layoutId && board.headRevisionId === revisionId);
     const now = new Map(sync.boards.map((b) => [b.boardId, b]));
+    for (const [id, toast] of active.current) {
+      const old = before.current?.get(id);
+      const board = now.get(id);
+      if (sync.live && old && board && (!toast.success || relevant(board)) && old.layoutId === board.layoutId && old.headRevisionId === board.headRevisionId &&
+        old.state.kind === board.state.kind && (old.state.kind !== "behind" || (board.state.kind === "behind" && old.state.why === board.state.why)) &&
+        (old.state.kind !== "needs_hand" || (board.state.kind === "needs_hand" && old.state.instruction === board.state.instruction))) continue;
+      dismiss(toast.id);
+      active.current.delete(id);
+    }
+    if (!sync.live) return;
     if (before.current !== null) {
       for (const board of sync.boards) {
         const raw = syncNotice(before.current.get(board.boardId), board);
-        if (raw === null) continue;
+        if (raw === null || (raw.kind === "success" && !relevant(board))) continue;
         const onScreen = pageNow.current;
         const notice = noticeOnPage(raw, board, onScreen);
         const to = notice.action;
@@ -79,11 +95,12 @@ export function useSyncToasts(sync: SyncApi, show: (toast: ToastInput) => void, 
           : to.id === "open_board" ? (onScreen === undefined ? undefined : { label: to.label, run: () => onScreen.openBoard(board.boardId) })
           : to.id === "open_settings" ? { label: to.label, run: () => openPaneNow.current(to.pane) }
           : buttonFor({ id: to.id, label: to.label, buildId: to.buildId }, current);
-        show({ kind: notice.kind, message: notice.message, ...(notice.detail === undefined ? {} : { detail: notice.detail }), ...(action === undefined ? {} : { action }) });
+        const toast = show({ kind: notice.kind, message: notice.message, ...(notice.detail === undefined ? {} : { detail: notice.detail }), ...(action === undefined ? {} : { action }) });
+        active.current.set(board.boardId, { id: toast, success: notice.kind === "success" });
       }
     }
     before.current = now;
-  }, [sync.boards, sync.live, show]);
+  }, [sync.boards, sync.live, boardId, layoutId, revisionId, show, dismiss]);
 
   useEffect(() => {
     if (sync.error === null) return;

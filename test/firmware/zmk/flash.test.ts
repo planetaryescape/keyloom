@@ -73,6 +73,7 @@ describe("flashUf2Drives (a temporary directory for /Volumes)", () => {
     const s = await setup();
     mount(s.root, RIGHT, 20);
     const seen: Uint8Array[] = [];
+    const expected = combinedUf2();
     // setInterval doesn't wait for an async tick, so under load two ticks could both read the same drive before either removed it.
     let busy = false;
     const timer = setInterval(async () => {
@@ -80,13 +81,13 @@ describe("flashUf2Drives (a temporary directory for /Volumes)", () => {
       busy = true;
       try {
         const f = Bun.file(join(s.root, RIGHT, "glove80.uf2"));
-        if (await f.exists()) {
+        if (f.size === expected.byteLength) {
           seen.push(new Uint8Array(await f.arrayBuffer()));
           rmSync(join(s.root, RIGHT), { recursive: true, force: true });
           mount(s.root, LEFT, 10);
         }
         const l = Bun.file(join(s.root, LEFT, "glove80.uf2"));
-        if (await l.exists()) {
+        if (l.size === expected.byteLength) {
           seen.push(new Uint8Array(await l.arrayBuffer()));
           rmSync(join(s.root, LEFT), { recursive: true, force: true });
         }
@@ -98,7 +99,7 @@ describe("flashUf2Drives (a temporary directory for /Volumes)", () => {
     clearInterval(timer);
     expect(r.state).toBe("succeeded");
     expect(seen).toHaveLength(2);
-    for (const bytes of seen) expect(bytes).toEqual(combinedUf2());
+    for (const bytes of seen) expect(bytes).toEqual(expected);
   });
 
   test("nothing appearing within the wait fails with nothing flashed, and the left half is never reached", async () => {

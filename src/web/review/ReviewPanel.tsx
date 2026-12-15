@@ -5,6 +5,7 @@ import type { BoardReview } from "../../api/review.ts";
 import type { Layout } from "../../layout/schema.ts";
 import type { BoardDefinition, Geometry } from "../../boards/schema.ts";
 import { keyName } from "../../boards/key-names.ts";
+import { physicalKeyName } from "../card/card-words.ts";
 import { applyOps } from "../../layout/apply-ops.ts";
 import { validate } from "../../validation/validate.ts";
 import { proposalChanges } from "../../validation/proposal-changes.ts";
@@ -26,6 +27,7 @@ import { chooseProvider } from "../chat/api-chat.ts";
 import { APPLIED_NOT_SHOWN, type ApplyFailure, aiMissingWords, appliedNotShown, applyFailureWords, failedProvider, fixesFor, foundBy, grouped, markerWords, placeOf, placeWords, reviewHeadline, segments, switchFailure, switchTargets } from "./review-words.ts";
 import { type Review, asFailure } from "./useReview.ts";
 import { SuggestionTestResults, WorkloadTests } from "./WorkloadTests.tsx";
+import { ReviewKeys } from "./ReviewKeys.tsx";
 import "./review.css";
 
 export type Rows = Readonly<Record<string, readonly number[]>>;
@@ -65,7 +67,7 @@ function ProposalChangeDetails({ changes, before, board, ops }: { changes: Propo
   const extra = profileRows.slice(6);
   const keyName = (layerId: string, position: number) => {
     if (position >= board.keyCount) return `Unknown position ${position + 1}`;
-    const physicalKey = board.physicalKeys?.[position];
+    const physicalKey = physicalKeyName(board.physicalKeys?.[position]);
     if (physicalKey !== undefined) return physicalKey;
     const index = before.layers.findIndex((layer) => layer.id === layerId);
     return index < 0 ? `Key ${position + 1}` : describeKey(before, index, position)?.legend.tap || `Key ${position + 1}`;
@@ -153,7 +155,7 @@ function bodyOf(item: ReviewItem, rows: Rows): string {
 
 // The board review in the side column (D-340): Problems, then Suggestions, then Hints, in plain words with keys as caps. Every action is
 // a visible button. A suggestion is a ready proposal: pin it to see it on the board, apply it, or say not this.
-export function ReviewPanel({ token, review: r, layout, board, rows, boardName, configName, proposals, pinnedId, onPin, onApply, onShowLayer, onPlanRepair, onClose, proposalsFailure = null, onReadProposals }: {
+export function ReviewPanel({ token, review: r, layout, board, rows, boardName, configName, proposals, pinnedId, onPin, onApply, geometry, onEditKey, onShowLayer, onPlanRepair, onClose, proposalsFailure = null, onReadProposals }: {
   token: string;
   review: Review;
   layout: Layout;
@@ -168,7 +170,9 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
   onPin: (card: ProposalCard) => void;
   /** Rejects when the Apply failed or its outcome is unknown; resolves with `showAgain` when it landed but the new layout couldn't be read. */
   onApply: (card: ProposalCard) => Promise<void | { showAgain: () => Promise<void> }>;
-  onShowLayer: (layerId: string) => void;
+  geometry?: Geometry;
+  onEditKey?: (key: ReviewItem["keys"][number]) => void;
+  onShowLayer: (layerId: string, keys: ReviewItem["keys"]) => void;
   onPlanRepair: (item: ReviewItem) => void;
   onClose: () => void;
   /**
@@ -296,6 +300,7 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
   const fixedNow = r.justFixed;
   const nothing = g.problems.length + g.suggestions.length + g.hints.length === 0;
   const stale = r.stale || undefined;
+  const canNavigate = !r.stale && !r.busy && !r.readFailed && !loading && applying === null;
 
   const suggestion = (item: ReviewItem) => {
     const c = card(item);
@@ -375,11 +380,12 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
           <span className="br-src">{foundBy(item.source)}</span>
           {item.layers.length > 0 ? <span>marked on the strip</span> : item.keys.length > 0 ? <span>{item.keys.length === 1 ? "its key is marked on the board" : "its keys are marked on the board"}</span> : null}
         </div>
+        {canNavigate && geometry && onEditKey && <ReviewKeys slots={item.keys} layout={layout} board={board} geometry={geometry} onEdit={onEditKey} />}
         <div className="br-actions">
           {item.layers[0] === undefined && item.keys[0] === undefined ? null : (
-            <button type="button" className="sheet-action" disabled={r.stale} onClick={() => {
+            <button type="button" className="sheet-action" disabled={!canNavigate} onClick={() => {
               const layerId = item.layers[0] ?? item.keys[0]?.layerId;
-              if (layerId !== undefined) onShowLayer(layerId);
+              if (layerId !== undefined) onShowLayer(layerId, item.keys);
             }}>
               {item.layers[0] !== undefined ? "Show the layer" : "Show the keys"}
             </button>
@@ -546,19 +552,21 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
 }
 
 /** The marker by the config name (D-340): what the review found, calm; one click opens it. */
-export function ReviewMarker({ review: r, open, onToggle }: { review: Review; open: boolean; onToggle: () => void }) {
+export function ReviewMarker({ review: r, headline, open, onToggle }: { review: Review; headline?: string | undefined; open: boolean; onToggle: () => void }) {
   const review = r.review;
-  if (!r.loaded || r.refreshing || review?.ai.status === "pending" || review?.ai.status === "running") return <button type="button" className="br-marker" aria-pressed={open} onClick={onToggle}>{!r.readFailed ? <><LoaderCircle size={13} className="spin" aria-hidden="true" />Looking over…</> : <><FileText size={13} aria-hidden="true" />Review unavailable</>}</button>;
+  if (!r.loaded || r.refreshing || review?.ai.status === "pending" || review?.ai.status === "running") return <button type="button" className="br-marker" aria-pressed={open} onClick={onToggle}>{!r.readFailed ? <><LoaderCircle size={13} className="spin" aria-hidden="true" /><span className="br-count">Looking over…</span></> : <><FileText size={13} aria-hidden="true" /><span className="br-count">Review unavailable</span></>}</button>;
   if (review === null) {
-    return <button type="button" className="br-marker" aria-pressed={open} onClick={onToggle}><i data-tone="hint" aria-hidden="true" />Not looked over yet</button>;
+    return <button type="button" className="br-marker" aria-pressed={open} onClick={onToggle}><i data-tone="hint" aria-hidden="true" /><span className="br-count">Not looked over yet</span></button>;
   }
-  if (r.stale) return <button type="button" className="br-marker" aria-pressed={open} onClick={onToggle}><i data-tone="hint" aria-hidden="true" />Fresh review needed</button>;
+  if (r.stale) return <button type="button" className="br-marker" aria-pressed={open} onClick={onToggle}><i data-tone="hint" aria-hidden="true" /><span className="br-count">Fresh review needed</span></button>;
   const g = grouped(review);
   const tone = g.problems.length > 0 ? "problem" : g.hints.length > 0 || g.suggestions.length > 0 ? "hint" : "ok";
-  const text = markerWords(review) ?? "Looked over · nothing to note";
+  const text = markerWords(review) ?? "No issues found";
   return (
-    <button type="button" className="br-marker" aria-pressed={open} aria-label={`Board review: ${text}`} onClick={onToggle}>
-      <i data-tone={tone} aria-hidden="true" />{text}
+    <button type="button" className="br-marker" aria-pressed={open} aria-label={`Board review: ${text}`} aria-description={headline} title={headline} onClick={onToggle}>
+      <i data-tone={tone} aria-hidden="true" />
+      <span className="br-count">{text}</span>
+      {headline && <span className="br-headline">{headline}</span>}
     </button>
   );
 }

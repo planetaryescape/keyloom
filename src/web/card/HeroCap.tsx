@@ -4,6 +4,7 @@ import type { Legend } from "../../layout/legend.ts";
 import { frontWords } from "../keyboard/front-words.ts";
 import { CAP_INSET, LEGEND_FLOOR_PX, fitLegend, isCondensed } from "../keyboard/fit.ts";
 import { shapePath } from "../keyboard/Cap.tsx";
+import { useKeyFinish } from "../keyboard/KeySample.tsx";
 import { useRoom } from "../shell/theme.ts";
 import { materialStyle } from "../keyboard/materials.ts";
 
@@ -19,6 +20,7 @@ interface Region {
 }
 
 interface Props {
+  position?: number;
   capTone?: "light" | "dark" | null | undefined;
   deck?: boolean;
   legend: Pick<Legend, "tap" | "hold" | "double" | "tapHold">;
@@ -56,23 +58,38 @@ const withSpaceMark = (text: string): ReactNode[] =>
 // The card's hero (23#the-key-card): the key drawn large, in the same five layers as on the board. Its parts are its slots: the top face
 // is what a tap sends, the front skirt what a hold does, the top corners a double tap and a tap-then-hold. An empty slot is a faint word
 // on the cap, never a row of dashed boxes. Each part is a button that opens that slot's picker under the cap.
-export function HeroCap({ capTone, deck, legend, compactTap, tone, keycap, led, reach, hold, staticFront = null, doubleTap, tapThenHold, open, draft, changed, onOpen, label, size = 112, shape, materials }: Props) {
+export function HeroCap({ position, capTone, deck, legend, compactTap, tone, keycap, led, reach, hold, staticFront = null, doubleTap, tapThenHold, open, draft, changed, onOpen, label, size = 112, shape, materials }: Props) {
   const room = useRoom();
+  const finish = useKeyFinish(position);
+  const face = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const cap = face.current;
+    if (!cap?.animate || !draft || typeof matchMedia !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const targets = cap.querySelectorAll<HTMLElement>(".cap-top, .hero-tap > .cap-tap:not(.hero-fit-probe)");
+    const press = Array.from(targets, (surface) => surface.animate([
+      { translate: "0 0" },
+      { translate: "0 3px", offset: 0.28 },
+      { translate: "0 -0.6px", offset: 0.73 },
+      { translate: "0 0" },
+    ], { duration: 164, easing: "ease-out" }));
+    return () => press.forEach((movement) => movement.finish());
+  }, [draft, legend.tap, legend.hold, legend.double, legend.tapHold]);
   const probe = useRef<HTMLSpanElement>(null);
   const compactProbe = useRef<HTMLSpanElement>(null);
   const [needsCaption, setNeedsCaption] = useState(false);
   const [compactFits, setCompactFits] = useState(true);
   const hasCorners = doubleTap?.text != null || tapThenHold?.text != null;
-  const physical = shape?.profile === "flat";
+  const shaped = shape?.outline !== undefined && shape.profile !== "flat";
+  const physical = shape?.profile === "flat" || shaped;
   const physicalUnit = size / Math.max(shape?.w ?? 1, shape?.h ?? 1);
   const width = physical ? (shape.w ?? 1) * physicalUnit : size;
   const height = physical ? (shape.h ?? 1) * physicalUnit : size;
-  const area = physical ? shape.printArea : undefined;
+  const area = physical ? shape.printArea ?? (shaped ? { x: 0.075, y: 0.38, w: 0.85, h: 0.6 } : undefined) : undefined;
   const safeWidth = width * (area?.w ?? 0.85);
   const safeHeight = height * (area?.h ?? 0.76);
   const hasFront = hold !== null || staticFront !== null;
   const minimumLine = LEGEND_FLOOR_PX * 1.1;
-  const externalSlots = physical && safeHeight < minimumLine * (hasFront ? 2 : 1) + (hasCorners ? 20 : 0);
+  const externalSlots = physical && ((shaped && hasCorners) || safeHeight < minimumLine * (hasFront ? 2 : 1) + (hasCorners ? 20 : 0));
   const externalTap = physical && safeHeight < minimumLine;
   const cornerHeight = hasCorners && !externalSlots ? 20 : 0;
   const frontHeight = hasFront && !externalSlots ? physical ? Math.min(24, (safeHeight - cornerHeight) / 2) : 24 : 0;
@@ -83,11 +100,14 @@ export function HeroCap({ capTone, deck, legend, compactTap, tone, keycap, led, 
   const tapSize = Math.min(preferredSize, faceHeight / size / (letters > 3 ? 2.6 : 1.3));
   // The face is 0.85u wide. Match its real inset instead of fitting against the whole cap.
   const fitWidth = (physical ? safeWidth / size : 0.85) + CAP_INSET;
-  const tapFit = fitLegend(legend.tap, fitWidth, { max: tapSize, min: 0.1 }, { unit: size }, isCondensed(legend.tap));
+  const tapPixels = (text: string, max: number) => {
+    const fit = fitLegend(text, fitWidth, { max, min: 0.1 }, { unit: size }, isCondensed(text));
+    return Math.max(LEGEND_FLOOR_PX, Math.min(fit.size * size, faceHeight / 1.3));
+  };
+  const tapFit = tapPixels(legend.tap, tapSize);
   const shortTap = compactTap ?? "Tap";
-  const shortRange = { max: Math.min(0.32, faceHeight / size / 1.3), min: 0.1 };
-  const shortFit = fitLegend(shortTap, fitWidth, shortRange, { unit: size }, isCondensed(shortTap));
-  const tapFallbackFit = fitLegend("Tap", fitWidth, shortRange, { unit: size });
+  const shortFit = tapPixels(shortTap, 0.32);
+  const tapFallbackFit = tapPixels("Tap", 0.32);
   // Measure the full label even when the cap shows its short form. Font loading and preview resizing can change the line count.
   useLayoutEffect(() => {
     const text = probe.current;
@@ -102,13 +122,14 @@ export function HeroCap({ capTone, deck, legend, compactTap, tone, keycap, led, 
     observer.observe(compact);
     observer.observe(region);
     return () => observer.disconnect();
-  }, [legend.tap, compactTap, size, hasCorners, externalTap, tapFit.size, shortFit.size]);
+  }, [legend.tap, compactTap, size, hasCorners, externalTap, tapFit, shortFit]);
   const visibleTap = needsCaption ? compactFits ? shortTap : "Tap" : legend.tap;
   const visibleFit = needsCaption ? compactFits ? shortFit : tapFallbackFit : tapFit;
   const print = (text: string) => withSpaceMark(text.replace(/[_+(]/g, (seam) => `${seam}\u200b`));
   const capStyle = { ...materialStyle(materials), "--u": `${physical ? physicalUnit : size}px`, width, height, ...(physical ? { "--hero-x": `${(area?.x ?? 0.075) * width}px`, "--hero-y": `${(area?.y ?? 0.12) * height}px`, "--hero-w": `${safeWidth}px`, "--hero-h": `${safeHeight}px`, "--hero-front": `${frontHeight}px`, "--hero-corners": `${cornerHeight}px` } : {}) } as CSSProperties & { "--led"?: string };
   if (led !== undefined) capStyle["--led"] = led;
   const outline = physical && shape.outline !== undefined ? shapePath(shape.outline, 0, 0, width, height, physicalUnit * 0.13) : null;
+  const dish = shaped && shape.outline ? shapePath(shape.outline, 0, 0, width - physicalUnit * 0.15, height - physicalUnit * 0.24, physicalUnit * 0.1) : null;
   const region = (slot: HeroSlot, value: Region | null, className: string, children: ReactNode) =>
     value === null ? null : (
       <button
@@ -127,15 +148,15 @@ export function HeroCap({ capTone, deck, legend, compactTap, tone, keycap, led, 
     );
   return (
     <>
-    <div className="hero-cap cap" data-caps-room={capTone === room ? undefined : capTone} data-surface={deck ? "deck" : undefined} data-tone={tone} data-keycap={keycap} data-profile={shape?.profile} data-rotary={shape?.kind === "rotary-encoder" || undefined} data-shaped={outline !== null} data-led={led !== undefined} data-draft={draft} style={capStyle}>
+    <div className="hero-cap cap" data-caps-room={capTone === room ? undefined : capTone} data-surface={deck ? "deck" : position === undefined ? undefined : finish.display?.surface} data-hand={finish.hand} data-tone={tone} data-keycap={keycap} data-profile={shape?.profile} data-rotary={shape?.kind === "rotary-encoder" || undefined} data-shaped={outline !== null} data-led={led !== undefined} data-draft={draft} style={{ ...capStyle, ...finish.style }}>
       <span className="sr-only">{label}</span>
       <span className="cap-bleed" aria-hidden="true" />
-      <span className="cap-body" data-corners={hasCorners} style={outline === null ? undefined : { clipPath: `path("${outline}")` }}>
-        <span className="cap-top" aria-hidden="true" />
+      <span ref={face} className="cap-body" data-corners={hasCorners} style={outline === null ? undefined : { clipPath: `path("${outline}")` }}>
+        <span className="cap-top" aria-hidden="true" style={dish === null ? undefined : { clipPath: `path("${dish}")` }} />
         {externalTap ? null : region("tap", { text: legend.tap, name: "When tapped" }, "hero-tap", <>
-          <span ref={probe} className="cap-tap hero-fit-probe" aria-hidden="true" data-stretch={isCondensed(legend.tap) ? "condensed" : undefined} style={{ fontSize: size * tapFit.size }}>{print(legend.tap === "" ? "·" : legend.tap)}</span>
-          <span ref={compactProbe} className="cap-tap hero-fit-probe" aria-hidden="true" data-stretch={isCondensed(shortTap) ? "condensed" : undefined} style={{ fontSize: size * shortFit.size }}>{print(shortTap)}</span>
-          <span className="cap-tap" data-stretch={isCondensed(visibleTap) ? "condensed" : undefined} style={{ fontSize: size * visibleFit.size }}>{print(visibleTap === "" ? "·" : visibleTap)}</span>
+          <span ref={probe} className="cap-tap hero-fit-probe" aria-hidden="true" data-stretch={isCondensed(legend.tap) ? "condensed" : undefined} style={{ fontSize: tapFit }}>{print(legend.tap === "" ? "·" : legend.tap)}</span>
+          <span ref={compactProbe} className="cap-tap hero-fit-probe" aria-hidden="true" data-stretch={isCondensed(shortTap) ? "condensed" : undefined} style={{ fontSize: shortFit }}>{print(shortTap)}</span>
+          <span className="cap-tap" data-stretch={isCondensed(visibleTap) ? "condensed" : undefined} style={{ fontSize: visibleFit }}>{print(visibleTap === "" ? "·" : visibleTap)}</span>
         </>)}
         {externalSlots ? null : region(
           "hold",

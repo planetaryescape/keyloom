@@ -16,7 +16,14 @@
 import { z } from "zod";
 import { ProposalCardSchema } from "./http.ts";
 
-export const LabPassageSchema = z.object({ id: z.string().min(1), title: z.string().min(1), why: z.string(), text: z.string() });
+const PracticeStepSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("text"), text: z.string() }),
+  z.object({ kind: z.literal("hold"), key: z.string().min(1), then: z.string().min(1) }),
+]);
+export const LabPassageSchema = z.object({
+  id: z.string().min(1), title: z.string().min(1), why: z.string(), text: z.string(),
+  steps: z.array(PracticeStepSchema).optional(),
+});
 export const LabPassagesResponseSchema = z.object({
   passages: z.array(LabPassageSchema),
   // False for a board the lab can't listen to (the MacBook through kanata), with why in words.

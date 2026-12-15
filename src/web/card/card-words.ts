@@ -1,6 +1,8 @@
 // The key card's words (23#key-moments): what the key is, in a title a person would say, and what Apply will do, in one sentence.
 // Pure, so the card and its tests agree.
-import { keyCodeLabel } from "../../layout/keycodes.ts";
+import { isKeyCode, keyCodeInfo, keyCodeLabel } from "../../layout/keycodes.ts";
+import { keyWords } from "../../layout/describe.ts";
+import { deepEqual } from "../../layout/equal.ts";
 import { capMods, layerDisplayName } from "../../layout/cap-words.ts";
 import { nativeLegend } from "../../layout/native-legend.ts";
 import type { Binding, Layout, Macro, Mod, SlotAction } from "../../layout/schema.ts";
@@ -25,6 +27,14 @@ const PLAIN: Readonly<Record<string, string>> = {
 export function keyPhrase(code: string, mods?: readonly Mod[]): string {
   const key = PLAIN[code] ?? keyCodeLabel(code);
   return mods === undefined || mods.length === 0 ? key : `${modWords(mods)} + ${key}`;
+}
+
+export function physicalKeyName(code: string): string;
+export function physicalKeyName(code: string | undefined): string | undefined;
+export function physicalKeyName(code: string | undefined): string | undefined {
+  if (!code || !isKeyCode(code)) return code === "FN" ? "Fn" : code;
+  if (keyCodeInfo(code).category === "modifier") return `${code.startsWith("LEFT_") ? "Left" : "Right"} ${keyPhrase(code)}`;
+  return code === "SPACE" ? "Space" : keyWords(code);
 }
 
 const layerName = (layout: Pick<Layout, "layers">, id: string): string => layerDisplayName(layout.layers.find((layer) => layer.id === id)?.name ?? id);
@@ -60,11 +70,30 @@ export function keyPressTitle(binding: Binding, layout: Parameters<typeof cardTi
   return `${title}${hold}${tapThenHold}`;
 }
 
+function onlyTapChanges(before: Binding, after: Binding): boolean {
+  return before.kind === "holdTap" && after.kind === "holdTap" && !before.tap.macroId && !after.tap.macroId
+    && !deepEqual(before.tap, after.tap) && deepEqual({ ...before, tap: after.tap }, after);
+}
+
+export function beforeTitle(before: Binding, after: Binding, layout: Parameters<typeof cardTitle>[1]): string {
+  if (before.kind === "holdTap" && onlyTapChanges(before, after)) return keyPhrase(before.tap.code, before.tap.mods);
+  return keyPressTitle(before, layout);
+}
+
+export function modifierName(binding: Extract<Binding, { kind: "key" | "modifier" }>): string | undefined {
+  if (binding.kind === "key") {
+    if (binding.mods?.length || !isKeyCode(binding.code) || keyCodeInfo(binding.code).category !== "modifier") return undefined;
+    return physicalKeyName(binding.code);
+  }
+  const [only] = binding.mods;
+  return only && binding.mods.length === 1 ? `${only.startsWith("L") ? "Left" : "Right"} ${modWords(binding.mods)}` : undefined;
+}
+
 /** The card's title: what the key is, said plainly ("S, or hold for Option", "Go to Navigation"). */
 export function cardTitle(binding: Binding, layout: Pick<Layout, "layers" | "macros" | "tapDances" | "passthrough">): string {
   switch (binding.kind) {
-    case "key": return keyPhrase(binding.code, binding.mods);
-    case "modifier": return modWords(binding.mods);
+    case "key": return modifierName(binding) ?? keyPhrase(binding.code, binding.mods);
+    case "modifier": return modifierName(binding) ?? modWords(binding.mods);
     case "holdTap": {
       const hold = "mods" in binding.hold ? modWords(binding.hold.mods) : layerName(layout, binding.hold.layerId);
       const tap = binding.tap.macroId ? (layout.macros.find((m) => m.id === binding.tap.macroId)?.name ?? binding.tap.macroId) : keyPhrase(binding.tap.code, binding.tap.mods);
@@ -102,6 +131,7 @@ export function applyWords(before: Binding, after: Binding, layout: Pick<Layout,
   switch (after.kind) {
     case "holdTap": {
       const tap = keyPhrase(after.tap.code, after.tap.mods);
+      if (onlyTapChanges(before, after)) return `Change tap to ${tap}`;
       const hold = "mods" in after.hold ? modWords(after.hold.mods) : layerName(layout, after.hold.layerId);
       const sameTap = before.kind === "holdTap" && JSON.stringify(before.tap) === JSON.stringify(after.tap);
       return sameTap || before.kind !== "holdTap" ? `Hold ${tap} for ${hold}` : `Tap for ${tap}, hold for ${hold}`;

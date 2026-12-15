@@ -95,6 +95,27 @@ describe("Enter in the command bar", () => {
     expect(enter("new config")).toBe("new-config");
   });
 
+  test("explicit requests to watch someone type open the lab, including polite requests", () => {
+    for (const request of [
+      "Watch me type and suggest improvements",
+      "Can you watch me type and suggest improvements?",
+      "Please watch me type for a bit and suggest fixes.",
+      "Watch my typing and suggest changes",
+      "Can you watch how I type and give me suggestions?",
+      "Watch me type and suggest improvements to my keyboard layout",
+      "Please watch me typing and tell me how to improve.",
+    ]) expect(enter(request)).toBe("lab");
+
+    for (const question of [
+      "Can you watch my typing without saving it?",
+      "Why does Keyloom need to watch me type?",
+      "Watch me type and then move my Escape key",
+      "Can you explain what watch me type means?",
+      "Could you watch how I type and send the results to someone else?",
+      "Can you watch me type and give me suggestions without recording?",
+    ]) expect(enter(question)).toBe("ask");
+  });
+
   test("review and proposals open locally unless another config has that name", () => {
     for (const name of ["review", "proposals"]) {
       for (const prefix of ["", "open ", "show my ", "go to the "]) {
@@ -103,6 +124,23 @@ describe("Enter in the command bar", () => {
       }
     }
     expect(enter("open board review")).toBe("review");
+    for (const request of ["Review this config", "Please review this layout.", "Check this config"]) expect(enter(request)).toBe("review");
+    expect(enter("Review this config?")).toBe("ask");
+    expect(enter("Review this config and fix it")).toBe("ask");
     expect(enter("review my layout")).toBe("ask");
+  });
+
+  test("sync opens status for the active config or offers the existing confirmation for another one", () => {
+    for (const request of ["Sync", "Sync now", "Retry sync", "Open keyboard status", "Show my sync status"]) {
+      expect(kinds(request)).toEqual(["sync-status"]);
+      expect(enter(request)).toBe("sync-status");
+    }
+    const other = { ...ctx, currentId: "lay_cmk" };
+    expect(kinds("Sync now", other)).toEqual(["put-on:lay_cmk"]);
+    expect(kinds("Open keyboard status", other)).toEqual(["sync-status"]);
+    expect(kinds("Show sync status", { ...ctx, configs: [...ctx.configs, { name: "Sync status", id: "status", onKeyboard: false }] })).toEqual(["switch:status"]);
+    expect(enter("Sync now?")).toBe("ask");
+    expect(enter("Sync now and try again")).toBe("ask");
+    expect(enter("Why won't this sync?")).toBe("ask");
   });
 });

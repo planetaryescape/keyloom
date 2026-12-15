@@ -64,7 +64,7 @@ describe("keyloom provider key (D-496)", () => {
     })));
     const seen: string[] = [];
     const api = Bun.serve({
-      port: 0,
+      hostname: "127.0.0.1", port: 0,
       fetch: (request) => {
         seen.push(request.headers.get("x-api-key") ?? "");
         return answer === 200

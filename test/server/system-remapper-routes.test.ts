@@ -27,7 +27,7 @@ function serve() {
     kanataLog: async () => (logReads++, { ok: true, lines: ["one", "two"] }),
     openSettings: async (pane) => (opened.push(pane), { ok: true }),
   };
-  const server = Bun.serve({ port: 0, fetch: async (r) => (await handleRemapperSetupRoute(r, new URL(r.url), backend, TOKEN)) ?? new Response("not mine", { status: 404 }) });
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: async (r) => (await handleRemapperSetupRoute(r, new URL(r.url), backend, TOKEN)) ?? new Response("not mine", { status: 404 }) });
   servers.push(server);
   const call = (path: string, init: RequestInit = {}, token: string | null = TOKEN) =>
     fetch(`http://127.0.0.1:${server.port}${path}`, { ...init, headers: { ...(token ? { "x-keyloom-token": token } : {}), ...init.headers } });

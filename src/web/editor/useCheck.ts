@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ChangeOp, Slot } from "../../layout/change.ts";
 import type { Binding } from "../../layout/schema.ts";
 import type { ValidationResult } from "../../validation/result.ts";
@@ -26,6 +26,8 @@ export function checkFailed(error: unknown): Extract<CheckState, { status: "erro
 }
 
 const DEBOUNCE_MS = 250;
+const IDLE: CheckState = { status: "idle" };
+const CHECKING: CheckState = { status: "checking" };
 
 interface OpsCheckInput {
   token: string;
@@ -38,34 +40,50 @@ interface OpsCheckInput {
 // Asks the server's validator about the draft as it changes, so errors show before Apply.
 // A later draft cancels the earlier request, so a slow answer can never describe an old draft.
 export function useOpsCheck({ token, layoutRef, revisionId, ops }: OpsCheckInput) {
-  const [state, setState] = useState<CheckState>({ status: "idle" });
   const [attempt, setAttempt] = useState(0);
   const key = ops === null ? null : JSON.stringify(ops);
+  const request = useMemo(() => ({ token, layoutRef, revisionId, key, attempt }), [token, layoutRef, revisionId, key, attempt]);
+  const [answer, setAnswer] = useState<{ request: typeof request; state: CheckState } | null>(null);
+  const readOps = useEffectEvent(() => ops);
+  const pending = useRef<(() => Promise<ValidationResult | null>) | null>(null);
+  const state = key === null ? IDLE : answer?.request === request ? answer.state : CHECKING;
 
-  useEffect(() => {
-    if (key === null) {
-      setState({ status: "idle" });
-      return;
-    }
-    setState({ status: "checking" });
+  useLayoutEffect(() => {
+    const changes = readOps();
+    if (changes === null) return;
+    const body = { baseRevisionId: request.revisionId, ops: changes };
     const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      checkChange(token, layoutRef, { baseRevisionId: revisionId, ops: JSON.parse(key) as ChangeOp[] }, controller.signal)
-        .then((result) => setState({ status: "done", result }))
-        .catch((error: unknown) => {
-          if (!controller.signal.aborted) setState(checkFailed(error));
-        });
-    }, DEBOUNCE_MS);
+    const { signal } = controller;
+    const validate = async () => {
+      try {
+        const result = await checkChange(request.token, request.layoutRef, body, signal);
+        if (signal.aborted) return null;
+        setAnswer({ request, state: { status: "done", result } });
+        return result;
+      } catch (error) {
+        if (!signal.aborted) setAnswer({ request, state: checkFailed(error) });
+        return null;
+      }
+    };
+    let running: Promise<ValidationResult | null> | undefined;
+    const start = () => running ??= validate();
+    pending.current = start;
+    const timer = window.setTimeout(start, DEBOUNCE_MS);
     return () => {
+      pending.current = null;
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [token, layoutRef, revisionId, key, attempt]);
+  }, [request]);
 
+  const checkNow = useCallback(async () => {
+    const start = pending.current;
+    const result = await start?.();
+    return start === pending.current ? result ?? null : null;
+  }, []);
   const recheck = useCallback(() => setAttempt((n) => n + 1), []);
-  /** Shows a validation the server returned from apply, which can differ from the last check. */
-  const show = useCallback((result: ValidationResult) => setState({ status: "done", result }), []);
-  return { state, recheck, show };
+  const show = useCallback((result: ValidationResult) => setAnswer({ request, state: { status: "done", result } }), [request]);
+  return { state, recheck, show, checkNow };
 }
 
 interface CheckInput {

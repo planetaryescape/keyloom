@@ -12,7 +12,7 @@ import { openSettings } from "../release/flash-api.ts";
 import { ApiError, fetchLayouts } from "../api.ts";
 import { IMPORTED_UNREADABLE, fetchBoards, readKarabinerConfig, uploadLayout } from "./api-import.ts";
 import { acceptsFile, firstFreeName, guideFor, importCommand, importIntro, offersStartBlank } from "./export-steps.ts";
-import { Silhouette } from "../shell/TopBar.tsx";
+import { Silhouette } from "../keyboard/Silhouette.tsx";
 import { RetryOrRestart, UnexpectedWayOut } from "../shell/UnexpectedWayOut.tsx";
 import { type PageFailure, failsAgain, pageFailure } from "../shell/unexpected.ts";
 import type { ReviewActivity } from "../../api/review.ts";

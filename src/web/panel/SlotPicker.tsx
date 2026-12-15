@@ -1,5 +1,5 @@
 import { Search, X } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Binding, Layout } from "../../layout/schema.ts";
 import type { LayerAction } from "../editor/draft.ts";
 import { neighbour, type Direction } from "../keyboard/navigate.ts";
@@ -72,16 +72,31 @@ export function SlotPicker({
   // A new tab or search starts the cursor at the first tile, which is what Enter takes.
   useEffect(() => setCursor(0), [tab, query, layerAction]);
 
-  useEffect(() => {
+  const cursorId = active === undefined ? undefined : optionId(active);
+  useLayoutEffect(() => {
     const container = list.current;
-    const tile = active === undefined ? null : container?.querySelector<HTMLElement>(`[id="${optionId(active)}"]`);
-    if (container === null || container === undefined || tile === null || tile === undefined) return;
-    const top = tile.offsetTop;
-    if (top < container.scrollTop + 24) container.scrollTop = Math.max(0, top - 32);
-    else if (top + tile.offsetHeight > container.scrollTop + container.clientHeight) container.scrollTop = top + tile.offsetHeight - container.clientHeight + 8;
-    // optionId only closes over the stable id; the cursor tile is what moves.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active?.id]);
+    if (!container || !cursorId) return;
+    const tile = document.getElementById(cursorId);
+    if (!tile || !container.contains(tile)) return;
+    const viewport = container.closest<HTMLElement>(".key-card .card-scroll");
+    const card = viewport?.closest<HTMLElement>(".floating-card-content");
+    const follow = () => {
+      if (viewport) {
+        const growth = card ? Math.max(0, parseFloat(getComputedStyle(card).maxHeight) - card.offsetHeight) : 0;
+        const top = container.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop;
+        const available = Math.floor(viewport.clientHeight + growth - top);
+        container.style.maxHeight = `${Math.max(72, Math.min(280, available))}px`;
+      }
+      const top = tile.offsetTop;
+      if (top < container.scrollTop + 24) container.scrollTop = Math.max(0, top - 32);
+      else if (top + tile.offsetHeight > container.scrollTop + container.clientHeight) container.scrollTop = top + tile.offsetHeight - container.clientHeight + 8;
+    };
+    follow();
+    if (!viewport || !window.ResizeObserver) return;
+    const resize = new ResizeObserver(follow);
+    resize.observe(viewport);
+    return () => resize.disconnect();
+  }, [cursorId, tab, query, layerAction]);
 
   function move(direction: Direction): boolean {
     const tiles = [...(list.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])];
@@ -125,8 +140,12 @@ export function SlotPicker({
   }
 
   const title = SLOT_TITLE[slot];
-  const layersShown = (tab === "layers" || searching) && tabs.includes("layers");
+  const layersShown = sections.some((section) => section.id === "layers");
   const building = tab === "macro" && macroPane !== undefined;
+  const showTab = (name: PickerTab) => {
+    setQuery("");
+    onTab(name);
+  };
 
   return (
     <div className="picker" data-slot={slot}>
@@ -139,7 +158,7 @@ export function SlotPicker({
           role="combobox"
           aria-expanded="true"
           aria-controls={`${id}-list`}
-          aria-activedescendant={active === undefined ? undefined : optionId(active)}
+          aria-activedescendant={cursorId}
           aria-autocomplete="list"
           autoComplete="off"
           spellCheck={false}
@@ -155,6 +174,18 @@ export function SlotPicker({
         )}
       </label>
 
+      <select
+        className="picker-category"
+        aria-label="Key category"
+        value={searching ? "" : tab}
+        onChange={(event) => {
+          const category = tabs.find((name) => name === event.target.value);
+          if (category) showTab(category);
+        }}
+      >
+        {searching ? <option value="" disabled>All keys</option> : null}
+        {tabs.map((name) => <option key={name} value={name}>{TAB_TITLE[name]}</option>)}
+      </select>
       <div className="picker-tabs" role="tablist" aria-label="Categories">
         {tabs.map((name) => (
           <button
@@ -166,10 +197,7 @@ export function SlotPicker({
             className="picker-tab"
             // Mouse-down would pull focus out of the search box and end the keyboard flow.
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
-              setQuery("");
-              onTab(name);
-            }}
+            onClick={() => showTab(name)}
           >
             {TAB_TITLE[name]}
           </button>

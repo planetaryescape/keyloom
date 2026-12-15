@@ -1,9 +1,8 @@
 import { Activity, Check, ChevronDown, CircleHelp, Code, Ellipsis, Eye, Hammer, History, Home as HomeIcon, Keyboard as KeyboardIcon, Library, ListTree, LoaderCircle, Monitor, Moon, MousePointer2, Plus, Redo2, Search, SlidersHorizontal, Spline, Sun, SunMoon, Undo2 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { PHONE, useMediaQuery } from "./useMediaQuery.ts";
 import type { BoardChoice } from "../../api/http.ts";
-import type { GeometryKey } from "../../boards/schema.ts";
-import { applyDisplayRotation, boardBounds } from "../keyboard/geometry.ts";
+import { Silhouette } from "../keyboard/Silhouette.tsx";
 import type { ReleaseStatus } from "../release/status.ts";
 import pkg from "../../../package.json" with { type: "json" };
 import { GithubMark } from "./GithubMark.tsx";
@@ -63,27 +62,6 @@ interface TopBarProps {
   ask?: { open: boolean; onToggle: () => void };
   undo?: UndoState;
   menu?: MenuActions;
-}
-
-// A board's keys as a small solid shape: enough to tell a Moonlander from a Glove80 at a glance (D-269).
-export function Silhouette({ keys, display, width = 30, height = 14 }: { keys: readonly GeometryKey[]; display?: BoardChoice["display"]; width?: number; height?: number }) {
-  const rotated = useMemo(() => {
-    try {
-      return applyDisplayRotation(keys, display);
-    } catch {
-      return keys;
-    }
-  }, [keys, display]);
-  if (rotated.length === 0) return <KeyboardIcon size={16} aria-hidden="true" />;
-  const b = boardBounds(rotated);
-  const pad = 0.15;
-  return (
-    <svg className="silhouette" viewBox={`${b.minX - pad} ${b.minY - pad} ${b.width + 2 * pad} ${b.height + 2 * pad}`} width={width} height={height} aria-hidden="true" preserveAspectRatio="xMidYMid meet">
-      {rotated.map((key, i) => (
-        <rect key={i} x={key.x + 0.1} y={key.y + 0.1} width={key.w - 0.2} height={key.h - 0.2} rx={0.2} transform={key.r === 0 ? undefined : `rotate(${key.r} ${key.rx} ${key.ry})`} />
-      ))}
-    </svg>
-  );
 }
 
 const GITHUB_URL = "https://github.com/planetaryescape/keyloom";

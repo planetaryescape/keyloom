@@ -1,0 +1,1280 @@
+{
+  "source": "cfcd71808fc43faa549ccff027bde15ff8d478ba",
+  "boards": [
+    "Corne",
+    "Glove80",
+    "MacBook",
+    "Moonlander"
+  ],
+  "unit": "First offered action or choice while typing in Ask. Responses are ordered [0.86.0, local]. No submissions.",
+  "summary": {
+    "edit": {
+      "0.86.0": {
+        "no suggestion": 124
+      },
+      "local": {
+        "Preview swap": 27,
+        "choose a key": 17,
+        "Preview copy": 20,
+        "no match": 14,
+        "choose a layer": 9,
+        "Edit key": 33,
+        "choose a side": 4
+      }
+    },
+    "no edit": {
+      "0.86.0": {
+        "no suggestion": 52
+      },
+      "local": {
+        "no suggestion": 52
+      }
+    },
+    "typing": {
+      "0.86.0": {
+        "no suggestion": 17,
+        "Typing lab": 3
+      },
+      "local": {
+        "Typing lab": 15,
+        "Typing lab unavailable": 5
+      }
+    },
+    "related wording": {
+      "0.86.0": {
+        "Ask keyloom": 3,
+        "no suggestion": 5
+      },
+      "local": {
+        "Ask keyloom": 3,
+        "no suggestion": 5
+      }
+    },
+    "menu": {
+      "0.86.0": {
+        "Typing lab": 3,
+        "no suggestion": 9,
+        "New config": 4
+      },
+      "local": {
+        "Typing lab": 3,
+        "Typing lab unavailable": 1,
+        "Review this config": 4,
+        "New config": 4,
+        "Keyboard status": 4
+      }
+    }
+  },
+  "cases": [
+    {
+      "request": "Swap Q and W",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "Preview swap"
+        ]
+      }
+    },
+    {
+      "request": "Swap Tab and Backspace",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "choose a key"
+        ]
+      }
+    },
+    {
+      "request": "copy ; to /",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Preview copy"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Preview copy"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Preview copy"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "Preview copy"
+        ]
+      }
+    },
+    {
+      "request": "swap Enter with Delete",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "no match"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "no match"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "no match"
+        ]
+      }
+    },
+    {
+      "request": "swap Comma and Period",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "Preview swap"
+        ]
+      }
+    },
+    {
+      "request": "Swap Left and Right",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "choose a layer"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "choose a layer"
+        ]
+      }
+    },
+    {
+      "request": "copy Semicolon to Q",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Preview copy"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Preview copy"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Preview copy"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "Preview copy"
+        ]
+      }
+    },
+    {
+      "request": "exchange / with .",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "Preview swap"
+        ]
+      }
+    },
+    {
+      "request": "swap Escape and Tab",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "choose a key"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "choose a key"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "choose a key"
+        ]
+      }
+    },
+    {
+      "request": "copy Q to Return",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Preview copy"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Preview copy"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Preview copy"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "choose a key"
+        ]
+      }
+    },
+    {
+      "request": "copy Tab to R",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Preview copy"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Preview copy"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Preview copy"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "choose a key"
+        ]
+      }
+    },
+    {
+      "request": "swap Q and W?",
+      "case": "no edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "no suggestion"
+        ]
+      }
+    },
+    {
+      "request": "swap Tab and Backspace then sync",
+      "case": "no edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "no suggestion"
+        ]
+      }
+    },
+    {
+      "request": "swap Q and Q",
+      "case": "no edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "no suggestion"
+        ]
+      }
+    },
+    {
+      "request": "copy / to ?",
+      "case": "no edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "no suggestion"
+        ]
+      }
+    },
+    {
+      "request": "swap Option and W",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "choose a key"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "choose a layer"
+        ]
+      }
+    },
+    {
+      "request": "Please swap Left Arrow and Right Arrow",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "choose a layer"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "choose a layer"
+        ]
+      }
+    },
+    {
+      "request": "copy Right Option to Tab",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Preview copy"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Preview copy"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Preview copy"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "choose a layer"
+        ]
+      }
+    },
+    {
+      "request": "swap Left Shift and Right Shift",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "no match"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "choose a layer"
+        ]
+      }
+    },
+    {
+      "request": "swap Left Control and Caps Lock",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "no match"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "no match"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "no match"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "choose a layer"
+        ]
+      }
+    },
+    {
+      "request": "copy Tab onto Space",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Preview copy"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "choose a key"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Preview copy"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "choose a key"
+        ]
+      }
+    },
+    {
+      "request": "swap Alt and Space",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "choose a key"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "choose a key"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "no match"
+        ]
+      }
+    },
+    {
+      "request": "swap Left Option and Right Option",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "no match"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "no match"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Preview swap"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "no match"
+        ]
+      }
+    },
+    {
+      "request": "copy Backspace onto Escape",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Preview copy"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "choose a key"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "choose a key"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "choose a key"
+        ]
+      }
+    },
+    {
+      "request": "swap Right Arrow and Left Arrow?",
+      "case": "no edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "no suggestion"
+        ]
+      }
+    },
+    {
+      "request": "copy Tab to Backspace then sync",
+      "case": "no edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "no suggestion"
+        ]
+      }
+    },
+    {
+      "request": "copy Q to Q",
+      "case": "no edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "no suggestion"
+        ]
+      }
+    },
+    {
+      "request": "copy W to empty",
+      "case": "no edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "no suggestion"
+        ]
+      }
+    },
+    {
+      "request": "Remap Q to Escape",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "Edit key"
+        ]
+      }
+    },
+    {
+      "request": "Change Q to R",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "Edit key"
+        ]
+      }
+    },
+    {
+      "request": "Make Caps Lock Escape",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "no match"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "no match"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "no match"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "choose a layer"
+        ]
+      }
+    },
+    {
+      "request": "Set Tab to Backspace",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "choose a key"
+        ]
+      }
+    },
+    {
+      "request": "Please map Q to Left Arrow",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "Edit key"
+        ]
+      }
+    },
+    {
+      "request": "Change S to X",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "Edit key"
+        ]
+      }
+    },
+    {
+      "request": "Remap A to F12",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "Edit key"
+        ]
+      }
+    },
+    {
+      "request": "Make Enter send Escape",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "choose a key"
+        ]
+      }
+    },
+    {
+      "request": "Change Tab to Space",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "choose a key"
+        ]
+      }
+    },
+    {
+      "request": "Change Q to Q",
+      "case": "no edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "no suggestion"
+        ]
+      }
+    },
+    {
+      "request": "Can you change Q to R?",
+      "case": "no edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "no suggestion"
+        ]
+      }
+    },
+    {
+      "request": "Change Q to W and sync",
+      "case": "no edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "no suggestion"
+        ]
+      }
+    },
+    {
+      "request": "Do not map Q to W",
+      "case": "no edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "no suggestion"
+        ]
+      }
+    },
+    {
+      "request": "Make Q better",
+      "case": "no edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "no suggestion"
+        ]
+      }
+    },
+    {
+      "request": "Change Q to Control",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "choose a side"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "choose a side"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "choose a side"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "choose a side"
+        ]
+      }
+    },
+    {
+      "request": "Change Q to Left Command",
+      "case": "edit",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Edit key"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "Edit key"
+        ]
+      }
+    },
+    {
+      "request": "Watch how I type and suggest improvements",
+      "case": "typing",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Typing lab"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Typing lab"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Typing lab unavailable"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "Typing lab"
+        ]
+      }
+    },
+    {
+      "request": "Please watch me type and tell me how to improve",
+      "case": "typing",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Typing lab"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Typing lab"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Typing lab unavailable"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "Typing lab"
+        ]
+      }
+    },
+    {
+      "request": "Can you watch me type and give me suggestions?",
+      "case": "typing",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Typing lab"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Typing lab"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Typing lab unavailable"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "Typing lab"
+        ]
+      }
+    },
+    {
+      "request": "Watch me typing and suggest improvements",
+      "case": "typing",
+      "responses": {
+        "Corne": [
+          "Typing lab",
+          "Typing lab"
+        ],
+        "Glove80": [
+          "Typing lab",
+          "Typing lab"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Typing lab unavailable"
+        ],
+        "Moonlander": [
+          "Typing lab",
+          "Typing lab"
+        ]
+      }
+    },
+    {
+      "request": "Can you watch my typing without saving it?",
+      "case": "related wording",
+      "responses": {
+        "Corne": [
+          "Ask keyloom",
+          "Ask keyloom"
+        ],
+        "Glove80": [
+          "Ask keyloom",
+          "Ask keyloom"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Moonlander": [
+          "Ask keyloom",
+          "Ask keyloom"
+        ]
+      }
+    },
+    {
+      "request": "Watch me type and then move Escape",
+      "case": "related wording",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "no suggestion"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "no suggestion"
+        ]
+      }
+    },
+    {
+      "request": "Watch me type and suggest improvements to my keyboard layout",
+      "case": "typing",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Typing lab"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Typing lab"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Typing lab unavailable"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "Typing lab"
+        ]
+      }
+    },
+    {
+      "request": "Typing lab",
+      "case": "menu",
+      "responses": {
+        "Corne": [
+          "Typing lab",
+          "Typing lab"
+        ],
+        "Glove80": [
+          "Typing lab",
+          "Typing lab"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Typing lab unavailable"
+        ],
+        "Moonlander": [
+          "Typing lab",
+          "Typing lab"
+        ]
+      }
+    },
+    {
+      "request": "Review this config",
+      "case": "menu",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Review this config"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Review this config"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Review this config"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "Review this config"
+        ]
+      }
+    },
+    {
+      "request": "New config",
+      "case": "menu",
+      "responses": {
+        "Corne": [
+          "New config",
+          "New config"
+        ],
+        "Glove80": [
+          "New config",
+          "New config"
+        ],
+        "MacBook": [
+          "New config",
+          "New config"
+        ],
+        "Moonlander": [
+          "New config",
+          "New config"
+        ]
+      }
+    },
+    {
+      "request": "Sync now",
+      "case": "menu",
+      "responses": {
+        "Corne": [
+          "no suggestion",
+          "Keyboard status"
+        ],
+        "Glove80": [
+          "no suggestion",
+          "Keyboard status"
+        ],
+        "MacBook": [
+          "no suggestion",
+          "Keyboard status"
+        ],
+        "Moonlander": [
+          "no suggestion",
+          "Keyboard status"
+        ]
+      }
+    }
+  ]
+}

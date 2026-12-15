@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ReviewMarker, ReviewPanel } from "../../src/web/review/ReviewPanel.tsx";
 import type { Review } from "../../src/web/review/useReview.ts";
+import { showBoard } from "../../src/app/boards.ts";
 import { tinyBoard, tinyLayout } from "../helpers/workload.ts";
 import { evaluate } from "../../src/validation/validate.ts";
 
@@ -40,11 +41,30 @@ function populatedReview(): Review {
 function panel(review: Review, ops: import("../../src/layout/change.ts").ChangeOp[] = []) {
   return renderToStaticMarkup(createElement(ReviewPanel, {
     token: "synthetic", review, layout: tinyLayout(), board: tinyBoard(), rows: {}, boardName: "Synthetic", configName: "Synthetic config",
+    geometry: showBoard("zsa/moonlander").geometry, onEditKey() {},
     proposals: [{ changeSetId: "proposal", proposalGroup: null, title: "Synthetic proposal", explanation: "Legacy stored body must not be rendered", status: "proposed", ops,
       validation: evaluate(tinyBoard(), tinyLayout(), ops).result, tradeoffs: { gains: [], costs: [] }, decisionDraft: null }],
     pinnedId: null, onPin() {}, onApply: async () => {}, onShowLayer() {}, onPlanRepair() {}, onClose() {},
   }));
 }
+
+test("a review links only to present keys in the current config while the review is ready", () => {
+  const r = populatedReview();
+  const finding = r.review!.items[0]!;
+  finding.keys = [{ layerId: "base", position: 2 }, { layerId: "removed", position: 0 }, { layerId: "base", position: 71 }];
+  expect(panel(r).match(/class="br-edit-key"/g)).toHaveLength(1);
+  for (const state of [{ busy: true }, { refreshing: true }, { stale: true }, { readFailed: true }]) {
+    expect(panel({ ...r, ...state })).not.toContain('class="br-edit-key"');
+  }
+});
+
+test("a real finding is visible next to the count until the review expires", () => {
+  const r = populatedReview();
+  const marker = () => renderToStaticMarkup(createElement(ReviewMarker, { review: r, headline: "An empty key", open: false, onToggle() {} }));
+  expect(marker()).toContain(">An empty key<");
+  r.stale = true;
+  expect(marker()).not.toContain("An empty key");
+});
 
 test("each row names who found it in plain words (D-690)", () => {
   const r = populatedReview();

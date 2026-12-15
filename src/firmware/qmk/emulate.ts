@@ -19,6 +19,7 @@ import { writeSource } from "./write-source.ts";
 import { writeFresh } from "../toolchain/write-fresh.ts";
 
 export const EMULATE_TIMEOUT_MS = 5 * 60_000;
+const DEFAULT_LEAD_MS = 100;
 /** Simulated time after the last event, so a tap-hold or one-shot that is still waiting gets to resolve. */
 export const DEFAULT_SETTLE_MS = 1000;
 
@@ -47,8 +48,7 @@ export type EmulateQmkInput = {
   timeoutMs?: number;
 };
 
-/** The events in the order the harness plays them, from time zero, or a message saying which one is wrong. */
-export function scriptFor(events: readonly EmulatorEvent[], keyCount: number, leadMs = 0): string {
+export function scriptFor(events: readonly EmulatorEvent[], keyCount: number, leadMs = DEFAULT_LEAD_MS): string {
   if (events.length === 0) throw new BuildFailure("There are no key events to run.");
   events.forEach((e, i) => {
     if (!Number.isInteger(e.position) || e.position < 0 || e.position >= keyCount) {
@@ -85,7 +85,7 @@ export async function emulateQmk(input: EmulateQmkInput): Promise<EmulationResul
       ? generateQmkSource({ layout: input.layout, board, revisionId: input.revisionId ?? "emulate", boardRevisionId: rev.id })
       : undefined);
   if (!source) throw new BuildFailure("emulateQmk needs a layout or its generated source.");
-  const lead = input.leadMs ?? 0;
+  const lead = input.leadMs ?? DEFAULT_LEAD_MS;
   const script = scriptFor(input.events, board.keyCount, lead);
 
   const name = harnessName(rev.qmkTarget, `${Date.now().toString(36)}${process.pid}`);

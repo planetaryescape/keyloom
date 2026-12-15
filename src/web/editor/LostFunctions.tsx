@@ -11,6 +11,7 @@ export interface LostRow {
 
 interface Props {
   layout: Layout;
+  replacement?: string | undefined;
   /** Functions the draft would lose from the keys it touches and nobody has dealt with yet. */
   rows: readonly LostRow[];
   /** Functions that were only on a layer the draft cuts off. They return once its key is kept. */
@@ -30,13 +31,13 @@ interface Props {
 // A change that would lose a function asks what to do with it in plain words (D-092) rather than
 // showing the validator's text: drop it, or keep it by putting it on another key first.
 export function LostFunctions({
-  layout, rows, strandedCount, strandedLayers, drops, placements, placing, onDrop, onKeep, onPlace, onCancelPlace, onUnplace,
+  layout, replacement, rows, strandedCount, strandedLayers, drops, placements, placing, onDrop, onKeep, onPlace, onCancelPlace, onUnplace,
 }: Props) {
   const droppable = rows.filter((row) => row.droppable && row.lost.function !== placing);
   const nothing = rows.length === 0 && drops.size === 0 && placements.length === 0 && strandedCount === 0 && placing === null;
   if (nothing) return null;
   return (
-    <div className="lost" role="group" aria-label="Keys that would be lost" aria-live="polite">
+    <div className="lost" role="group" tabIndex={-1} aria-label="Keys that would be lost" aria-live="polite">
       <ul className="lost-list">
         {rows.map(({ lost, droppable: canDrop }) => {
           const name = functionName(lost.function, layout);
@@ -50,7 +51,7 @@ export function LostFunctions({
                   {waiting
                     ? `Click the key that should get ${name}. Escape cancels.`
                     : layerName === null
-                      ? `${name} won't be on your keyboard any more.`
+                      ? replacement ? `Replacing this key with ${replacement} removes ${name}.` : `${name} won't be on your keyboard any more.`
                       : `${name} is the only way to reach ${layerName}, so everything on it would be out of reach.`}
                 </p>
                 <div className="lost-actions">

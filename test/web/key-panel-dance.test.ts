@@ -27,6 +27,26 @@ const change = (l: Layout, draft: Draft, original: Binding = T, drops = new Map<
   return keyChange({ layout: l, slot: here, draft, binding, original, placements: [], drops });
 };
 
+test("opening an imported hold does not reorder its modifiers or change the layout", () => {
+  const l = layout();
+  const original: Binding = {
+    kind: "holdTap", tap: { code: "T" }, hold: { mods: ["LSFT", "LCTL", "LALT", "LGUI"] }, profileId: "p",
+  };
+  l.layers[0]!.bindings[here.position] = original;
+  const draft = draftFromBinding(original, l, here.layerId);
+  const opened = change(l, draft, original);
+  expect(opened.binding).toEqual(original);
+  expect(opened.after).toEqual(l);
+  const edited = change(l, pickTap(draft, { t: "key", code: "W" }), original);
+  expect(edited.after?.layers[0]!.bindings[here.position]).toEqual({ ...original, tap: { code: "W" } });
+  const newHold = change(l, { ...draft, holdMods: ["RALT"] }, original);
+  expect(newHold.after?.layers[0]!.bindings[here.position]).toEqual({ ...original, hold: { mods: ["RALT"] } });
+  const chord: Binding = { ...original, tap: { code: "T", mods: ["LSFT", "LCTL"] } };
+  l.layers[0]!.bindings[here.position] = chord;
+  const kept = change(l, { ...draftFromBinding(chord, l, here.layerId), holdMods: ["RALT"] }, chord);
+  expect(kept.binding).toEqual({ ...chord, hold: { mods: ["RALT"] } });
+});
+
 describe("filling a slot makes the key a tap dance", () => {
   test("an empty key has no tap, so no extra slot can open yet; once it has one it can", () => {
     expect(canAddExtraSlot(empty())).toBe(false);

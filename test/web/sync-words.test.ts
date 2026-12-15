@@ -71,7 +71,9 @@ describe("syncLine", () => {
   test("a keyboard that runs another layout of the board says so and offers to put this one on it", () => {
     // It opens the put-on confirm (D-300): a plain sync of another config is refused by the engine (R1-02).
     expect(syncLine(board({ kind: "in_sync" }), "lay_2")).toMatchObject({ label: "Your Glove80 runs “main”", action: { id: "put_on", label: "Put this layout on it" } });
-    expect(syncLine(board({ kind: "behind", changes: 2, why: "waiting", error: null }), "lay_2").action).toEqual({ id: "put_on", label: "Put this layout on it" });
+    const behind = syncLine(board({ kind: "behind", changes: 2, why: "waiting", error: null }), "lay_2");
+    expect(behind.label).toBe("“main” is selected for your Glove80");
+    expect(behind.action).toEqual({ id: "put_on", label: "Put this layout on it" });
     // Not-keyloom's and not-connected are the same for any layout.
     expect(syncLine(board({ kind: "not_connected" }), "lay_2").label).toBe("Glove80 not connected");
     // No layout on screen for the board: its own state.

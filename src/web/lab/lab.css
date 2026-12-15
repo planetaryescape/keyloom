@@ -12,7 +12,9 @@
      less the top bar's row bounds it too, and the card scrolls inside. */
   max-height: min(calc(100% - 2 * var(--space-5)), calc(100dvh - 120px));
   overflow-y: auto;
-  padding: var(--space-5) var(--space-5) var(--space-4);
+  --lab-edge: var(--space-5);
+  padding: 0 var(--lab-edge) var(--space-4);
+  scroll-padding-top: calc(var(--lab-edge) + var(--space-7));
   border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--card-shadow);
@@ -27,7 +29,16 @@
   gap: var(--space-3);
 }
 
-.lab-head h2 {
+.lab-card > .lab-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--lab-edge) 0 var(--space-1);
+  background: var(--surface);
+}
+
+.lab-head h2,
+.lab-preview h2 {
   margin: 0;
   color: var(--ink);
   font-size: var(--text-xl);
@@ -59,10 +70,14 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
-  margin-top: var(--space-4);
+  min-inline-size: 0;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  border: 0;
 }
 
 .lab-choice {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -84,9 +99,14 @@
   font-weight: var(--weight-semibold);
 }
 
-.lab-choice[aria-checked="true"] {
+.lab-choice:has(input:checked) {
   background: var(--surface);
   box-shadow: 0 0 0 1.5px var(--ink-2);
+}
+
+.lab-choice:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .lab-own {
@@ -142,7 +162,11 @@
 .lab-past-row {
   display: flex;
   flex: 1;
+  align-items: center;
+  gap: var(--space-2);
   justify-content: space-between;
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);
@@ -152,6 +176,35 @@
   font-size: var(--text-sm);
   text-align: left;
   cursor: pointer;
+}
+
+.lab-past .link-button {
+  padding: var(--space-2);
+}
+
+.lab-past .sheet-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.lab-session-name {
+  display: grid;
+  min-width: 0;
+  gap: calc(var(--space-1) / 2);
+  font-variant-numeric: tabular-nums;
+}
+
+.lab-duration {
+  white-space: nowrap;
+}
+
+.lab-session-action {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
 }
 
 .lab-past-row:hover {
@@ -169,36 +222,96 @@
 /* ---------- listening ---------- */
 
 .lab-listening {
-  position: absolute;
+  position: relative;
   z-index: 9;
-  top: var(--space-4);
-  right: var(--space-6);
-  left: var(--space-6);
+  grid-area: 1 / 1;
+  padding: 0 var(--space-6);
   pointer-events: none;
 }
 
-.lab-passage {
-  max-width: 1000px;
-  margin: 0 auto;
+.lab-passage,
+.lab-instruction {
+  position: relative;
+  width: min(100%, 42em);
+  height: 3lh;
+  overflow: hidden;
+  margin: var(--space-3) auto 0;
   color: var(--ink-3);
-  font-size: var(--text-2xl);
+  font-size: clamp(var(--text-lg), 2vw, var(--text-2xl));
   font-weight: var(--weight-regular);
-  line-height: 1.45;
+  line-height: 1.5;
   letter-spacing: -0.005em;
+  overflow-wrap: anywhere;
+}
+
+.lab-instruction {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  color: var(--ink);
+}
+
+.lab-instruction kbd {
+  display: inline-block;
+  min-width: 1.65em;
+  margin: 0 var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: inset 0 -0.12em color-mix(in oklab, var(--ink) 9%, transparent), 0 0.12em 0.16em rgb(0 0 0 / 10%);
+  font: inherit;
+  font-weight: var(--weight-semibold);
   text-align: center;
+}
+
+.lab-instruction button {
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+
+.lab-step,
+.lab-end {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.lab-step {
+  margin-right: var(--space-4);
+  font-variant-numeric: tabular-nums;
 }
 
 .lab-passage-done {
   color: var(--ink);
 }
 
+.lab-mismatch {
+  text-decoration: underline var(--rec) 0.1em;
+  text-underline-offset: 0.15em;
+}
+
 .lab-caret {
-  display: inline-block;
+  position: relative;
+}
+
+.lab-caret::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
   width: 2px;
-  height: 1.05em;
-  margin: 0 1px calc(-1 * var(--space-1));
+  height: 100%;
   background: var(--ink);
   animation: lab-blink 1s steps(1) infinite;
+  content: "";
+}
+
+@media (max-height: 650px) {
+  .lab-passage,
+  .lab-instruction {
+    height: 2lh;
+    margin-top: var(--space-2);
+    font-size: var(--text-lg);
+  }
 }
 
 @keyframes lab-blink {
@@ -252,32 +365,35 @@
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--rec) 22%, transparent), 0 0 10px var(--rec);
 }
 
-.lab-sep {
+.lab-sep,
+.lab-timer {
   color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
 }
 
 .lab-stop {
-  padding: 0;
+  padding: var(--space-1) var(--space-3);
   border: 0;
-  background: none;
-  color: var(--ink);
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
   font: inherit;
   font-weight: var(--weight-semibold);
   cursor: pointer;
 }
 
-/* While listening, everything but the passage, the board and the pill steps back (D-314). */
+.lab-listening .lab-pill {
+  height: auto;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+  gap: var(--space-3);
+}
+
 .workbench[data-lab="listening"] .stage-floor,
 .workbench[data-lab="listening"] .view-controls,
 .workbench[data-lab="listening"] .stage > .caption {
-  opacity: 0.18;
-  pointer-events: none;
-  transition: opacity 0.3s ease;
-}
-
-:root[data-lab="listening"] .topbar :is(.topbar-middle, .board-switch, .board-menu-trigger, .topbar-end) {
-  opacity: 0.25;
-  transition: opacity 0.3s ease;
+  display: none;
 }
 
 /* The recording light on the case, where the status LEDs are: the keyboard is what's being listened to. */
@@ -476,64 +592,43 @@
   justify-self: end;
 }
 
-.lab-count {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
-  align-items: baseline;
-  gap: var(--space-2) var(--space-3);
-  font-size: var(--text-sm);
+.lab-preview > .lab-head {
+  padding-bottom: 0;
 }
 
-.lab-gone {
-  color: var(--ok-ink);
-  font-weight: var(--weight-semibold);
-}
-
-.lab-example {
+.lab-preview .lab-count {
   margin-top: var(--space-4);
 }
 
-.lab-timeline {
-  position: relative;
-  height: 64px;
-  margin-top: var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
+.lab-sheet:has(.lab-preview) {
+  max-height: 76dvh;
 }
 
-.lab-tbar {
-  position: absolute;
-  top: 34px;
-  height: 18px;
-  overflow: hidden;
-  border-radius: 6px;
-  background: color-mix(in oklab, var(--ink) 14%, transparent);
-  color: var(--ink);
-  font-size: 11px;
-  line-height: 18px;
-  text-indent: var(--space-1);
-  white-space: nowrap;
+.lab-sheet .lab-preview > .lab-head {
+  padding: var(--space-3) var(--space-4) 0;
 }
 
-.lab-tbar-held {
-  top: 10px;
-  background: color-mix(in oklab, var(--finding) 32%, transparent);
+.lab-sheet .lab-preview .lab-body {
+  padding: 0 var(--space-4) var(--space-3);
 }
 
-.lab-term {
-  position: absolute;
-  top: var(--space-1);
-  bottom: var(--space-1);
-  border-left: 1.5px dashed var(--ink-3);
+.lab-sheet .lab-preview h2 {
+  font-size: var(--text-lg);
+  line-height: 1.3;
 }
 
-.lab-term span {
-  position: absolute;
-  bottom: 0;
-  left: var(--space-1);
-  color: var(--ink-3);
-  font-size: 10.5px;
-  white-space: nowrap;
+.lab-sheet .lab-preview .lab-foot {
+  padding: var(--space-2) var(--space-4) var(--space-3);
+}
+
+.lab-explain summary {
+  width: fit-content;
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.lab-explain p {
+  margin: var(--space-2) 0 0;
 }
 
 .lab-explain {
@@ -552,7 +647,7 @@
 
   .lab-card {
     top: var(--space-3);
-    padding: var(--space-4);
+    --lab-edge: var(--space-4);
   }
 
   .lab-choices {
@@ -573,7 +668,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lab-caret {
+  .lab-caret::after {
     animation: none;
   }
 }
@@ -600,4 +695,17 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.caption-notice .lab-urgent {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rec) 45%, transparent);
+  color: var(--ink);
+}
+
+.caption-notice .lab-urgent .sheet-action {
+  background: var(--primary);
+  color: var(--primary-ink);
 }

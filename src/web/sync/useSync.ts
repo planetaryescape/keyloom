@@ -27,6 +27,7 @@ export interface SyncApi {
   /** Why the last action failed, until the next one starts. `code` is the server's (R1-16), which the toast turns into an action. */
   error: { message: string; code: string | undefined; generic?: true } | null;
   syncNow: (layoutId: string) => Promise<void>;
+  requestingLayout?: string | null;
   /** Stops a Sync now that waits for a running build or flash (R3-18). The layout page calls it when it closes, since this hook outlives it. */
   stopWaiting: () => void;
   setAuto: (boardId: string, enabled: boolean) => Promise<void>;
@@ -131,11 +132,13 @@ export function useSync(token: string): SyncApi {
   liveRef.current = live;
   // The Sync now that is waiting for a running build or flash to end (R3-18). A new Sync now, or leaving the page, stops it.
   const waiting = useRef<AbortController | null>(null);
+  const [requestingLayout, setRequestingLayout] = useState<string | null>(null);
   useEffect(() => () => waiting.current?.abort(), []);
   const syncNow = useCallback(async (layoutId: string) => {
     waiting.current?.abort();
     const controller = new AbortController();
     waiting.current = controller;
+    setRequestingLayout(layoutId);
     setError(null);
     try {
       const answer = await retryWhileBusy((signal) => request("POST", "/api/sync", token, SyncNowResponseSchema, signal, { layoutId }), {
@@ -150,7 +153,10 @@ export function useSync(token: string): SyncApi {
     } catch (e) {
       if (!controller.signal.aborted) setError(asSyncError(e));
     } finally {
-      if (waiting.current === controller) waiting.current = null;
+      if (waiting.current === controller) {
+        waiting.current = null;
+        setRequestingLayout(null);
+      }
     }
   }, [token]);
   const act = useCallback(async (run: () => Promise<readonly BoardSync[]>) => {
@@ -165,7 +171,7 @@ export function useSync(token: string): SyncApi {
 
   return {
     token, boards, newKeyboards, setupBoards, lastReview, lastLayoutUpdated, live, tokenRejected, error, replaceAsk, setReplaceAsk,
-    syncNow,
+    syncNow, requestingLayout,
     stopWaiting: () => waiting.current?.abort(),
     setAuto: (boardId, enabled) => act(async () => (await request("POST", "/api/sync/auto", token, SyncStatusResponseSchema, undefined, { boardId, enabled })).boards),
     disableRemapping: (boardId) => act(async () => (await request("POST", "/api/sync/disable-remapping", token, SyncStatusResponseSchema, undefined, { boardId })).boards),

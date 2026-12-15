@@ -18,7 +18,7 @@ import "./combos.css";
 import "../card/card.css";
 import { bindingLegend } from "../../layout/legend.ts";
 import { layerDisplayName } from "../../layout/cap-words.ts";
-import { Cap } from "../keyboard/Cap.tsx";
+import { KeySample } from "../keyboard/KeySample.tsx";
 import { HeroCap } from "../card/HeroCap.tsx";
 import { cardTitle } from "../card/card-words.ts";
 
@@ -285,7 +285,7 @@ export function ComboEditor({ token, layoutRef, revisionId, layout, layerId, dra
           {keyLegends.map((legend, i) => (
             <span key={draft.positions[i]} className="combo-hero-key">
               {i === 0 ? null : <span className="combo-hero-op" aria-hidden="true">+</span>}
-              <Cap as="span" tone={legend.kind} legend={legend} unit={56} width={1} style={{ width: 56, height: 56 }} />
+              <KeySample position={draft.positions[i]} tone={legend.kind} legend={legend} unit={56} />
             </span>
           ))}
           <span className="combo-hero-op" aria-hidden="true">→</span>

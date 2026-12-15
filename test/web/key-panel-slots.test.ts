@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { bindingFromDraft, draftFromBinding } from "../../src/web/editor/draft.ts";
 import {
-  addHold, canAddHold, clearHold, hasHold, keyForChar, pickHold, pickTap, profileFor, tapKind, toggleHoldMod, toggleTapMod,
+  addHold, canAddHold, clearHold, hasHold, keyForCard, keyForChar, pickHold, pickTap, profileFor, tapKind, toggleHoldMod, toggleTapMod,
 } from "../../src/web/panel/slots.ts";
 import { loadFixture } from "../server/fixture.ts";
 
@@ -100,6 +100,18 @@ describe("a draft picks the timing profile for what the hold is", () => {
 });
 
 describe("typing a character fills the tap slot", () => {
+  test("only the focused card takes arrows, Delete and Backspace as new taps", () => {
+    for (const [key, name] of [
+      ["Backspace", "BACKSPACE"], ["Delete", "DELETE"],
+      ["ArrowUp", "UP"], ["ArrowDown", "DOWN"], ["ArrowLeft", "LEFT"], ["ArrowRight", "RIGHT"],
+    ] as const) {
+      expect(keyForCard(key, true)?.name).toBe(name);
+      expect(keyForCard(key, false)).toBeUndefined();
+    }
+    for (const key of ["Enter", "Tab", "Escape", "Home", "End", "PageDown"]) expect(keyForCard(key, true)).toBeUndefined();
+    expect(keyForCard("q", false)?.name).toBe("Q");
+  });
+
   test("letters in either case, digits, punctuation and space find their key", () => {
     expect(keyForChar("a")?.name).toBe("A");
     expect(keyForChar("A")?.name).toBe("A");

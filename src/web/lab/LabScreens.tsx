@@ -1,21 +1,23 @@
-import { ArrowLeft, LoaderCircle, Play, RotateCw, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { ArrowLeft, LoaderCircle, Play, RotateCw, X } from "lucide-react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import type { FingerReadout, LabReadout } from "../../api/lab.ts";
 import type { ProposalCard } from "../../api/http.ts";
 import { formatWhen } from "../history/words.ts";
 import type { Lab } from "./useLab.ts";
-import { LAB_NEEDS_DOCKER, labApplyFailure, labFixClosed, labFixes, labNeedsDocker, labProblemText, noProposalWords, notProposed, READ_WITH_FIXES } from "./lab-words.ts";
+import { Listening } from "./Listening.tsx";
+import { SessionHistory } from "./SessionHistory.tsx";
+import { ReplayCounts, TimingExample } from "./Replay.tsx";
+import type { Pair } from "./usePracticeKeys.ts";
+import { clock, LAB_NEEDS_DOCKER, labApplyFailure, labFixClosed, labFixes, labNeedsDocker, labProblemText, noProposalWords, notProposed, READ_WITH_FIXES } from "./lab-words.ts";
 import { NeedsDocker } from "../review/WorkloadTests.tsx";
 import { ApiError } from "../api.ts";
 import { RestartKeyloom } from "../shell/RestartKeyloom.tsx";
 import { UnexpectedWayOut } from "../shell/UnexpectedWayOut.tsx";
+import { useFocusOnOpen } from "../shell/useFocusOnOpen.ts";
 import "./lab.css";
 
 const FINGER_ORDER = ["left-pinky", "left-ring", "left-middle", "left-index", "left-thumb", "right-thumb", "right-index", "right-middle", "right-ring", "right-pinky"];
 const fingerWords = (f: string) => f.replace("-", " ");
-
-/** A recording's minutes and seconds, as the pill says it. */
-const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}`;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Over the stage: choosing a passage, the passage while listening, and reading it back (l1, l2 in the comps).
@@ -26,10 +28,10 @@ const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor((m
  */
 type LabFixHandlers = { onSync: () => void; onOpenRelease: () => void; onOpenInputMonitoring: () => void };
 
-export function LabStage({ lab, boardName, phone, onClose, onType, fixes }: { lab: Lab; boardName: string; phone: boolean; onClose: () => void; onType: (ch: string) => void; fixes: LabFixHandlers }) {
+export function LabStage({ lab, boardName, phone, onClose, onType, onPrompt, fixes }: { lab: Lab; boardName: string; phone: boolean; onClose: () => void; onType: (ch: string) => void; onPrompt?: (pair: Pair) => () => void; fixes: LabFixHandlers }) {
   const { phase } = lab;
   if (phase.kind === "start") return <StartCard lab={lab} boardName={boardName} phone={phone} onClose={onClose} fixes={fixes} />;
-  if (phase.kind === "listening") return <Listening lab={lab} boardName={boardName} startedAt={phase.startedAt} text={phase.passage.text} onType={onType} />;
+  if (phase.kind === "listening") return <Listening lab={lab} boardName={boardName} startedAt={phase.startedAt} passage={phase.passage} onType={onType} onPrompt={onPrompt} />;
   if (phase.kind === "reading") {
     return (
       <div className="lab-pill-row">
@@ -41,50 +43,59 @@ export function LabStage({ lab, boardName, phone, onClose, onType, fixes }: { la
 }
 
 function StartCard({ lab, boardName, phone, onClose, fixes }: { lab: Lab; boardName: string; phone: boolean; onClose: () => void; fixes: LabFixHandlers }) {
-  const [choice, setChoice] = useState<string>("starter");
+  const root = useRef<HTMLElement>(null);
+  useFocusOnOpen(root, "lab");
+  const group = useId();
+  const [chosenId, setChosenId] = useState<string>("starter");
   const [own, setOwn] = useState("");
   // The built-in passages: the starter, home row rolls and holds, each finger on its own, and BK's own text.
   const offered = ["starter", "home-row-rolls", "home-row-holds", "finger-drill"].flatMap((id) => lab.passages.filter((p) => p.id === id));
   const shown = offered.length > 0 ? offered : lab.passages.slice(0, 4);
-  useEffect(() => {
-    if (shown[0] !== undefined && !shown.some((p) => p.id === choice) && choice !== "own") setChoice(shown[0].id);
-  }, [shown, choice]);
-  const canRecord = lab.canRecord.ok && !phone;
+  const choice = chosenId === "own" || shown.some((passage) => passage.id === chosenId) ? chosenId : shown[0]?.id ?? "own";
+  const canRecord = lab.canRecord?.ok === true && !phone;
+  const needsText = choice === "own" && own.trim() === "";
+  const pending = lab.startPending || lab.discardPending;
+  const blocked = pending || lab.problemCode === "cancel_failed" || lab.problemCode === "cancel_stuck" || lab.problemCode === "recording_running";
   return (
-    <section className="lab-card lab-start" aria-label="Typing lab">
+    <section ref={root} className="lab-card lab-start" aria-label="Typing lab">
       <header className="lab-head">
         <h2>Typing lab</h2>
         <button type="button" className="sheet-close" aria-label="Close the typing lab" onClick={onClose}><X size={16} aria-hidden="true" /></button>
       </header>
       {canRecord ? (
-        <p className="lab-lead">Type a passage for two to five minutes. keyloom listens to your {boardName} only while this screen is open, then shows what your hands do, finger by finger, and fixes it has tried on your typing. Nothing leaves this computer.</p>
+        <p className="lab-lead">Choose a passage to measure how you type on your {boardName} and try timing fixes. Your recording stays on this computer.</p>
       ) : (
-        <p className="lab-lead">{phone ? "Typing lab needs a keyboard plugged into the computer keyloom runs on. Here you can read past sessions." : lab.canRecord.why}</p>
+        phone ? <p className="lab-lead">You can read earlier sessions here. To record, open the Typing lab on the computer that runs keyloom.</p> :
+          lab.canRecord?.why ? <p className="lab-lead">{lab.canRecord.why}</p> :
+          lab.problem === null ? <p className="lab-lead" role="status">Loading passages…</p> : null
       )}
       {canRecord ? (
         <>
-          <div className="lab-choices" role="radiogroup" aria-label="What to type">
+          <fieldset className="lab-choices" disabled={pending}>
+            <legend className="sr-only">What to type</legend>
             {shown.map((p) => (
-              <button key={p.id} type="button" role="radio" aria-checked={choice === p.id} className="lab-choice" onClick={() => setChoice(p.id)}>
+              <label key={p.id} className="lab-choice">
+                <input className="sr-only" type="radio" name={group} value={p.id} checked={choice === p.id} onChange={() => setChosenId(p.id)} />
                 <strong>{p.id === "finger-drill" ? "How fast is each finger" : p.title}</strong>
                 <span>{p.why}</span>
-              </button>
+              </label>
             ))}
-            <button type="button" role="radio" aria-checked={choice === "own"} className="lab-choice" onClick={() => setChoice("own")}>
+            <label className="lab-choice">
+              <input className="sr-only" type="radio" name={group} value="own" checked={choice === "own"} onChange={() => setChosenId("own")} />
               <strong>Your own text</strong>
               <span>Paste something you write.</span>
-            </button>
-          </div>
-          {choice === "own" ? <textarea className="lab-own" aria-label="Your own text" value={own} placeholder="Paste a paragraph you'd normally type" onChange={(e) => setOwn(e.target.value)} /> : null}
+            </label>
+          </fieldset>
+          {choice === "own" ? <textarea className="lab-own" aria-label="Your own text" maxLength={4000} value={own} disabled={pending} placeholder="Paste a paragraph you would normally type" onChange={(e) => setOwn(e.target.value)} /> : null}
           <div className="lab-actions">
-            <span className="lab-note">Don't type passwords here. Recording stops if you leave this screen.</span>
+            <span className="lab-note">Start listening records this keyboard. Press Esc to discard. Never type a password here.</span>
             <button type="button" className="sheet-action" onClick={onClose}>Not now</button>
-            <button type="button" className="bar-apply" disabled={choice === "own" && own.trim() === ""} aria-describedby={choice === "own" && own.trim() === "" ? "lab-own-why" : undefined} onClick={() => void lab.start(choice === "own" ? { text: own } : { passageId: choice })}>
-              Start listening
+            <button type="button" className="bar-apply" disabled={blocked || needsText} aria-describedby={needsText ? "lab-own-why" : undefined} onClick={() => void lab.start(choice === "own" ? { text: own } : { passageId: choice })}>
+              {lab.discardPending ? "Discarding…" : lab.startPending ? "Starting…" : "Start listening"}
             </button>
           </div>
           {/* Your own text needs the text before keyloom can listen; the line says so (R6-24). */}
-          {choice === "own" && own.trim() === "" ? <p id="lab-own-why" className="lab-note">Paste the text you want to type, then start listening.</p> : null}
+          {needsText ? <p id="lab-own-why" className="lab-note">Paste up to 4,000 characters. The lab uses lowercase letters, digits and basic punctuation.</p> : null}
         </>
       ) : null}
       {lab.problem === null ? null : labNeedsDocker(lab.problemCode) ? (
@@ -104,80 +115,8 @@ function StartCard({ lab, boardName, phone, onClose, fixes }: { lab: Lab; boardN
           </div>
         );
       })()}
-      {lab.sessions.length === 0 ? null : (
-        <div className="lab-past">
-          <h3>Earlier sessions</h3>
-          <ul>
-            {lab.sessions.slice(0, 3).map((s) => (
-              <li key={s.id}>
-                {/* keyloom refuses to read a recording that lost keys, so it isn't a button: it says why, and Start listening records again (R4-14). */}
-                {s.incomplete === true ? (
-                  <span className="lab-past-row" data-incomplete="true">
-                    <span>{formatWhen(s.startedAt, Date.now())}</span>
-                    <span className="lab-note">{clock(s.endedAt - s.startedAt)} · incomplete, so it can&apos;t be read</span>
-                  </span>
-                ) : (
-                  <button type="button" className="lab-past-row" onClick={() => void lab.showSession(s.id, false)}>
-                    <span>{formatWhen(s.startedAt, Date.now())}</span>
-                    <span className="lab-note">{clock(s.endedAt - s.startedAt)} · {s.analysed ? "read" : "not read yet"}</span>
-                  </button>
-                )}
-                <button type="button" className="sheet-close" aria-label="Delete this session" onClick={() => void lab.remove(s.id)}><Trash2 size={14} aria-hidden="true" /></button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <SessionHistory lab={lab} blocked={blocked} />
     </section>
-  );
-}
-
-function Listening({ lab, boardName, startedAt, text, onType }: { lab: Lab; boardName: string; startedAt: number; text: string; onType: (ch: string) => void }) {
-  const input = useRef<HTMLTextAreaElement>(null);
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    input.current?.focus();
-    const t = window.setInterval(() => setNow(Date.now()), 500);
-    return () => window.clearInterval(t);
-  }, []);
-  // What's typed is ink, the rest of the passage grey; the box itself is invisible, so the passage is what's read.
-  const done = text.slice(0, lab.typed.length);
-  const rest = text.slice(lab.typed.length);
-  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Escape") void lab.cancel();
-    else if (e.key.length === 1) onType(e.key.toLowerCase());
-  };
-  return (
-    <div className="lab-listening">
-      <p className="lab-passage" aria-hidden="true">
-        <span className="lab-passage-done">{done}</span>
-        <span className="lab-caret" />
-        <span>{rest}</span>
-      </p>
-      <textarea
-        ref={input}
-        className="lab-typing"
-        aria-label="Type the passage"
-        value={lab.typed}
-        spellCheck={false}
-        autoCorrect="off"
-        autoCapitalize="off"
-        onChange={(e) => lab.setTyped(e.target.value)}
-        onKeyDown={onKey}
-        // Leaving the box stops listening, so a password typed elsewhere is never recorded (24#privacy).
-        onBlur={() => void lab.stop()}
-      />
-      <div className="lab-pill-row">
-        <span className="lab-pill" role="status">
-          <i className="lab-rec" aria-hidden="true" />
-          Listening to your {boardName}
-          <span className="lab-sep">·</span>
-          {clock(now - startedAt)}
-          <span className="lab-sep">·</span>
-          <button type="button" className="lab-stop" onMouseDown={(e) => e.preventDefault()} onClick={() => void lab.stop()}>Stop</button>
-        </span>
-      </div>
-    </div>
   );
 }
 
@@ -192,6 +131,7 @@ export function LabPanel({ lab, heat, onHeat, onTry, onApply, onClose }: {
   onApply: (proposal: ProposalCard) => Promise<void>;
   onClose: () => void;
 }) {
+  const returnTo = useRef<string | null>(null);
   const { phase } = lab;
   if (phase.kind !== "readout") return null;
   const { readout, session } = phase;
@@ -199,6 +139,36 @@ export function LabPanel({ lab, heat, onHeat, onTry, onApply, onClose }: {
     const s = readout.suggestions[phase.trying];
     if (s !== undefined) return <TryFix token={lab.token} suggestion={s} onBack={() => { lab.tryFix(null); onTry(null); }} onAgain={() => { onTry(null); lab.again(); }} onApply={onApply} />;
   }
+  const renderFix = (i: number, place: "finding" | "list") => {
+    const s = readout.suggestions[i];
+    if (!s) return null;
+    const anchor = `${session.id}-${place}-${i}`;
+    return (
+      <div key={anchor} className="lab-fix">
+        <p><strong>{s.title}</strong></p>
+        <p className="lab-note">{s.removed} of {s.before} misfires gone, {s.introduced === 0 ? "none new" : `${s.introduced} new`}</p>
+        {s.proposal === null ? <p className="lab-note">{noProposalWords(s.problem)}</p> : (
+          <button
+            type="button"
+            className="bar-apply"
+            ref={(button) => {
+              if (button && returnTo.current === anchor) {
+                returnTo.current = null;
+                button.focus();
+              }
+            }}
+            onClick={() => {
+              returnTo.current = anchor;
+              lab.tryFix(i);
+              onTry(s.proposal);
+            }}
+          >
+            {s.proposal.status === "proposed" ? "Try the fix" : "View replay"}
+          </button>
+        )}
+      </div>
+    );
+  };
   const drill = readout.passageId === "finger-drill";
   const fingers = <Fingers readout={readout} heat={heat} onHeat={onHeat} />;
   // The per-finger findings are what the headline and the fingers block already say; listing them again would bury the misfires.
@@ -225,7 +195,7 @@ export function LabPanel({ lab, heat, onHeat, onTry, onApply, onClose }: {
                 {f.positions.length > 0 ? <i className="lab-dot" aria-hidden="true" /> : null}
                 <span>{f.sentence}</span>
               </button>
-              {phase.open === f.id ? <FindingMore positions={f.positions} suggestions={readout.suggestions} onTry={(i) => { lab.tryFix(i); onTry(readout.suggestions[i]?.proposal ?? null); }} /> : null}
+              {phase.open === f.id ? <FindingMore positions={f.positions} suggestions={readout.suggestions} renderFix={renderFix} /> : null}
             </li>
           ))}
         </ul>
@@ -233,16 +203,7 @@ export function LabPanel({ lab, heat, onHeat, onTry, onApply, onClose }: {
         {readout.suggestions.length === 0 ? null : (
           <div className="lab-fixes">
             <h3>Fixes keyloom tried on your typing</h3>
-            {readout.suggestions.map((s, i) => (
-              <div key={s.title} className="lab-fix">
-                <p><strong>{s.title}</strong></p>
-                <p className="lab-note">{s.removed} of {s.before} misfires gone, {s.introduced === 0 ? "none new" : `${s.introduced} new`}</p>
-                {/* A fix with no proposal can't be applied, so it says why instead of offering a dead button: refused, or never proposed. */}
-                {s.proposal === null
-                  ? <p className="lab-note">{noProposalWords(s.problem)}</p>
-                  : <button type="button" className="bar-apply" onClick={() => { lab.tryFix(i); onTry(s.proposal); }}>Try the fix</button>}
-              </div>
-            ))}
+            {readout.suggestions.map((_, i) => renderFix(i, "list"))}
             {/* A read-out made without proposals (`lab analyse --no-propose`) reads the recording again with them; the web route proposes. */}
             {readout.suggestions.some(notProposed) ? (
               <button type="button" className="sheet-action" onClick={() => void lab.showSession(session.id, true)}><RotateCw size={13} aria-hidden="true" />{READ_WITH_FIXES}</button>
@@ -294,42 +255,22 @@ function Fingers({ readout, heat, onHeat }: { readout: LabReadout; heat: "speed"
   );
 }
 
-/** One misfire slowed down: how long the held key was down, when the next key went down inside it, and where the tapping term falls. */
-function Timeline({ example: e }: { example: NonNullable<LabReadout["suggestions"][number]["example"]> }) {
-  const span = Math.max(e.heldMs, (e.termMs ?? 0) + 60);
-  const pct = (ms: number) => `${(ms / span) * 100}%`;
-  return (
-    <div className="lab-example">
-      <p className="lab-note">One of them, slowed down: {e.held} still down {e.overlapMs} ms after {e.next ?? "the next key"}.</p>
-      <div className="lab-timeline" aria-hidden="true">
-        <span className="lab-tbar lab-tbar-held" style={{ left: 0, width: pct(e.heldMs) }}>{e.held} held</span>
-        {e.next === null ? null : <span className="lab-tbar" style={{ left: pct(Math.max(0, e.heldMs - e.overlapMs - 40)), width: pct(40) }}>{e.next}</span>}
-        {e.termMs === null ? null : <span className="lab-term" style={{ left: pct(e.termMs) }}><span>{e.termMs} ms</span></span>}
-      </div>
-    </div>
-  );
-}
-
 /** A finding opened (l2): one of its misfires slowed down, and the fixes keyloom tried on those keys. */
-function FindingMore({ positions, suggestions, onTry }: { positions: number[]; suggestions: LabReadout["suggestions"]; onTry: (index: number) => void }) {
+function FindingMore({ positions, suggestions, renderFix }: { positions: number[]; suggestions: LabReadout["suggestions"]; renderFix: (index: number, place: "finding") => ReactNode }) {
   const related = suggestions.flatMap((s, i) => (s.example !== null && positions.includes(s.example.position) ? [{ s, i }] : []));
   const example = related.find(({ s }) => s.example !== null)?.s.example ?? null;
   if (related.length === 0) return null;
   return (
     <div className="lab-finding-more">
-      {example === null ? null : <Timeline example={example} />}
-      {related.map(({ s, i }) => (
-        <div key={s.title} className="lab-fix">
-          <p><strong>{s.title}</strong></p>
-          <p className="lab-note">{s.removed} of {s.before} misfires gone, {s.introduced === 0 ? "none new" : `${s.introduced} new`}</p>
-          {s.proposal === null ? <p className="lab-note">{noProposalWords(s.problem)}</p> : <button type="button" className="bar-apply" onClick={() => onTry(i)}>Try the fix</button>}
-        </div>
-      ))}
+      {example === null ? null : <TimingExample example={example} />}
+      {related.map(({ i }) => renderFix(i, "finding"))}
     </div>
   );
 }
 
 function TryFix({ token, suggestion: s, onBack, onAgain, onApply }: { token: string; suggestion: LabReadout["suggestions"][number]; onBack: () => void; onAgain: () => void; onApply: (p: ProposalCard) => Promise<void> }) {
+  const root = useRef<HTMLElement>(null);
+  useFocusOnOpen(root, s.title);
   const [applying, setApplying] = useState(false);
   // A failed Apply says why beside the button, with the way on (R3-02): Type again for a layout that changed, Try again otherwise.
   const [failed, setFailed] = useState<ReturnType<typeof labApplyFailure> | null>(null);
@@ -347,33 +288,23 @@ function TryFix({ token, suggestion: s, onBack, onAgain, onApply }: { token: str
   // A fix with no proposal to apply says why and offers Type again in Apply's place (R10-12).
   const shown = failed ?? (s.proposal === null ? { text: noProposalWords(s.problem), next: "again" as const } : closed === null ? null : { text: closed, next: "again" as const });
   return (
-    <section className="lab-panel" aria-label={s.title}>
+    <section ref={root} className="lab-panel lab-preview" aria-label={s.title}>
       <header className="lab-head">
-        <div>
-          <button type="button" className="sheet-action lab-back" onClick={onBack}><ArrowLeft size={13} aria-hidden="true" />What your hands do</button>
-          <h2>{s.title}</h2>
-          <p className="lab-lead">Your recording, played back through the board with this change, before you change anything.</p>
-        </div>
+        <button type="button" className="sheet-action lab-back" onClick={onBack}><ArrowLeft size={13} aria-hidden="true" />What your hands do</button>
       </header>
-      <div className="lab-body">
-        <div className="lab-count" role="table" aria-label="Before and after">
-          <span />
-          <span className="lab-note">Before</span>
-          <span className="lab-note">After</span>
-          <span />
-          <span>Misfires on these keys</span>
-          <span className="lab-num">{s.before}</span>
-          <span className="lab-num">{s.after}</span>
-          <span className="lab-gone">{s.removed} gone</span>
-          <span>New misfires</span>
-          <span className="lab-num">0</span>
-          <span className="lab-num">{s.introduced}</span>
-          <span className="lab-note">{s.introduced === 0 ? "none" : "new"}</span>
-        </div>
-        {e === null ? null : <Timeline example={e} />}
-        {s.proposal === null ? null : <p className="lab-explain">{s.proposal.explanation}</p>}
+      <section className="lab-body" aria-label="Replay results" tabIndex={0}>
+        <h2>{s.title}</h2>
+        <p className="lab-lead">We replayed your keys with this setting.</p>
+        <ReplayCounts suggestion={s} />
+        {e === null ? null : <TimingExample example={e} />}
+        {s.proposal !== null && (
+          <details className="lab-explain">
+            <summary>Replay details</summary>
+            <p>{s.proposal.explanation}</p>
+          </details>
+        )}
         {shown === null ? null : <p className="lab-problem" role={failed === null ? "status" : "alert"}>{shown.text}</p>}
-      </div>
+      </section>
       <footer className="lab-foot">
         <button type="button" className="sheet-action" onClick={onBack}>Not this</button>
         {/* Restart keyloom, and the log for an exception, beside a failure no screen planned for (R9-05). Apply stays the Try again. */}

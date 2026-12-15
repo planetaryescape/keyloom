@@ -1,4 +1,4 @@
-import { Eye, MousePointerClick, RefreshCw, Repeat2, X } from "lucide-react";
+import { ArrowLeftRight, Eye, Keyboard as KeyboardIcon, MousePointerClick, RefreshCw, Repeat2, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { AgentView, ViewResult } from "../api/open-view.ts";
 import type { OpenRequestedView } from "./chat/useChat.ts";
@@ -21,9 +21,11 @@ import { CollectionKeyboardSchema } from "../api/keyboards.ts";
 import { useBarFit } from "./chat/bar-fit.ts";
 import { ViewControls } from "./shell/ViewControls.tsx";
 import { useLab } from "./lab/useLab.ts";
+import { usePracticeKeys } from "./lab/usePracticeKeys.ts";
 import { applyChangeSet } from "./api-write.ts";
 import { LabPanel, LabStage } from "./lab/LabScreens.tsx";
 import { matchCommands, type Command } from "./chat/commands.ts";
+import type { MovePath, PickKey } from "./chat/key-move.ts";
 import { ChatPanel } from "./chat/ChatPanel.tsx";
 import { ChatStopButton } from "./chat/Composer.tsx";
 import { sidebarAfterUpdate, type Sidebar } from "./shell/sidebars.ts";
@@ -35,7 +37,7 @@ import { NewBoardKeyboard, newBoardHalf } from "./keyboards/NewBoardKeyboard.tsx
 import { OpenProposals } from "./keyboards/OpenProposals.tsx";
 import { useReview } from "./review/useReview.ts";
 import { ReviewMarker, ReviewPanel, reviewTextWords } from "./review/ReviewPanel.tsx";
-import { APPLIED_NOT_SHOWN } from "./review/review-words.ts";
+import { APPLIED_NOT_SHOWN, markerWords } from "./review/review-words.ts";
 import { reconcileSavedSlots, type SavedSlots } from "./editor/saved-slots.ts";
 import { readAfterApply, readIfChanged } from "./editor/read-after-apply.ts";
 import { NOT_SHOWN_LINE, notShownLine } from "./editor/not-shown.ts";
@@ -66,26 +68,28 @@ import { autoOpenTarget } from "./configs/agent-made-configs.ts";
 import { useMadeConfigRefresh } from "./configs/useMadeConfigRefresh.ts";
 import { ComboEditor, ComboList, comboDraftWaits, draftFromCombo, openComboFromElsewhere, type ComboDraft } from "./combos/ComboPane.tsx";
 import { combosOn, newComboId } from "./combos/combo-ops.ts";
-import { bindingSummary, withBinding, type Draft } from "./editor/draft.ts";
-import { draftsForChat, draftsOn, park, slotKey, stillApplying, unpark, type ParkedDrafts } from "./editor/parked-drafts.ts";
+import { bindingSummary, draftFromBinding, withBinding, type Draft } from "./editor/draft.ts";
+import { draftsForChat, draftsOn, park, slotKey, stillApplying, unpark, type PanelSnapshot, type ParkedDrafts } from "./editor/parked-drafts.ts";
 import { DropConfirm } from "./editor/DropConfirm.tsx";
-import { bindingAt, copyOps, copySummary, pasteOps, pasteSummary, quickAssignOps, quickAssignSummary, swapOps, swapSummary } from "./editor/move-ops.ts";
+import { bindingAt, copyOps, copySummary, pasteOps, pasteSummary, quickAssignOps, quickAssignSummary, sameSlot, swapOps, swapSummary } from "./editor/move-ops.ts";
 import { useChange, type ChangeOutcome } from "./editor/useChange.ts";
 import { functionName } from "./editor/function-label.ts";
 import type { Placement } from "./editor/lost-functions.ts";
 import { RepeatPanel } from "./editor/RepeatPanel.tsx";
-import { keyPressTitle } from "./card/card-words.ts";
+import { beforeTitle, modifierName } from "./card/card-words.ts";
 import type { LastChange } from "./editor/repeat-plan.ts";
 import { advancedLegend } from "./keyboard/advanced-legend.ts";
 import type { ComboLine } from "./keyboard/ComboLines.tsx";
 import { Keyboard, type KeyboardHandle } from "./keyboard/Keyboard.tsx";
+import { KeySamples } from "./keyboard/KeySample.tsx";
+import type { KeyTravel } from "./keyboard/useKeyTravel.ts";
 import { tonesOf, useColourway } from "./keyboard/colourway.ts";
 import { LayerTabs, type LayerActions } from "./keyboard/LayerTabs.tsx";
 import { deleteLayerOps } from "./layers/conditional-ops.ts";
 import { SelectionBar } from "./keyboard/SelectionBar.tsx";
 import { layerLight, reachedLayer, reachKey } from "./light/layer-light.ts";
 import { extendSelection } from "./keyboard/selection.ts";
-import { KEY_MOVES_BLOCKED, KeyMoves, keyMovesNote } from "./panel/KeyMoves.tsx";
+import { KEY_MOVES_BLOCKED, KeyMoves } from "./panel/KeyMoves.tsx";
 import { LibraryPane } from "./panel/LibraryPane.tsx";
 import { UpgradeOffer } from "./settings/UpgradeOffer.tsx";
 import { KeyColour } from "./settings/KeyColour.tsx";
@@ -94,18 +98,20 @@ import { SettingsPane } from "./settings/SettingsPane.tsx";
 import { type LightingDraft, withKeyColour, withLighting } from "./settings/lighting-ops.ts";
 import { colourAt, hsvToHex, isDark } from "../layout/colour.ts";
 import type { LayerLighting } from "../layout/schema.ts";
-import { KeyPanel, type DraftState, type KeyPanelHandle, type PlaceRequest } from "./panel/KeyPanel.tsx";
+import { KeyPanel, type DraftState, type KeyHint, type KeyPanelHandle, type PlaceRequest } from "./panel/KeyPanel.tsx";
+import { useKeyLift } from "./card/useKeyLift.ts";
 import { FloatingCard, type BoardLayout } from "./card/FloatingCard.tsx";
+import { createPanelDock } from "./shell/panel-dock.tsx";
 import { keyForChar } from "./panel/slots.ts";
 import { Caption } from "./shell/Caption.tsx";
 import { boardDisplayName, boardEntries } from "./shell/Header.tsx";
 import { TopBar } from "./shell/TopBar.tsx";
 import { boardLight, openKeyboardStatus, ReplaceForeignHost, SyncStatus } from "./sync/SyncStatus.tsx";
 import type { ReleaseStatus } from "./release/status.ts";
-import { AfterApplyContext, AfterApplyNote, type AfterApplyKeyboard, afterApplyRun } from "./release/AfterApply.tsx";
+import { AfterApplyContext, AfterApplyNote, type AfterApplyKeyboard } from "./release/AfterApply.tsx";
 import { OtherLayoutsContext } from "./editor/LayoutGone.tsx";
 import { rereadToast } from "./editor/reread-toast.ts";
-import { afterApply, syncingAnotherRevision } from "./release/flash-words.ts";
+import { syncingAnotherRevision } from "./release/flash-words.ts";
 import { reachWords } from "./light/reach-words.ts";
 import { HalfSwitcher, type Half } from "./shell/HalfSwitcher.tsx";
 import { useFocusOnOpen } from "./shell/useFocusOnOpen.ts";
@@ -116,10 +122,10 @@ import { Shortcuts } from "./shell/Shortcuts.tsx";
 import { SidePanel, type PanelMode } from "./shell/SidePanel.tsx";
 import { ADVANCED_KEY, readStored, writeStored } from "./shell/storage.ts";
 import { Toasts, useToasts } from "./shell/Toasts.tsx";
-import { NARROW, PHONE, useMediaQuery } from "./shell/useMediaQuery.ts";
+import { COARSE, NARROW, PHONE, useMediaQuery } from "./shell/useMediaQuery.ts";
 import type { SyncApi } from "./sync/useSync.ts";
 import { type RefusalHandlers, refusalProblem, useSyncToasts } from "./sync/useSyncToasts.ts";
-import { undoReachesKanata } from "./sync/words.ts";
+import { syncLine, undoReachesKanata } from "./sync/words.ts";
 import { keyIn, keyOn } from "../validation/words.ts";
 
 interface ViewerProps {
@@ -169,7 +175,9 @@ interface ViewerProps {
 export type Arrival = { layerName: string | null; chatOpen: boolean; thread: CarriedThread | null; /** Open the config's waiting proposals (D-336). */ proposals?: boolean; review?: boolean; conversationId?: string; continueCopy?: boolean; /** Open the keyboard's status popover. */ status?: boolean };
 
 // `resume` is a draft kept from an earlier visit to this key (D-317); the card opens on it.
-type Editing = { layerId: string; position: number; focus: boolean; resume?: Draft };
+type AppliedKeys = KeyTravel & { layerId: string };
+type ChangeFeedback = { quiet?: boolean; transfer?: AppliedKeys; onSuccess?: () => void };
+type Editing = { layerId: string; position: number; focus: boolean; resume?: PanelSnapshot };
 const CLEAN: DraftState = { binding: null, dirty: false, after: null };
 const NONE: ReadonlySet<number> = new Set();
 const INSPECT_KEY = "keyloom.inspect";
@@ -289,7 +297,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     },
   };
   // A toast about another keyboard, or another config of this one, opens that page, where its fix is, not this layout's Build and flash.
-  useSyncToasts(sync, toasts.show, refusalHandlers, { boardId: summary.boardId, layoutId: summary.id, openBoard, openConfig: (id) => switchLayout(id) });
+  useSyncToasts(sync, toasts, refusalHandlers, { boardId: summary.boardId, layoutId: summary.id, revisionId: revision.id, openBoard, openConfig: (id) => switchLayout(id) });
   // A refused put-on says why in its dialog, with the same fix as the toast (R3-01). Restore and Replace it act on the config being put on.
   // Build and flash here builds this layout, so a put-on of another config opens that config, whose Build and flash builds it.
   const putOnProblem = (target: { id: string; name: string }) => (error: unknown) => {
@@ -300,24 +308,31 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     return refusalProblem(error, handlers, (action) => (action === "open_release" ? { name: target.name, open: () => switchLayout(target.id) } : undefined));
   };
   const [savedSlots, setSavedSlots] = useState<SavedSlots>({ visible: [] });
-  const unsynced = savedSlots.visible;
+  const [recentSave, setRecentSave] = useState<{ revisionId: string; slots: readonly Slot[]; proposal?: string } | null>(null);
+  const latestSave = recentSave?.revisionId === revision.id ? recentSave : null;
   const boardSync = sync.boards.find((b) => b.boardId === summary.boardId);
   // The line a proposal card shows after Apply depends on this keyboard (R2-01): kanata applies it, auto-sync flashes it, or Build and flash does.
   const afterApplyKeyboard: AfterApplyKeyboard = {
     board: { firmware: board.firmware, name: boardDisplayName(board.name) }, layoutId: summary.id, revisionId: revision.id, sync: boardSync,
+    live: sync.live || boardSync === undefined,
+    requesting: sync.requestingLayout === summary.id,
     onApplyNow: () => void sync.syncNow(summary.id),
     onPutOn: () => setConfigDialog({ kind: "put-on", target: { id: summary.id, name: summary.name } }),
     onOpenStatus: openStatus,
     onReplaceForeign: () => sync.setReplaceAsk(summary.id),
   };
-  const syncState = boardSync?.layoutId === summary.id && boardSync.headRevisionId === revision.id ? boardSync.state.kind : null;
-  const synced = syncState === "in_sync";
+  const syncState = sync.live && boardSync?.layoutId === summary.id && boardSync.headRevisionId === revision.id ? boardSync.state.kind : null;
+  const synced = syncState === "in_sync" && boardSync?.needsMac !== true;
   useEffect(() => {
-    setSavedSlots((state) => reconcileSavedSlots(state, revision.id, synced));
-  }, [revision.id, synced, savedSlots.awaiting]);
-  useEffect(() => setSavedSlots({ visible: [] }), [summary.id]);
+    if (latestSave === null || !synced) return;
+    const timeout = window.setTimeout(() => setRecentSave(null), 3000);
+    return () => window.clearTimeout(timeout);
+  }, [latestSave, synced]);
+  const reconciled = reconcileSavedSlots(savedSlots, revision.id, synced);
+  if (reconciled !== savedSlots) setSavedSlots(reconciled);
+  const unsynced = reconciled.visible;
   // The keys an apply just changed, pressed together (D-268); a proposal can change several on one layer.
-  const [applied, setAppliedKeys] = useState<{ layerId: string; positions: number[] } | null>(null);
+  const [applied, setAppliedKeys] = useState<AppliedKeys | null>(null);
   const setApplied = (slot: { layerId: string; position: number } | null) => setAppliedKeys(slot === null ? null : { layerId: slot.layerId, positions: [slot.position] });
   const [undoing, setUndoing] = useState(false);
   // The chat drawer. Open, a click on a key adds it to the "Asking about" chips; closed, it opens the key's panel (D-099).
@@ -354,11 +369,15 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const [hoverCombo, setHoverCombo] = useState<string | null>(null);
   // Moving keys (16#moving-and-copying-keys): the key waiting for a swap partner, the copied key, taps selecting instead of opening,
   // the keys typed so far in a quick-assign run, and a change that needs the person to agree to drop a function.
-  const [swapping, setSwapping] = useState<Slot | null>(null);
+  const [swapSource, setSwapping] = useState<(Slot & { revisionId: string }) | null>(null);
+  const swapping = swapSource?.revisionId === revision.id && sidebar === null ? swapSource : null;
+  useEffect(() => {
+    if (swapSource !== null && swapping === null) setSwapping(null);
+  }, [swapSource, swapping]);
   const [clipboard, setClipboard] = useState<{ binding: Binding; from: Slot } | null>(null);
   const [selectMode, setSelectMode] = useState(false);
   const [quick, setQuick] = useState<readonly string[] | null>(null);
-  const [pendingDrop, setPendingDrop] = useState<{ ops: ChangeOp[]; summary: string; lost: string[]; reason: string } | null>(null);
+  const [pendingDrop, setPendingDrop] = useState<{ ops: ChangeOp[]; summary: string; lost: string[]; reason: string; revisionId: string; feedback: ChangeFeedback } | null>(null);
   // A board change that hit a failure no screen planned for, opened from its toast's Restart keyloom (R8-03).
   const [unexpected, setUnexpected] = useState<(Omit<UnexpectedDialog, "title"> & { title?: string }) | null>(null);
   // Update layout that keyloom's check turned down, for the revision it was asked on (R9-09).
@@ -368,15 +387,20 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const keyboard = useRef<KeyboardHandle>(null);
   const stageRef = useRef<HTMLElement>(null);
   const workbenchRef = useRef<HTMLDivElement>(null);
+  useKeyLift(workbenchRef, editing?.position ?? null);
   // How the board moves for the key card: its halves part when the card would cover a key, and it slides only if that can't fit (P2).
   const [boardLayout, setBoardLayout] = useState<BoardLayout>({ shift: 0, part: null, scale: 1 });
   // A key another key's card points at ("Also on Colemak"), lit on the board while pointed at.
-  const [pointAt, setPointAt] = useState<Slot | null>(null);
+  const [pointAt, setPointAt] = useState<KeyHint | null>(null);
+  const [movePath, setMovePath] = useState<MovePath | null>(null);
+  const pickChatKey = useRef<PickKey>(null);
   // With no card open the halves come back together, however the card was closed.
   useEffect(() => {
     if (editing === null && comboDraft === null) setBoardLayout((now) => (now.shift === 0 && now.part === null && now.scale === 1 ? now : { shift: 0, part: null, scale: 1 }));
   }, [editing, comboDraft]);
   const panel = useRef<KeyPanelHandle>(null);
+  const [cardDock] = useState(createPanelDock);
+  const [chatDock] = useState(createPanelDock);
   // History is a panel of its own; it stays chosen while a key or the chat is looked at, and comes back when they close.
   const historyOpen = sidebar === "history";
   const setHistoryOpen = sidebarSetter("history");
@@ -392,7 +416,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const setLabOpen = sidebarSetter("lab");
   const lab = useLab(token, layoutRef, labOpen);
   const [labHeat, setLabHeat] = useState<"speed" | "errors">("speed");
-  const [labLit, setLabLit] = useState<ReadonlySet<number>>(new Set());
+  const practice = usePracticeKeys(workbenchRef, layout.layers[0]?.bindings, labOpen && lab.phase.kind === "listening");
   const [lightingDraft, setLightingDraft] = useState<LightingDraft>(new Map());
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   // Configs (D-315): this board's, which one the keyboard runs, and whether the one on screen is it.
@@ -401,6 +425,9 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     ? (configs.live.find((c) => c.onKeyboard) ?? null)
     : { id: boardSync.layoutId, name: boardSync.layoutName };
   const editingOther = keyboardConfig !== null && keyboardConfig.id !== summary.id;
+  const verifiedConfig = sync.live && boardSync?.state.kind === "in_sync" && !boardSync.needsMac
+    ? { id: boardSync.layoutId, revisionId: boardSync.headRevisionId }
+    : null;
   const [configDialog, setConfigDialog] = useState<
     { kind: "new"; start?: "version"; version?: string } | { kind: "rename" } | { kind: "put-on"; target: { id: string; name: string } } | { kind: "put-version"; milestone: Milestone } | { kind: "delete"; config: { id: string; name: string } } | null
   >(null);
@@ -417,13 +444,15 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const keyOverChat = chatPanel && editing !== null;
   const barFit = useBarFit(stageRef, !narrow && chatOpen && !chatPanel, `${board.id}:${layoutRef}`);
   const phone = useMediaQuery(PHONE);
+  const touch = useMediaQuery(COARSE);
   const [sheet, setSheet] = useState<SheetSize>("half");
   const [half, setHalf] = useState<Half>("left");
   const viewportHeight = useViewportHeight();
+  const compactBoard = phone || (narrow && viewportHeight <= 500 && (editing !== null || chatOpen));
   // A split board shows one hand at a time on a phone; a one-piece board stays whole only while its smallest key keeps 24 px, else it
   // shows its two halves cut at the centre column (D-681).
   const [stage, setStage] = useState({ width: 0, height: 0 });
-  const phoneHands = useMemo(() => (phone ? phoneHalves(board, keys, stage) : null), [phone, board, keys, stage]);
+  const phoneHands = useMemo(() => (compactBoard ? phoneHalves(board, keys, stage) : null), [compactBoard, board, keys, stage]);
   const shownHalf = phoneHands === null ? null : half;
 
   const headIndex = Math.max(
@@ -447,7 +476,17 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const labPanelShown = labOpen && lab.phase.kind === "readout" && !narrow;
   // A new keyboard (D-336): the card over the stage, then its board on the stage and its questions in the column beside it.
   // App's memory of the cards, so a config switch doesn't open one already closed; none opens by itself over the review or a dialog (R10-08).
-  const newBoard = useNewKeyboard(token, sync.newKeyboards, sync.setupBoards, undefined, { memory: chrome.cardMemory, hold: sidebar === "review" || configDialog !== null || unexpected !== null });
+  const uncertainRecording = lab.problemCode === "cancel_failed" || lab.problemCode === "cancel_stuck";
+  const deferSetup = uncertainRecording || sidebar !== null || editing !== null || swapping !== null || placing !== null || quick !== null || pendingDrop !== null
+    || configDialog !== null || unexpected !== null || changing;
+  const newBoard = useNewKeyboard(token, sync.newKeyboards, sync.setupBoards, undefined, { memory: chrome.cardMemory, hold: deferSetup });
+  const unrecognised = newBoard.waiting[0];
+  const readyForSetup = newBoard.setupWaiting[0];
+  const setupOffer = unrecognised
+    ? { name: "New keyboard", label: "Identify new keyboard", open: () => newBoard.reopen(unrecognised) }
+    : readyForSetup
+      ? { name: readyForSetup.knownBoard?.name ?? "Set up", label: `Set up ${readyForSetup.knownBoard?.name ?? "keyboard"}`, open: () => newBoard.reopenSetup(readyForSetup) }
+      : null;
   const newBoardDrawn = (newBoard.step.kind === "confirm" || newBoard.step.kind === "review" || newBoard.step.kind === "put") && newBoard.preview?.board != null ? newBoard.preview.board : null;
   const newBoardShownHalf = newBoardHalf(phone, newBoardDrawn, undefined, half);
   const newBoardPanel = newBoard.step.kind === "confirm" || newBoard.step.kind === "review" || newBoard.step.kind === "put";
@@ -494,24 +533,44 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const waitingCount = waiting?.filter((p) => p.status === "proposed" && !reviewSuggestionIds.has(p.changeSetId)).length ?? 0;
   const proposalsShown = proposalsOpen && !newBoardPanel && !labPanelShown && !reviewShown;
   const reviewMarks = useMemo(() => {
-    const unavailable = boardReview.refreshing || boardReview.stale || boardReview.review?.ai.status === "pending" || boardReview.review?.ai.status === "running";
+    const unavailable = boardReview.readFailed || boardReview.refreshing || boardReview.stale || boardReview.review?.ai.status === "pending" || boardReview.review?.ai.status === "running";
     const items = (unavailable ? [] : boardReview.review?.items ?? []).filter((i) => i.dismissedAt === null);
     const on = (kind: "problem" | "hint") => new Set(items.filter((i) => i.kind === kind).flatMap((i) => i.keys.filter((k) => k.layerId === layer?.id).map((k) => k.position)));
-    return { problems: on("problem"), hints: on("hint"), layers: new Set(items.filter((i) => i.kind === "problem").flatMap((i) => i.layers)) };
-  }, [boardReview.review, boardReview.refreshing, boardReview.stale, layer?.id]);
+    const problems = items.filter((item) => item.kind === "problem");
+    const first = problems[0] ?? items.find((item) => item.kind === "suggestion") ?? items[0];
+    const headline = first && reviewTextWords(first.title, layout, board, geometry);
+    const count = unavailable || boardReview.review === null ? undefined : markerWords(boardReview.review) ?? undefined;
+    return { headline, detail: headline ?? count, problems: on("problem"), hints: on("hint"), layers: new Set(problems.flatMap((item) => item.layers)) };
+  }, [boardReview.review, boardReview.readFailed, boardReview.refreshing, boardReview.stale, layer?.id, layout, board, geometry]);
+  const [reviewFocus, setReviewFocus] = useState<{ revision: string; keys: readonly Slot[] } | null>(null);
+  useEffect(() => {
+    if (!reviewFocus) return;
+    const first = reviewFocus.keys[0];
+    const frame = window.requestAnimationFrame(() => {
+      if (!first) return;
+      keyboard.current?.scrollKeyIntoView(first.position);
+      if (narrow) keyboard.current?.focusKey(first.position);
+    });
+    const timer = window.setTimeout(() => setReviewFocus(null), 2200);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [reviewFocus, narrow]);
   // The satisfaction beat (D-340): a review made after a change that cleared findings says so, once.
   const fixedToastFor = useRef<string | null>(null);
   useEffect(() => {
     const fixed = boardReview.justFixed;
     const id = boardReview.review?.id ?? null;
-    if (fixed.length === 0 || id === null || fixedToastFor.current === id) return;
+    const first = fixed[0];
+    if (!first || id === null || fixedToastFor.current === id) return;
     fixedToastFor.current = id;
-    const first = fixed[0] as (typeof fixed)[number];
-    const plain = first.title.replace(/\{layer:([^{}:]+)\}/g, (_, l: string) => layerNameOf(l)).replace(/\{key:([^{}:]+):(\d+)\}/g, "the key");
-    toasts.show({ kind: "success", message: "keyloom looked again", detail: fixed.length === 1 ? `Fixed: ${plain}` : `${fixed.length} things are fixed, ${plain} among them` });
-    // layerNameOf follows the layout, which the review already waited for.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [boardReview.justFixed, boardReview.review?.id]);
+    const fixedBlanks = first.code === "keys_do_nothing" && !boardReview.review?.items.some((item) => item.code === first.code);
+    const detail = fixedBlanks
+      ? "Every key on the first layer has a binding."
+      : reviewTextWords(first.title, layout, board, geometry);
+    toasts.show({ kind: "success", message: fixed.length === 1 ? "Fixed" : `${fixed.length} findings resolved`, detail });
+  }, [boardReview.justFixed, boardReview.review, layout, board, geometry, toasts]);
   // While listening, the top bar steps back too (D-314); it lives outside this component, so the root carries the state.
   useEffect(() => {
     if (labOpen && lab.phase.kind === "listening") document.documentElement.dataset.lab = "listening";
@@ -522,7 +581,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   }, [labOpen, lab.phase.kind]);
   const labBoard = useMemo(() => {
     const phase = lab.phase;
-    if (phase.kind !== "readout") return { lit: labLit };
+    if (phase.kind !== "readout") return {};
     const open = phase.readout.findings.find((f) => f.id === phase.open);
     const findings = new Set((open ? [open] : phase.readout.findings).flatMap((f) => f.positions));
     const rows = phase.readout.fingers;
@@ -534,9 +593,11 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       const h = byFinger.get(finger);
       if (h !== undefined && !finger.endsWith("thumb")) heat.set(Number(p), h);
     }
-    return { lit: labLit, findings, heat };
-  }, [lab.phase, labLit, labHeat, board.fingers]);
+    return { findings, heat };
+  }, [lab.phase, labHeat, board.fingers]);
   const unsyncedHere = useMemo(() => new Set(unsynced.filter((slot) => slot.layerId === layer?.id).map((slot) => slot.position)), [unsynced, layer?.id]);
+
+  const exchange = editing && pointAt?.swapWith === editing.position && pointAt.layerId === editing.layerId && editing.layerId === layer?.id && draft.binding && preview === null ? pointAt : null;
 
   // While a draft is complete the board shows it, so the key reads as it will once applied.
   const shown = useMemo(() => {
@@ -552,10 +613,11 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       );
     })();
     // Kept drafts draw on their keys over that, so the board reads as it will once they are applied (D-317).
-    let drawn = open;
+    const original = exchange && editing && bindingAt(layout, editing);
+    let drawn = exchange && original ? withBinding(open, exchange.layerId, exchange.position, original) : open;
     for (const entry of parked.values()) if (entry.binding !== null) drawn = withBinding(drawn, entry.slot.layerId, entry.slot.position, entry.binding);
     return drawn;
-  }, [layout, preview, editing, draft.binding, draft.after, placements, parked]);
+  }, [layout, preview, editing, draft.binding, draft.after, placements, parked, exchange]);
   // A kept draft is a change to the key as it was; once the key changes under it (an undo, the chat, a paste), it is dropped, and said.
   useEffect(() => {
     const { kept, dropped } = stillApplying(parked, layout);
@@ -585,8 +647,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     view.layers.findIndex((candidate) => candidate.id === layer?.id),
   );
   const descriptions = useMemo(
-    () => keys.map((_, index) => describeKey(view, layerIndex, index)),
-    [view, layerIndex, keys],
+    () => keys.map((_, index) => describeKey(view, layerIndex, index, advanced ? undefined : modifierName)),
+    [view, layerIndex, keys, advanced],
   );
   // Firmware names, in the Advanced view only (D-101).
   const legendOverrides = useMemo(
@@ -640,6 +702,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   }, [comparing, layer]);
   const marks = useMemo(() => {
     const own = new Map(marksOn(preview, layer?.id ?? ""));
+    if (exchange) own.set(exchange.position, "changed");
     // A kept draft is dashed amber: changed on screen, not applied (D-317). The open key's own draft keeps the solid mark.
     for (const position of draftsOn(parked, layer?.id ?? "")) if (!own.has(position)) own.set(position, "draft");
     if (compareThen !== null) {
@@ -655,7 +718,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       if (at !== undefined && at.layerId === layer?.id) withPlaced.set(at.position, "changed");
     });
     return withPlaced;
-  }, [preview, layer, placements, quick, quickTargets, compareThen, parked]);
+  }, [preview, layer, placements, quick, quickTargets, compareThen, parked, exchange]);
   const markedLayers = useMemo(() => otherMarkedLayers(preview, layer?.id ?? ""), [preview, layer]);
   const remembered = useMemo(() => rememberedOn(preview, decisionFocus, layer?.id ?? ""), [preview, decisionFocus, layer]);
   const reminders = preview !== null && proposal !== null ? proposal.validation.diff.reminders : [];
@@ -667,6 +730,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const inspected = hovered ?? selected;
 
   function toggleInspect() {
+    setHovered(null);
     setInspect((on) => {
       writeStored(INSPECT_KEY, on ? "0" : "1");
       return !on;
@@ -727,12 +791,6 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     return positions;
   }, [comboDraft, hoverCombo, layout.combos]);
 
-  // Each apply is a new object, so this counts applies even when the same key is applied twice in a row (D-268).
-  const [pressSeq, setPressSeq] = useState(0);
-  useEffect(() => {
-    if (applied !== null) setPressSeq((count) => count + 1);
-  }, [applied]);
-
   // A pulse that outlives the apply would read as a second change, so it clears itself.
   useEffect(() => {
     if (applied === null) return;
@@ -759,27 +817,42 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     setPlacing(null);
   }, [draft.binding]);
 
-  const undoBlock = editing !== null && draft.dirty ? "Apply or reset the key you are editing first" : null;
+  const undoBlock = editing !== null && draft.dirty ? KEY_MOVES_BLOCKED : null;
   // Read when a toast's Try again runs, which can be long after the failure: a key opened since then blocks the step (PR #310 CodeRabbit).
   const undoBlockNow = useRef(undoBlock);
-  undoBlockNow.current = undoBlock;
+  useLayoutEffect(() => { undoBlockNow.current = undoBlock; }, [undoBlock]);
   const mode: PanelMode = chatOpen && !keyOverChat ? "chat" : editing !== null ? "key" : combosOpen ? "combo" : repeating ? "repeat" : historyOpen ? "history" : libraryOpen ? "library" : settingsOpen ? "settings" : "summary";
+  const path = mode === "chat" && preview === null && movePath?.layerId === layer?.id ? movePath : null;
+  useEffect(() => {
+    if (!path || !phoneHands || path.kind === "choose-key") return;
+    const hand = phoneHands.left.includes(path.kind === "key-move" ? path.to : path.from) ? "left" : "right";
+    if (path.kind === "remap" || path.copy || phoneHands[hand].includes(path.from)) setHalf(hand);
+  }, [path, phoneHands]);
   const libraryHighlight = useMemo(() => {
     const keys = new Set(mode === "library" && libraryKeys !== null ? libraryKeys : []);
     if (pointAt !== null && pointAt.layerId === layer?.id) keys.add(pointAt.position);
+    if (path?.kind === "choose-key") {
+      for (const position of path.positions) keys.add(position);
+    } else if (path) {
+      keys.add(path.from);
+      if (path.kind === "key-move") keys.add(path.to);
+    }
+    if (reviewFocus?.revision === revision.id && mode === "summary") {
+      for (const key of reviewFocus.keys) if (key.layerId === layer?.id) keys.add(key.position);
+    }
     return keys.size === 0 ? NONE : keys;
-  }, [mode, libraryKeys, pointAt, layer]);
+  }, [mode, libraryKeys, pointAt, path, layer, reviewFocus, revision.id]);
 
   // Opening the chat puts the cursor in its box, so Cmd-K then typing is one gesture.
   useEffect(() => {
     if (!chatOpen) return;
     const frame = window.requestAnimationFrame(() => {
       // Desktop chat is in the command column; phones use #side-chat. Own both here.
-      const input = workbenchRef.current?.querySelector<HTMLTextAreaElement>(".chat textarea");
+      const input = workbenchRef.current?.querySelector<HTMLElement>(".chat .composer textarea, .repair-request[data-editing=true] textarea");
       if (input?.checkVisibility()) input.focus({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [chatOpen]);
+  }, [chatOpen, repairDraft?.id]);
 
   // A panel that opens on a narrow screen opens at half height, not left at a peek from the last one.
   useEffect(() => {
@@ -798,7 +871,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     if (editing === null || !narrow || mode !== "key") return;
     const frame = window.requestAnimationFrame(() => keyboard.current?.scrollKeyIntoView(editing.position));
     return () => window.cancelAnimationFrame(frame);
-  }, [editing?.position, editing?.layerId, narrow, mode, sheet, shownHalf]);
+  }, [editing, narrow, mode, sheet, shownHalf, stage, viewportHeight]);
 
   const editingHere = editing !== null && layer !== undefined && editing.layerId === layer.id;
 
@@ -817,19 +890,26 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   }
 
   // One change set from the board or the tabs. A change that would drop the only copy of a function asks first (D-092).
-  const change = useChange({ token, layoutRef, revisionId: revision.id, onChanged, onNotShown: showAppliedNotShown, onStale });
+  const change = useChange({ token, layoutRef, revisionId: revision.id, onChanged: (result) => {
+    rememberSavedSlots(result);
+    return onChanged();
+  }, onNotShown: showAppliedNotShown, onStale });
 
   // `onSuccess` is what the caller does once the change lands. It rides in the options, so the toast's Try again runs it too (PR #305 review).
-  async function perform(ops: ChangeOp[], summary: string, options: { dropReason?: string; quiet?: boolean; onSuccess?: () => void } = {}): Promise<ChangeOutcome> {
+  async function perform(ops: ChangeOp[], summary: string, options: ChangeFeedback & { dropReason?: string } = {}): Promise<ChangeOutcome> {
     setChanging(true);
     const outcome = await change(ops, summary);
     setChanging(false);
     if (outcome.ok) {
       options.onSuccess?.();
       // A change that landed but couldn't be shown already has its toast, with Show the new layout (R6-03).
-      if (outcome.shown) toasts.show({ kind: "success", message: "Applied", detail: [summary, outcome.warnings[0]].filter(Boolean).join(". ") });
+      if (outcome.shown && options.transfer) setAppliedKeys(options.transfer);
+      if (outcome.shown && (!options.transfer || outcome.warnings.length > 0)) {
+        toasts.show({ kind: "info", message: "Saved to this layout", detail: [summary, outcome.warnings[0]].filter(Boolean).join(". ") });
+      }
     } else if (outcome.lost.length > 0 && options.dropReason !== undefined) {
-      setPendingDrop({ ops, summary, lost: outcome.lost, reason: options.dropReason });
+      const { dropReason, ...feedback } = options;
+      setPendingDrop({ ops, summary, lost: outcome.lost, revisionId: revision.id, reason: dropReason, feedback });
     } else if (options.quiet !== true && !outcome.stale) {
       // An answer that fails the same way every time, or an exception, needs Restart keyloom, which can't live in a toast (R8-03).
       const failure = outcome.failure;
@@ -845,7 +925,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   // The panel's draft would be lost under a change that reloads the layout, so the board's moves wait for it.
   function draftBlocks(): boolean {
     if (editing === null || !draft.dirty) return false;
-    toasts.show({ kind: "info", message: "Apply or reset the key you are editing first" });
+    toasts.show({ kind: "info", message: "Save or discard the key you’re editing first." });
     return true;
   }
 
@@ -1014,16 +1094,6 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     setLabOpen(true);
   }
 
-  // A key typed in the lab lights on the board for a moment: the first-layer key that types it.
-  function labType(ch: string) {
-    const code = keyForChar(ch)?.name;
-    const bindings = layout.layers[0]?.bindings ?? [];
-    const at = bindings.findIndex((b) => (b.kind === "key" && b.code === code) || (b.kind === "holdTap" && b.tap.code === code));
-    if (at < 0) return;
-    setLabLit(new Set([at]));
-    window.setTimeout(() => setLabLit((now) => (now.has(at) && now.size === 1 ? new Set() : now)), 220);
-  }
-
   // The lab's Input Monitoring button (R3-09): the same System Settings opener as kanata's checklist (D-492).
   function openInputMonitoring() {
     const failed = (detail: string) => toasts.show({ kind: "error", message: "keyloom couldn't open System Settings", detail });
@@ -1037,7 +1107,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     const result = await applyChangeSet(token, card.changeSetId);
     setLabOpen(false);
     if (!(await onProposalApplied(card, result))) return;
-    toasts.show({ kind: "success", message: "Applied", detail: `${card.title}. Type again in a few days to see if it stuck.` });
+    toasts.show({ kind: "info", message: "Try another typing session in a few days to compare." });
   }
 
   // The change is in the config but the board still shows the old layout: say so, and Show the new layout reads it again. A read that
@@ -1084,6 +1154,19 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     toasts.show({ kind: "info", message: "Copied", detail: bindingSummary(binding, layout) });
   }
 
+  function parkedKeyBlocks(slots: readonly Slot[]) {
+    const blocked = slots.find((slot) => parked.has(slotKey(slot)));
+    if (blocked === undefined) return false;
+    toasts.show({ kind: "info", message: "This key has an unfinished edit", detail: "Open it to apply or discard the edit first.", action: {
+      label: "Show edit",
+      run: () => {
+        setLayerId(blocked.layerId);
+        openEditor(blocked.position, blocked.layerId);
+      },
+    } });
+    return true;
+  }
+
   async function paste() {
     const targets = pasteTargets();
     // Paste stays pressable with nothing copied, so pressing it says what to do instead of nothing happening (R6-16).
@@ -1091,7 +1174,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       toasts.show({ kind: "info", message: "Nothing to paste yet", detail: "Copy a key first: open it and press Copy (⌘C)." });
       return;
     }
-    if (targets.length === 0 || draftBlocks()) return;
+    if (targets.length === 0 || changing || draftBlocks() || parkedKeyBlocks(targets)) return;
     const ops = pasteOps(layout, clipboard.binding, targets);
     if (ops === null) {
       toasts.show({ kind: "info", message: "Already that", detail: "Every key already does this." });
@@ -1100,34 +1183,65 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     const what = bindingSummary(clipboard.binding, layout);
     // The history line counts the keys that changed, not the ones that already had it.
     const changed = ops.flatMap((op) => (op.op === "setBinding" ? [op.at] : []));
-    await perform(ops, pasteSummary(layout, clipboard.binding, changed), { dropReason: `Replaced by pasting ${what}`, onSuccess: () => setChatSelection(null) });
+    await perform(ops, pasteSummary(layout, clipboard.binding, changed), { dropReason: `Replaced by pasting ${what}`, onSuccess: () => {
+      setChatSelection(null);
+      const first = changed[0];
+      if (first !== undefined) setAppliedKeys({ layerId: first.layerId, positions: changed.map((slot) => slot.position) });
+    } });
+  }
+
+  function beginSwap() {
+    if (editing === null || changing || draftBlocks()) return;
+    setSwapping({ layerId: editing.layerId, position: editing.position, revisionId: revision.id });
+    setSidebar(null);
+    closeEditor(true);
+  }
+
+  function cancelSwap() {
+    if (swapping === null) return;
+    setLayerId(swapping.layerId);
+    openEditor(swapping.position, swapping.layerId);
+  }
+
+  function keyTransfer(from: Slot, to: Slot, copy: boolean) {
+    if (from.layerId !== to.layerId) return { layerId: to.layerId, positions: [to.position] };
+    return {
+      layerId: to.layerId,
+      positions: copy ? [to.position] : [from.position, to.position],
+      transfer: { from: from.position, to: to.position },
+    };
   }
 
   async function finishSwap(index: number) {
-    if (swapping === null || layer === undefined) return;
+    if (swapping === null || layer === undefined || changing) return;
+    const from = { layerId: swapping.layerId, position: swapping.position };
     const to = { layerId: layer.id, position: index };
-    const ops = swapOps(swapping, to);
+    if (parkedKeyBlocks([from, to])) return;
+    const ops = swapOps(layout, from, to);
     if (ops === null) {
-      toasts.show({ kind: "info", message: "Choose a different key", detail: "This is the key you are swapping." });
+      toasts.show({ kind: "info", message: "Choose a different key", detail: sameSlot(from, to) ? "This is the key you are swapping." : "Both keys do the same thing." });
       return;
     }
-    const summaryText = swapSummary(layout, swapping, to);
+    const summaryText = swapSummary(layout, from, to);
     setSwapping(null);
-    await perform(ops, summaryText, { onSuccess: () => setApplied(to) });
+    await perform(ops, summaryText, { transfer: keyTransfer(from, to, false) });
   }
 
   // A drag from one key onto another swaps them; with Option held it copies instead. Both are on the layer showing.
-  async function dropKey(from: number, to: number, copy: boolean) {
+  async function dropKey(from: number, to: number, copy: boolean, drops: readonly string[] = []) {
     if (layer === undefined || draftBlocks()) return;
     const a = { layerId: layer.id, position: from };
     const b = { layerId: layer.id, position: to };
-    const ops = copy ? copyOps(layout, a, b) : swapOps(a, b);
+    if (changing || parkedKeyBlocks([a, b])) return;
+    const ops = copy ? copyOps(layout, a, b) : swapOps(layout, a, b);
     if (ops === null) {
-      toasts.show({ kind: "info", message: "Already that", detail: "Both keys do the same thing." });
+      toasts.show({ kind: "info", message: "Both keys already do the same thing" });
       return;
     }
     const what = bindingSummary(bindingAt(layout, a) ?? { kind: "none" }, layout);
-    await perform(ops, copy ? copySummary(layout, a, b) : swapSummary(layout, a, b), { dropReason: `Replaced by a copy of ${what}`, onSuccess: () => setApplied(b) });
+    const dropReason = `Replaced by a copy of ${what}`;
+    const changes = copy && drops.length ? [...ops, ...dropOps(drops, dropReason)] : ops;
+    await perform(changes, copy ? copySummary(layout, a, b) : swapSummary(layout, a, b), { dropReason, transfer: keyTransfer(a, b, copy) });
   }
 
   // Quick assign: typed keys go to the selected keys in order and are applied together when the run ends.
@@ -1163,7 +1277,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
         setQuick(null);
       } else if (event.key === "Enter") {
         handled();
-        void applyQuick();
+        if (!event.repeat && !event.isComposing) void applyQuick();
       } else if (event.key === "Backspace") {
         handled();
         setQuick((codes) => (codes === null ? codes : codes.slice(0, -1)));
@@ -1193,15 +1307,15 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     const kept = panel.current?.snapshot() ?? null;
     const original = layout.layers.find((candidate) => candidate.id === editing.layerId)?.bindings[editing.position];
     if (kept === null || original === undefined) return;
-    setParked((now) => park(now, { slot: { layerId: editing.layerId, position: editing.position }, panel: kept, binding: draft.binding, original }));
+    setParked((now) => park(now, { slot: { layerId: editing.layerId, position: editing.position }, ...kept, binding: draft.binding, original }));
   }
 
   /** The kept draft for a key, taken off the board while its card is open, as Editing's `resume`. */
-  function resumeFor(layerId: string, position: number): { resume?: Draft } {
+  function resumeFor(layerId: string, position: number): { resume?: PanelSnapshot } {
     const entry = parked.get(slotKey({ layerId, position }));
     if (entry === undefined) return {};
     setParked((now) => unpark(now, entry.slot));
-    return { resume: entry.panel };
+    return { resume: entry };
   }
 
   function select(index: number | null) {
@@ -1245,6 +1359,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       return;
     }
     if (chatOpen) {
+      if (path && pickChatKey.current?.(index)) return;
       toggleChatKey(index);
       return;
     }
@@ -1271,7 +1386,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     }
   }
 
-  function openEditor(position: number, onLayer?: string) {
+  function openEditor(position: number, onLayer?: string, suggestion?: Draft) {
     if (layer === undefined) return;
     setSidebar(null);
     if (newBoardPanel) newBoard.close();
@@ -1287,7 +1402,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     setPlacements([]);
     setRepeating(false);
     setSwapping(null);
-    setEditing({ layerId: onLayer ?? layer.id, position, focus: true, ...resumeFor(onLayer ?? layer.id, position) });
+    const start = suggestion ? { resume: { panel: suggestion } } : resumeFor(onLayer ?? layer.id, position);
+    setEditing({ layerId: onLayer ?? layer.id, position, focus: true, ...start });
   }
 
   // `keepDraft` false drops the card's draft instead of parking it on the board: after a write, the draft is no longer unapplied.
@@ -1336,8 +1452,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   }
 
   // A chip is the one way from the chat to a key's panel (D-099).
-  function openKeyFromChip(position: number) {
-    const chipLayer = chatSelection?.layerId ?? layer?.id;
+  function openKeyFromChip(position: number, draftLayer?: string) {
+    const chipLayer = draftLayer ?? chatSelection?.layerId ?? layer?.id;
     if (chipLayer === undefined) return;
     // The key replaces the conversation; its request/history stay mounted, not layered underneath (D-410).
     setChatOpen(false);
@@ -1348,13 +1464,12 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   // Keyboard shortcuts that belong to the page, not to a control (18#keyboard-use).
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || document.querySelector("dialog[open]") !== null) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         toggleChat();
         return;
       }
-      if (document.querySelector("dialog[open]") !== null) return;
       // Undo and redo are the revisions' (18#keyboard-use); inside a text box they stay the box's own.
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "z" && !typing(event.target)) {
         event.preventDefault();
@@ -1383,7 +1498,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       }
       if (event.key === "Escape") {
         if (panel.current?.closePicker() === true) return;
-        if (swapping !== null) setSwapping(null);
+        if (labOpen && (lab.phase.kind === "start" || lab.phase.kind === "readout")) toggleLab();
+        else if (swapping !== null) cancelSwap();
         else if (comboPicking) setComboPicking(false);
         else if (comboDraft !== null) setComboDraft(null);
         // A key over the conversation panel goes first, back to the conversation (D-310).
@@ -1409,8 +1525,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       // ⌥S swaps the open key (D-317). Not a plain S: with a card open a plain letter types that key into the tap slot.
       if (event.code === "KeyS" && event.altKey && !event.metaKey && !event.ctrlKey && !typing(event.target) && editing !== null) {
         event.preventDefault();
-        if (draft.dirty) toasts.show({ kind: "info", message: "Apply or discard this key's change first" });
-        else setSwapping((current) => (current === null ? { layerId: editing.layerId, position: editing.position } : null));
+        beginSwap();
         return;
       }
       // ⌥C, ⌥H and ⌥L, like ⌥I: a plain letter finds that key on the board, which pressing the real keyboard relies on (D-311).
@@ -1458,43 +1573,47 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     setPinnedProposal(null);
     // The apply lands on the board, not in the bar: the bar closes and the changed caps press (P3 review).
     setChatOpen(false);
-    const changed = rememberSavedSlots(result);
+    const changed = rememberSavedSlots(result, card.title);
     try {
       await onChanged();
     } catch (error) {
       notShown(error);
       return false;
     }
+    setReviewOpen(false);
+    setProposalsOpen(false);
+    setSelectMode(false);
+    setChatSelection(null);
     const here = changed.find((slot) => slot.layerId === layout.layers[headIndex]?.id) ?? changed[0];
     if (here !== undefined) {
       setLayerId(here.layerId);
+      if (phoneHands) setHalf(phoneHands.left.includes(here.position) ? "left" : "right");
       setAppliedKeys({ layerId: here.layerId, positions: changed.filter((slot) => slot.layerId === here.layerId).map((slot) => slot.position) });
     }
-    const next = afterApply(afterApplyKeyboard.board, boardSync, summary.id, result.revisionId);
-    const run = afterApplyRun(next.action, afterApplyKeyboard, () => onOpenRelease());
-    toasts.show({ kind: "success", message: "Applied", detail: `${withStop(card.title)} ${next.toast}`, ...(next.action === null || run === null ? {} : { action: { label: next.action.label, run } }) });
     return true;
   }
 
-  function rememberSavedSlots(result: ApplyResponse) {
+  function rememberSavedSlots(result: ApplyResponse, proposal?: string) {
     const slots = [...result.validation.diff.changed, ...result.validation.diff.retuned];
     const awaiting = { from: revision.id, revisionId: result.revisionId, slots };
+    setRecentSave(proposal !== undefined ? { slots, revisionId: result.revisionId, proposal } : slots.length > 0 ? { slots, revisionId: result.revisionId } : null);
     setSavedSlots(({ visible }) => ({ visible, awaiting }));
     return slots;
   }
 
   // The panel stays on the key after an apply, so the next slot can be filled straight away (16#the-key-panel).
-  async function onApplied(result: ApplyResponse, change: { before: Binding; after: Binding }) {
+  async function onApplied(result: ApplyResponse, change: { before: Binding; after: Binding }, exchanged?: Slot) {
     if (editing === null) return;
     const { layerId: appliedLayer, position } = editing;
     rememberSavedSlots(result);
-    setLastChange({ layerId: appliedLayer, position, ...change, beforeTitle: keyPressTitle(change.before, layout), revisionId: result.revisionId });
+    setLastChange({ layerId: appliedLayer, position, ...change, beforeTitle: beforeTitle(change.before, change.after, layout), revisionId: result.revisionId });
     const shown = await readAfterApply(onChanged, showAppliedNotShown);
     if (!shown) {
       closeUnshownCard();
       return;
     }
-    setApplied({ layerId: appliedLayer, position });
+    if (exchanged) setAppliedKeys(keyTransfer({ layerId: appliedLayer, position }, exchanged, false));
+    else setApplied({ layerId: appliedLayer, position });
     setDraft(CLEAN);
     setPlacements([]);
     setPlacing(null);
@@ -1527,6 +1646,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   }
 
   const chatDrafts = useMemo(() => draftsForChat(parked), [parked]);
+  const draftSlots = useMemo(() => Array.from(parked.values(), (entry) => entry.slot), [parked]);
   // The config names a reply's `{config:…}` marker can draw (D-468): the list the page already switches between.
   const configNames = useMemo(() => new Map(chrome.layouts.map((candidate) => [candidate.id, candidate.name])), [chrome.layouts]);
 
@@ -1603,11 +1723,51 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   );
   const chatCommands = {
     find: findCommands,
-    run: (command: Command) => {
-      setChatOpen(false);
+    draftSlots,
+    showMove: setMovePath,
+    pickKey: pickChatKey,
+    geometry,
+    reviewDetail: reviewMarks.detail,
+    layerId: preview === null && !editing && !changing ? layer?.id : undefined,
+    run: (command: Command, drops?: readonly string[]) => {
+      if (command.kind === "key-move" || command.kind === "remap") {
+        if (command.layerId !== layer?.id || changing || draftBlocks() || preview !== null) return false;
+        if (command.kind === "remap" && parkedKeyBlocks([{ layerId: command.layerId, position: command.from }])) return false;
+        setChatOpen(false);
+        setChatSelection(null);
+        setSelectMode(false);
+        if (command.kind === "remap") openEditor(command.from, command.layerId, draftFromBinding(command.binding, layout, command.layerId));
+        else void dropKey(command.from, command.to, command.copy, drops);
+        return true;
+      }
+      if (command.kind === "sync-status") {
+        if (boardSync === undefined) {
+          toasts.show({ kind: "info", message: "Keyboard status is unavailable", detail: "Keyloom has not heard from this keyboard yet." });
+          return false;
+        }
+        setChatOpen(false);
+        if (editingOther) {
+          toasts.show({
+            kind: "info",
+            message: sync.live ? syncLine(boardSync, null).label : "Reconnecting to keyloom",
+            detail: `${boardSync.layoutName} is selected for your ${boardSync.boardName}.`,
+            ...(busyHere ? {} : { action: { label: "Open keyboard status", run: () => switchLayout(boardSync.layoutId, { status: true, chatOpen: false }) } }),
+          });
+        } else requestAnimationFrame(openKeyboardStatus);
+        return true;
+      }
       if (command.kind === "lab") {
+        if (draftBlocks()) return false;
+        if (lab.startPending || lab.discardPending || lab.phase.kind === "listening" || lab.phase.kind === "reading") {
+          toasts.show({ kind: "info", message: "Finish the current typing session first" });
+          return false;
+        }
+        if (lab.phase.kind === "readout") lab.again();
         if (!labOpen) toggleLab();
-      } else if (command.kind === "settings") setSettingsOpen(true);
+      }
+      setChatOpen(false);
+      if (command.kind === "lab") return;
+      if (command.kind === "settings") setSettingsOpen(true);
       else if (command.kind === "review") setReviewOpen(true);
       else if (command.kind === "proposals") setProposalsOpen(true);
       else if (command.kind === "history") toggleHistory();
@@ -1705,6 +1865,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     try {
       await undoChange(token, layoutRef, { revisionId: revision.id, ...(target === undefined ? {} : { to: target.id }) });
       setSavedSlots({ visible: [] });
+      setRecentSave(null);
       setLastChange((last) => last && { ...last, revisionId: null });
       // The step is written; a failed read says so with Show the new layout, never "Couldn't undo" (R6-03).
       // What the caller does once the step has landed, such as closing Compare; a retry from the toast runs it too (PR #310 CodeRabbit).
@@ -1712,7 +1873,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       if (!(await readAfterApply(onChanged, showAppliedNotShown))) return true;
       toasts.show(
         target === undefined
-          ? { kind: "info", message: restored ? "Change restored" : "Undone", detail: undone.replace(/^(Undo|Redo): /, "") }
+          ? { kind: "info", message: restored ? "Change restored" : "Undone", detail: `“${undone.replace(/^(Undo|Redo): /, "")}”` }
           : { kind: "info", message: "Went back", detail: undone },
       );
       return true;
@@ -1785,8 +1946,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   }
 
   // The sheet's height is also the room the board keeps below it, so a key opened under it can be scrolled up (18#phones).
-  const workbenchStyle = { "--sheet-h": `${sheetHeight(sheet, viewportHeight)}px` } as CSSProperties;
   const sidePanelMode: PanelMode = keyOverChat ? "key" : !narrow && (mode === "key" || mode === "chat") ? "summary" : mode;
+  const workbenchStyle: CSSProperties & { "--sheet-h": string } = { "--sheet-h": `${sheetHeight(sheet, viewportHeight, sidePanelMode)}px` };
   // The agent's work, while it runs and the chat is closed. On a phone a fixed corner pill would sit on the open sheet's Apply (R11-11), so
   // while a bottom sheet is open it rides in the sheet's bar, beside the grabber, and the sheet's own controls stay clear.
   const agentInSheet = narrow && sidePanelMode !== "summary";
@@ -1963,7 +2124,56 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   );
   // One key card: floating beside its key on a wide screen, the bottom sheet on a narrow one (23#the-key-card).
   const savedKey = editing !== null && lastChange?.revisionId === revision.id && lastChange.layerId === editing.layerId && lastChange.position === editing.position;
-  const keyLight = draft.dirty ? "pending" : savedKey ? (synced ? "ok" : "pending") : undefined;
+  const savedInCard = savedKey || (editing !== null && latestSave?.slots.some((s) => s.position === editing.position && s.layerId === editing.layerId) === true);
+  const keyLight = draft.dirty ? "pending" : savedInCard ? (synced ? "ok" : "pending") : undefined;
+  const savedNote = <AfterApplyNote board={afterApplyKeyboard.board} onOpenRelease={() => onOpenRelease()} compact
+    undo={revision.undoable && revision.origin !== "undo" ? { busy: undoing, run: () => stepRevision("undo") } : null} />;
+  const showDelivery = latestSave !== null && mode === "summary" && sidebar === null && (!busyHere || latestSave.proposal !== undefined && !newBoardPanel) && !chatSelection && preview === null && !selectMode;
+  const recordingAlert = !labOpen && uncertainRecording ? (
+    <div className="nb-waiting-failed lab-urgent" role="alert">
+      Keyloom may still be listening.
+      {lab.problemCode === "cancel_stuck" ? <RestartKeyloom token={token} /> : (
+        <button className="sheet-action" type="button" disabled={lab.discardPending} onClick={() => void lab.cancel()}>
+          {lab.discardPending ? "Stopping…" : "Stop and discard recording"}
+        </button>
+      )}
+    </div>
+  ) : null;
+  const compactSelection = narrow || chatOpen;
+  const selectionBar = chatSelection === null && !selectMode && quick === null ? null : (
+    <SelectionBar
+      compact={compactSelection}
+      count={chatSelection?.positions.length ?? 0}
+      layerName={chatSelection === null ? layer?.name ?? "" : layerNameOf(chatSelection.layerId)}
+      selectMode={selectMode}
+      onSelectMode={setSelectMode}
+      onClear={() => setChatSelection(null)}
+      onCombo={makeCombo}
+      copied={clipboard === null ? null : bindingSummary(clipboard.binding, layout)}
+      onPaste={() => void paste()}
+      quick={quick === null ? null : { labels: quick.map((code) => functionName(`key:${code}`, layout)), total: quickTargets.length }}
+      onQuickStart={startQuick}
+      onQuickApply={() => void applyQuick()}
+      onQuickCancel={() => setQuick(null)}
+      busy={changing}
+    />
+  );
+  const boardHint = board.id === "ploopy/aplus" ? "Choose a button or knob to edit it"
+    : touch || phone ? "Tap to edit · Hold and drag to swap"
+    : inspect ? "Hover over a key to see its combo partners"
+    : "Click to edit · Drag to swap · Option-drag to copy · Press a key to find it";
+  const boardNote = swapping !== null && layer !== undefined ? (
+    <p className="place-banner swap-banner" role="status">
+      <ArrowLeftRight size={18} aria-hidden="true" />
+      <span>Pick a key on any layer to swap with {keyIn(layout, swapping)}.</span>
+      <button type="button" className="button" onClick={cancelSwap}>Cancel</button>
+    </p>
+  ) : showDelivery ? (
+    <div className="saved-strip" role="status" aria-atomic="true">
+      <span className="sr-only">{latestSave.proposal ?? revision.summary}</span>
+      {savedNote}
+    </div>
+  ) : null;
   const keyCard = (
             editing === null ? null : (
               <KeyPanel
@@ -1993,10 +2203,9 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 onUnplace={(fn) => setPlacements((previous) => previous.filter((candidate) => candidate.function !== fn))}
                 onClose={() => closeEditor(true)}
                 savedBeforeTitle={savedKey ? lastChange.beforeTitle : undefined}
-                saved={savedKey ? (
-                  <AfterApplyNote board={afterApplyKeyboard.board} onOpenRelease={() => onOpenRelease()} compact />
-                ) : null}
+                saved={savedInCard ? savedNote : null}
                 onApplied={onApplied}
+                hasDraft={(slot) => parked.has(slotKey(slot))}
                 onTuned={onTuned}
                 onStale={onStale}
                 onShowLatest={() => {
@@ -2014,13 +2223,14 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 led={editing.layerId === layer.id ? ledColors?.get(editing.position) : undefined}
                 reach={editing.layerId === layer.id ? reach.get(editing.position) : undefined}
                 onPointAt={setPointAt}
-                actionsNote={keyMovesNote(draft.dirty ? KEY_MOVES_BLOCKED : null)}
+                previewSwap={exchange !== null}
+                touch={touch}
+                actionsNote={draft.dirty ? KEY_MOVES_BLOCKED : clipboard === null ? null : `Copied · ${bindingSummary(clipboard.binding, layout)}`}
                 notice={detail.upgrade?.tapDances !== true || !/^TD\(/.test(editedNativeSource(layout, editing)) ? null : offer}
                 actions={
                   <>
                   <KeyMoves
-                    swapping={swapping !== null}
-                    onSwap={() => setSwapping((current) => (current === null ? { layerId: editing.layerId, position: editing.position } : null))}
+                    onSwap={beginSwap}
                     onCopy={() => copyKey({ layerId: editing.layerId, position: editing.position })}
                     copied={clipboard === null ? null : bindingSummary(clipboard.binding, layout)}
                     pasteTargets={Math.max(1, chatSelection?.positions.length ?? 0)}
@@ -2031,7 +2241,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                     <KeyColour
                       layer={layout.layers.find((candidate) => candidate.id === editing.layerId) ?? layer}
                       position={editing.position}
-                      busy={changing}
+                      busy={changing || draft.dirty}
                       onPick={(colour) => {
                         const target = layout.layers.find((candidate) => candidate.id === editing.layerId);
                         if (target === undefined) return;
@@ -2049,36 +2259,31 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   return (
     <AfterApplyContext.Provider value={afterApplyKeyboard}>
     <OtherLayoutsContext.Provider value={chrome.onHome ?? null}>
+    <KeySamples board={board} keys={keys} tone={tones.caps} lights={ledColors}>
     <div className="workspace">
       <TopBar
         onHome={chrome.onHome}
         onManageKeyboards={chrome.onManageKeyboards}
         onAddKeyboard={chrome.onAddKeyboard}
         boards={{
-          entries: boardEntries(chrome.layouts, chrome.boardChoices).map((entry) => ({ ...entry, tone: boardLight(sync.boards.find((candidate) => candidate.boardId === entry.id)) })),
+          entries: boardEntries(chrome.layouts, chrome.boardChoices).map((entry) => ({ ...entry, tone: sync.live ? boardLight(sync.boards.find((candidate) => candidate.boardId === entry.id)) : null })),
           active: summary.boardId,
           onSelect: openBoard,
         }}
-        boardsAfter={newBoard.step.kind !== "idle" || (newBoard.waiting.length === 0 && newBoard.setupWaiting.length === 0) ? null : newBoard.waiting.length > 0 ? (
-          // A keyboard keyloom hasn't met stays one click away after "Not now" (D-336).
-          <button type="button" className="nb-chip" onClick={() => newBoard.reopen(newBoard.waiting[0] as (typeof newBoard.waiting)[number])}>
-            <i aria-hidden="true" /><span>New keyboard</span>
-          </button>
-        ) : (
-          // A board keyloom knows but that has no config yet stays one click away too, or it is invisible (D-336).
-          <button type="button" className="nb-chip" onClick={() => newBoard.reopenSetup(newBoard.setupWaiting[0] as (typeof newBoard.setupWaiting)[number])}>
-            <i aria-hidden="true" /><span>{newBoard.setupWaiting[0]?.knownBoard?.name ?? "Set up"}</span>
+        boardsAfter={deferSetup || newBoard.step.kind !== "idle" || !setupOffer ? null : (
+          <button type="button" className="nb-chip" aria-label={setupOffer.label} title={setupOffer.label} onClick={setupOffer.open}>
+            <KeyboardIcon size={16} aria-hidden="true" /><span>{setupOffer.name}</span>
           </button>
         )}
         sync={
           editingOther && keyboardConfig !== null ? (
             <>
-              <EditingStatus name={summary.name} onKeyboard={keyboardConfig.name} boardName={boardDisplayName(board.name)} onPutOn={() => setConfigDialog({ kind: "put-on", target: { id: summary.id, name: summary.name } })} />
+              <EditingStatus verified={verifiedConfig?.id === keyboardConfig.id} name={summary.name} onKeyboard={keyboardConfig.name} boardName={boardDisplayName(board.name)} onPutOn={() => setConfigDialog({ kind: "put-on", target: { id: summary.id, name: summary.name } })} />
               {/* SyncStatus isn't here to host Replace it, which a refused put-on of this config asks for. */}
               <ReplaceForeignHost sync={sync} boardId={summary.boardId} />
             </>
           ) : (
-            <SyncStatus sync={sync} layoutId={summary.id} layoutName={summary.name} boardId={summary.boardId} onOpenRelease={(buildId) => onOpenRelease(undefined, buildId)} onPutOn={(target) => setConfigDialog({ kind: "put-on", target })} onUndo={undoRefused} onOpenHistory={() => setHistoryOpen(true)} />
+            <SyncStatus sync={sync} revisionId={revision.id} layoutId={summary.id} layoutName={summary.name} boardId={summary.boardId} onOpenRelease={(buildId) => onOpenRelease(undefined, buildId)} onPutOn={(target) => setConfigDialog({ kind: "put-on", target })} onUndo={undoRefused} onOpenHistory={() => setHistoryOpen(true)} />
           )
         }
         ask={{ open: chatOpen, onToggle: toggleChat }}
@@ -2121,12 +2326,13 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
           ...(chrome.release === undefined ? {} : { release: chrome.release }),
         }}
       />
-      <div ref={workbenchRef} className="workbench" data-key-light={keyLight} data-newboard={newBoardDrawn !== null || undefined} data-lab={labOpen ? lab.phase.kind : undefined} data-side={labPanelShown || (newBoardPanel && !narrow) || (proposalsShown && !narrow) || (reviewShown && !narrow) ? "chat" : chatPanel && !keyOverChat ? "chat" : keyOverChat ? "open" : mode === "summary" || (!narrow && (mode === "key" || mode === "chat")) ? "closed" : "open"} data-sheet={narrow && mode !== "summary" ? sheet : undefined} data-over-chat={keyOverChat || undefined} style={workbenchStyle}>
+      <div ref={workbenchRef} className="workbench" data-tool={mode} data-key-light={keyLight} data-newboard={newBoardDrawn !== null || undefined} data-lab={labOpen ? lab.phase.kind : undefined} data-side={labPanelShown || (newBoardPanel && !narrow) || (proposalsShown && !narrow) || (reviewShown && !narrow) ? "chat" : chatPanel && !keyOverChat ? "chat" : keyOverChat ? "open" : mode === "summary" || (!narrow && (mode === "key" || mode === "chat")) ? "closed" : "open"} data-sheet={narrow && mode !== "summary" ? sheet : undefined} data-over-chat={keyOverChat || undefined} style={workbenchStyle}>
         <section
           ref={stageRef}
           className="stage"
           aria-label="Layout"
-          data-placing={placing !== null}
+          data-defer-setup={deferSetup || undefined}
+          data-placing={placing !== null || swapping !== null}
           data-card={!narrow && editing !== null}
           data-syncing={syncState === "syncing" && boardSync !== undefined && !syncingAnotherRevision(boardSync, revision.id)}
           data-bar={!narrow && chatOpen && !chatPanel ? (barFit.collapsed ? "line" : "open") : undefined}
@@ -2135,6 +2341,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
           <Caption
             layoutMenu={
               <ConfigMenu
+                verified={verifiedConfig}
                 live={configs.live}
                 archived={configs.archived}
                 selectedId={summary.id}
@@ -2153,15 +2360,18 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 token={token}
               />
             }
-            marker={<ReviewMarker review={boardReview} open={reviewShown} onToggle={() => {
-              setProposalsOpen(false);
-              setReviewOpen(!reviewOpen);
-            }} />}
+            marker={<>
+              <ReviewMarker review={boardReview} headline={reviewMarks.headline} open={reviewShown} onToggle={() => {
+                setProposalsOpen(false);
+                setReviewOpen(!reviewOpen);
+              }} />
+              {compactSelection && !quick ? selectionBar : null}
+            </>}
             layerId={layer.id}
             layerName={layer.name}
             light={light}
             reach={reachWords(view, layerIndex, board.fingers, (position) => describeKey(view, 0, position)?.legend.tap ?? "")}
-            notice={offer ?? (proposalsOpen ? null : waitingFailure !== null && proposalsReadWay(waitingFailure) === "gone" ? (
+            notice={recordingAlert ?? offer ?? (proposalsOpen ? null : waitingFailure !== null && proposalsReadWay(waitingFailure) === "gone" ? (
               // The config itself is gone: its proposals can't be read again, and a restart isn't the way on (D-534).
               <span className="nb-waiting-failed" role="alert">keyloom no longer has this config. {chrome.onHome === undefined ? <RestartKeyloom token={token} /> : <button type="button" className="sheet-action" onClick={chrome.onHome}>Show your other layouts</button>}</span>
             ) : waitingFailure !== null && proposalsReadWay(waitingFailure) === "restart" ? (
@@ -2176,22 +2386,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 {waitingCount === 1 ? "1 proposal waiting" : `${waitingCount} proposals waiting`} · Show
               </button>
             ))}
-            aside={phoneHands === null ? null : <HalfSwitcher value={half} onChange={setHalf} hands={phoneHands} />}
-          />
-          <SelectionBar
-            count={chatSelection?.positions.length ?? 0}
-            layerName={chatSelection === null ? layer.name : layerNameOf(chatSelection.layerId)}
-            selectMode={selectMode}
-            onSelectMode={setSelectMode}
-            onClear={() => setChatSelection(null)}
-            onCombo={makeCombo}
-            copied={clipboard === null ? null : bindingSummary(clipboard.binding, layout)}
-            onPaste={() => void paste()}
-            quick={quick === null ? null : { labels: quick.map((code) => functionName(`key:${code}`, layout)), total: quickTargets.length }}
-            onQuickStart={startQuick}
-            onQuickApply={() => void applyQuick()}
-            onQuickCancel={() => setQuick(null)}
-            busy={changing}
+            aside={!narrow ? boardNote ?? (!compactSelection && !quick ? selectionBar : null) : phoneHands === null ? null : <HalfSwitcher value={half} onChange={setHalf} hands={phoneHands} />}
           />
           {newBoardDrawn !== null ? (
             <NewBoardKeyboard
@@ -2217,28 +2412,30 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             fingers={board.fingers}
             layerName={layer.name}
             selected={selected}
-            current={mode === "key" && editingHere ? (editing?.position ?? null) : null}
+            current={swapping?.layerId === layer.id ? swapping.position : mode === "key" && editingHere ? (editing?.position ?? null) : null}
             partners={partners}
             comboKeys={comboKeys}
             pendingIndex={editingHere && draft.binding !== null ? editing.position : null}
-            {...(applied !== null && applied.layerId === layer.id ? { appliedKeys: new Set(applied.positions) } : {})}
-            unsynced={unsyncedHere}
-            pressSeq={pressSeq}
+            travel={applied?.layerId === layer.id ? applied : null}
+            unsynced={synced ? undefined : unsyncedHere}
+            verified={synced && latestSave !== null ? new Set(latestSave.slots.filter((slot) => slot.layerId === layer.id).map((slot) => slot.position)) : undefined}
             shiftPx={!narrow && editing !== null && !keyOverChat ? boardLayout.shift : 0}
             part={!narrow && editing !== null && !keyOverChat ? boardLayout.part : null}
             scale={!narrow && editing !== null && !keyOverChat ? boardLayout.scale : 1}
             chatSelected={chatSelected}
             highlighted={libraryHighlight}
+            arrows={path?.kind === "key-move" ? path.copy ? [path] : [path, { from: path.to, to: path.from }] : []}
             marks={marks}
             remembered={remembered}
             legendOverrides={legendOverrides}
             ledColors={ledColors}
             onSelect={select}
-            onHover={setHovered}
+            onHover={inspect ? setHovered : undefined}
             onPress={press}
             half={shownHalf}
             // A phone fits the half, or a one-piece board, whole: keys go under a fingertip's 44 px as far as that needs (D-675).
-            {...(phone ? { fitMin: MIN_UNIT.phoneEdit, onStage: setStage } : {})}
+            {...(compactBoard || mode === "chat" ? { fitMin: MIN_UNIT.phoneEdit } : {})}
+            {...(narrow ? { onStage: setStage } : {})}
             onSwipe={(direction) => setHalf(direction === "left" ? "right" : "left")}
             comboLines={comboLines}
             comboHovered={hoverCombo}
@@ -2246,7 +2443,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             onComboHover={setHoverCombo}
             onComboOpen={openCombo}
             comboLabels={showCombos}
-            dragEnabled={placing === null && swapping === null && !comboPicking && quick === null && !chatOpen && !changing}
+            revisionId={revision.id}
+            dragEnabled={placing === null && swapping === null && !comboPicking && quick === null && !chatOpen && !changing && !draft.dirty && !labOpen && preview === null && compareThen === null}
             onDropKey={(from, to, copy) => void dropKey(from, to, copy)}
             display={board.display}
             layerKey={layer.id}
@@ -2277,7 +2475,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
               <NewBoardPanel flow={newBoard} sources={putSources} onMade={openMadeConfig} onImport={importForBoard} />
             </div>
           ) : null}
-          {labOpen ? <LabStage lab={lab} boardName={boardDisplayName(board.name)} phone={narrow} onClose={() => toggleLab()} onType={labType} fixes={{ onSync: () => void sync.syncNow(summary.id), onOpenRelease: () => onOpenRelease(), onOpenInputMonitoring: openInputMonitoring }} /> : null}
+          {labOpen ? <LabStage lab={lab} boardName={boardDisplayName(board.name)} phone={narrow} onClose={() => toggleLab()} {...practice} fixes={{ onSync: () => void sync.syncNow(summary.id), onOpenRelease: () => onOpenRelease(), onOpenInputMonitoring: openInputMonitoring }} /> : null}
           {/* A narrow screen has no column beside the board, so a past session's read-out is a sheet at the stage's foot (D-314). */}
           {labOpen && narrow && lab.phase.kind === "readout" ? (
             <div className="lab-sheet">
@@ -2288,7 +2486,9 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
           <div className="stage-floor" data-under-bar={!narrow && chatOpen && !chatPanel}>
             {/* Toasts rise from the top of the floor, so they never sit over the strip or the hint. */}
             <Toasts toasts={toasts.toasts} onDismiss={toasts.dismiss} />
-            <p className="stage-hint">{board.id === "ploopy/aplus" ? "Click a button or knob to edit it" : <>Press a key on your {boardDisplayName(board.name)} to find it here</>}</p>
+            {quick ? selectionBar : narrow && boardNote !== null ? boardNote : (
+              <p className="stage-hint">{boardHint}</p>
+            )}
             {/* The strip and the view controls share one row, so the strip is centred where it fits and moves aside where it doesn't. */}
             <div className="stage-floor-row">
             <LayerTabs
@@ -2329,13 +2529,6 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 onStop={pinnedProposal !== null && hoveredProposal === null ? () => setPinnedProposal(null) : undefined}
               />
             ) : null}
-            {swapping === null || layer === undefined ? null : (
-              <p className="place-banner" role="status">
-                <MousePointerClick size={16} aria-hidden="true" />
-                <span>Click the key to swap with {keyIn(layout, swapping)}. You can change layer first. Escape cancels.</span>
-                <button type="button" className="button" onClick={() => setSwapping(null)}>Cancel</button>
-              </p>
-            )}
             {comboPicking ? (
               <p className="place-banner" role="status">
                 <MousePointerClick size={16} aria-hidden="true" />
@@ -2353,8 +2546,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
           </div>
           {/* A combo's card opens in the side panel, like the list it comes from (D-311). */}
           {!narrow && editing !== null && keyCard !== null && !keyOverChat ? (
-            <FloatingCard light={keyLight} stage={stageRef} position={editing.position} placeKey={`${editing.layerId}:${editing.position}:${layer.id}`} layout={boardLayout} onLayout={setBoardLayout}>
-              {keyCard}
+            <FloatingCard light={keyLight} stage={stageRef} keys={keys} display={board.display} position={editing.position} exchange={exchange?.position} placeKey={`${editing.layerId}:${editing.position}:${layer.id}`} layout={boardLayout} onLayout={setBoardLayout}>
+              {cardDock.outlet}
             </FloatingCard>
           ) : null}
         </section>
@@ -2469,10 +2662,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             ) : null
           }
           summary={null}
-          key_={
-            narrow || keyOverChat ? keyCard : null
-          }
-          chat={narrow ? chatContent : null}
+          key_={keyCard && (narrow || keyOverChat) ? cardDock.outlet : null}
+          chat={narrow ? chatDock.outlet : null}
           repeat={
             repeating && chatSelection !== null && lastChange !== null ? (
               <div className="repeat-pane">
@@ -2496,6 +2687,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             ) : null
           }
         />
+        {keyCard && cardDock.render(keyCard)}
         {/* One chat, mounted once: the bar over the stage's foot, or the panel beside the board for a conversation (D-310). A key opened
             from the panel takes its place and the conversation waits, still mounted. */}
         {newBoardPanel && !narrow ? (
@@ -2525,8 +2717,20 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 // The panel recovers in place; the editor's line also marks the old revision once the panel closes (R7-06, PR #303 CodeRabbit).
                 if (!(await onProposalApplied(card, result, () => setNotShownOn(revision.id)))) return { showAgain: onChanged };
               }}
-              onShowLayer={(id) => setLayerId(id)}
-                 onPlanRepair={(item) => {
+              geometry={geometry}
+              onEditKey={(key) => {
+                setLayerId(key.layerId);
+                openEditor(key.position, key.layerId);
+              }}
+              onShowLayer={(id, slots) => {
+                const keys = slots.filter((slot) => slot.layerId === id && geometry.keys[slot.position] !== undefined);
+                setLayerId(id);
+                setReviewFocus({ revision: revision.id, keys });
+                const first = keys[0];
+                if (phoneHands && first) setHalf(phoneHands.left.includes(first.position) ? "left" : "right");
+                if (narrow) setReviewOpen(false);
+              }}
+              onPlanRepair={(item) => {
                  if (repairDraft) { setRepairNotice("Finish or dismiss the existing repair request first. It has been kept."); return; }
                 const words = (text: string) => reviewTextWords(text, layout, board, geometry);
                 const id = crypto.randomUUID();
@@ -2584,10 +2788,11 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             data-presentation={chatPresentation}
             style={{ "--bar-room": `${barFit.room}px` } as CSSProperties}
           >
-            {chatContent}
+            {chatDock.outlet}
           </div>
         )}
       </div>
+      {chatDock.render(chatContent)}
       {repairNotice === null ? null : <p role="status">{repairNotice}</p>}
       <Shortcuts open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       {agentInSheet ? null : agentWork}
@@ -2674,17 +2879,19 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
           names={pendingDrop.lost.map((fn) => functionName(fn, layout))}
           onCancel={() => setPendingDrop(null)}
           onConfirm={() => {
-            const { ops, summary: summaryText, lost, reason } = pendingDrop;
+            const { ops, summary: summaryText, lost, reason, revisionId, feedback } = pendingDrop;
             setPendingDrop(null);
-            void perform([...ops, ...dropOps(lost, reason)], summaryText);
+            if (revisionId !== revision.id) {
+              toasts.show({ kind: "info", message: "The layout changed", detail: "Check the keys and try again." });
+              return;
+            }
+            void perform([...ops, ...dropOps(lost, reason)], summaryText, feedback);
           }}
         />
       )}
     </div>
+    </KeySamples>
     </OtherLayoutsContext.Provider>
     </AfterApplyContext.Provider>
   );
 }
-
-// A proposal title is a phrase; the toast puts a sentence after it.
-const withStop = (text: string): string => (/[.!?]$/.test(text.trim()) ? text : `${text}.`);
