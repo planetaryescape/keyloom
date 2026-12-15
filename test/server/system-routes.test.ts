@@ -26,7 +26,7 @@ const installed: string[] = [];
 let restarts = 0;
 
 async function serve() {
-  const server = Bun.serve({ port: 0, fetch: async (r) => (await handleSystemRoute(r, new URL(r.url).pathname, backend, TOKEN)) ?? new Response("not a system route", { status: 404 }) });
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: async (r) => (await handleSystemRoute(r, new URL(r.url).pathname, backend, TOKEN)) ?? new Response("not a system route", { status: 404 }) });
   servers.push(server);
   const call = (path: string, init: RequestInit = {}, token: string | null = TOKEN) =>
     fetch(`http://127.0.0.1:${server.port}${path}`, { ...init, headers: { ...(token ? { "x-keyloom-token": token } : {}), ...init.headers } });
@@ -178,7 +178,7 @@ describe("the Docker routes", () => {
 describe("the Karabiner settings read", () => {
   async function serveWith(karabinerConfig: SystemBackend["karabinerConfig"]) {
     const server = Bun.serve({
-      port: 0,
+      hostname: "127.0.0.1", port: 0,
       fetch: async (r) => (await handleSystemRoute(r, new URL(r.url).pathname, { ...backend, ...(karabinerConfig === undefined ? {} : { karabinerConfig }) }, TOKEN)) ?? new Response("no", { status: 404 }),
     });
     servers.push(server);

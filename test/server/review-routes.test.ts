@@ -44,7 +44,7 @@ async function serve(opts: { held?: boolean; workload?: WorkloadDeps } = {}) {
   const review = appReviewBackend(engine);
   const sync2 = appSyncBackend(sync, engine);
   const server = Bun.serve({
-    port: 0,
+    hostname: "127.0.0.1", port: 0,
     idleTimeout: 0,
     fetch: async (request) => {
       const path = new URL(request.url).pathname;

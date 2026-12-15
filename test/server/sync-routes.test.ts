@@ -26,7 +26,7 @@ async function serve(opts: Parameters<typeof syncWorld>[0] = {}) {
   await engine.start();
   const backend = appSyncBackend(engine);
   const server = Bun.serve({
-    port: 0,
+    hostname: "127.0.0.1", port: 0,
     idleTimeout: 0,
     fetch: async (request) => (await handleSyncRoute(request, new URL(request.url).pathname, backend, TOKEN)) ?? new Response("not a sync route", { status: 404 }),
   });
@@ -203,7 +203,7 @@ describe("writes", () => {
       },
     };
     const server = Bun.serve({
-      port: 0,
+      hostname: "127.0.0.1", port: 0,
       idleTimeout: 0,
       fetch: async (request) => (await handleSyncRoute(request, new URL(request.url).pathname, backend, TOKEN)) ?? new Response(null, { status: 404 }),
     });

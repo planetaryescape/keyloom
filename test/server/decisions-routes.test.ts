@@ -16,7 +16,7 @@ async function serve() {
   let now = Date.now();
   const backend = appDecisionsBackend(ctx.app, () => now);
   const server = Bun.serve({
-    port: 0,
+    hostname: "127.0.0.1", port: 0,
     fetch: async (request) => (await handleDecisionRoute(request, new URL(request.url).pathname, backend, TOKEN)) ?? new Response("not a decisions route", { status: 404 }),
   });
   servers.push(server);
