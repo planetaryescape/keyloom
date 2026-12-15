@@ -349,7 +349,13 @@ export function autoSyncLine(board: BoardSync): AutoSyncLine {
   };
 }
 
-const seconds = (ms: number | null): string | null => (ms === null ? null : `${Math.max(1, Math.round(ms / 1000))} s`);
+export function syncDuration(board: BoardSync): string | null {
+  const { last } = board;
+  if (last?.status !== "succeeded" || last.revisionId !== board.headRevisionId) return null;
+  const ms = last.timings.totalMs;
+  if (ms === null || ms < 0) return null;
+  return board.remapper && ms < 1000 ? `${Math.round(ms)} ms` : `${Math.max(1, Math.round(ms / 1000))} s`;
+}
 
 /** The toast for a board whose state just changed, or null when nothing needs saying. `action` is the toast's button. */
 export type SyncNotice = {
@@ -380,10 +386,7 @@ export function syncNotice(before: BoardSync | undefined, after: BoardSync): Syn
   const now = after.state;
   if (was === "syncing" && now.kind === "in_sync") {
     if (after.last?.status === "failed") return { kind: "error", message: `Couldn't put the change on your ${after.boardName}`, detail: plain(after.last.error ?? "The sync failed.") };
-    const took = seconds(after.last?.timings.totalMs ?? null);
-    const ms = after.last?.timings.totalMs ?? null;
-    // Under a second is the point of a remapper, so it says milliseconds instead of rounding up to one second.
-    if (after.remapper === true && ms !== null && ms < 1000) return { kind: "success", message: `On your ${after.boardName}`, detail: `${Math.round(ms)} ms from your change.` };
+    const took = syncDuration(after);
     return { kind: "success", message: `On your ${after.boardName}`, ...(took ? { detail: `${took} from your change.` } : {}) };
   }
   // Turn remapping on that was refused leaves the state `remapping_off`, so the file is checked before the failed state is.

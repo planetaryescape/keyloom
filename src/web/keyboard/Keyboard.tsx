@@ -2,6 +2,7 @@ import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type 
 import type { BoardDefinition, GeometryKey, KeycapColour } from "../../boards/schema.ts";
 import { RIPPLE_MS_PER_UNIT, useRipple } from "./useRipple.ts";
 import type { KeyDescription } from "../../layout/describe.ts";
+import type { KeyStep } from "./KeySignal.tsx";
 import { Cap } from "./Cap.tsx";
 import { CaseFinish } from "./CaseFinish.tsx";
 import { Underglow } from "./Underglow.tsx";
@@ -71,7 +72,7 @@ interface KeyboardProps {
   travel?: KeyTravel | null;
   /** Keys changed since the keyboard last had the layout: an amber dot until it does (D-263, P3 review). */
   unsynced?: ReadonlySet<number> | undefined;
-  verified?: ReadonlySet<number> | undefined;
+  signal?: { step: KeyStep; positions: ReadonlySet<number> } | undefined;
   /** Keys in the chat's "Asking about" chips. */
   chatSelected?: ReadonlySet<number>;
   /** Keys a hovered proposal changes, and where a displaced function lands. */
@@ -135,7 +136,7 @@ interface KeyboardProps {
   scale?: number;
 }
 
-function ariaLabel(index: number, description: KeyDescription, finger: string | undefined, pending: boolean, mark: "changed" | "home" | "draft" | undefined, remembered = false, unsynced = false): string {
+function ariaLabel(index: number, description: KeyDescription, finger: string | undefined, pending: boolean, mark: "changed" | "home" | "draft" | undefined, remembered = false, unsynced = false, step?: KeyStep): string {
   // The headline carries the meaning in words; the printed legend can be a symbol a screen
   // reader says badly.
   const parts = [`Key ${index + 1}`, description.headline];
@@ -147,7 +148,9 @@ function ariaLabel(index: number, description: KeyDescription, finger: string | 
   if (mark === "changed") parts.push("Proposed change, not applied yet");
   if (mark === "home") parts.push("Where a moved function would go");
   if (mark === "draft") parts.push("Draft kept, not applied yet");
-  if (unsynced && !pending && mark === undefined) parts.push("Saved to the layout. Sync not confirmed yet");
+  if (step === "confirmed") parts.push("Verified on the keyboard");
+  else if (step) parts.push("Syncing with the keyboard");
+  else if (unsynced && !pending && mark === undefined) parts.push("Saved to the layout. Sync not confirmed yet");
   if (remembered) parts.push("keyloom remembers why this key is set up this way");
   return parts.join(". ");
 }
@@ -171,7 +174,7 @@ export function Keyboard({
   pendingIndex = null,
   travel = null,
   unsynced,
-  verified,
+  signal,
   chatSelected,
   marks,
   remembered,
@@ -465,6 +468,7 @@ export function Keyboard({
           const heat = lab?.heat?.get(index);
           if (heat !== undefined) Object.assign(style, { "--heat": String(heat) });
           if (display?.surface === "choc") Object.assign(style, { "--column": geometryKey.x });
+          const step = signal?.positions.has(index) && pendingIndex !== index && !marks?.has(index) && !previewing ? signal.step : undefined;
           const profile = profiles?.[index];
           if (profile) Object.assign(style, profile);
           return (
@@ -502,7 +506,7 @@ export function Keyboard({
               {...(Math.abs(rect.rotate) > UPRIGHT_ABOVE_DEG ? { legendTurn: -rect.rotate, ...uprightBox(rect) } : {})}
               style={style}
               tabIndex={index === tabStop ? 0 : -1}
-              aria-label={ariaLabel(index, description, fingers[String(index)], pendingIndex === index, marks?.get(index), remembered?.has(index), unsynced?.has(index))}
+              aria-label={ariaLabel(index, description, fingers[String(index)], pendingIndex === index, marks?.get(index), remembered?.has(index), unsynced?.has(index), step)}
               // Pressed means "in the chat's Asking about chips"; `data-current` is the key whose panel is open.
               aria-pressed={chatSelected?.has(index) ?? false}
               data-current={current === index}
@@ -512,7 +516,8 @@ export function Keyboard({
               data-draft={marks?.get(index) === "draft"}
               data-applied={travel?.positions.includes(index) ?? false}
               data-unsynced={unsynced?.has(index) ?? false}
-              data-verified={verified?.has(index) && pendingIndex !== index && !marks?.has(index) && !previewing || undefined}
+              signal={step}
+              data-verified={step === "confirmed" || undefined}
               data-found={found === index}
               data-lab-finding={lab?.findings?.has(index) ?? false}
               data-lab-heat={heat === undefined ? undefined : "true"}

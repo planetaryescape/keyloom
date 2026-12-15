@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { localReversal, reconcileSavedSlots } from "../../src/web/editor/saved-slots.ts";
+import { confirmedPositions, localReversal, reconcileSavedSlots } from "../../src/web/editor/saved-slots.ts";
 import type { BoardSync } from "../../src/api/http.ts";
 import { AfterApplyContext, AfterApplyNote } from "../../src/web/release/AfterApply.tsx";
 
@@ -169,4 +169,21 @@ test("a delayed failure cannot offer to retry a newer edit, but a physical promp
   expect(stale).toContain("Checking the latest change.");
   expect(stale).not.toContain("<button");
   expect(saved({ kind: "needs_hand", instruction: "Connect both halves", reason: "" }, "old")).toContain("Show steps");
+});
+
+test("one confirmed version includes the whole pending batch, once per position on this layer", () => {
+  const a = { layerId: "base", position: 5 };
+  const b = { layerId: "base", position: 6 };
+  const c = { layerId: "nav", position: 7 };
+  const saved = { revisionId: "new", slots: [b, c], prior: [a, b] };
+  expect([...confirmedPositions(saved, "base")]).toEqual([5, 6]);
+  expect([...confirmedPositions(saved, "nav")]).toEqual([7]);
+  expect(confirmedPositions(saved, "symbols").size).toBe(0);
+});
+
+test("the saved key shows the measured time only for its own successful sync", () => {
+  const last = { ...activeRun, status: "succeeded" as const, finishedAt: 55_100, timings: { ...activeRun.timings, totalMs: 55_000 } };
+  const state = { kind: "in_sync" } as const;
+  expect(saved(state, "new", "daily", last)).toContain("On your Moonlander in 55 s.");
+  expect(saved(state, "new", "daily", { ...last, revisionId: "old" })).not.toContain("55 s");
 });

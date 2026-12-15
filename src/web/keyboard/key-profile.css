@@ -57,7 +57,7 @@ button.cap[data-relief] .cap-top::after {
 
 .keyboard[data-surface="wells"] .cap-body,
 .cap[data-surface="wells"] .cap-body {
-  border-radius: calc(var(--u) * 0.09);
+  --key-radius: calc(var(--u) * 0.09);
 }
 
 .keyboard[data-surface="wells"] .cap[data-shaped="false"] .cap-top,
@@ -87,14 +87,75 @@ button.cap[data-relief] .cap-top::after {
   will-change: transform;
 }
 
-button.cap[data-verified="true"] .cap-seat {
-  outline: 1.5px solid var(--ok);
-  outline-offset: 1px;
+.key-signal {
+  --signal: var(--pending-ink);
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: var(--signal);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  pointer-events: none;
 }
 
-button.cap[data-verified="true"] .cap-top {
-  outline: 1.5px solid var(--ok);
-  outline-offset: -1px;
+.key-signal rect {
+  rx: var(--key-radius);
+}
+
+.hero-cap .key-signal {
+  stroke-width: 1.75px;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--signal) 52%, transparent));
+}
+
+:is(.keyboard, .cap)[data-surface="deck"] .key-signal,
+.cap[data-rotary]:not([data-profile="flat"]) .key-signal {
+  --pending-ink: #ffb340;
+  --ok-ink: #6fdc9b;
+}
+
+.cap[data-keycap="red"] .key-signal {
+  --pending-ink: #ffdf91;
+  --ok-ink: #a4ffd0;
+}
+
+.cap[data-profile="flat"] .key-signal {
+  --pending-ink: #653200;
+  --ok-ink: #03542e;
+  stroke-width: 4px;
+}
+
+.hero-cap[data-shaped="true"] .key-signal {
+  stroke-width: 4px;
+}
+
+.key-signal[data-step="building"] {
+  stroke-dasharray: 0.07 0.18;
+  stroke-dashoffset: 0.063;
+}
+
+.key-signal[data-step="restarting"] {
+  stroke-dasharray: 0.13 0.12;
+  stroke-dashoffset: 0.093;
+}
+
+.key-signal[data-step="writing"] {
+  stroke-dasharray: 0.195 0.055;
+  stroke-dashoffset: 0.1255;
+}
+
+.key-signal[data-step="verifying"] {
+  stroke-dasharray: 0.23 0.02;
+  stroke-dashoffset: 0.143;
+}
+
+.key-signal[data-step="confirmed"] {
+  --signal: var(--ok-ink);
+  stroke-dasharray: 0.25 0;
+  stroke-dashoffset: 0.153;
 }
 
 button.cap[data-travelling] {
@@ -118,6 +179,10 @@ button.cap[data-travelling] .cap-seat::before {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .key-signal {
+    transition: stroke 160ms ease-out, stroke-dasharray 230ms var(--ease-out), stroke-dashoffset 230ms var(--ease-out);
+  }
+
   button.cap[data-verified="true"] .cap-body {
     animation: received-key 780ms ease-out;
   }

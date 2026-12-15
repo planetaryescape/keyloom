@@ -1,3 +1,4 @@
+import type { KeyStep } from "../keyboard/KeySignal.tsx";
 import type { ApplyRequest, ApplyResponse } from "../../api/http.ts";
 import { keyIn } from "../../validation/words.ts";
 import { ArrowLeftRight, ArrowRight, LoaderCircle, Plus, Timer, TriangleAlert, X } from "lucide-react";
@@ -130,6 +131,7 @@ interface Props {
   /** A notice that belongs to this key, such as the offer to read an old tap dance into keyloom. */
   notice?: ReactNode;
   saved?: ReactNode;
+  signal?: KeyStep | undefined;
   savedBeforeTitle?: string | undefined;
   savedPartner?: ReactNode;
   /** The physical cap colour, LED and layer light, so the hero looks like the key on the board. */
@@ -739,6 +741,7 @@ export function KeyPanel(props: Props) {
         {props.board === undefined ? null : <EncoderTurns board={props.board} layer={layer} position={position} draft={draft.sensorBindings} onChange={(sensorBindings) => update((previous) => ({ ...previous, sensorBindings, sensorBindingsOriginal: previous.sensorBindingsOriginal === undefined ? layer.sensorBindings ?? null : previous.sensorBindingsOriginal }))} />}
         <div className="card-hero">
           <HeroCap
+            signal={!showFoot && picker === null ? props.signal : undefined}
             position={position}
             capTone={props.capTone}
             deck={props.board?.display?.surface === "deck"}

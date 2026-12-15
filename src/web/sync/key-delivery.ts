@@ -1,7 +1,7 @@
 import type { BoardSync } from "../../api/http.ts";
 import { afterApply, type AfterApply } from "../release/flash-words.ts";
 import { revisionSync } from "./revision-sync.ts";
-import { syncLine } from "./words.ts";
+import { syncDuration, syncLine } from "./words.ts";
 
 interface Delivery {
   phase: "local" | "building" | "restarting" | "writing" | "verifying" | "confirmed" | "attention" | "offline";
@@ -26,7 +26,10 @@ export function keyDelivery(board: { name: string; firmware: string }, sync: Boa
       : { building: "Building firmware", restarting: `Restarting your ${board.name}`, writing: `Writing to your ${board.name}`, verifying: `Checking your ${board.name}` };
     return { phase: progress.step, title, detail: writing[progress.step], action: null };
   }
-  if (progress?.kind === "confirmed") return { phase: "confirmed", title: "Verified", detail: note.toast, action: null };
+  if (progress?.kind === "confirmed") {
+    const duration = syncDuration(sync);
+    return { phase: "confirmed", title: "Verified", detail: duration ? `On your ${board.name} in ${duration}.` : note.toast, action: null };
+  }
   if (state.kind === "needs_hand") {
     return { phase: "attention", title, detail: `Your ${board.name} needs a hand.`, action: { id: "open_status", label: "Show steps" } };
   }

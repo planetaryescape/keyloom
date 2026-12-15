@@ -7,6 +7,7 @@ import { CAP_INSET, fitLegend, HOLD_SIZE, isCondensed, planPrint, tapRange, type
 import { FRONT_INSET, frontWords, measureFront, type FrontMode } from "./front-words.ts";
 import { measureText } from "./measure.ts";
 import { roundedPath } from "./case-shape.ts";
+import { KeySignal, type KeyStep } from "./KeySignal.tsx";
 
 export type Tone = Legend["kind"];
 type CapLegend = Pick<Legend, "tap" | "hold" | "double" | "tapHold" | "short"> & { kind?: Legend["kind"] };
@@ -58,6 +59,7 @@ interface CapProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style"
   /** How a held modifier is printed on the front ("⌥ option", "option" or "⌥"): one choice for the whole board. */
   frontMode?: FrontMode;
   pending?: boolean;
+  signal?: KeyStep | undefined;
   /** The remembered mark: keyloom keeps a reason for this key. */
   remembered?: boolean;
   /** Firmware names can be long (KC_BSPC), so Advanced view may break them at underscores. */
@@ -194,7 +196,7 @@ function Print({ legend, compactTap, unit, width, height, surface, short, floorP
 // draft and remembered marks are each their own element so they can show together.
 export function Cap({
   tone, legend, compactTap, unit, floorPx, width, height = 1, surface = "sculpted", as = "button", legendTurn, printBox, printArea, gap = 0.09, keycap, led, reach, outgoing = null,
-  previousLed, rippleMs = 0, frontMode = "both", pending = false, remembered = false, breakable = false, shape, style, sample, ...rest
+  previousLed, rippleMs = 0, frontMode = "both", pending = false, signal, remembered = false, breakable = false, shape, style, sample, ...rest
 }: CapProps) {
   const turn = legendTurn === undefined ? undefined : ({ "--turn": `${legendTurn}deg`, ...(printBox === undefined ? {} : { "--print-w": `${printBox.w * unit}px`, "--print-h": `${printBox.h * unit}px` }) } as CSSProperties);
   const print = (value: CapLegend, className: string) => (
@@ -223,6 +225,7 @@ export function Cap({
         />
         {outgoing === null ? null : print(outgoing, "cap-print cap-out")}
         {print(legend, outgoing === null ? "cap-print" : "cap-print cap-in")}
+        {signal && <KeySignal step={signal} outline={ring} />}
         {tone === "macro" ? <span className="cap-kind-mark" aria-hidden="true">▸</span> : null}
       </span>
       {ring === null || shape === undefined ? null : (

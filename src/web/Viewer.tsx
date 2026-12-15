@@ -40,7 +40,7 @@ import { OpenProposals } from "./keyboards/OpenProposals.tsx";
 import { useReview } from "./review/useReview.ts";
 import { ReviewMarker, ReviewPanel, reviewTextWords } from "./review/ReviewPanel.tsx";
 import { APPLIED_NOT_SHOWN, markerWords } from "./review/review-words.ts";
-import { localReversal, reconcileSavedSlots, savedKeys, swapPartner, type SavedEdit, type SavedSlots } from "./editor/saved-slots.ts";
+import { confirmedPositions, localReversal, reconcileSavedSlots, savedKeys, swapPartner, type SavedEdit, type SavedSlots } from "./editor/saved-slots.ts";
 import { SavedKey, SavedMove } from "./editor/SavedMove.tsx";
 import { readAfterApply, readIfChanged } from "./editor/read-after-apply.ts";
 import { NOT_SHOWN_LINE, notShownLine } from "./editor/not-shown.ts";
@@ -301,7 +301,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     },
   };
   // A toast about another keyboard, or another config of this one, opens that page, where its fix is, not this layout's Build and flash.
-  useSyncToasts(sync, toasts, refusalHandlers, { boardId: summary.boardId, layoutId: summary.id, revisionId: revision.id, openBoard, openConfig: (id) => switchLayout(id) });
+  const receipt = useRef<HTMLDivElement>(null);
+  useSyncToasts(sync, toasts, refusalHandlers, { receipt, boardId: summary.boardId, layoutId: summary.id, revisionId: revision.id, openBoard, openConfig: (id) => switchLayout(id) });
   // A refused put-on says why in its dialog, with the same fix as the toast (R3-01). Restore and Replace it act on the config being put on.
   // Build and flash here builds this layout, so a put-on of another config opens that config, whose Build and flash builds it.
   const putOnProblem = (target: { id: string; name: string }) => (error: unknown) => {
@@ -605,6 +606,9 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     return { findings, heat };
   }, [lab.phase, labHeat, board.fingers]);
   const unsyncedHere = useMemo(() => new Set(unsynced.filter((slot) => slot.layerId === layer?.id).map((slot) => slot.position)), [unsynced, layer?.id]);
+  const keySignal = progress?.kind === "syncing" ? { step: progress.step, positions: unsyncedHere }
+    : synced && latestSave && layer ? { step: "confirmed" as const, positions: confirmedPositions(latestSave, layer.id) }
+    : undefined;
 
   const exchange = editing && pointAt?.swapWith === editing.position && pointAt.layerId === editing.layerId && editing.layerId === layer?.id && draft.binding && preview === null ? pointAt : null;
 
@@ -2195,7 +2199,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     ? beforeTitle(currentSave.keys.before, bindingAt(layout, currentSave.keys.at) ?? { kind: "none" }, layout) : undefined;
   const keyPending = editing !== null && unsynced.some((s) => sameSlot(s, editing));
   const keyLight = draft.dirty ? "pending" : savedInCard && synced ? "ok" : keyPending ? "pending" : undefined;
-  const savedNote = <AfterApplyNote board={afterApplyKeyboard.board} onOpenRelease={() => onOpenRelease()} compact
+  const savedNote = <AfterApplyNote ref={receipt} board={afterApplyKeyboard.board} onOpenRelease={() => onOpenRelease()} compact
     history={revision.undoable ? { direction: step.direction, completed: currentSave?.completed, busy: undoing, run: () => stepRevision(step.direction) } : null} />;
   const deliveryVisible = mode === "summary" && sidebar === null && !chatSelection && preview === null && !selectMode;
   const showDelivery = latestSave !== null && deliveryVisible && (!busyHere || latestSave.proposal !== undefined && !newBoardPanel);
@@ -2275,6 +2279,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 onClose={() => closeEditor(true)}
                 savedBeforeTitle={savedBefore}
                 savedPartner={savedPartner && <SavedKey layout={layout} slot={savedPartner} showLayer={editing.layerId !== savedPartner.layerId} point={setPointAt} open={openSavedKey} />}
+                signal={editingHere && savedInCard && !preview && keySignal?.positions.has(editing.position) ? keySignal.step : undefined}
                 saved={savedInCard ? savedNote : null}
                 onApplied={onApplied}
                 hasDraft={(slot) => parked.has(slotKey(slot))}
@@ -2495,7 +2500,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             pendingIndex={editingHere && draft.binding !== null ? editing.position : null}
             travel={applied?.layerId === layer.id ? applied : null}
             unsynced={synced ? undefined : unsyncedHere}
-            verified={synced && latestSave !== null ? new Set(latestSave.slots.filter((slot) => slot.layerId === layer.id).map((slot) => slot.position)) : undefined}
+            signal={keySignal}
             shiftPx={!narrow && editing !== null && !keyOverChat ? boardLayout.shift : 0}
             part={!narrow && editing !== null && !keyOverChat ? boardLayout.part : null}
             scale={!narrow && editing !== null && !keyOverChat ? boardLayout.scale : 1}

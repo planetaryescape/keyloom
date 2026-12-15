@@ -293,7 +293,8 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  border-radius: calc(var(--u) * 0.13);
+  --key-radius: calc(var(--u) * 0.13);
+  border-radius: var(--key-radius);
   background:
     conic-gradient(from 45deg, rgb(0 0 0 / 0.12), transparent 22%, transparent 53%, rgb(255 255 255 / 0.09) 55%, transparent 74%, var(--top-rim) 99%, rgb(0 0 0 / 0.12)),
     linear-gradient(180deg, var(--skirt-hi), var(--skirt-lo));
@@ -562,7 +563,7 @@ button.cap[data-shaped="true"]:hover .cap-outline {
 
 .keyboard[data-surface="deck"] .cap-body,
 .cap[data-surface="deck"] .cap-body {
-  border-radius: calc(var(--u) * 0.1);
+  --key-radius: calc(var(--u) * 0.1);
   background: var(--mac-key);
   box-shadow: 0 1px 1px rgb(0 0 0 / 0.5);
 }
@@ -1391,7 +1392,7 @@ button.cap[data-review="hint"]::before {
 
 .keyboard[data-surface="choc"] .cap:not([data-rotary]) .cap-body,
 .cap[data-surface="choc"]:not([data-rotary]) .cap-body {
-  border-radius: calc(var(--u) * 0.115);
+  --key-radius: calc(var(--u) * 0.115);
   background:
     conic-gradient(from 46deg, #0007, #0009 24%, #0002 26%, #0005 49%, #fff2 51%, #fff1 74%, #0001 76%, #0007),
     linear-gradient(180deg, var(--skirt-hi), color-mix(in srgb, var(--led, var(--skirt-lo)) var(--led-wash), var(--skirt-lo)));
@@ -1482,7 +1483,7 @@ button.cap[data-review="hint"]::before {
 
 /* Encoder presses remain editable keys; the concentric rim shows the physical rotary control. */
 .cap[data-rotary] .cap-body {
-  border-radius: 50%;
+  --key-radius: 50%;
   background:
     linear-gradient(135deg, #fff4, transparent 32%, #0007 64%, #fff2),
     repeating-conic-gradient(#17181b 0deg 3deg, #626367 4deg, #242529 6deg 9deg);

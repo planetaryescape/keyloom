@@ -16,6 +16,14 @@ export interface SavedEdit {
   completed?: "undo" | "redo";
 }
 
+export function confirmedPositions(edit: SavedEdit, layerId: string) {
+  const positions = new Set<number>();
+  for (const slot of [...edit.prior, ...edit.slots]) {
+    if (slot.layerId === layerId) positions.add(slot.position);
+  }
+  return positions;
+}
+
 export function savedKeys(layout: Layout, slots: readonly Slot[], ops: readonly ChangeOp[] = []): SavedKeys | undefined {
   const swap = ops[0];
   if (ops.length === 1 && swap?.op === "swapBindings" && slots.length === 2

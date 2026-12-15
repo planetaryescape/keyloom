@@ -1,5 +1,5 @@
 import { Check, CircleAlert, Hammer, HardDrive, Keyboard, Play, Redo2, Replace, Settings2, Undo2, Upload } from "lucide-react";
-import { createContext, useContext } from "react";
+import { createContext, useContext, type Ref } from "react";
 import type { BoardSync } from "../../api/http.ts";
 import { keyDelivery } from "../sync/key-delivery.ts";
 import "../sync/key-delivery.css";
@@ -42,7 +42,8 @@ export function afterApplyRun(action: AfterApply["action"], keyboard: AfterApply
 }
 
 /** The sentence and its one button. Without a page around it, a board that is built offers Build and flash, as before. */
-export function AfterApplyNote({ board, onOpenRelease, compact = false, history }: {
+export function AfterApplyNote({ board, onOpenRelease, compact = false, history, ref }: {
+  ref?: Ref<HTMLDivElement>;
   compact?: boolean;
   board: { firmware: string; name: string };
   onOpenRelease: () => void;
@@ -61,7 +62,7 @@ export function AfterApplyNote({ board, onOpenRelease, compact = false, history 
   return (
     <>
       {delivery === null ? <p><strong>{line.lead}</strong> {line.text}</p> : (
-        <div className="key-delivery" data-phase={delivery.phase}>
+        <div className="key-delivery" ref={ref} data-phase={delivery.phase}>
           <span className="delivery-path" aria-hidden="true">
             <HardDrive size={16} />
             <i />

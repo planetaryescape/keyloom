@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import type { BoardSync } from "../../api/http.ts";
 import type { useToasts } from "../shell/Toasts.tsx";
 import type { ConfirmProblem } from "../configs/ConfigDialogs.tsx";
@@ -48,7 +48,7 @@ export function refusalProblem(error: { code?: string | undefined }, handlers: R
 export type Elsewhere = { name: string; open: () => void };
 
 /** The board and config on screen, and how to open another board's or config's page, which a toast about that one offers. */
-export type SyncToastPage = { boardId: string; layoutId: string; revisionId: string; openBoard: (boardId: string) => void; openConfig: (layoutId: string) => void };
+export type SyncToastPage = { receipt?: RefObject<HTMLDivElement | null>; boardId: string; layoutId: string; revisionId: string; openBoard: (boardId: string) => void; openConfig: (layoutId: string) => void };
 
 type SyncReports = Pick<SyncApi, "boards" | "live" | "error"> & { remapperSetup: Pick<SyncApi["remapperSetup"], "openSettings"> };
 
@@ -75,7 +75,8 @@ export function useSyncToasts(sync: SyncReports, { show, dismiss }: Pick<ReturnT
     const relevant = (board: BoardSync, success: boolean) => {
       if (board.boardId !== boardId || !layoutId) return true;
       const progress = revisionSync(board, layoutId, revisionId);
-      return success ? progress?.kind === "confirmed" : progress?.kind !== "checking";
+      if (!success) return progress?.kind !== "checking";
+      return progress?.kind === "confirmed" && pageNow.current?.receipt?.current?.dataset.phase !== "confirmed";
     };
     const now = new Map(sync.boards.map((b) => [b.boardId, b]));
     for (const [id, toast] of active.current) {
