@@ -1,5 +1,5 @@
 import { ArrowRight, TriangleAlert } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { keyPlace } from "../../boards/key-names.ts";
 import type { BoardDefinition, Geometry } from "../../boards/schema.ts";
 import { keyWords } from "../../layout/describe.ts";
@@ -68,6 +68,11 @@ export function KeyMovePreview({ move, board, geometry, layout, token, layoutRef
   const layer = layout.layers[index];
   const ops = copy && !stale ? copyOps(layout, { layerId, position: from }, { layerId, position: to }) : null;
   const { state, recheck, checkNow } = useOpsCheck({ token, layoutRef, revisionId, ops });
+  const cancel = useRef<HTMLButtonElement>(null);
+  const retry = () => {
+    cancel.current?.focus();
+    recheck();
+  };
   useEffect(() => {
     if (state.status === "checking") void checkNow();
   }, [state.status, checkNow]);
@@ -97,10 +102,11 @@ export function KeyMovePreview({ move, board, geometry, layout, token, layoutRef
         copy ? "The second key gets a copy of every action on the first." : "The keys trade all their actions, including holds.",
       ]}
       blocked={blocked || !drops}
+      cancelRef={cancel}
       danger={names.length > 0}
       extra={blocked ? null : <div className="move-preview">
         {copy && <div className="move-check" role="status">
-          <CopyCheck state={state} token={token} recheck={recheck} names={names} onPreviewSwap={onPreviewSwap} />
+          <CopyCheck state={state} token={token} recheck={retry} names={names} onPreviewSwap={onPreviewSwap} />
         </div>}
         {copy ? null : change(from, to)}
         {change(to, from)}

@@ -1,5 +1,5 @@
 import { LoaderCircle, X } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from "react";
 import type { ApiConfig, NewConfigRequest, VersionHistoryResponse } from "../../api/configs.ts";
 import { versionTitle, versionWhen } from "../history/version-words.ts";
 import { fetchVersions } from "./api-configs.ts";
@@ -72,7 +72,7 @@ export const shownDetail = (problem: ConfirmProblem, extraShown: boolean): strin
  * `onConfirm`; the dialog stays open with the reason if it fails. `problemFor` turns a failure into words and a way on; the button
  * closes the dialog and does it. Without one, or when it returns null, the error's own message is shown.
  */
-export function ConfirmDialog({ token, title, lines, confirmLabel, onConfirm, onClose, problemFor, extra, blocked = false, danger = false }: {
+export function ConfirmDialog({ token, title, lines, confirmLabel, onConfirm, onClose, cancelRef, problemFor, extra, blocked = false, danger = false }: {
   /** For Restart keyloom beside a failure no refusal mapping knew (R9-05). Without it the sentence shows alone. */
   token?: string | undefined;
   title: string;
@@ -80,6 +80,7 @@ export function ConfirmDialog({ token, title, lines, confirmLabel, onConfirm, on
   confirmLabel: string;
   onConfirm: () => Promise<void>;
   onClose: () => void;
+  cancelRef?: Ref<HTMLButtonElement>;
   problemFor?: (error: unknown) => ConfirmProblem | null;
   /** Shown under the lines, such as kanata's setup checklist while the confirm can't work yet (R4 residual 1). */
   extra?: ReactNode;
@@ -117,7 +118,7 @@ export function ConfirmDialog({ token, title, lines, confirmLabel, onConfirm, on
       onSubmit={() => void go()}
       foot={
         <>
-          <button type="button" className="sheet-action" data-autofocus={danger || blocked || undefined} onClick={onClose}>Not now</button>
+          <button ref={cancelRef} type="button" className="sheet-action" data-autofocus={danger || blocked || undefined} onClick={onClose}>Not now</button>
           {blocked || stuck ? null : action === undefined ? (
             <button type="submit" className={danger ? "bar-apply config-danger" : "bar-apply"} disabled={busy} data-autofocus={danger ? undefined : true}>
               {busy ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : null}

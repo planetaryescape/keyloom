@@ -13,7 +13,7 @@ const submit = () => document.querySelector<HTMLButtonElement>("button[type=subm
 
 function preview(layerId: string, to: number, copy = true) {
   const requests: { path: string; init?: RequestInit | undefined }[] = [];
-  const pending = Promise.withResolvers<Response>();
+  let pending = Promise.withResolvers<Response>();
   const request = (url: RequestInfo | URL, init?: RequestInit) => {
     requests.push({ path: String(url), init });
     return pending.promise;
@@ -33,7 +33,12 @@ function preview(layerId: string, to: number, copy = true) {
     if (warning) validation.warnings.push({ code: "moved_pinned", message: warning });
     return act(async () => pending.resolve(Response.json({ validation })));
   };
-  return { render, changes, swaps, requests, ops, complete, restore: () => fetch.mockRestore() };
+  const interrupt = () => {
+    const broken = pending;
+    pending = Promise.withResolvers<Response>();
+    return act(async () => broken.reject(new TypeError("offline")));
+  };
+  return { render, changes, swaps, requests, ops, interrupt, complete, restore: () => fetch.mockRestore() };
 }
 
 test("a copy waits for its check and names the only copy of the displaced key before one explicit choice", async () => {
@@ -53,6 +58,27 @@ test("a copy waits for its check and names the only copy of the displaced key be
     await act(() => submit()?.click());
     expect(edit.changes).toEqual([["key:N2"]]);
     expect(edit.requests).toHaveLength(1);
+  } finally {
+    edit.restore();
+  }
+});
+
+test("retrying a copy keeps focus on Not now while the check runs and after it names a loss", async () => {
+  const edit = preview("num", 1);
+  try {
+    await mount(edit.render());
+    await edit.interrupt();
+    const retry = document.querySelector<HTMLButtonElement>(".move-check button")!;
+    expect(retry.textContent).toBe("Try again");
+    retry.focus();
+    await act(() => retry.click());
+    expect(edit.requests).toHaveLength(2);
+    expect(submit()).toBeNull();
+    expect(document.activeElement?.textContent).toBe("Not now");
+    await edit.complete();
+    expect(submit()?.textContent).toBe("Drop 2");
+    expect(document.activeElement?.textContent).toBe("Not now");
+    expect(edit.changes).toEqual([]);
   } finally {
     edit.restore();
   }
