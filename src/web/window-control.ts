@@ -34,7 +34,8 @@ export function windowDriver() {
     if (!el || !visible(el) || el.matches(':disabled,[aria-disabled="true"]')) throw new Error("Control unavailable. Inspect the window again.");
     return el;
   }
-  return async (action: WindowAction) => {
+  return async (action: WindowAction, expiresAt: number) => {
+    if (!(Date.now() < expiresAt)) throw new Error("Window action expired. Inspect the window again.");
     if (action.action === "inspect") {
       controls.clear();
       const items = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter(visible).map((el) => {
@@ -112,9 +113,9 @@ export function connectWindow(token: string, delay = 1000) {
   const socket = new WebSocket(url);
   const drive = windowDriver();
   socket.onmessage = async event => {
-    const { id, action } = JSON.parse(event.data);
+    const { id, action, expiresAt } = JSON.parse(event.data);
     try {
-      const result = await drive(action);
+      const result = await drive(action, expiresAt);
       if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ id, result }));
     } catch (err) {
       if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ id, error: err instanceof Error ? err.message : "Action failed." }));

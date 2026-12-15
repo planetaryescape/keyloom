@@ -15,10 +15,13 @@ test("window actions reach React, omit secrets and reject disabled or stale targ
     el.style.visibility = "visible";
     Object.defineProperty(el, "getClientRects", { value: () => [el.getBoundingClientRect()] });
   }
-  const drive = windowDriver();
+  const run = windowDriver();
+  const drive = (action: Parameters<typeof run>[0]) => run(action, Date.now() + 5000);
   const snapshot = await drive({ action: "inspect" });
   expect(JSON.stringify(snapshot)).not.toContain("private-token");
   expect(snapshot.controls?.map(item => item.target)).toEqual([1, 2, 3]);
+  await expect(run({ action: "click", target: 1 }, Date.now() - 1)).rejects.toThrow("expired");
+  expect(received).toEqual([]);
   await drive({ action: "click", target: 1, shiftKey: true });
   await drive({ action: "fill", target: 2, value: "replacement" });
   expect(received).toEqual(["extend", "replacement"]);

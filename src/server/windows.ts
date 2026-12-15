@@ -1,6 +1,8 @@
 import type { ServerWebSocket } from "bun";
 import { WindowActionSchema } from "../api/window.ts";
 
+const WINDOW_TIMEOUT_MS = 5000;
+
 type Client = ServerWebSocket<{ id: string }>;
 type Pending = { id: string; finish: (response: Response) => void };
 
@@ -42,14 +44,15 @@ export function windowControl() {
     if (pending.has(client)) return failure(409, "Window is busy.");
     return new Promise<Response>((resolve) => {
       const id = crypto.randomUUID();
-      const timeout = setTimeout(() => finish(failure(504, "No reply. Check the window before trying again.")), 5000);
+      const expiresAt = Date.now() + WINDOW_TIMEOUT_MS;
+      const timeout = setTimeout(() => finish(failure(504, "No reply. Check the window before trying again.")), WINDOW_TIMEOUT_MS);
       const finish = (response: Response) => {
         clearTimeout(timeout);
         pending.delete(client);
         resolve(response);
       };
       pending.set(client, { id, finish });
-      if (client.send(JSON.stringify({ id, action: action.data })) === 0) finish(failure(409, "Window disconnected."));
+      if (client.send(JSON.stringify({ id, expiresAt, action: action.data })) === 0) finish(failure(409, "Window disconnected."));
     });
   }
   return { websocket, handle };

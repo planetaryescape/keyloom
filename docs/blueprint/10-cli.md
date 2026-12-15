@@ -59,7 +59,7 @@ Inspection returns visible text and numbered controls. It can include private la
 printf '%s\n' '{"action":"click","target":3}' | keyloom live window "$window" --input -
 ```
 
-Inspect again to check the result. `dispatched` means the page received the event. The action can still fail or need confirmation. Each inspection replaces the previous targets. Reloading the page changes the window ID.
+Inspect again to check the result. `dispatched` means the page received the event. The action can still fail or need confirmation. Each inspection replaces the previous targets. Reloading the page changes the window ID. A sleeping tab can stay listed. If a window times out, bring it to the front and inspect it again. The page discards actions that arrive after five seconds.
 
 Use `fill` with `value`, `key` with `key` and optional `code`, or `drag` with a destination target in `to`. The other actions are `hover`, `leave`, `focus`, `blur` and `contextmenu`. Use the file commands for uploads and downloads. Browser permission prompts, operating system authorisation and physical keyboard steps still require a person.
 
