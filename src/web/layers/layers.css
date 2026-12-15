@@ -370,6 +370,59 @@
   margin-bottom: var(--space-4);
 }
 
+.drop-choice[open] {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: calc(100dvh - var(--space-4));
+}
+
+.drop-choice :is(p, .drop-title) {
+  margin-block: 0;
+}
+
+.drop-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+
+.drop-body > .drop-summary {
+  margin-top: var(--space-3);
+}
+
+.drop-choice .layer-dialog-foot {
+  margin: 0;
+}
+
+.drop-choice .drop-replace {
+  color: var(--bad-ink);
+}
+
+@media (max-height: 400px) {
+  .drop-choice[open] {
+    gap: var(--space-2);
+    padding-block: var(--space-2);
+  }
+}
+
+@media (max-width: 500px) {
+  .drop-choice[open] {
+    padding: var(--space-3);
+  }
+
+  .drop-choice .layer-dialog-foot .button {
+    flex: 1;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+
+  .drop-choice .layer-dialog-foot .button-primary {
+    flex-basis: 100%;
+  }
+}
+
 /* With a sheet open beside the board the strip is narrower: the same cells, smaller, so it never runs under Inspect. */
 .workbench[data-side="open"] .layer-tabs .layer-tab {
   min-width: 100px;

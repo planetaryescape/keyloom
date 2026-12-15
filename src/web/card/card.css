@@ -1703,6 +1703,17 @@
     grid-column: 1 / 3;
   }
 
+  .key-panel .card-previous:has(.saved-key) {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+  }
+
+  .key-panel .card-head .saved-key {
+    flex-direction: row;
+    min-height: 36px;
+  }
+
   .key-panel .card-head .key-colour {
     grid-area: 1 / 3;
   }

@@ -1808,6 +1808,22 @@ a.menu-item {
       height: 44px;
       padding: 0;
     }
+
+    @media (max-height: 360px) {
+      &:has(.saved-strip) {
+        > .caption {
+          padding-bottom: 0;
+        }
+
+        .caption-aside {
+          padding-top: 0;
+        }
+
+        > .stage-floor {
+          gap: 2px;
+        }
+      }
+    }
   }
 
   .workbench:is([data-tool="key"], [data-tool="chat"]) {

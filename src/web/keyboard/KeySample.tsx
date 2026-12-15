@@ -45,7 +45,7 @@ export function useKeyFinish(position: number | undefined) {
   };
 }
 
-export function KeySample({ position, unit, tone, legend }: Pick<ComponentProps<typeof Cap>, "unit" | "tone" | "legend"> & { position: number | undefined }) {
+export function KeySample({ position, unit, tone, legend, led }: Pick<ComponentProps<typeof Cap>, "unit" | "tone" | "legend"> & { position: number | undefined; led?: string | null }) {
   const { display, room, hand, style, light } = useKeyFinish(position);
   const surface = display?.surface ?? "slab";
   const profile = display?.keyShapes?.[String(position)];
@@ -63,7 +63,7 @@ export function KeySample({ position, unit, tone, legend }: Pick<ComponentProps<
     surface={surface === "deck" ? "deck" : "sculpted"}
     shape={profile?.outline && { outline: profile.outline, w: unit, h: unit }}
     printArea={profile?.printArea}
-    led={light}
+    led={led === undefined ? light : led ?? undefined}
     keycap={display?.keycaps?.[String(position)]}
   />;
 }

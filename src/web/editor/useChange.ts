@@ -18,7 +18,7 @@ interface Input {
   layoutRef: string;
   revisionId: string;
   /** Resolves once the new layout is on screen. */
-  onChanged: (applied: ApplyResponse) => Promise<void>;
+  onChanged: (applied: ApplyResponse, ops: readonly ChangeOp[]) => Promise<void>;
   /** The change was written but the new layout couldn't be read back: say it is applied, with a way to show it. */
   onNotShown: (error: unknown) => void;
   /** The layout moved on under the change: nothing was written. */
@@ -37,7 +37,7 @@ export async function applyOps({ token, layoutRef, revisionId, onChanged, onNotS
   try {
     const applied = await applyChange(token, layoutRef, { baseRevisionId: revisionId, ops, summary: summary.slice(0, 200) });
     // Once the change is written, a failed read must not come back as "not applied".
-    const shown = await readAfterApply(() => onChanged(applied), onNotShown);
+    const shown = await readAfterApply(() => onChanged(applied, ops), onNotShown);
     return { ok: true, shown, warnings: applied.validation.warnings.filter((issue) => !issue.message.includes(ALREADY_SO)).map((issue) => issue.plain ?? issue.message) };
   } catch (error) {
     if (error instanceof ApiError && error.status === 409 && error.code?.startsWith("stale")) {

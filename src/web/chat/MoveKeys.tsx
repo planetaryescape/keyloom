@@ -1,6 +1,7 @@
 import { ArrowLeftRight, ArrowRight } from "lucide-react";
 import { keyPlace } from "../../boards/key-names.ts";
 import type { BoardDefinition, Geometry } from "../../boards/schema.ts";
+import type { Slot } from "../../layout/change.ts";
 import { describeKey } from "../../layout/describe.ts";
 import { bindingLegend } from "../../layout/legend.ts";
 import type { Binding, Layout } from "../../layout/schema.ts";
@@ -17,6 +18,28 @@ export function movePlace(board: BoardDefinition, geometry: Geometry | undefined
 export function moveCap(layout: Layout, index: number, position: number, unit: number, replacement?: Binding) {
   const legend = replacement ? bindingLegend(replacement, layout) : describeKey(layout, index, position)?.legend;
   return legend && <KeySample position={position} unit={unit} tone={legend.kind} legend={legend} />;
+}
+
+export function MoveChange({ layout, board, geometry, at, source }: {
+  layout: Layout;
+  board: BoardDefinition;
+  geometry: Geometry | undefined;
+  at: Slot;
+  source: Slot;
+}) {
+  const index = layout.layers.findIndex((layer) => layer.id === at.layerId);
+  const before = layout.layers[index]?.bindings[at.position];
+  const after = layout.layers.find((layer) => layer.id === source.layerId)?.bindings[source.position];
+  if (!before || !after) return null;
+  return (
+    <div className="move-preview-row">
+      <div className="transfer-pair" aria-hidden="true">{moveCap(layout, index, at.position, 46)}<ArrowRight size={15} />{moveCap(layout, index, at.position, 46, after)}</div>
+      <div>
+        <strong>{movePlace(board, geometry, at.position)}{at.layerId !== source.layerId && ` · ${layerName(layout, at.layerId)}`}</strong>
+        <p>{moveAction(before, layout)} <span aria-hidden="true">→</span><span className="sr-only"> changes to </span> {moveAction(after, layout)}</p>
+      </div>
+    </div>
+  );
 }
 
 export function MoveKeys({ board, geometry, layout, move, compact }: {

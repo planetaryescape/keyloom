@@ -86,11 +86,117 @@
   flex: none;
 }
 
+.saved-move {
+  display: flex;
+  flex: none;
+  align-items: center;
+  color: var(--ink-2);
+}
+
+.saved-move + .key-delivery .delivery-path {
+  display: none;
+}
+
+.saved-key,
+.saved-was {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-1);
+  vertical-align: middle;
+}
+
+.saved-key {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.saved-key-layer {
+  max-width: 64px;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.saved-was {
+  opacity: 0.72;
+}
+
+.saved-key:is(:focus-visible, :hover) .cap {
+  translate: 0 -2px;
+}
+
+.saved-key:active .cap {
+  translate: 0 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .saved-key .cap {
+    transition: translate 140ms var(--ease-out);
+  }
+}
+
+@media (max-width: 509px), (max-width: 900px) and (max-height: 500px) {
+  .stage-floor .saved-strip:has(.saved-move) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-1) var(--space-2);
+    padding: var(--space-1) var(--space-2) var(--space-2);
+  }
+
+  .stage-floor .saved-move + .key-delivery {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+
+  .stage-floor .saved-move + .key-delivery .delivery-undo {
+    margin-left: var(--space-1);
+    padding-inline: 0;
+  }
+
+  .stage-floor .saved-strip:has(.saved-move) > .button {
+    grid-area: 2 / 1;
+    width: 100%;
+    max-width: 104px;
+    min-height: 44px;
+    justify-self: center;
+    padding-inline: var(--space-1);
+    white-space: normal;
+    line-height: 1.2;
+  }
+
+  .stage-floor .saved-strip:has(.saved-move) > .button svg {
+    display: none;
+  }
+
+  .saved-key-layer {
+    max-width: 44px;
+  }
+}
+
+@media (max-width: 539px) and (max-height: 640px) {
+  .stage:has(.saved-strip) > .keyboard-well {
+    padding-block: var(--space-1);
+  }
+
+  .stage-floor:has(.saved-strip) .film-mini {
+    display: none;
+  }
+}
+
 .card-saved:has(> .button) .key-delivery .delivery-path {
   display: none;
 }
 
-.card-saved:has(> .button) .key-delivery strong::before {
+.card-saved:has(> .button) .key-delivery strong::before,
+.saved-move + .key-delivery strong::before {
   content: "";
   display: inline-block;
   width: 7px;

@@ -1,13 +1,33 @@
 import type { BoardSync } from "../../api/http.ts";
-import type { Slot } from "../../layout/change.ts";
-import { sameSlot } from "./move-ops.ts";
+import type { ChangeOp, Slot } from "../../layout/change.ts";
+import type { Binding, Layout } from "../../layout/schema.ts";
+import { bindingAt, sameSlot } from "./move-ops.ts";
+
+type Swap = Extract<ChangeOp, { op: "swapBindings" }>;
+
+export type SavedKeys = Swap | { op: "setBinding"; at: Slot; before: Binding };
 
 export interface SavedEdit {
   revisionId: string;
   slots: readonly Slot[];
   prior: readonly Slot[];
+  keys?: SavedKeys | undefined;
   proposal?: string;
   completed?: "undo" | "redo";
+}
+
+export function savedKeys(layout: Layout, slots: readonly Slot[], ops: readonly ChangeOp[] = []): SavedKeys | undefined {
+  const swap = ops[0];
+  if (ops.length === 1 && swap?.op === "swapBindings" && slots.length === 2
+      && slots.some((s) => sameSlot(s, swap.a)) && slots.some((s) => sameSlot(s, swap.b))) return swap;
+  const at = slots[0];
+  if (!at || slots.length !== 1) return;
+  const before = bindingAt(layout, at);
+  return before && { op: "setBinding", at, before };
+}
+
+export function swapPartner(swap: Swap, slot: Slot): Slot | null {
+  return sameSlot(slot, swap.a) ? swap.b : sameSlot(slot, swap.b) ? swap.a : null;
 }
 
 export type SavedSlots = {

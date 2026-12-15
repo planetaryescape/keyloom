@@ -39,7 +39,8 @@ import { OpenProposals } from "./keyboards/OpenProposals.tsx";
 import { useReview } from "./review/useReview.ts";
 import { ReviewMarker, ReviewPanel, reviewTextWords } from "./review/ReviewPanel.tsx";
 import { APPLIED_NOT_SHOWN, markerWords } from "./review/review-words.ts";
-import { localReversal, reconcileSavedSlots, type SavedEdit, type SavedSlots } from "./editor/saved-slots.ts";
+import { localReversal, reconcileSavedSlots, savedKeys, swapPartner, type SavedEdit, type SavedSlots } from "./editor/saved-slots.ts";
+import { SavedKey, SavedMove } from "./editor/SavedMove.tsx";
 import { readAfterApply, readIfChanged } from "./editor/read-after-apply.ts";
 import { NOT_SHOWN_LINE, notShownLine } from "./editor/not-shown.ts";
 import { LATEST_NOT_SHOWN, STALE_CHECK, STALE_EDIT, STALE_UNDO } from "./editor/stale-edit-words.ts";
@@ -72,7 +73,7 @@ import { combosOn, newComboId } from "./combos/combo-ops.ts";
 import { bindingSummary, draftFromBinding, withBinding, type Draft } from "./editor/draft.ts";
 import { draftsForChat, draftsOn, park, slotKey, stillApplying, unpark, type PanelSnapshot, type ParkedDrafts } from "./editor/parked-drafts.ts";
 import { DropConfirm } from "./editor/DropConfirm.tsx";
-import { bindingAt, copyOps, copySummary, pasteOps, pasteSummary, quickAssignOps, quickAssignSummary, sameSlot, swapOps, swapSummary } from "./editor/move-ops.ts";
+import { bindingAt, copyOps, copySummary, pasteOps, pasteSummary, quickAssignOps, quickAssignSummary, sameSlot, swapForCopy, swapOps, swapSummary } from "./editor/move-ops.ts";
 import { useChange, type ChangeOutcome } from "./editor/useChange.ts";
 import { functionName } from "./editor/function-label.ts";
 import type { Placement } from "./editor/lost-functions.ts";
@@ -177,7 +178,7 @@ export type Arrival = { layerName: string | null; chatOpen: boolean; thread: Car
 
 // `resume` is a draft kept from an earlier visit to this key (D-317); the card opens on it.
 type AppliedKeys = KeyTravel & { layerId: string };
-type ChangeFeedback = { quiet?: boolean; transfer?: AppliedKeys; onSuccess?: () => void };
+type ChangeFeedback = { quiet?: boolean; transfer?: AppliedKeys; alternative?: ReturnType<typeof swapForCopy>; onSuccess?: () => void };
 type Editing = { layerId: string; position: number; focus: boolean; resume?: PanelSnapshot };
 const CLEAN: DraftState = { binding: null, dirty: false, after: null };
 const NONE: ReadonlySet<number> = new Set();
@@ -894,8 +895,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   }
 
   // One change set from the board or the tabs. A change that would drop the only copy of a function asks first (D-092).
-  const change = useChange({ token, layoutRef, revisionId: revision.id, onChanged: (result) => {
-    rememberSavedSlots(result);
+  const change = useChange({ token, layoutRef, revisionId: revision.id, onChanged: (result, ops) => {
+    rememberSavedSlots(result, ops);
     return onChanged();
   }, onNotShown: showAppliedNotShown, onStale });
 
@@ -1155,7 +1156,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     const binding = bindingAt(layout, slot);
     if (binding === undefined) return;
     setClipboard({ binding, from: slot });
-    toasts.show({ kind: "info", message: "Copied", detail: bindingSummary(binding, layout) });
+    if (!editing) toasts.show({ kind: "info", message: "Copied", detail: bindingSummary(binding, layout) });
   }
 
   function parkedKeyBlocks(slots: readonly Slot[]) {
@@ -1187,11 +1188,15 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     const what = bindingSummary(clipboard.binding, layout);
     // The history line counts the keys that changed, not the ones that already had it.
     const changed = ops.flatMap((op) => (op.op === "setBinding" ? [op.at] : []));
-    await perform(ops, pasteSummary(layout, clipboard.binding, changed), { dropReason: `Replaced by pasting ${what}`, onSuccess: () => {
-      setChatSelection(null);
-      const first = changed[0];
-      if (first !== undefined) setAppliedKeys({ layerId: first.layerId, positions: changed.map((slot) => slot.position) });
-    } });
+    const first = changed[0];
+    if (!first) return;
+    const alternative = swapForCopy(layout, clipboard.from, ops);
+    const transfer = alternative
+      ? keyTransfer(clipboard.from, first, true)
+      : { layerId: first.layerId, positions: changed.map((slot) => slot.position) };
+    await perform(ops, pasteSummary(layout, clipboard.binding, changed), {
+      dropReason: `Replaced by pasting ${what}`, transfer, alternative, onSuccess: () => { setChatSelection(null); setSelectMode(false); },
+    });
   }
 
   function beginSwap() {
@@ -1245,7 +1250,28 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     const what = bindingSummary(bindingAt(layout, a) ?? { kind: "none" }, layout);
     const dropReason = `Replaced by a copy of ${what}`;
     const changes = copy && drops.length ? [...ops, ...dropOps(drops, dropReason)] : ops;
-    await perform(changes, copy ? copySummary(layout, a, b) : swapSummary(layout, a, b), { dropReason, transfer: keyTransfer(a, b, copy) });
+    await perform(changes, copy ? copySummary(layout, a, b) : swapSummary(layout, a, b), {
+      dropReason, transfer: keyTransfer(a, b, copy), alternative: copy ? swapForCopy(layout, a, changes) : null,
+    });
+  }
+
+  const alternative = pendingDrop?.feedback.alternative;
+  const offeredSwap = alternative && !parked.has(slotKey(alternative.a)) && !parked.has(slotKey(alternative.b)) ? alternative : null;
+
+  function finishDrop(choice: "replace" | "swap") {
+    if (!pendingDrop) return;
+    const { ops, summary: summaryText, lost, reason, revisionId, feedback } = pendingDrop;
+    setPendingDrop(null);
+    if (revisionId !== revision.id) {
+      toasts.show({ kind: "info", message: "The layout changed", detail: "Check the keys and try again." });
+      return;
+    }
+    if (choice === "replace") {
+      void perform([...ops, ...dropOps(lost, reason)], summaryText, feedback);
+    } else if (offeredSwap) {
+      const { a, b } = offeredSwap;
+      void perform([offeredSwap], swapSummary(layout, a, b), { ...feedback, transfer: keyTransfer(a, b, false) });
+    }
   }
 
   // Quick assign: typed keys go to the selected keys in order and are applied together when the run ends.
@@ -1577,7 +1603,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     setPinnedProposal(null);
     // The apply lands on the board, not in the bar: the bar closes and the changed caps press (P3 review).
     setChatOpen(false);
-    const changed = rememberSavedSlots(result, card.title);
+    const changed = rememberSavedSlots(result, card.ops, card.title);
     try {
       await onChanged();
     } catch (error) {
@@ -1597,10 +1623,10 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     return true;
   }
 
-  function rememberSavedSlots(result: ApplyResponse, proposal?: string) {
+  function rememberSavedSlots(result: ApplyResponse, ops?: readonly ChangeOp[], proposal?: string) {
     const slots = [...result.validation.diff.changed, ...result.validation.diff.retuned];
     const awaiting = { from: revision.id, revisionId: result.revisionId, slots };
-    const edit = { slots, revisionId: result.revisionId, prior: unsynced };
+    const edit = { slots, revisionId: result.revisionId, prior: unsynced, keys: savedKeys(layout, slots, ops) };
     setRecentSave(proposal !== undefined ? { ...edit, proposal } : slots.length > 0 ? edit : null);
     setSavedSlots(({ visible }) => ({ visible, awaiting }));
     return slots;
@@ -1610,7 +1636,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   async function onApplied(result: ApplyResponse, change: { before: Binding; after: Binding }, exchanged?: Slot) {
     if (editing === null) return;
     const { layerId: appliedLayer, position } = editing;
-    rememberSavedSlots(result);
+    rememberSavedSlots(result, exchanged && [{ op: "swapBindings", a: { layerId: appliedLayer, position }, b: exchanged }]);
     setLastChange({ layerId: appliedLayer, position, ...change, beforeTitle: beforeTitle(change.before, change.after, layout), revisionId: result.revisionId });
     const shown = await readAfterApply(onChanged, showAppliedNotShown);
     if (!shown) {
@@ -1873,7 +1899,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
         const resume = localReversal(boardSync, sync.live, summary.id, revision.id);
         const awaiting = { from: revision.id, revisionId, slots: previous.slots, ...(resume ? { restore: previous.prior } : {}) };
         setSavedSlots(({ visible }) => ({ visible, awaiting }));
-        setRecentSave({ revisionId, slots: previous.slots, prior: unsynced, completed: step.direction });
+        const keys = previous.keys?.op === "swapBindings" ? previous.keys : savedKeys(layout, previous.slots);
+        setRecentSave({ revisionId, slots: previous.slots, prior: unsynced, completed: step.direction, keys });
       } else {
         setSavedSlots({ visible: [] });
         setRecentSave(null);
@@ -1888,6 +1915,10 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       // What the caller does once the step has landed, such as closing Compare; a retry from the toast runs it too (PR #310 CodeRabbit).
       after?.();
       if (!(await readAfterApply(onChanged, showAppliedNotShown))) return true;
+      if (previous?.keys?.op === "swapBindings") {
+        const { a, b } = previous.keys;
+        setAppliedKeys(layer?.id === a.layerId ? keyTransfer(b, a, false) : keyTransfer(a, b, false));
+      } else if (previous?.keys?.op === "setBinding") setApplied(previous.keys.at);
       if (previous && (editing ? previous.slots.some((slot) => sameSlot(slot, editing)) : deliveryVisible && !busyHere)) return true;
       toasts.show(
         target === undefined
@@ -2142,7 +2173,15 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   );
   // One key card: floating beside its key on a wide screen, the bottom sheet on a narrow one (23#the-key-card).
   const savedKey = editing !== null && lastChange?.revisionId === revision.id && lastChange.layerId === editing.layerId && lastChange.position === editing.position;
-  const savedInCard = savedKey || (editing !== null && latestSave?.slots.some((s) => sameSlot(s, editing)) === true);
+  const savedInCard = savedKey || (editing !== null && currentSave?.slots.some((s) => sameSlot(s, editing)) === true);
+  const savedPartner = editing && currentSave?.keys?.op === "swapBindings" ? swapPartner(currentSave.keys, editing) : null;
+  function openSavedKey(slot: Slot) {
+    setPointAt(null);
+    setLayerId(slot.layerId);
+    openEditor(slot.position, slot.layerId);
+  }
+  const savedBefore = savedKey ? lastChange.beforeTitle : savedInCard && currentSave?.keys?.op === "setBinding"
+    ? beforeTitle(currentSave.keys.before, bindingAt(layout, currentSave.keys.at) ?? { kind: "none" }, layout) : undefined;
   const keyPending = editing !== null && unsynced.some((s) => sameSlot(s, editing));
   const keyLight = draft.dirty ? "pending" : savedInCard && synced ? "ok" : keyPending ? "pending" : undefined;
   const savedNote = <AfterApplyNote board={afterApplyKeyboard.board} onOpenRelease={() => onOpenRelease()} compact
@@ -2191,6 +2230,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   ) : showDelivery ? (
     <div className="saved-strip" role="status" aria-atomic="true">
       <span className="sr-only">{latestSave.proposal ?? revision.summary}</span>
+      {latestSave.keys && <SavedMove keys={latestSave.keys} layout={layout} point={setPointAt} open={openSavedKey} />}
       {savedNote}
     </div>
   ) : null;
@@ -2222,7 +2262,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 onPlace={setPlacing}
                 onUnplace={(fn) => setPlacements((previous) => previous.filter((candidate) => candidate.function !== fn))}
                 onClose={() => closeEditor(true)}
-                savedBeforeTitle={savedKey ? lastChange.beforeTitle : undefined}
+                savedBeforeTitle={savedBefore}
+                savedPartner={savedPartner && <SavedKey layout={layout} slot={savedPartner} showLayer={editing.layerId !== savedPartner.layerId} point={setPointAt} open={openSavedKey} />}
                 saved={savedInCard ? savedNote : null}
                 onApplied={onApplied}
                 hasDraft={(slot) => parked.has(slotKey(slot))}
@@ -2895,18 +2936,18 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       )}
       {pendingDrop === null ? null : (
         <DropConfirm
+          token={token}
+          layoutRef={layoutRef}
+          revisionId={pendingDrop.revisionId}
+          stale={pendingDrop.revisionId !== revision.id}
+          swap={offeredSwap}
+          layout={layout}
+          board={board}
+          geometry={geometry}
           summary={pendingDrop.summary}
           names={pendingDrop.lost.map((fn) => functionName(fn, layout))}
           onCancel={() => setPendingDrop(null)}
-          onConfirm={() => {
-            const { ops, summary: summaryText, lost, reason, revisionId, feedback } = pendingDrop;
-            setPendingDrop(null);
-            if (revisionId !== revision.id) {
-              toasts.show({ kind: "info", message: "The layout changed", detail: "Check the keys and try again." });
-              return;
-            }
-            void perform([...ops, ...dropOps(lost, reason)], summaryText, feedback);
-          }}
+          onConfirm={finishDrop}
         />
       )}
     </div>
