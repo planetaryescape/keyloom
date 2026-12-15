@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.89.0](https://github.com/planetaryescape/keyloom/compare/v0.88.0...v0.89.0) (2026-12-15)
+
+
+### Features
+
+* check the saved layout when a full board review is out of date ([3821080](https://github.com/planetaryescape/keyloom/commit/38210801254b21edcbcabb4c3a0b703a647d43ff))
+* edit combo keys on their caps and fit the board around the picker ([43d164d](https://github.com/planetaryescape/keyloom/commit/43d164d3e025cb754ccd1404a699c524fc3a0f76))
+* light sculpted keycaps consistently across the keyboard and previews ([979e453](https://github.com/planetaryescape/keyloom/commit/979e4534ba44bd68c74656e27ac3745663df9f77))
+* offer a swap to keep both actions and open either saved key ([fbfcacc](https://github.com/planetaryescape/keyloom/commit/fbfcacc478f10f21040711690a7901c64ad191ea))
+* preview shortcuts in Ask and recognise review and typing requests ([cb75879](https://github.com/planetaryescape/keyloom/commit/cb75879e0f35a01b7aaae63caf85a60af79de458))
+* show how to press a key across layers and try a missing action ([3438721](https://github.com/planetaryescape/keyloom/commit/3438721cdd3a53aaaa4f9b72552918500ca2ab6e))
+* show local layout findings and open a matching typing exercise ([b9dc97a](https://github.com/planetaryescape/keyloom/commit/b9dc97a73c3f1fb9915804df77ef6ba3629aed52))
+* show sync progress on each changed key and confirm the whole batch ([7c95aa2](https://github.com/planetaryescape/keyloom/commit/7c95aa29dd1be44ace7c4d40f1a4903a1593f627))
+* teach shortcuts on the keyboard and offer actions for the open layer ([6bc9e86](https://github.com/planetaryescape/keyloom/commit/6bc9e866c19e9050253c88443ca9e61d9ce1a018))
+* track combo saves on the board and keep edits from other windows ([b94192f](https://github.com/planetaryescape/keyloom/commit/b94192f41b6a4ed16fd45c415beb06f519d8ece2))
+
+
+### Bug Fixes
+
+* find every key gesture, combo and encoder turn that sends a function ([21a48cc](https://github.com/planetaryescape/keyloom/commit/21a48cc1638fa98c2d0ca0b09a0c9f9111c222bb))
+* keep Ask beside the keyboard when the window widens ([e537eeb](https://github.com/planetaryescape/keyloom/commit/e537eeb4c8597f847554b5c648aac2ca0d3d004a))
+* keep combo edits when opening Ask or another key ([ad89bfd](https://github.com/planetaryescape/keyloom/commit/ad89bfd1ecbfdb6d49d155b8b7ef4e4654e9690c))
+* keep setup and sync controls separate in small windows ([03f17a4](https://github.com/planetaryescape/keyloom/commit/03f17a4eec7de840b38f9863ca15b5424160572d))
+* keep the keyboard and save controls in reach on short screens ([1e94f4e](https://github.com/planetaryescape/keyloom/commit/1e94f4e1bfaf6c90304bdf3a8df03cd2079e057a))
+* keep Undo and Redo with the saved key and restore local change marks ([4fdcc96](https://github.com/planetaryescape/keyloom/commit/4fdcc9664f971624b0503d9feaaaa9294df6e470))
+* lift the selected key from the tap and follow the moving editor ([a9e8c67](https://github.com/planetaryescape/keyloom/commit/a9e8c67372ecdd433677660103b2a67734e8060a))
+* match sync progress and recovery actions to the saved revision ([12b0ca2](https://github.com/planetaryescape/keyloom/commit/12b0ca2a1545fc0243ba3a73b6507747c86697b3))
+* open crowded touch targets as a close-up of the actual keys ([efd6ae3](https://github.com/planetaryescape/keyloom/commit/efd6ae3dc260f484880d2167a8628a3f2ce8e020))
+* recover missed review updates and show resolved hints ([87588b5](https://github.com/planetaryescape/keyloom/commit/87588b5083240fba5b896dbfae64094df0ebc175))
+* review lost shortcuts before replacing or deleting a combo ([ea643d0](https://github.com/planetaryescape/keyloom/commit/ea643d0ae45780712ebd41c9e2c11e5a3cc6cdea))
+* share one pending sync request across the editor and status menu ([e5c114a](https://github.com/planetaryescape/keyloom/commit/e5c114a4cdb208d519a596002ca8bb497a674bab))
+* show the outcome of every supported chat action ([064baa4](https://github.com/planetaryescape/keyloom/commit/064baa4fac80bf3c59b5c96070d6dd7d6e9f1cbd))
+* use the spacing scale for the compact keyboard controls ([cfb5c96](https://github.com/planetaryescape/keyloom/commit/cfb5c968e796e99cf7c1372159ac1665eeba8c2b))
+
 ## [0.88.0](https://github.com/planetaryescape/keyloom/compare/v0.87.0...v0.88.0) (2026-12-15)
 
 
