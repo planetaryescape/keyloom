@@ -9,6 +9,7 @@ export type { Presentation } from "../persistence/chat-presentations.ts";
 const LABELS: Readonly<Record<string, string>> = {
   open_view: "Open view",
   list_layouts: "List configs", get_layout: "Read layout", find_function: "Find function",
+  get_review: "Read board review", retarget_layer_hold: "Check a layer hold",
   analyse_change: "Check changes", propose_changes: "Prepare proposals", mirror_keys: "Match mirrored keys",
   map_keys: "Match keys", put_config: "Prepare copied config", get_typing_findings: "Read typing findings",
   ask_user: "Ask a question", create_config: "Create config", record_priority: "Remember priority", update_decision_outcome: "Record outcome",

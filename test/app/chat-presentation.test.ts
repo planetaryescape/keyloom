@@ -4,6 +4,9 @@ import { toolObserver, type AgentObservation } from "../../src/agent/observation
 import type { AgentModel } from "../../src/agent/model.ts";
 import { emptyUsage } from "../../src/agent/model.ts";
 import { createAgentPorts } from "../../src/app/agent-ports.ts";
+import { TurnRecorder } from "../../src/agent/recorder.ts";
+import { createTools } from "../../src/agent/tools/index.ts";
+import { toolActivity } from "../../src/web/chat/activity.ts";
 import { chatPresentation, clipPublicText } from "../../src/app/chat-presentation.ts";
 import { sendMessage, showConversation } from "../../src/app/index.ts";
 import { insertConversation, insertMessage, listMessages } from "../../src/persistence/conversations.ts";
@@ -52,6 +55,27 @@ test("operation cap and pre-aborted signal prevent future tool effects", async (
   expect(effects).toBe(64);
   expect(events.filter((e) => e.type === "operation_started")).toHaveLength(64);
   app.db.close();
+});
+
+test("every available chat action has a live label and a confirmed completion", async () => {
+  const { app, layoutId } = await optionOptionApp();
+  try {
+    const conversation = insertConversation(app.db, { layoutId, title: "Synthetic" });
+    const user = insertMessage(app.db, { conversationId: conversation.id, role: "user", content: [{ type: "text", text: "Synthetic" }] });
+    const projection = chatPresentation(app, conversation.id, user.id);
+    const tools = createTools(createAgentPorts(app, layoutId, null), new TurnRecorder(), { onProposal() {}, onPriority() {} });
+    for (const [i, tool] of tools.entries()) {
+      const operationId = `op_${i + 1}`;
+      expect(toolActivity(tool.name)).not.toBe("Working…");
+      projection.observe({ type: "operation_started", operationId, tool: tool.name });
+      projection.observe({ type: "operation_finished", operationId, status: "succeeded", durationMs: 3, accepted: 0, declined: 0, validationCodes: [], references: [] });
+    }
+    const saved = listPresentations(app.db, conversation.id)[0]!;
+    expect(saved.operations.map((op) => op.tool)).toEqual(tools.map((tool) => tool.name));
+    expect(saved.operations.every((op) => op.status === "succeeded" && op.label !== "Run operation")).toBe(true);
+    expect(saved.operations.find((op) => op.tool === "get_review")?.label).toBe("Read board review");
+    for (const name of ["__proto__", "constructor", "not_a_tool"]) expect(toolActivity(name)).toBe("Working…");
+  } finally { app.db.close(); }
 });
 
 test("bounded projection rejects raw metadata, prototype names and opaque text, and reads abandoned work as unknown", async () => {
