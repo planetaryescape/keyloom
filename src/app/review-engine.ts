@@ -4,8 +4,7 @@
 //   - apply / import: a head made since the engine started, once the quiet time has passed with no further change.
 // A config that was not touched and whose keyboard is away is left alone; `POST /review/run` and `keyloom review --run` cover it.
 import { findLayoutRow, findRevision, listLayoutRows } from "../persistence/layouts.ts";
-import { listChangeSets } from "../persistence/change-sets.ts";
-import { reviewActivities } from "../persistence/review-workloads.ts";
+import { waitingForCopy } from "./review-read.ts";
 import { failOrphanedRuns, findReviewOfRevision, invalidateReview, latestReview, reviewDevice, saveReviewDevice } from "../persistence/reviews.ts";
 import { transact } from "../persistence/transaction.ts";
 import { reviewFreshness } from "./review-freshness.ts";
@@ -172,10 +171,7 @@ export class ReviewEngine {
     // was already there when the keyboard appeared.
     const saved = findRevision(this.app.db, layout.id, layout.headRevisionId);
     const head = saved?.revision;
-    // A put starts on an empty config with a mapping waiting for Apply. Test the copied keys, not that temporary blank.
-    if (head?.origin === "import" && saved?.layout.layers.every((layer) => layer.bindings.every((binding) => binding.kind === "none" || binding.kind === "transparent"))
-      && reviewActivities(this.app.db, layout.id).length > 0
-      && listChangeSets(this.app.db, layout.id, { status: "proposed" }).some((change) => change.baseRevisionId === head.id && change.proposalGroup !== null && change.conversationId === null)) return undefined;
+    if (saved && waitingForCopy(this.app, saved.revision, saved.layout)) return undefined;
     if (head !== undefined && head.createdAt >= this.startedAt) return head.origin === "import" ? "import" : "apply";
     return this.connected.has(layout.id) ? "connect" : undefined;
   }
@@ -234,11 +230,16 @@ export class ReviewEngine {
     return this.show(ref);
   }
 
+  private visibilityChanged(view: ReviewView): ReviewView {
+    this.emit({ type: "review", change: "visibility", layoutId: view.layoutId, revisionId: view.headRevisionId });
+    return view;
+  }
+
   dismiss(ref: string, itemId: string): ReviewView {
-    return dismissReviewItem(this.app, ref, itemId, this.now);
+    return this.visibilityChanged(dismissReviewItem(this.app, ref, itemId, this.now));
   }
 
   restore(ref: string, itemId: string): ReviewView {
-    return restoreReviewItem(this.app, ref, itemId);
+    return this.visibilityChanged(restoreReviewItem(this.app, ref, itemId));
   }
 }

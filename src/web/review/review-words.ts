@@ -33,6 +33,10 @@ export function segments(text: string): Segment[] {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+export function reviewCoverage({ layers, keys, combos }: BoardReview["checks"]["summary"]): string {
+  return `${plural(layers, "layer", "layers")}, ${plural(keys, "key", "keys")}, ${plural(combos, "combo", "combos")} checked`;
+}
+
 /** The items that show: not hidden. */
 export const shownItems = (review: Pick<BoardReview, "items">): ReviewItem[] => review.items.filter((i) => i.dismissedAt === null);
 

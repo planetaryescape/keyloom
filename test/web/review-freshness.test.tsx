@@ -112,6 +112,7 @@ test("dismissal busy state retains the findings and activity controls rather tha
   const html = panel(r);
   expect(html).toContain("Previous finding");
   expect(html).toContain("What will you use this board for?");
+  expect(html).toContain("1 layer, 4 keys, 0 combos checked");
   expect(html).not.toContain("Looking over");
 });
 
@@ -177,15 +178,31 @@ test("a config with no review has one primary action, with activity tests folded
   expect(html).toMatch(/<details[^>]*><summary>Also test typing tasks<\/summary>/);
 });
 
+const local = { ...reviewChecks(tinyBoard(), tinyLayout()), revisionId: "new" };
+
+test("local checks replace outdated findings and keep the old repair and proposal unavailable", () => {
+  const review = { ...populatedReview(), stale: true, local };
+  const html = panel(review);
+  expect(html).toContain("The layout changed after the last full review.");
+  expect(html.match(/Run a fresh review/g)).toHaveLength(1);
+  expect(html).toContain('class="br-edit-key"');
+  expect(html).toContain(">Hide<");
+  expect(html).not.toContain("Plan a repair");
+  expect(html).not.toContain("Previous finding");
+  expect(html).not.toContain("Previous suggestion");
+  expect(html).not.toContain(">Apply<");
+  expect(renderToStaticMarkup(<ReviewMarker review={review} open={false} onToggle={() => {}} />)).toContain("1 hint");
+});
+
 test("the first local check marks the keys, lets you visit them and keeps the full review optional", () => {
-  const review = { ...populatedReview(), review: null, local: reviewChecks(tinyBoard(), tinyLayout()) };
+  const review = { ...populatedReview(), review: null, local };
   const html = panel(review);
   expect(html).toContain("on this computer");
   expect(html).toContain("Run full review");
   expect(html).toContain("Show the keys");
   expect(html).toContain('class="br-edit-key"');
   expect(html).not.toContain("Plan a repair");
-  expect(html).not.toContain(">Hide<");
+  expect(html).toContain(">Hide<");
   expect(html).not.toContain("Not looked over yet");
   const marker = renderToStaticMarkup(<ReviewMarker review={review} open={false} onToggle={() => {}} />);
   expect(marker).toContain("1 hint");
@@ -206,7 +223,7 @@ test("home row advice offers a practice passage only on the current base layer",
 });
 
 test("a failed read cannot leave either a local result or a saved suggestion on screen", () => {
-  const saved = { ...populatedReview(), readFailed: true, local: reviewChecks(tinyBoard(), tinyLayout()) };
+  const saved = { ...populatedReview(), readFailed: true, local };
   for (const review of [saved, { ...saved, review: null }]) {
     const html = panel(review);
     expect(html).toContain("Review unavailable");

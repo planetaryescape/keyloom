@@ -38,7 +38,10 @@ const take = () => { const next = pending.shift(); if (!next) throw new Error("E
 const panel = () => document.querySelector(".br-panel")!;
 const locked = () => {
   check(panel().getAttribute("aria-busy") === "true", "Review did not enter loading");
-  check(panel().querySelectorAll("button").length === 1, "Previous result controls remain usable");
+  const buttons = [...panel().querySelectorAll("button")];
+  const running = current.review?.ai.status === "running";
+  check(buttons.length === (running ? 2 : 1) && buttons[0]?.getAttribute("aria-label") === "Close the review", "Previous result controls remain usable");
+  if (running) check(buttons[1]?.textContent === "Stop the review", "The review cannot be stopped");
   check(!panel().textContent?.includes("Finding for"), "Previous findings remain visible");
 };
 async function runChecks() {
@@ -49,8 +52,10 @@ async function runChecks() {
     locked();
     take().fail(); await frame();
     check(document.querySelector(".br-marker")?.textContent?.includes("Review unavailable") === true, "Initial failure has no openable marker");
-    check(panel().querySelector(".spin") === null, "Failed read still claims to be running");
-    Array.from(panel().querySelectorAll("button")).find((button) => button.textContent === "Try loading again")!.click(); await frame();
+    check(panel().querySelector("h2 .spin") === null && panel().getAttribute("aria-busy") !== "true", "Failed read still claims to be running");
+    const tryAgain = Array.from(panel().querySelectorAll("button")).find((button) => button.textContent === "Try again");
+    if (!tryAgain) throw new Error("No retry for the first read");
+    tryAgain.click(); await frame();
     take().finish(response()); await frame();
     check(panel().textContent?.includes("Finding for lay") === true, "Finished results not shown");
     const activity = panel().querySelector<HTMLInputElement>('.br-activities input')!;
@@ -59,6 +64,13 @@ async function runChecks() {
     check(panel().textContent?.includes("Finding for lay") === true, "Dismissal replaced results with loading");
     check(panel().querySelector('.br-activities input') === activity && activity.checked, "Dismissal unmounted the activity draft");
     take().finish(response()); await hiding; await frame();
+    sendEvent({ type: "review", layoutId: "lay", revisionId: "rev", change: "visibility" }); await frame();
+    check(panel().querySelector('.br-activities input') === activity && activity.checked, "A hidden finding in another window replaced the draft");
+    const hidden = response();
+    hidden.review!.items[0]!.dismissedAt = 25;
+    take().finish(hidden); await frame();
+    check(panel().textContent?.includes("Show hidden") === true, "The other window's hidden finding stayed visible");
+    check(panel().querySelector('.br-activities input') === activity && activity.checked, "Refresh cleared the draft");
     const manual = current.run(true); await frame(); locked();
     const post = take();
     check(post.method === "POST", "Rerun did not submit");
@@ -84,20 +96,20 @@ async function runChecks() {
     take().fail(); await frame();
     check(panel().querySelector('[role="alert"]') !== null, "Fetch failure did not explain the failure");
     check(!panel().textContent?.includes("Finding for"), "Fetch failure unlocked the previous review");
-    check(panel().querySelector(".spin") === null, "Fetch failure kept the running spinner");
+    check(panel().querySelector("h2 .spin") === null && panel().getAttribute("aria-busy") !== "true", "Fetch failure kept the running spinner");
     sendEvent({ type: "review", layoutId: "foreign", revisionId: "rev", reviewId: "foreign-review", aiStatus: "done" }); await frame();
     check(pending.length === 0 && !panel().textContent?.includes("Finding for"), "A foreign event released a failed refresh lock");
     current.reload(); await frame(); take().finish(response("done", "other")); await frame();
     check(panel().textContent?.includes("Finding for other") === true, "Retry did not recover the completed review");
     chooseHead("rev-next"); await frame(); locked(); take().fail(); await frame();
-    const retry = Array.from(panel().querySelectorAll("button")).find((button) => button.textContent === "Try loading again");
-    check(retry !== undefined && panel().querySelector(".spin") === null, "Head-change failure has no read-only retry");
+    const retry = Array.from(panel().querySelectorAll("button")).find((button) => button.textContent === "Try again");
+    check(retry !== undefined && panel().querySelector("h2 .spin") === null && panel().getAttribute("aria-busy") !== "true", "Head-change failure has no read-only retry");
     retry!.click(); await frame();
     const retryRequest = take(); check(retryRequest.method === "GET", "Read retry started a model run");
     const next = response("done", "other"); next.headRevisionId = "rev-next"; next.review!.revisionId = "rev-next";
     retryRequest.finish(next); await frame();
     check(panel().textContent?.includes("Finding for other") === true, "Head-change retry did not restore current findings");
-    output.textContent = "PASS: initial read failure/retry, dismissal draft retention, manual refresh, event-before-GET lockout, running lockout, late POST/GET rejection, foreign-event isolation, config switch, failed refresh lock, head-change read retry.";
+    output.textContent = "PASS: initial read failure/retry, dismissal draft retention across windows, manual refresh, event-before-GET lockout, running lockout, late POST/GET rejection, foreign-event isolation, config switch, failed refresh lock, head-change read retry.";
   } catch (error) { output.textContent = `FAIL: ${error instanceof Error ? error.message : String(error)}`; }
 }
 function Harness() {

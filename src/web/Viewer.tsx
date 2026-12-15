@@ -37,7 +37,7 @@ import { SetupCard } from "./keyboards/SetupCard.tsx";
 import { NewBoardPanel, type PutSource } from "./keyboards/NewBoardPanel.tsx";
 import { NewBoardKeyboard, newBoardHalf } from "./keyboards/NewBoardKeyboard.tsx";
 import { OpenProposals } from "./keyboards/OpenProposals.tsx";
-import { useReview } from "./review/useReview.ts";
+import { reviewDisplay, useReview } from "./review/useReview.ts";
 import { ReviewMarker, ReviewPanel, reviewTextWords } from "./review/ReviewPanel.tsx";
 import { APPLIED_NOT_SHOWN, markerWords } from "./review/review-words.ts";
 import { affectedSlots, confirmedPositions, localReversal, reconcileSavedSlots, savedKeys, swapPartner, type SavedEdit, type SavedSlots } from "./editor/saved-slots.ts";
@@ -532,7 +532,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     return () => controller.abort();
   }, [token, layoutRef, revision.id, waitingRead]);
   // The board review (D-340): read without being asked, its marker by the config name, its marks on the caps and the strip.
-  const boardReview = useReview(token, summary.id, revision.id, sync.lastReview, detail);
+  const boardReview = useReview(token, summary.id, revision.id, sync.lastReview);
   const reviewOpen = sidebar === "review";
   const setReviewOpen = sidebarSetter("review");
   const reviewShown = reviewOpen && !newBoardPanel && !labPanelShown;
@@ -545,17 +545,16 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   // The review's own suggestions are proposals too; the caption counts the others, so one change isn't announced twice.
   const waitingCount = waiting?.filter((p) => p.status === "proposed" && !reviewSuggestionIds.has(p.changeSetId)).length ?? 0;
   const proposalsShown = proposalsOpen && !newBoardPanel && !labPanelShown && !reviewShown;
+  const { findings } = reviewDisplay(boardReview);
   const reviewMarks = useMemo(() => {
-    const unavailable = boardReview.readFailed || boardReview.refreshing || boardReview.stale || boardReview.review?.ai.status === "pending" || boardReview.review?.ai.status === "running";
-    const findings = boardReview.review ?? boardReview.local;
-    const items = (unavailable ? [] : findings?.items ?? []).filter((i) => i.dismissedAt === null);
+    const items = (findings?.items ?? []).filter((i) => i.dismissedAt === null);
     const on = (kind: "problem" | "hint") => new Set(items.filter((i) => i.kind === kind).flatMap((i) => i.keys.filter((k) => k.layerId === layer?.id).map((k) => k.position)));
     const problems = items.filter((item) => item.kind === "problem");
     const first = problems[0] ?? items.find((item) => item.kind === "suggestion") ?? items[0];
     const headline = first && reviewTextWords(first.title, layout, board, geometry);
-    const count = unavailable || !findings ? undefined : markerWords(findings) ?? "No issues found in the layout";
+    const count = findings ? markerWords(findings) ?? "No issues found in the layout" : undefined;
     return { headline, detail: headline ?? count, problems: on("problem"), hints: on("hint"), layers: new Set(problems.flatMap((item) => item.layers)) };
-  }, [boardReview.review, boardReview.local, boardReview.readFailed, boardReview.refreshing, boardReview.stale, layer?.id, layout, board, geometry]);
+  }, [findings, layer?.id, layout, board, geometry]);
   const [reviewFocus, setReviewFocus] = useState<{ revision: string; keys: readonly Slot[] } | null>(null);
   useEffect(() => {
     if (!reviewFocus) return;

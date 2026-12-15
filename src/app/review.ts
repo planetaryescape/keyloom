@@ -35,9 +35,11 @@ export { reviewWords, showReview } from "./review-read.ts";
 export const AI_STALE_MS = REVIEW_AI_STALE_MS;
 
 /** What the screen is told when a review changes. */
-export type ReviewEvent = { type: "review"; layoutId: string; revisionId: string; reviewId: string; aiStatus: AiStatus };
+type ReviewScope = { type: "review"; layoutId: string; revisionId: string };
+type ReviewRunEvent = ReviewScope & { reviewId: string; aiStatus: AiStatus };
+export type ReviewEvent = ReviewRunEvent | (ReviewScope & { change: "visibility"; reviewId?: never; aiStatus?: never });
 
-export type ReviewHooks = { emit?: (event: ReviewEvent) => void; now?: () => number };
+export type ReviewHooks = { emit?: (event: ReviewRunEvent) => void; now?: () => number };
 
 /**
  * Items that were findings of the earlier review and are not any more. A finding about keys that is still about some of them (the
@@ -388,7 +390,7 @@ function agentGone(app: App, row: BoardReviewRow, found: readonly ReviewItemRow[
 
 function requireItem(app: App, ref: string, itemId: string): { layoutId: string } {
   const view = showReview(app, ref);
-  const known = view.review?.items.some((i) => i.id === itemId) || view.review?.fixed.some((i) => i.id === itemId);
+  const known = view.local?.items.some((i) => i.id === itemId) || view.review?.items.some((i) => i.id === itemId) || view.review?.fixed.some((i) => i.id === itemId);
   if (!known) throw new NotFoundError(`the latest review of ${ref} has no item "${itemId}"`);
   return { layoutId: view.layoutId };
 }

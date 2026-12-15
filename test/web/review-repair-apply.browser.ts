@@ -46,7 +46,7 @@ try {
   const applied = JSON.parse(evaluate(`(()=>({target:[...document.querySelectorAll('.cap')].find(k=>k.getAttribute('aria-label')?.startsWith('Key 34.'))?.getAttribute('aria-label'),neighbor:[...document.querySelectorAll('.cap')].find(k=>k.getAttribute('aria-label')?.startsWith('Key 37.'))?.getAttribute('aria-label'),applied:document.querySelector('[data-status=applied]')?.textContent}))()`));
   if (!applied.target?.includes("F17") || applied.neighbor !== before.neighbor || !applied.applied?.includes("Applied")) throw new Error("Apply did not change only the selected blank key to F17");
   browser("screenshot", `${evidence}/1440-light-applied.png`);
-  click("Fresh review needed");
+  click("Board review: No layout issues found");
   browser("wait", ".br-panel");
   click("Run a fresh review");
   const fresh = await evaluate(`fetch('/api/layouts/Scoped%20repair%20journey/review',{headers:{'x-keyloom-token':new URLSearchParams(location.search).get('t')}}).then(r=>r.json()).then(x=>JSON.stringify({headRevisionId:x.headRevisionId,review:x.review}))`);
