@@ -19,3 +19,5 @@ export const AgentRunSnapshotSchema = z.object({
 export type AgentRunSnapshot = z.infer<typeof AgentRunSnapshotSchema>;
 export const AgentRequestCancellationSchema = z.union([AgentRunSnapshotSchema, z.object({ version: z.literal(1), status: z.literal("pending_acceptance"), requestId: z.string().min(1).max(128), cancelRequested: z.literal(true) })]);
 export type AgentRequestCancellation = z.infer<typeof AgentRequestCancellationSchema>;
+
+export const AgentAnswerRequestSchema = z.object({ version: z.literal(1), requestId: z.string().min(1).max(128), answer: z.object({ toolUseId: z.string().min(1).max(128), text: z.string().trim().min(1).max(500) }) });
