@@ -1,0 +1,4457 @@
+{
+  "sample": "Isolated copies of the four keyboard layouts with auto-sync off. Simulated keyboard reports and synthetic typing. No personal database or paid service.",
+  "release": {
+    "version": "0.86.0",
+    "commit": "6b7dea0cd6de7998e83622f42017cbb96fd77cf9",
+    "scriptBytes": 2136090
+  },
+  "package": {
+    "commit": "cfcd71808fc43faa549ccff027bde15ff8d478ba",
+    "scriptBytes": 1827426,
+    "scriptSha256": "9a46da88b45713d08a6f7513673dbeaab40f5cc91fdade785af74b0084b7f77c"
+  },
+  "requests": "requests.json",
+  "editChecks": {
+    "views": [
+      {
+        "view": "l1440",
+        "referenceViews": 10,
+        "swapViews": 15,
+        "watchViews": 4,
+        "swaps": 4,
+        "undos": 4,
+        "typingRequests": 4,
+        "unsolicitedRecordings": 0
+      },
+      {
+        "view": "d1440",
+        "referenceViews": 10,
+        "swapViews": 15,
+        "watchViews": 4,
+        "swaps": 4,
+        "undos": 4,
+        "typingRequests": 4,
+        "unsolicitedRecordings": 0
+      },
+      {
+        "view": "l390",
+        "referenceViews": 10,
+        "swapViews": 15,
+        "watchViews": 4,
+        "swaps": 4,
+        "undos": 4,
+        "typingRequests": 4,
+        "unsolicitedRecordings": 0
+      },
+      {
+        "view": "d390",
+        "referenceViews": 10,
+        "swapViews": 15,
+        "watchViews": 4,
+        "swaps": 4,
+        "undos": 4,
+        "typingRequests": 4,
+        "unsolicitedRecordings": 0
+      }
+    ],
+    "swaps": [
+      {
+        "sample": "Corne-d1440",
+        "preview": "hover",
+        "desktopConnectors": 2,
+        "firstKey": "Q, R, Q",
+        "secondKey": "R, Q, R",
+        "undoRestoredBoth": true
+      },
+      {
+        "sample": "Corne-d390",
+        "preview": "focus",
+        "desktopConnectors": 0,
+        "firstKey": "Q, R, Q",
+        "secondKey": "R, Q, R",
+        "undoRestoredBoth": true
+      },
+      {
+        "sample": "Corne-l1440",
+        "preview": "hover",
+        "desktopConnectors": 2,
+        "firstKey": "Q, R, Q",
+        "secondKey": "R, Q, R",
+        "undoRestoredBoth": true
+      },
+      {
+        "sample": "Corne-l390",
+        "preview": "focus",
+        "desktopConnectors": 0,
+        "firstKey": "Q, R, Q",
+        "secondKey": "R, Q, R",
+        "undoRestoredBoth": true
+      },
+      {
+        "sample": "Glove80-d1440",
+        "preview": "hover",
+        "desktopConnectors": 2,
+        "firstKey": "Q, R, Q",
+        "secondKey": "R, Q, R",
+        "undoRestoredBoth": true
+      },
+      {
+        "sample": "Glove80-d390",
+        "preview": "focus",
+        "desktopConnectors": 0,
+        "firstKey": "Q, R, Q",
+        "secondKey": "R, Q, R",
+        "undoRestoredBoth": true
+      },
+      {
+        "sample": "Glove80-l1440",
+        "preview": "hover",
+        "desktopConnectors": 2,
+        "firstKey": "Q, R, Q",
+        "secondKey": "R, Q, R",
+        "undoRestoredBoth": true
+      },
+      {
+        "sample": "Glove80-l390",
+        "preview": "focus",
+        "desktopConnectors": 0,
+        "firstKey": "Q, R, Q",
+        "secondKey": "R, Q, R",
+        "undoRestoredBoth": true
+      },
+      {
+        "sample": "MacBook-d1440",
+        "preview": "hover",
+        "desktopConnectors": 2,
+        "firstKey": "Q, R, Q",
+        "secondKey": "R, Q, R",
+        "undoRestoredBoth": true
+      },
+      {
+        "sample": "MacBook-d390",
+        "preview": "focus",
+        "desktopConnectors": 0,
+        "firstKey": "Q, R, Q",
+        "secondKey": "R, Q, R",
+        "undoRestoredBoth": true
+      },
+      {
+        "sample": "MacBook-l1440",
+        "preview": "hover",
+        "desktopConnectors": 2,
+        "firstKey": "Q, R, Q",
+        "secondKey": "R, Q, R",
+        "undoRestoredBoth": true
+      },
+      {
+        "sample": "MacBook-l390",
+        "preview": "focus",
+        "desktopConnectors": 0,
+        "firstKey": "Q, R, Q",
+        "secondKey": "R, Q, R",
+        "undoRestoredBoth": true
+      },
+      {
+        "sample": "Moonlander-d1440",
+        "preview": "hover",
+        "desktopConnectors": 2,
+        "firstKey": "Q, R, Q",
+        "secondKey": "R, Q, R",
+        "undoRestoredBoth": true
+      },
+      {
+        "sample": "Moonlander-d390",
+        "preview": "focus",
+        "desktopConnectors": 0,
+        "firstKey": "Q, R, Q",
+        "secondKey": "R, Q, R",
+        "undoRestoredBoth": true
+      },
+      {
+        "sample": "Moonlander-l1440",
+        "preview": "hover",
+        "desktopConnectors": 2,
+        "firstKey": "Q, R, Q",
+        "secondKey": "R, Q, R",
+        "undoRestoredBoth": true
+      },
+      {
+        "sample": "Moonlander-l390",
+        "preview": "focus",
+        "desktopConnectors": 0,
+        "firstKey": "Q, R, Q",
+        "secondKey": "R, Q, R",
+        "undoRestoredBoth": true
+      }
+    ],
+    "scrolledToWarning": {
+      "description": "Focusing the loss warning scrolls Command and Option above the phone viewport. Both fit in the initial draft.",
+      "samples": [
+        "moves-Corne-d390",
+        "moves-Corne-l390",
+        "moves-Glove80-d390",
+        "moves-Glove80-l390",
+        "moves-MacBook-d390",
+        "moves-MacBook-l390"
+      ]
+    }
+  },
+  "typingRequests": {
+    "sampleRequests": 16,
+    "calls": {
+      "POST opened": 16,
+      "GET passages": 12,
+      "GET sessions": 12
+    },
+    "recordingsStarted": 0,
+    "modelRequests": 0
+  },
+  "touch": [
+    {
+      "sample": "Corne-d390",
+      "holdShowedExchange": true,
+      "writesOnReleaseMoveOrCancel": 0,
+      "savesOnFreshTap": 1,
+      "undoRestored": true
+    },
+    {
+      "sample": "Corne-l320",
+      "holdShowedExchange": true,
+      "writesOnReleaseMoveOrCancel": 0,
+      "savesOnFreshTap": 1,
+      "undoRestored": true
+    },
+    {
+      "sample": "Glove80-l390",
+      "holdShowedExchange": true,
+      "writesOnReleaseMoveOrCancel": 0,
+      "savesOnFreshTap": 1,
+      "undoRestored": true
+    },
+    {
+      "sample": "MacBook-d390",
+      "holdShowedExchange": true,
+      "writesOnReleaseMoveOrCancel": 0,
+      "savesOnFreshTap": 1,
+      "undoRestored": true
+    },
+    {
+      "sample": "Moonlander-d390",
+      "holdShowedExchange": true,
+      "writesOnReleaseMoveOrCancel": 0,
+      "savesOnFreshTap": 1,
+      "undoRestored": true
+    }
+  ],
+  "motion": {
+    "positionsSampledPerPreview": 41,
+    "cases": {
+      "arc-Corne-d568x320": {
+        "messages": [
+          "Q sends R",
+          "R sends Q"
+        ],
+        "movingKeys": 2,
+        "minimumGapPx": 4.1,
+        "minimumInsetPx": 20.1,
+        "sameControls": true
+      },
+      "arc-Corne-l320x568": {
+        "messages": [
+          "Q sends R",
+          "R sends Q"
+        ],
+        "movingKeys": 2,
+        "minimumGapPx": 4.8,
+        "minimumInsetPx": 16.4,
+        "sameControls": true
+      },
+      "arc-Corne-l980x670": {
+        "messages": [
+          "Q sends R",
+          "R sends Q"
+        ],
+        "movingKeys": 2,
+        "minimumGapPx": 5.7,
+        "minimumInsetPx": 60,
+        "sameControls": true
+      },
+      "arc-Glove80-d390x844": {
+        "messages": [
+          "Q sends R",
+          "R sends Q"
+        ],
+        "movingKeys": 2,
+        "minimumGapPx": 5.6,
+        "minimumInsetPx": 20.8,
+        "sameControls": true
+      },
+      "arc-Glove80-l1440x900": {
+        "messages": [
+          "Q sends R",
+          "R sends Q"
+        ],
+        "movingKeys": 2,
+        "minimumGapPx": 5.6,
+        "minimumInsetPx": 60,
+        "sameControls": true
+      },
+      "arc-MacBook-d901x724": {
+        "messages": [
+          "Q sends R",
+          "R sends Q"
+        ],
+        "movingKeys": 2,
+        "minimumGapPx": 5.6,
+        "minimumInsetPx": 60,
+        "sameControls": true
+      },
+      "arc-Moonlander-l1440x900": {
+        "messages": [
+          "Q sends R",
+          "R sends Q"
+        ],
+        "movingKeys": 2,
+        "minimumGapPx": 5.6,
+        "minimumInsetPx": 43.6,
+        "sameControls": true
+      },
+      "arc-Moonlander-l844x390": {
+        "messages": [
+          "Q sends R",
+          "R sends Q"
+        ],
+        "movingKeys": 2,
+        "minimumGapPx": 5.6,
+        "minimumInsetPx": 23.8,
+        "sameControls": true
+      },
+      "long-Corne-l320x568": {
+        "messages": [
+          "Esc sends Backspace",
+          "Backspace sends Esc"
+        ],
+        "movingKeys": 2,
+        "minimumGapPx": 4.8,
+        "minimumInsetPx": 16.4,
+        "sameControls": true
+      },
+      "long-Glove80-d568x320": {
+        "messages": [
+          "Esc sends Backspace",
+          "Backspace sends Esc"
+        ],
+        "movingKeys": 2,
+        "minimumGapPx": 4.1,
+        "minimumInsetPx": 20.1,
+        "sameControls": true
+      },
+      "long-MacBook-d1440x900": {
+        "messages": [
+          "Left Control sends Right",
+          "Right sends Left Control"
+        ],
+        "movingKeys": 2,
+        "minimumGapPx": 5.6,
+        "minimumInsetPx": 60,
+        "sameControls": true
+      },
+      "long-MacBook-l901x600": {
+        "messages": [
+          "Left Command sends Right",
+          "Right sends Left Command"
+        ],
+        "movingKeys": 2,
+        "minimumGapPx": 5.6,
+        "minimumInsetPx": 60,
+        "sameControls": true
+      },
+      "long-Moonlander-d390x844": {
+        "messages": [
+          "Backspace sends R",
+          "R sends Backspace"
+        ],
+        "movingKeys": 2,
+        "minimumGapPx": 5.6,
+        "minimumInsetPx": 20.8,
+        "sameControls": true
+      },
+      "motionOff-Corne-l390x844": {
+        "messages": [
+          "Q sends R",
+          "R sends Q"
+        ],
+        "movingKeys": 0,
+        "minimumGapPx": 64,
+        "minimumInsetPx": 67,
+        "sameControls": true
+      }
+    }
+  },
+  "simulatedSync": {
+    "statusOrder": [
+      "card phase",
+      "key marker"
+    ],
+    "views": {
+      "d1440": {
+        "keyStatus": {
+          "stale": [
+            "local",
+            "pending"
+          ],
+          "waiting": [
+            "local",
+            "pending"
+          ],
+          "building": [
+            "building",
+            "pending"
+          ],
+          "restarting": [
+            "restarting",
+            "pending"
+          ],
+          "writing": [
+            "writing",
+            "pending"
+          ],
+          "verifying": [
+            "verifying",
+            "pending"
+          ],
+          "failed": [
+            "attention",
+            "pending"
+          ],
+          "manual": [
+            "attention",
+            "pending"
+          ],
+          "paused": [
+            "local",
+            "pending"
+          ],
+          "unplugged": [
+            "local",
+            "pending"
+          ],
+          "confirmed": [
+            "confirmed",
+            "ok"
+          ],
+          "offline": [
+            "offline",
+            null
+          ]
+        },
+        "retriesFromDoubleClick": 1,
+        "requestsAfterOpeningHoldingAndThenPressingEnter": [
+          0,
+          0,
+          1
+        ]
+      },
+      "d390": {
+        "keyStatus": {
+          "stale": [
+            "local",
+            "pending"
+          ],
+          "waiting": [
+            "local",
+            "pending"
+          ],
+          "building": [
+            "building",
+            "pending"
+          ],
+          "restarting": [
+            "restarting",
+            "pending"
+          ],
+          "writing": [
+            "writing",
+            "pending"
+          ],
+          "verifying": [
+            "verifying",
+            "pending"
+          ],
+          "failed": [
+            "attention",
+            "pending"
+          ],
+          "manual": [
+            "attention",
+            "pending"
+          ],
+          "paused": [
+            "local",
+            "pending"
+          ],
+          "unplugged": [
+            "local",
+            "pending"
+          ],
+          "confirmed": [
+            "confirmed",
+            "ok"
+          ],
+          "offline": [
+            "offline",
+            null
+          ]
+        },
+        "retriesFromDoubleClick": 1,
+        "requestsAfterOpeningHoldingAndThenPressingEnter": [
+          0,
+          0,
+          1
+        ]
+      },
+      "l1440": {
+        "keyStatus": {
+          "stale": [
+            "local",
+            "pending"
+          ],
+          "waiting": [
+            "local",
+            "pending"
+          ],
+          "building": [
+            "building",
+            "pending"
+          ],
+          "restarting": [
+            "restarting",
+            "pending"
+          ],
+          "writing": [
+            "writing",
+            "pending"
+          ],
+          "verifying": [
+            "verifying",
+            "pending"
+          ],
+          "failed": [
+            "attention",
+            "pending"
+          ],
+          "manual": [
+            "attention",
+            "pending"
+          ],
+          "paused": [
+            "local",
+            "pending"
+          ],
+          "unplugged": [
+            "local",
+            "pending"
+          ],
+          "confirmed": [
+            "confirmed",
+            "ok"
+          ],
+          "offline": [
+            "offline",
+            null
+          ]
+        },
+        "retriesFromDoubleClick": 1,
+        "requestsAfterOpeningHoldingAndThenPressingEnter": [
+          0,
+          0,
+          1
+        ]
+      },
+      "l390": {
+        "keyStatus": {
+          "stale": [
+            "local",
+            "pending"
+          ],
+          "waiting": [
+            "local",
+            "pending"
+          ],
+          "building": [
+            "building",
+            "pending"
+          ],
+          "restarting": [
+            "restarting",
+            "pending"
+          ],
+          "writing": [
+            "writing",
+            "pending"
+          ],
+          "verifying": [
+            "verifying",
+            "pending"
+          ],
+          "failed": [
+            "attention",
+            "pending"
+          ],
+          "manual": [
+            "attention",
+            "pending"
+          ],
+          "paused": [
+            "local",
+            "pending"
+          ],
+          "unplugged": [
+            "local",
+            "pending"
+          ],
+          "confirmed": [
+            "confirmed",
+            "ok"
+          ],
+          "offline": [
+            "offline",
+            null
+          ]
+        },
+        "retriesFromDoubleClick": 1,
+        "requestsAfterOpeningHoldingAndThenPressingEnter": [
+          0,
+          0,
+          1
+        ]
+      }
+    }
+  },
+  "typingHistory": {
+    "sampleViews": [
+      "d1440",
+      "d320",
+      "d390",
+      "l1440",
+      "l390"
+    ],
+    "visibleSessionsAtEachStep": [
+      3,
+      5,
+      5,
+      5,
+      4
+    ],
+    "simulatedDeletionsPerTrial": 1
+  },
+  "sideAndLayerChecks": {
+    "indexing": "Position 0 is the first physical key. Each Undo restored the saved document byte for byte.",
+    "escapeToRightControl": [
+      {
+        "board": "zsa/moonlander",
+        "view": "sided-Moonlander-l1440",
+        "index": 0
+      },
+      {
+        "board": "zsa/moonlander",
+        "view": "sided-Moonlander-d1440",
+        "index": 0
+      },
+      {
+        "board": "zsa/moonlander",
+        "view": "sided-Moonlander-d390",
+        "index": 0
+      },
+      {
+        "board": "zsa/moonlander",
+        "view": "sided-Moonlander-l390",
+        "index": 0
+      },
+      {
+        "board": "moergo/glove80",
+        "view": "sided-Glove80-l390",
+        "index": 34
+      },
+      {
+        "board": "apple/macbook-ansi",
+        "view": "sided-MacBook-d390",
+        "index": 0
+      }
+    ],
+    "swapWithRightOption": [
+      {
+        "board": "foostan/corne",
+        "positions": [
+          1,
+          41
+        ],
+        "undo": true
+      },
+      {
+        "board": "moergo/glove80",
+        "positions": [
+          23,
+          72
+        ],
+        "undo": true
+      },
+      {
+        "board": "apple/macbook-ansi",
+        "positions": [
+          28,
+          72
+        ],
+        "undo": true
+      }
+    ],
+    "leftRightSwaps": [
+      {
+        "run": "layer-final-click0-Corne-d1440",
+        "board": "foostan/corne",
+        "layer": "nav-layer",
+        "positions": [
+          18,
+          21
+        ],
+        "undo": true
+      },
+      {
+        "run": "layer-final-click0-Corne-d390",
+        "board": "foostan/corne",
+        "layer": "nav-layer",
+        "positions": [
+          18,
+          21
+        ],
+        "undo": true
+      },
+      {
+        "run": "layer-final-key0-Corne-l1440",
+        "board": "foostan/corne",
+        "layer": "nav-layer",
+        "positions": [
+          18,
+          21
+        ],
+        "undo": true
+      },
+      {
+        "run": "layer-final-key0-Corne-l390",
+        "board": "foostan/corne",
+        "layer": "nav-layer",
+        "positions": [
+          18,
+          21
+        ],
+        "undo": true
+      },
+      {
+        "run": "layer-final-click1-Moonlander-l1440",
+        "board": "zsa/moonlander",
+        "layer": "layer-4",
+        "positions": [
+          56,
+          57
+        ],
+        "undo": true
+      },
+      {
+        "run": "layer-final-click1-Moonlander-l390",
+        "board": "zsa/moonlander",
+        "layer": "layer-4",
+        "positions": [
+          56,
+          57
+        ],
+        "undo": true
+      },
+      {
+        "run": "layer-final-key0-Moonlander-d1440",
+        "board": "zsa/moonlander",
+        "layer": "layer-2",
+        "positions": [
+          36,
+          39
+        ],
+        "undo": true
+      },
+      {
+        "run": "layer-final-key0-Moonlander-d390",
+        "board": "zsa/moonlander",
+        "layer": "layer-2",
+        "positions": [
+          36,
+          39
+        ],
+        "undo": true
+      }
+    ]
+  },
+  "alignment": {
+    "columns": [
+      "sample",
+      "positionIndex",
+      "viewportWidth",
+      "viewportHeight",
+      "distanceFromRoundedEdgePx"
+    ],
+    "resize": {
+      "release": {
+        "samples": 88,
+        "overTwoPx": 70,
+        "largestPx": 122.93,
+        "medianPx": 21.275,
+        "selectedOutsideViewport": 15,
+        "selectedObscured": 3,
+        "anyCapCovered": 6,
+        "measurements": [
+          [
+            "Corne",
+            41,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Corne",
+            41,
+            1280,
+            720,
+            4.26
+          ],
+          [
+            "Corne",
+            41,
+            1120,
+            680,
+            2.19
+          ],
+          [
+            "Corne",
+            41,
+            1024,
+            740,
+            16.78
+          ],
+          [
+            "Corne",
+            41,
+            901,
+            720,
+            27.17
+          ],
+          [
+            "Corne",
+            41,
+            980,
+            1100,
+            26.26
+          ],
+          [
+            "Corne",
+            41,
+            1550,
+            990,
+            0
+          ],
+          [
+            "Corne",
+            41,
+            1440,
+            900,
+            0.49
+          ],
+          [
+            "Corne",
+            1,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Corne",
+            1,
+            1280,
+            720,
+            7.75
+          ],
+          [
+            "Corne",
+            1,
+            1120,
+            680,
+            3.98
+          ],
+          [
+            "Corne",
+            1,
+            1024,
+            740,
+            30.56
+          ],
+          [
+            "Corne",
+            1,
+            901,
+            720,
+            48.8
+          ],
+          [
+            "Corne",
+            1,
+            980,
+            1100,
+            47.82
+          ],
+          [
+            "Corne",
+            1,
+            1550,
+            990,
+            0
+          ],
+          [
+            "Corne",
+            1,
+            1440,
+            900,
+            24.53
+          ],
+          [
+            "Glove80",
+            71,
+            1440,
+            900,
+            13.79
+          ],
+          [
+            "Glove80",
+            71,
+            1280,
+            720,
+            21.94
+          ],
+          [
+            "Glove80",
+            71,
+            1120,
+            680,
+            38.17
+          ],
+          [
+            "Glove80",
+            71,
+            1024,
+            740,
+            38.32
+          ],
+          [
+            "Glove80",
+            71,
+            901,
+            720,
+            36.61
+          ],
+          [
+            "Glove80",
+            71,
+            980,
+            1100,
+            29.66
+          ],
+          [
+            "Glove80",
+            71,
+            1550,
+            990,
+            5.56
+          ],
+          [
+            "Glove80",
+            71,
+            1440,
+            900,
+            37.4
+          ],
+          [
+            "Glove80",
+            9,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Glove80",
+            9,
+            1280,
+            720,
+            23.96
+          ],
+          [
+            "Glove80",
+            9,
+            1120,
+            680,
+            76.68
+          ],
+          [
+            "Glove80",
+            9,
+            1024,
+            740,
+            76.68
+          ],
+          [
+            "Glove80",
+            9,
+            901,
+            720,
+            71.45
+          ],
+          [
+            "Glove80",
+            9,
+            980,
+            1100,
+            76.68
+          ],
+          [
+            "Glove80",
+            9,
+            1550,
+            990,
+            0
+          ],
+          [
+            "Glove80",
+            9,
+            1440,
+            900,
+            87.49
+          ],
+          [
+            "Glove80",
+            22,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Glove80",
+            22,
+            1280,
+            720,
+            23.96
+          ],
+          [
+            "Glove80",
+            22,
+            1120,
+            680,
+            75.2
+          ],
+          [
+            "Glove80",
+            22,
+            1024,
+            740,
+            75.2
+          ],
+          [
+            "Glove80",
+            22,
+            901,
+            720,
+            70.07
+          ],
+          [
+            "Glove80",
+            22,
+            980,
+            1100,
+            75.2
+          ],
+          [
+            "Glove80",
+            22,
+            1550,
+            990,
+            0
+          ],
+          [
+            "Glove80",
+            22,
+            1440,
+            900,
+            85.45
+          ],
+          [
+            "MacBook",
+            0,
+            1440,
+            900,
+            0
+          ],
+          [
+            "MacBook",
+            0,
+            1280,
+            720,
+            21.62
+          ],
+          [
+            "MacBook",
+            0,
+            1120,
+            680,
+            36.02
+          ],
+          [
+            "MacBook",
+            0,
+            1024,
+            740,
+            34.77
+          ],
+          [
+            "MacBook",
+            0,
+            901,
+            720,
+            3.58
+          ],
+          [
+            "MacBook",
+            0,
+            980,
+            1100,
+            28.97
+          ],
+          [
+            "MacBook",
+            0,
+            1550,
+            990,
+            14.99
+          ],
+          [
+            "MacBook",
+            0,
+            1440,
+            900,
+            97.6
+          ],
+          [
+            "MacBook",
+            35,
+            1440,
+            900,
+            0
+          ],
+          [
+            "MacBook",
+            35,
+            1280,
+            720,
+            3.88
+          ],
+          [
+            "MacBook",
+            35,
+            1120,
+            680,
+            4.89
+          ],
+          [
+            "MacBook",
+            35,
+            1024,
+            740,
+            13.23
+          ],
+          [
+            "MacBook",
+            35,
+            901,
+            720,
+            28.1
+          ],
+          [
+            "MacBook",
+            35,
+            980,
+            1100,
+            11.03
+          ],
+          [
+            "MacBook",
+            35,
+            1550,
+            990,
+            6.47
+          ],
+          [
+            "MacBook",
+            35,
+            1440,
+            900,
+            0.14
+          ],
+          [
+            "MacBook",
+            70,
+            1440,
+            900,
+            2.9
+          ],
+          [
+            "MacBook",
+            70,
+            1280,
+            720,
+            19.71
+          ],
+          [
+            "MacBook",
+            70,
+            1120,
+            680,
+            14.19
+          ],
+          [
+            "MacBook",
+            70,
+            1024,
+            740,
+            10.34
+          ],
+          [
+            "MacBook",
+            70,
+            901,
+            720,
+            21.72
+          ],
+          [
+            "MacBook",
+            70,
+            980,
+            1100,
+            9.78
+          ],
+          [
+            "MacBook",
+            70,
+            1550,
+            990,
+            3.21
+          ],
+          [
+            "MacBook",
+            70,
+            1440,
+            900,
+            49.66
+          ],
+          [
+            "MacBook",
+            75,
+            1440,
+            900,
+            0
+          ],
+          [
+            "MacBook",
+            75,
+            1280,
+            720,
+            3.69
+          ],
+          [
+            "MacBook",
+            75,
+            1120,
+            680,
+            17.14
+          ],
+          [
+            "MacBook",
+            75,
+            1024,
+            740,
+            14.26
+          ],
+          [
+            "MacBook",
+            75,
+            901,
+            720,
+            62.08
+          ],
+          [
+            "MacBook",
+            75,
+            980,
+            1100,
+            6.81
+          ],
+          [
+            "MacBook",
+            75,
+            1550,
+            990,
+            27.67
+          ],
+          [
+            "MacBook",
+            75,
+            1440,
+            900,
+            122.93
+          ],
+          [
+            "Moonlander",
+            69,
+            1440,
+            900,
+            1.32
+          ],
+          [
+            "Moonlander",
+            69,
+            1280,
+            720,
+            1.01
+          ],
+          [
+            "Moonlander",
+            69,
+            1120,
+            680,
+            20.93
+          ],
+          [
+            "Moonlander",
+            69,
+            1024,
+            740,
+            24.99
+          ],
+          [
+            "Moonlander",
+            69,
+            901,
+            720,
+            24.22
+          ],
+          [
+            "Moonlander",
+            69,
+            980,
+            1100,
+            34.31
+          ],
+          [
+            "Moonlander",
+            69,
+            1550,
+            990,
+            3.48
+          ],
+          [
+            "Moonlander",
+            69,
+            1440,
+            900,
+            29.21
+          ],
+          [
+            "Moonlander",
+            15,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Moonlander",
+            15,
+            1280,
+            720,
+            0
+          ],
+          [
+            "Moonlander",
+            15,
+            1120,
+            680,
+            53.55
+          ],
+          [
+            "Moonlander",
+            15,
+            1024,
+            740,
+            62.5
+          ],
+          [
+            "Moonlander",
+            15,
+            901,
+            720,
+            61.08
+          ],
+          [
+            "Moonlander",
+            15,
+            980,
+            1100,
+            62.5
+          ],
+          [
+            "Moonlander",
+            15,
+            1550,
+            990,
+            0
+          ],
+          [
+            "Moonlander",
+            15,
+            1440,
+            900,
+            71.11
+          ]
+        ]
+      },
+      "package": {
+        "samples": 88,
+        "overTwoPx": 0,
+        "largestPx": 0.36,
+        "medianPx": 0.0,
+        "selectedOutsideViewport": 0,
+        "selectedObscured": 0,
+        "anyCapCovered": 0,
+        "measurements": [
+          [
+            "Corne",
+            41,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Corne",
+            41,
+            1280,
+            720,
+            0
+          ],
+          [
+            "Corne",
+            41,
+            1120,
+            680,
+            0
+          ],
+          [
+            "Corne",
+            41,
+            1024,
+            740,
+            0
+          ],
+          [
+            "Corne",
+            41,
+            901,
+            720,
+            0
+          ],
+          [
+            "Corne",
+            41,
+            980,
+            1100,
+            0
+          ],
+          [
+            "Corne",
+            41,
+            1550,
+            990,
+            0
+          ],
+          [
+            "Corne",
+            41,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Corne",
+            1,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Corne",
+            1,
+            1280,
+            720,
+            0
+          ],
+          [
+            "Corne",
+            1,
+            1120,
+            680,
+            0
+          ],
+          [
+            "Corne",
+            1,
+            1024,
+            740,
+            0
+          ],
+          [
+            "Corne",
+            1,
+            901,
+            720,
+            0
+          ],
+          [
+            "Corne",
+            1,
+            980,
+            1100,
+            0
+          ],
+          [
+            "Corne",
+            1,
+            1550,
+            990,
+            0
+          ],
+          [
+            "Corne",
+            1,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Glove80",
+            71,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Glove80",
+            71,
+            1280,
+            720,
+            0
+          ],
+          [
+            "Glove80",
+            71,
+            1120,
+            680,
+            0
+          ],
+          [
+            "Glove80",
+            71,
+            1024,
+            740,
+            0
+          ],
+          [
+            "Glove80",
+            71,
+            901,
+            720,
+            0
+          ],
+          [
+            "Glove80",
+            71,
+            980,
+            1100,
+            0
+          ],
+          [
+            "Glove80",
+            71,
+            1550,
+            990,
+            0
+          ],
+          [
+            "Glove80",
+            71,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Glove80",
+            9,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Glove80",
+            9,
+            1280,
+            720,
+            0
+          ],
+          [
+            "Glove80",
+            9,
+            1120,
+            680,
+            0
+          ],
+          [
+            "Glove80",
+            9,
+            1024,
+            740,
+            0
+          ],
+          [
+            "Glove80",
+            9,
+            901,
+            720,
+            0
+          ],
+          [
+            "Glove80",
+            9,
+            980,
+            1100,
+            0
+          ],
+          [
+            "Glove80",
+            9,
+            1550,
+            990,
+            0
+          ],
+          [
+            "Glove80",
+            9,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Glove80",
+            22,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Glove80",
+            22,
+            1280,
+            720,
+            0
+          ],
+          [
+            "Glove80",
+            22,
+            1120,
+            680,
+            0
+          ],
+          [
+            "Glove80",
+            22,
+            1024,
+            740,
+            0
+          ],
+          [
+            "Glove80",
+            22,
+            901,
+            720,
+            0
+          ],
+          [
+            "Glove80",
+            22,
+            980,
+            1100,
+            0
+          ],
+          [
+            "Glove80",
+            22,
+            1550,
+            990,
+            0
+          ],
+          [
+            "Glove80",
+            22,
+            1440,
+            900,
+            0
+          ],
+          [
+            "MacBook",
+            0,
+            1440,
+            900,
+            0
+          ],
+          [
+            "MacBook",
+            0,
+            1280,
+            720,
+            0
+          ],
+          [
+            "MacBook",
+            0,
+            1120,
+            680,
+            0
+          ],
+          [
+            "MacBook",
+            0,
+            1024,
+            740,
+            0
+          ],
+          [
+            "MacBook",
+            0,
+            901,
+            720,
+            0
+          ],
+          [
+            "MacBook",
+            0,
+            980,
+            1100,
+            0
+          ],
+          [
+            "MacBook",
+            0,
+            1550,
+            990,
+            0
+          ],
+          [
+            "MacBook",
+            0,
+            1440,
+            900,
+            0
+          ],
+          [
+            "MacBook",
+            35,
+            1440,
+            900,
+            0
+          ],
+          [
+            "MacBook",
+            35,
+            1280,
+            720,
+            0
+          ],
+          [
+            "MacBook",
+            35,
+            1120,
+            680,
+            0
+          ],
+          [
+            "MacBook",
+            35,
+            1024,
+            740,
+            0
+          ],
+          [
+            "MacBook",
+            35,
+            901,
+            720,
+            0
+          ],
+          [
+            "MacBook",
+            35,
+            980,
+            1100,
+            0
+          ],
+          [
+            "MacBook",
+            35,
+            1550,
+            990,
+            0
+          ],
+          [
+            "MacBook",
+            35,
+            1440,
+            900,
+            0
+          ],
+          [
+            "MacBook",
+            70,
+            1440,
+            900,
+            0
+          ],
+          [
+            "MacBook",
+            70,
+            1280,
+            720,
+            0
+          ],
+          [
+            "MacBook",
+            70,
+            1120,
+            680,
+            0.14
+          ],
+          [
+            "MacBook",
+            70,
+            1024,
+            740,
+            0
+          ],
+          [
+            "MacBook",
+            70,
+            901,
+            720,
+            0
+          ],
+          [
+            "MacBook",
+            70,
+            980,
+            1100,
+            0
+          ],
+          [
+            "MacBook",
+            70,
+            1550,
+            990,
+            0
+          ],
+          [
+            "MacBook",
+            70,
+            1440,
+            900,
+            0
+          ],
+          [
+            "MacBook",
+            75,
+            1440,
+            900,
+            0
+          ],
+          [
+            "MacBook",
+            75,
+            1280,
+            720,
+            0
+          ],
+          [
+            "MacBook",
+            75,
+            1120,
+            680,
+            0
+          ],
+          [
+            "MacBook",
+            75,
+            1024,
+            740,
+            0
+          ],
+          [
+            "MacBook",
+            75,
+            901,
+            720,
+            0
+          ],
+          [
+            "MacBook",
+            75,
+            980,
+            1100,
+            0
+          ],
+          [
+            "MacBook",
+            75,
+            1550,
+            990,
+            0
+          ],
+          [
+            "MacBook",
+            75,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Moonlander",
+            69,
+            1440,
+            900,
+            0.25
+          ],
+          [
+            "Moonlander",
+            69,
+            1280,
+            720,
+            0.36
+          ],
+          [
+            "Moonlander",
+            69,
+            1120,
+            680,
+            0.2
+          ],
+          [
+            "Moonlander",
+            69,
+            1024,
+            740,
+            0.25
+          ],
+          [
+            "Moonlander",
+            69,
+            901,
+            720,
+            0.35
+          ],
+          [
+            "Moonlander",
+            69,
+            980,
+            1100,
+            0.01
+          ],
+          [
+            "Moonlander",
+            69,
+            1550,
+            990,
+            0
+          ],
+          [
+            "Moonlander",
+            69,
+            1440,
+            900,
+            0.25
+          ],
+          [
+            "Moonlander",
+            15,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Moonlander",
+            15,
+            1280,
+            720,
+            0
+          ],
+          [
+            "Moonlander",
+            15,
+            1120,
+            680,
+            0
+          ],
+          [
+            "Moonlander",
+            15,
+            1024,
+            740,
+            0
+          ],
+          [
+            "Moonlander",
+            15,
+            901,
+            720,
+            0
+          ],
+          [
+            "Moonlander",
+            15,
+            980,
+            1100,
+            0
+          ],
+          [
+            "Moonlander",
+            15,
+            1550,
+            990,
+            0
+          ],
+          [
+            "Moonlander",
+            15,
+            1440,
+            900,
+            0
+          ]
+        ]
+      }
+    },
+    "profiles": {
+      "release": {
+        "samples": 56,
+        "overTwoPx": 39,
+        "largestPx": 92.52,
+        "medianPx": 15.425,
+        "selectedOutsideViewport": 3,
+        "selectedObscured": 0,
+        "anyCapCovered": 0,
+        "measurements": [
+          [
+            "Corne",
+            41,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Corne",
+            41,
+            901,
+            720,
+            27.17
+          ],
+          [
+            "Corne",
+            41,
+            1120,
+            680,
+            0
+          ],
+          [
+            "Corne",
+            41,
+            1280,
+            740,
+            0
+          ],
+          [
+            "Glove80",
+            1,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Glove80",
+            1,
+            901,
+            720,
+            63.4
+          ],
+          [
+            "Glove80",
+            1,
+            1120,
+            680,
+            68.05
+          ],
+          [
+            "Glove80",
+            1,
+            1280,
+            740,
+            21.16
+          ],
+          [
+            "Glove80",
+            71,
+            1440,
+            900,
+            13.79
+          ],
+          [
+            "Glove80",
+            71,
+            901,
+            720,
+            36.61
+          ],
+          [
+            "Glove80",
+            71,
+            1120,
+            680,
+            38.17
+          ],
+          [
+            "Glove80",
+            71,
+            1280,
+            740,
+            22.19
+          ],
+          [
+            "Glove80",
+            78,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Glove80",
+            78,
+            901,
+            720,
+            61.94
+          ],
+          [
+            "Glove80",
+            78,
+            1120,
+            680,
+            66.52
+          ],
+          [
+            "Glove80",
+            78,
+            1280,
+            740,
+            21.15
+          ],
+          [
+            "MacBook",
+            35,
+            1440,
+            900,
+            0
+          ],
+          [
+            "MacBook",
+            35,
+            901,
+            720,
+            47.83
+          ],
+          [
+            "MacBook",
+            35,
+            1120,
+            680,
+            2.59
+          ],
+          [
+            "MacBook",
+            35,
+            1280,
+            740,
+            15.44
+          ],
+          [
+            "MacBook",
+            75,
+            1440,
+            900,
+            0
+          ],
+          [
+            "MacBook",
+            75,
+            901,
+            720,
+            92.52
+          ],
+          [
+            "MacBook",
+            75,
+            1120,
+            680,
+            11.16
+          ],
+          [
+            "MacBook",
+            75,
+            1280,
+            740,
+            18.78
+          ],
+          [
+            "Moonlander",
+            46,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Moonlander",
+            46,
+            901,
+            720,
+            35.22
+          ],
+          [
+            "Moonlander",
+            46,
+            1120,
+            680,
+            30.91
+          ],
+          [
+            "Moonlander",
+            46,
+            1280,
+            740,
+            0
+          ],
+          [
+            "Moonlander",
+            59,
+            1440,
+            900,
+            28.46
+          ],
+          [
+            "Moonlander",
+            59,
+            901,
+            720,
+            36.43
+          ],
+          [
+            "Moonlander",
+            59,
+            1120,
+            680,
+            44.22
+          ],
+          [
+            "Moonlander",
+            59,
+            1280,
+            740,
+            28.29
+          ],
+          [
+            "Moonlander",
+            60,
+            1440,
+            900,
+            28.46
+          ],
+          [
+            "Moonlander",
+            60,
+            901,
+            720,
+            36.43
+          ],
+          [
+            "Moonlander",
+            60,
+            1120,
+            680,
+            44.22
+          ],
+          [
+            "Moonlander",
+            60,
+            1280,
+            740,
+            28.29
+          ],
+          [
+            "Moonlander",
+            69,
+            1440,
+            900,
+            1.32
+          ],
+          [
+            "Moonlander",
+            69,
+            901,
+            720,
+            24.22
+          ],
+          [
+            "Moonlander",
+            69,
+            1120,
+            680,
+            20.93
+          ],
+          [
+            "Moonlander",
+            69,
+            1280,
+            740,
+            0.95
+          ],
+          [
+            "Moonlander",
+            15,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Moonlander",
+            15,
+            901,
+            720,
+            61.08
+          ],
+          [
+            "Moonlander",
+            15,
+            1120,
+            680,
+            53.55
+          ],
+          [
+            "Moonlander",
+            15,
+            1280,
+            740,
+            0
+          ],
+          [
+            "Corne Choc Pro BT",
+            6,
+            1440,
+            900,
+            2.49
+          ],
+          [
+            "Corne Choc Pro BT",
+            6,
+            901,
+            720,
+            0.86
+          ],
+          [
+            "Corne Choc Pro BT",
+            6,
+            1120,
+            680,
+            1.23
+          ],
+          [
+            "Corne Choc Pro BT",
+            6,
+            1280,
+            740,
+            0.83
+          ],
+          [
+            "Ploopy A+",
+            0,
+            1440,
+            900,
+            2.83
+          ],
+          [
+            "Ploopy A+",
+            0,
+            901,
+            720,
+            6.85
+          ],
+          [
+            "Ploopy A+",
+            0,
+            1120,
+            680,
+            3.46
+          ],
+          [
+            "Ploopy A+",
+            0,
+            1280,
+            740,
+            9.83
+          ],
+          [
+            "Ploopy A+",
+            4,
+            1440,
+            900,
+            0.22
+          ],
+          [
+            "Ploopy A+",
+            4,
+            901,
+            720,
+            15.41
+          ],
+          [
+            "Ploopy A+",
+            4,
+            1120,
+            680,
+            9.53
+          ],
+          [
+            "Ploopy A+",
+            4,
+            1280,
+            740,
+            13.7
+          ]
+        ]
+      },
+      "package": {
+        "samples": 56,
+        "overTwoPx": 0,
+        "largestPx": 0.35,
+        "medianPx": 0.0,
+        "selectedOutsideViewport": 0,
+        "selectedObscured": 0,
+        "anyCapCovered": 0,
+        "measurements": [
+          [
+            "Corne",
+            41,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Corne",
+            41,
+            901,
+            720,
+            0
+          ],
+          [
+            "Corne",
+            41,
+            1120,
+            680,
+            0
+          ],
+          [
+            "Corne",
+            41,
+            1280,
+            740,
+            0
+          ],
+          [
+            "Glove80",
+            1,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Glove80",
+            1,
+            901,
+            720,
+            0
+          ],
+          [
+            "Glove80",
+            1,
+            1120,
+            680,
+            0
+          ],
+          [
+            "Glove80",
+            1,
+            1280,
+            740,
+            0
+          ],
+          [
+            "Glove80",
+            71,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Glove80",
+            71,
+            901,
+            720,
+            0
+          ],
+          [
+            "Glove80",
+            71,
+            1120,
+            680,
+            0
+          ],
+          [
+            "Glove80",
+            71,
+            1280,
+            740,
+            0
+          ],
+          [
+            "Glove80",
+            78,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Glove80",
+            78,
+            901,
+            720,
+            0
+          ],
+          [
+            "Glove80",
+            78,
+            1120,
+            680,
+            0
+          ],
+          [
+            "Glove80",
+            78,
+            1280,
+            740,
+            0
+          ],
+          [
+            "MacBook",
+            35,
+            1440,
+            900,
+            0
+          ],
+          [
+            "MacBook",
+            35,
+            901,
+            720,
+            0
+          ],
+          [
+            "MacBook",
+            35,
+            1120,
+            680,
+            0
+          ],
+          [
+            "MacBook",
+            35,
+            1280,
+            740,
+            0.01
+          ],
+          [
+            "MacBook",
+            75,
+            1440,
+            900,
+            0
+          ],
+          [
+            "MacBook",
+            75,
+            901,
+            720,
+            0
+          ],
+          [
+            "MacBook",
+            75,
+            1120,
+            680,
+            0
+          ],
+          [
+            "MacBook",
+            75,
+            1280,
+            740,
+            0
+          ],
+          [
+            "Moonlander",
+            46,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Moonlander",
+            46,
+            901,
+            720,
+            0
+          ],
+          [
+            "Moonlander",
+            46,
+            1120,
+            680,
+            0
+          ],
+          [
+            "Moonlander",
+            46,
+            1280,
+            740,
+            0
+          ],
+          [
+            "Moonlander",
+            59,
+            1440,
+            900,
+            0.18
+          ],
+          [
+            "Moonlander",
+            59,
+            901,
+            720,
+            0.2
+          ],
+          [
+            "Moonlander",
+            59,
+            1120,
+            680,
+            0.12
+          ],
+          [
+            "Moonlander",
+            59,
+            1280,
+            740,
+            0.16
+          ],
+          [
+            "Moonlander",
+            60,
+            1440,
+            900,
+            0.2
+          ],
+          [
+            "Moonlander",
+            60,
+            901,
+            720,
+            0.24
+          ],
+          [
+            "Moonlander",
+            60,
+            1120,
+            680,
+            0.15
+          ],
+          [
+            "Moonlander",
+            60,
+            1280,
+            740,
+            0.17
+          ],
+          [
+            "Moonlander",
+            69,
+            1440,
+            900,
+            0.25
+          ],
+          [
+            "Moonlander",
+            69,
+            901,
+            720,
+            0.35
+          ],
+          [
+            "Moonlander",
+            69,
+            1120,
+            680,
+            0.2
+          ],
+          [
+            "Moonlander",
+            69,
+            1280,
+            740,
+            0.26
+          ],
+          [
+            "Moonlander",
+            15,
+            1440,
+            900,
+            0
+          ],
+          [
+            "Moonlander",
+            15,
+            901,
+            720,
+            0
+          ],
+          [
+            "Moonlander",
+            15,
+            1120,
+            680,
+            0
+          ],
+          [
+            "Moonlander",
+            15,
+            1280,
+            740,
+            0
+          ],
+          [
+            "Corne Choc Pro BT",
+            6,
+            1440,
+            900,
+            0.1
+          ],
+          [
+            "Corne Choc Pro BT",
+            6,
+            901,
+            720,
+            0.01
+          ],
+          [
+            "Corne Choc Pro BT",
+            6,
+            1120,
+            680,
+            0.08
+          ],
+          [
+            "Corne Choc Pro BT",
+            6,
+            1280,
+            740,
+            0.1
+          ],
+          [
+            "Ploopy A+",
+            0,
+            1440,
+            900,
+            0.02
+          ],
+          [
+            "Ploopy A+",
+            0,
+            901,
+            720,
+            0.17
+          ],
+          [
+            "Ploopy A+",
+            0,
+            1120,
+            680,
+            0
+          ],
+          [
+            "Ploopy A+",
+            0,
+            1280,
+            740,
+            0.18
+          ],
+          [
+            "Ploopy A+",
+            4,
+            1440,
+            900,
+            0.04
+          ],
+          [
+            "Ploopy A+",
+            4,
+            901,
+            720,
+            0.09
+          ],
+          [
+            "Ploopy A+",
+            4,
+            1120,
+            680,
+            0.09
+          ],
+          [
+            "Ploopy A+",
+            4,
+            1280,
+            740,
+            0.07
+          ]
+        ]
+      }
+    }
+  },
+  "generatedSources": [
+    {
+      "board": "corne",
+      "runs": 4,
+      "generatedFilesPerRevision": 2,
+      "source": "corne.keymap",
+      "changes": [
+        "Q to R",
+        "R to Q"
+      ],
+      "matchesReplayedFiles": true,
+      "otherTokensUnchanged": true,
+      "undoRestoredAllSourcesAfterRevisionCheck": true
+    },
+    {
+      "board": "glove80",
+      "runs": 4,
+      "generatedFilesPerRevision": 2,
+      "source": "glove80.keymap",
+      "changes": [
+        "Q to R",
+        "R to Q"
+      ],
+      "matchesReplayedFiles": true,
+      "otherTokensUnchanged": true,
+      "undoRestoredAllSourcesAfterRevisionCheck": true
+    },
+    {
+      "board": "macbook-ansi",
+      "runs": 4,
+      "generatedFilesPerRevision": 2,
+      "source": "keyloom.kbd",
+      "changes": [
+        "Q to R",
+        "R to Q"
+      ],
+      "matchesReplayedFiles": true,
+      "otherTokensUnchanged": true,
+      "undoRestoredAllSourcesAfterRevisionCheck": true
+    },
+    {
+      "board": "moonlander",
+      "runs": 4,
+      "generatedFilesPerRevision": 4,
+      "source": "keymap.c",
+      "changes": [
+        "Q to R",
+        "R to Q"
+      ],
+      "matchesReplayedFiles": true,
+      "otherTokensUnchanged": true,
+      "undoRestoredAllSourcesAfterRevisionCheck": true
+    }
+  ],
+  "kanata": {
+    "tool": "jtroo/kanata v1.12.0 at 02242ef761ef43b860eac30067ce86904be7d466",
+    "simulator": "5655bf028510ee4799460ac290a551216a0c6013cab761280308974352d5a229",
+    "script": "d:q t:65 u:q t:250 d:r t:65 u:r t:250 d:q t:12 d:w t:60 u:w t:14 u:q t:450 d:w t:64 u:w t:250 d:e t:64 u:e t:550",
+    "inputs": [
+      "Q",
+      "R",
+      "Q + W",
+      "W",
+      "E"
+    ],
+    "outputs": {
+      "before": [
+        "Q",
+        "R",
+        "ESC",
+        "W",
+        "E"
+      ],
+      "swap": [
+        "R",
+        "Q",
+        "ESC",
+        "W",
+        "E"
+      ],
+      "undo": [
+        "Q",
+        "R",
+        "ESC",
+        "W",
+        "E"
+      ]
+    },
+    "allDownAndUpEventsMatched": true
+  },
+  "printedLabels": {
+    "firstPass": {
+      "board": {
+        "fronts": 230,
+        "clipped": 0,
+        "widestOverhang": 0,
+        "tapSpills": 0
+      },
+      "preview": {
+        "fronts": 60,
+        "clipped": 20,
+        "widestOverhang": 10.62,
+        "tapSpills": 0
+      }
+    },
+    "package": {
+      "board": {
+        "fronts": 230,
+        "clipped": 0,
+        "widestOverhang": 0,
+        "tapSpills": 0
+      },
+      "preview": {
+        "fronts": 60,
+        "clipped": 0,
+        "widestOverhang": 0,
+        "tapSpills": 0
+      }
+    },
+    "allLayers": {
+      "Corne": {
+        "views": 12,
+        "physicalKeysAcrossViews": 336,
+        "legendSpillsOver1px": 0
+      },
+      "Glove80": {
+        "views": 18,
+        "physicalKeysAcrossViews": 960,
+        "legendSpillsOver1px": 0
+      },
+      "MacBook": {
+        "views": 12,
+        "physicalKeysAcrossViews": 616,
+        "legendSpillsOver1px": 0
+      },
+      "Moonlander": {
+        "views": 36,
+        "physicalKeysAcrossViews": 1728,
+        "legendSpillsOver1px": 0
+      }
+    }
+  },
+  "header": {
+    "columns": [
+      "board",
+      "width",
+      "height",
+      "headerHeight",
+      "visibleModifiers"
+    ],
+    "firstPass": {
+      "fourModifiersVisible": 20,
+      "measurements": [
+        [
+          "Corne",
+          390,
+          844,
+          91,
+          4
+        ],
+        [
+          "Corne",
+          320,
+          568,
+          111,
+          4
+        ],
+        [
+          "Corne",
+          375,
+          667,
+          91,
+          4
+        ],
+        [
+          "Corne",
+          568,
+          320,
+          131,
+          2
+        ],
+        [
+          "Corne",
+          900,
+          650,
+          75,
+          4
+        ],
+        [
+          "Corne",
+          901,
+          685,
+          91,
+          4
+        ],
+        [
+          "Corne",
+          1120,
+          720,
+          107,
+          4
+        ],
+        [
+          "Corne",
+          1440,
+          900,
+          107,
+          4
+        ],
+        [
+          "Glove80",
+          390,
+          844,
+          91,
+          4
+        ],
+        [
+          "Glove80",
+          320,
+          568,
+          111,
+          2
+        ],
+        [
+          "Glove80",
+          375,
+          667,
+          91,
+          4
+        ],
+        [
+          "Glove80",
+          568,
+          320,
+          131,
+          0
+        ],
+        [
+          "Glove80",
+          900,
+          650,
+          75,
+          4
+        ],
+        [
+          "Glove80",
+          901,
+          685,
+          91,
+          4
+        ],
+        [
+          "Glove80",
+          1120,
+          720,
+          107,
+          4
+        ],
+        [
+          "Glove80",
+          1440,
+          900,
+          107,
+          4
+        ],
+        [
+          "Moonlander",
+          390,
+          844,
+          75,
+          4
+        ],
+        [
+          "Moonlander",
+          320,
+          568,
+          91,
+          4
+        ],
+        [
+          "Moonlander",
+          375,
+          667,
+          75,
+          4
+        ],
+        [
+          "Moonlander",
+          568,
+          320,
+          111,
+          2
+        ],
+        [
+          "Moonlander",
+          900,
+          650,
+          75,
+          4
+        ],
+        [
+          "Moonlander",
+          901,
+          685,
+          75,
+          4
+        ],
+        [
+          "Moonlander",
+          1120,
+          720,
+          91,
+          4
+        ],
+        [
+          "Moonlander",
+          1440,
+          900,
+          91,
+          4
+        ]
+      ]
+    },
+    "package": {
+      "fourModifiersVisible": 24,
+      "measurements": [
+        [
+          "Corne",
+          390,
+          844,
+          71,
+          4
+        ],
+        [
+          "Corne",
+          320,
+          568,
+          71,
+          4
+        ],
+        [
+          "Corne",
+          375,
+          667,
+          71,
+          4
+        ],
+        [
+          "Corne",
+          568,
+          320,
+          63,
+          4
+        ],
+        [
+          "Corne",
+          900,
+          650,
+          71,
+          4
+        ],
+        [
+          "Corne",
+          901,
+          685,
+          71,
+          4
+        ],
+        [
+          "Corne",
+          1120,
+          720,
+          87,
+          4
+        ],
+        [
+          "Corne",
+          1440,
+          900,
+          87,
+          4
+        ],
+        [
+          "Glove80",
+          390,
+          844,
+          71,
+          4
+        ],
+        [
+          "Glove80",
+          320,
+          568,
+          71,
+          4
+        ],
+        [
+          "Glove80",
+          375,
+          667,
+          71,
+          4
+        ],
+        [
+          "Glove80",
+          568,
+          320,
+          63,
+          4
+        ],
+        [
+          "Glove80",
+          900,
+          650,
+          71,
+          4
+        ],
+        [
+          "Glove80",
+          901,
+          685,
+          71,
+          4
+        ],
+        [
+          "Glove80",
+          1120,
+          720,
+          87,
+          4
+        ],
+        [
+          "Glove80",
+          1440,
+          900,
+          87,
+          4
+        ],
+        [
+          "Moonlander",
+          390,
+          844,
+          71,
+          4
+        ],
+        [
+          "Moonlander",
+          320,
+          568,
+          71,
+          4
+        ],
+        [
+          "Moonlander",
+          375,
+          667,
+          71,
+          4
+        ],
+        [
+          "Moonlander",
+          568,
+          320,
+          63,
+          4
+        ],
+        [
+          "Moonlander",
+          900,
+          650,
+          71,
+          4
+        ],
+        [
+          "Moonlander",
+          901,
+          685,
+          71,
+          4
+        ],
+        [
+          "Moonlander",
+          1120,
+          720,
+          87,
+          4
+        ],
+        [
+          "Moonlander",
+          1440,
+          900,
+          87,
+          4
+        ]
+      ]
+    }
+  },
+  "toolSheetSizes": {
+    "compared": 24,
+    "rects": 336,
+    "deviationsOver1px": []
+  },
+  "connectors": {
+    "firstPass": {
+      "checks": 84,
+      "twoThreads": 76,
+      "cross": 25,
+      "oppositeSides": 11,
+      "otherClipped": 8,
+      "oneThread": 8
+    },
+    "package": {
+      "cross": 0,
+      "checks": 84,
+      "twoThreads": 76,
+      "oppositeSides": 11,
+      "otherClipped": 8,
+      "oneThread": 8
+    }
+  },
+  "ask": {
+    "requests": [
+      "Swap Q and W",
+      "Swap Left and Right",
+      "Make Caps Lock Escape",
+      "Change Q to Right Option",
+      "swap Left Shift and Right Shift",
+      "copy Right Option to Tab",
+      "Watch me type and suggest improvements",
+      "Change Q to Control"
+    ],
+    "repetitionsPerBoard": 2,
+    "delayBetweenKeysMs": 17,
+    "measure": "Milliseconds between the trusted input event listener and the next animation frame. A newer input can change the field before this callback runs.",
+    "firstPass": {
+      "source": "c7913ccb259f669e63c8ae298a66e94ad6c5154d",
+      "inputToNextFrame": {
+        "Corne": {
+          "characters": 376,
+          "medianMs": 0.9,
+          "p95Ms": 13.7,
+          "maxMs": 34,
+          "newerInputBeforeNextFrame": 12
+        },
+        "Glove80": {
+          "characters": 376,
+          "medianMs": 1,
+          "p95Ms": 47.5,
+          "maxMs": 74.9,
+          "newerInputBeforeNextFrame": 49
+        },
+        "MacBook": {
+          "characters": 376,
+          "medianMs": 0.9,
+          "p95Ms": 8,
+          "maxMs": 17.5,
+          "newerInputBeforeNextFrame": 0
+        },
+        "Moonlander": {
+          "characters": 376,
+          "medianMs": 0.8,
+          "p95Ms": 7.4,
+          "maxMs": 31.1,
+          "newerInputBeforeNextFrame": 1
+        }
+      },
+      "typing126CharsInAskOnGlove80": {
+        "1440": {
+          "heightPx": [
+            46,
+            46,
+            60,
+            103,
+            160,
+            46,
+            46
+          ],
+          "overflowCount": 0,
+          "layouts": 396,
+          "styleTimeMs": 19.9
+        },
+        "390": {
+          "heightPx": [
+            38,
+            38,
+            60,
+            76,
+            76,
+            38,
+            38
+          ],
+          "overflowCount": 0,
+          "layouts": 396,
+          "styleTimeMs": 190.4
+        },
+        "320": {
+          "heightPx": [
+            38,
+            38,
+            60,
+            76,
+            76,
+            38,
+            38
+          ],
+          "overflowCount": 0,
+          "layouts": 396,
+          "styleTimeMs": 188.4
+        }
+      }
+    },
+    "package": {
+      "source": "cfcd71808fc43faa549ccff027bde15ff8d478ba",
+      "inputToNextFrame": {
+        "Corne": {
+          "characters": 376,
+          "medianMs": 0.7,
+          "p95Ms": 7.2,
+          "maxMs": 15.2,
+          "newerInputBeforeNextFrame": 0
+        },
+        "Glove80": {
+          "characters": 376,
+          "medianMs": 0.7,
+          "p95Ms": 7.7,
+          "maxMs": 18.6,
+          "newerInputBeforeNextFrame": 0
+        },
+        "MacBook": {
+          "characters": 376,
+          "medianMs": 0.7,
+          "p95Ms": 7.5,
+          "maxMs": 15.6,
+          "newerInputBeforeNextFrame": 0
+        },
+        "Moonlander": {
+          "characters": 376,
+          "medianMs": 0.7,
+          "p95Ms": 7.4,
+          "maxMs": 17.9,
+          "newerInputBeforeNextFrame": 0
+        }
+      },
+      "typing126CharsInAskOnGlove80": {
+        "1440": {
+          "heightPx": [
+            46,
+            46,
+            60,
+            103,
+            160,
+            46,
+            46
+          ],
+          "overflowCount": 0,
+          "layouts": 144,
+          "styleTimeMs": 6.3
+        },
+        "390": {
+          "heightPx": [
+            38,
+            38,
+            60,
+            76,
+            76,
+            38,
+            38
+          ],
+          "overflowCount": 0,
+          "layouts": 144,
+          "styleTimeMs": 14.7
+        },
+        "320": {
+          "heightPx": [
+            38,
+            38,
+            60,
+            76,
+            76,
+            38,
+            38
+          ],
+          "overflowCount": 0,
+          "layouts": 144,
+          "styleTimeMs": 16.5
+        }
+      }
+    },
+    "sizingRequest": "Check whether I press the wrong keys twice",
+    "sizingRuns": 3,
+    "sizingDelayMs": 24
+  },
+  "compositorWhileEditing": {
+    "1440": [
+      {
+        "step": "before",
+        "layers": 3,
+        "promotedKeys": 0
+      },
+      {
+        "step": "open",
+        "layers": 89,
+        "promotedKeys": 80
+      },
+      {
+        "step": "swap",
+        "layers": 90,
+        "promotedKeys": 80
+      },
+      {
+        "step": "exit",
+        "layers": 3,
+        "promotedKeys": 0
+      },
+      {
+        "step": "escape",
+        "layers": 3,
+        "promotedKeys": 0
+      }
+    ],
+    "390": [
+      {
+        "step": "before",
+        "layers": 4,
+        "promotedKeys": 0
+      },
+      {
+        "step": "open",
+        "layers": 50,
+        "promotedKeys": 40
+      },
+      {
+        "step": "swap",
+        "layers": 51,
+        "promotedKeys": 40
+      },
+      {
+        "step": "exit",
+        "layers": 4,
+        "promotedKeys": 0
+      },
+      {
+        "step": "escape",
+        "layers": 4,
+        "promotedKeys": 0
+      }
+    ]
+  },
+  "moonlander": {
+    "order": [
+      "release",
+      "package",
+      "package",
+      "release",
+      "package",
+      "release",
+      "release",
+      "package"
+    ],
+    "sets": 4,
+    "perSet": 3,
+    "measurement": "One frame callback samples the identity of the props on the semicolon key. Missed changes between frames are possible. The time summaries are medians of per-pass medians and 95th percentiles. A gap is longer than 33.4 ms.",
+    "release": {
+      "summary": {
+        "hover": {
+          "events": 1320,
+          "updates": 336,
+          "worstUpdates": 28,
+          "gaps": 5,
+          "medianMs": 8.3,
+          "p95Ms": 16.55
+        },
+        "drag": {
+          "events": 1320,
+          "updates": 1320,
+          "worstUpdates": 110,
+          "gaps": 13,
+          "medianMs": 8.3,
+          "p95Ms": 17.2
+        },
+        "separateHoverLayouts": 267,
+        "layerGaps": 47
+      },
+      "passes": [
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 128,
+          "caps": 28,
+          "ms": 8.3,
+          "p95": 16.6,
+          "gaps": 0,
+          "max": 25.9
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 172,
+          "caps": 110,
+          "ms": 8.4,
+          "p95": 17.3,
+          "gaps": 3,
+          "max": 41.8
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 124,
+          "caps": 28,
+          "ms": 8.4,
+          "p95": 16.6,
+          "gaps": 1,
+          "max": 33.5
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 183,
+          "caps": 110,
+          "ms": 8.4,
+          "p95": 25,
+          "gaps": 3,
+          "max": 40.8
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 134,
+          "caps": 28,
+          "ms": 8.3,
+          "p95": 9.4,
+          "gaps": 2,
+          "max": 33.9
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 174,
+          "caps": 110,
+          "ms": 8.4,
+          "p95": 17.1,
+          "gaps": 1,
+          "max": 33.7
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 125,
+          "caps": 28,
+          "ms": 8.4,
+          "p95": 16.6,
+          "gaps": 0,
+          "max": 33.3
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 167,
+          "caps": 110,
+          "ms": 8.3,
+          "p95": 17.1,
+          "gaps": 1,
+          "max": 33.9
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 122,
+          "caps": 28,
+          "ms": 8.3,
+          "p95": 16.6,
+          "gaps": 0,
+          "max": 33.3
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 168,
+          "caps": 110,
+          "ms": 8.3,
+          "p95": 17.6,
+          "gaps": 2,
+          "max": 33.8
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 120,
+          "caps": 28,
+          "ms": 8.4,
+          "p95": 16.4,
+          "gaps": 0,
+          "max": 25.2
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 172,
+          "caps": 110,
+          "ms": 8.3,
+          "p95": 16.8,
+          "gaps": 0,
+          "max": 32.5
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 120,
+          "caps": 28,
+          "ms": 8.3,
+          "p95": 16.8,
+          "gaps": 1,
+          "max": 42.2
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 161,
+          "caps": 110,
+          "ms": 8.3,
+          "p95": 16.8,
+          "gaps": 0,
+          "max": 33.3
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 120,
+          "caps": 28,
+          "ms": 8.3,
+          "p95": 16.7,
+          "gaps": 0,
+          "max": 33.3
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 162,
+          "caps": 110,
+          "ms": 8.3,
+          "p95": 17.1,
+          "gaps": 1,
+          "max": 34
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 120,
+          "caps": 28,
+          "ms": 8.3,
+          "p95": 16.3,
+          "gaps": 0,
+          "max": 25.1
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 158,
+          "caps": 110,
+          "ms": 8.4,
+          "p95": 17.6,
+          "gaps": 1,
+          "max": 33.5
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 120,
+          "caps": 28,
+          "ms": 8.3,
+          "p95": 15.8,
+          "gaps": 1,
+          "max": 33.4
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 159,
+          "caps": 110,
+          "ms": 8.3,
+          "p95": 17,
+          "gaps": 0,
+          "max": 25.2
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 119,
+          "caps": 28,
+          "ms": 8.3,
+          "p95": 16,
+          "gaps": 0,
+          "max": 33
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 160,
+          "caps": 110,
+          "ms": 8.4,
+          "p95": 24.9,
+          "gaps": 1,
+          "max": 33.4
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 118,
+          "caps": 28,
+          "ms": 8.3,
+          "p95": 16.5,
+          "gaps": 0,
+          "max": 32.9
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 161,
+          "caps": 110,
+          "ms": 8.3,
+          "p95": 24.1,
+          "gaps": 0,
+          "max": 33.4
+        }
+      ],
+      "hoverLayouts": [
+        47,
+        45,
+        44,
+        43,
+        44,
+        44
+      ],
+      "layerPasses": [
+        {
+          "layer": 1,
+          "frames": 55,
+          "slow": 3,
+          "p95": 49.7,
+          "ms": 8.7,
+          "max": 50.6,
+          "first": 7.8,
+          "selectedMs": 41.5,
+          "selected": true
+        },
+        {
+          "layer": 2,
+          "frames": 44,
+          "slow": 13,
+          "p95": 42.2,
+          "ms": 8.6,
+          "max": 50.9,
+          "first": 8,
+          "selectedMs": 36,
+          "selected": true
+        },
+        {
+          "layer": 0,
+          "frames": 61,
+          "slow": 2,
+          "p95": 25.6,
+          "ms": 8.6,
+          "max": 42.4,
+          "first": 8.4,
+          "selectedMs": 34.3,
+          "selected": true
+        },
+        {
+          "layer": 1,
+          "frames": 57,
+          "slow": 1,
+          "p95": 33.2,
+          "ms": 8.7,
+          "max": 49.9,
+          "first": 9,
+          "selectedMs": 32.6,
+          "selected": true
+        },
+        {
+          "layer": 2,
+          "frames": 43,
+          "slow": 11,
+          "p95": 49.9,
+          "ms": 8.5,
+          "max": 50.1,
+          "first": 8.2,
+          "selectedMs": 33.1,
+          "selected": true
+        },
+        {
+          "layer": 0,
+          "frames": 62,
+          "slow": 2,
+          "p95": 25.1,
+          "ms": 8.7,
+          "max": 42.5,
+          "first": 8.4,
+          "selectedMs": 33.9,
+          "selected": true
+        },
+        {
+          "layer": 1,
+          "frames": 58,
+          "slow": 2,
+          "p95": 33.2,
+          "ms": 8.8,
+          "max": 41.8,
+          "first": 8.3,
+          "selectedMs": 32.1,
+          "selected": true
+        },
+        {
+          "layer": 2,
+          "frames": 42,
+          "slow": 10,
+          "p95": 50,
+          "ms": 8.4,
+          "max": 58.4,
+          "first": 8.3,
+          "selectedMs": 35.2,
+          "selected": true
+        },
+        {
+          "layer": 0,
+          "frames": 58,
+          "slow": 3,
+          "p95": 33.5,
+          "ms": 8.6,
+          "max": 50,
+          "first": 7.8,
+          "selectedMs": 34,
+          "selected": true
+        }
+      ],
+      "editControl": {
+        "legendAndUpdates": [
+          [
+            ";",
+            0
+          ],
+          [
+            ";",
+            5
+          ],
+          [
+            "Y",
+            6
+          ]
+        ]
+      }
+    },
+    "package": {
+      "summary": {
+        "hover": {
+          "events": 1320,
+          "updates": 0,
+          "worstUpdates": 0,
+          "gaps": 2,
+          "medianMs": 8.3,
+          "p95Ms": 9.2
+        },
+        "drag": {
+          "events": 1320,
+          "updates": 0,
+          "worstUpdates": 0,
+          "gaps": 5,
+          "medianMs": 8.3,
+          "p95Ms": 9.2
+        },
+        "separateHoverLayouts": 0,
+        "layerGaps": 11
+      },
+      "passes": [
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 117,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.2,
+          "gaps": 0,
+          "max": 32.4
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 128,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.1,
+          "gaps": 1,
+          "max": 34.1
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 115,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.3,
+          "gaps": 1,
+          "max": 34.1
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 136,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.1,
+          "gaps": 0,
+          "max": 33.1
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 116,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.2,
+          "gaps": 0,
+          "max": 24.5
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 128,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.2,
+          "gaps": 1,
+          "max": 40.8
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 117,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.2,
+          "gaps": 0,
+          "max": 25.1
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 128,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.3,
+          "gaps": 1,
+          "max": 34.2
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 117,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.3,
+          "gaps": 0,
+          "max": 25.1
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 127,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.2,
+          "gaps": 1,
+          "max": 42
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 119,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.2,
+          "gaps": 0,
+          "max": 25.1
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 129,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.1,
+          "gaps": 0,
+          "max": 25.4
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 116,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.1,
+          "gaps": 0,
+          "max": 33.4
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 134,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.2,
+          "gaps": 0,
+          "max": 33.1
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 116,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.2,
+          "gaps": 1,
+          "max": 33.9
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 122,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.1,
+          "gaps": 1,
+          "max": 33.7
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 118,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.2,
+          "gaps": 0,
+          "max": 24.1
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 137,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.2,
+          "gaps": 0,
+          "max": 24.9
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 118,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.3,
+          "gaps": 0,
+          "max": 25.3
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 133,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.1,
+          "gaps": 0,
+          "max": 33.3
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 118,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.1,
+          "gaps": 0,
+          "max": 16.3
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 139,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.2,
+          "gaps": 0,
+          "max": 33.4
+        },
+        {
+          "drag": false,
+          "events": 110,
+          "frames": 119,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.3,
+          "gaps": 0,
+          "max": 25.9
+        },
+        {
+          "drag": true,
+          "events": 110,
+          "frames": 144,
+          "caps": 0,
+          "ms": 8.3,
+          "p95": 9.2,
+          "gaps": 0,
+          "max": 33.3
+        }
+      ],
+      "hoverLayouts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "layerPasses": [
+        {
+          "layer": 1,
+          "frames": 84,
+          "slow": 2,
+          "p95": 9.3,
+          "ms": 8.3,
+          "max": 58.6,
+          "first": 8.3,
+          "selectedMs": 20.9,
+          "selected": true
+        },
+        {
+          "layer": 2,
+          "frames": 90,
+          "slow": 1,
+          "p95": 9.3,
+          "ms": 8.3,
+          "max": 59,
+          "first": 8.3,
+          "selectedMs": 18.1,
+          "selected": true
+        },
+        {
+          "layer": 0,
+          "frames": 90,
+          "slow": 1,
+          "p95": 9.3,
+          "ms": 8.3,
+          "max": 50,
+          "first": 7.9,
+          "selectedMs": 16.4,
+          "selected": true
+        },
+        {
+          "layer": 1,
+          "frames": 88,
+          "slow": 1,
+          "p95": 9.2,
+          "ms": 8.4,
+          "max": 50,
+          "first": 8.7,
+          "selectedMs": 15.8,
+          "selected": true
+        },
+        {
+          "layer": 2,
+          "frames": 90,
+          "slow": 1,
+          "p95": 9.2,
+          "ms": 8.3,
+          "max": 58.4,
+          "first": 9.3,
+          "selectedMs": 17.2,
+          "selected": true
+        },
+        {
+          "layer": 0,
+          "frames": 91,
+          "slow": 1,
+          "p95": 9.2,
+          "ms": 8.3,
+          "max": 41.7,
+          "first": 8.3,
+          "selectedMs": 14.5,
+          "selected": true
+        },
+        {
+          "layer": 1,
+          "frames": 83,
+          "slow": 2,
+          "p95": 16.7,
+          "ms": 8.3,
+          "max": 59,
+          "first": 8.3,
+          "selectedMs": 14.6,
+          "selected": true
+        },
+        {
+          "layer": 2,
+          "frames": 87,
+          "slow": 1,
+          "p95": 9.2,
+          "ms": 8.3,
+          "max": 75.2,
+          "first": 8.4,
+          "selectedMs": 18.1,
+          "selected": true
+        },
+        {
+          "layer": 0,
+          "frames": 88,
+          "slow": 1,
+          "p95": 9.2,
+          "ms": 8.4,
+          "max": 57.9,
+          "first": 8.9,
+          "selectedMs": 14.4,
+          "selected": true
+        }
+      ],
+      "editControl": {
+        "legendAndUpdates": [
+          [
+            ";",
+            0
+          ],
+          [
+            ";",
+            1
+          ],
+          [
+            "Y",
+            2
+          ]
+        ]
+      }
+    }
+  },
+  "recordings": {
+    "cap-desk": {
+      "codec_name": "h264",
+      "width": 1440,
+      "height": 900,
+      "pix_fmt": "yuv420p",
+      "color_range": "tv",
+      "color_space": "bt709",
+      "color_transfer": "bt709",
+      "color_primaries": "bt709",
+      "r_frame_rate": "60/1",
+      "duration": "21.300000",
+      "nb_frames": "1278",
+      "sha256": "40950d17e117142545eb780c98426bf655f01c14c7f04c7dec4ed00697c7cbd0",
+      "sourceFrames": 851,
+      "sampleSequence": [
+        "swap",
+        "undo",
+        "saved",
+        "building",
+        "writing",
+        "verifying",
+        "confirmed"
+      ],
+      "restoredAfterRecording": true
+    },
+    "cap-touch": {
+      "codec_name": "h264",
+      "width": 390,
+      "height": 844,
+      "pix_fmt": "yuv420p",
+      "color_range": "tv",
+      "color_space": "bt709",
+      "color_transfer": "bt709",
+      "color_primaries": "bt709",
+      "r_frame_rate": "60/1",
+      "duration": "17.666667",
+      "nb_frames": "1060",
+      "sha256": "79b8f6285196a9cfa702732e727ec0babb4c18c0b906ef7008ea37edb27546cb",
+      "sourceFrames": 658,
+      "sampleSequence": [
+        "swap",
+        "undo",
+        "saved",
+        "building",
+        "writing",
+        "verifying",
+        "confirmed"
+      ],
+      "restoredAfterRecording": true
+    }
+  }
+}

@@ -1,0 +1,3592 @@
+{
+  "platform": "Mac, Chromium 158",
+  "pointer": {
+    "viewport": [
+      1440,
+      900
+    ],
+    "theme": "light",
+    "eventsPerRun": 110,
+    "slowThresholdMs": 33.4,
+    "keyIndex": 40,
+    "intervalUnit": "ms",
+    "summary": "Totals over 12 runs. ms is the median of run medians. p95 is the median of per-run 95th percentiles. caps counts observed changes of React props on the untouched key."
+  },
+  "layers": {
+    "viewport": [
+      1440,
+      900
+    ],
+    "theme": "dark",
+    "intervalUnit": "ms",
+    "slowThresholdMs": 33.4,
+    "windowMs": 800,
+    "indices": "zero-based"
+  },
+  "traceFields": [
+    "event",
+    "count",
+    "totalMs",
+    "longestMs"
+  ],
+  "builds": [
+    {
+      "build": "0.86.0",
+      "summary": {
+        "hover": {
+          "events": 1320,
+          "caps": 336,
+          "gaps": 10,
+          "ms": 8.3,
+          "p95": 16.7,
+          "frames": 1437,
+          "ed": false
+        },
+        "drag": {
+          "events": 1320,
+          "caps": 1324,
+          "gaps": 14,
+          "ms": 8.3,
+          "p95": 16.65,
+          "frames": 2398,
+          "ed": false
+        },
+        "edit": [
+          [
+            "Paint",
+            350,
+            46.95,
+            0.86
+          ],
+          [
+            "Layout",
+            130,
+            15.21,
+            2.6
+          ]
+        ],
+        "layer": [
+          [
+            "Paint",
+            731,
+            11.33,
+            1.23
+          ],
+          [
+            "Layout",
+            6,
+            2.52,
+            1.03
+          ]
+        ],
+        "gaps": 65,
+        "bytes": 2136090
+      },
+      "sweeps": [
+        13,
+        14,
+        15,
+        16
+      ],
+      "badTrials": [],
+      "peakUpdates": {
+        "hover": 28,
+        "drag": 111
+      },
+      "pointerRuns": [
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 28,
+            "raf": {
+              "n": 118,
+              "median": 8.3,
+              "p95": 17.1,
+              "over33": 1,
+              "max": 33.6
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 111,
+            "raf": {
+              "n": 174,
+              "median": 8.3,
+              "p95": 16.7,
+              "over33": 1,
+              "max": 33.6
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 28,
+            "raf": {
+              "n": 118,
+              "median": 8.3,
+              "p95": 16.7,
+              "over33": 0,
+              "max": 25.4
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 110,
+            "raf": {
+              "n": 181,
+              "median": 8.3,
+              "p95": 15.9,
+              "over33": 2,
+              "max": 33.6
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 28,
+            "raf": {
+              "n": 118,
+              "median": 8.3,
+              "p95": 16.7,
+              "over33": 0,
+              "max": 33.2
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 110,
+            "raf": {
+              "n": 176,
+              "median": 8.3,
+              "p95": 16.7,
+              "over33": 1,
+              "max": 33.7
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 28,
+            "raf": {
+              "n": 116,
+              "median": 8.3,
+              "p95": 16.9,
+              "over33": 2,
+              "max": 33.4
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 111,
+            "raf": {
+              "n": 164,
+              "median": 8.3,
+              "p95": 16.6,
+              "over33": 0,
+              "max": 33.3
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 28,
+            "raf": {
+              "n": 116,
+              "median": 8.3,
+              "p95": 16.6,
+              "over33": 0,
+              "max": 25.2
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 110,
+            "raf": {
+              "n": 171,
+              "median": 8.3,
+              "p95": 16.4,
+              "over33": 0,
+              "max": 33.1
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 28,
+            "raf": {
+              "n": 115,
+              "median": 8.3,
+              "p95": 16.6,
+              "over33": 0,
+              "max": 33.2
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 110,
+            "raf": {
+              "n": 171,
+              "median": 8.3,
+              "p95": 9.3,
+              "over33": 1,
+              "max": 33.8
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 28,
+            "raf": {
+              "n": 117,
+              "median": 8.4,
+              "p95": 17,
+              "over33": 1,
+              "max": 33.6
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 111,
+            "raf": {
+              "n": 192,
+              "median": 8.3,
+              "p95": 16.1,
+              "over33": 0,
+              "max": 33.4
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 28,
+            "raf": {
+              "n": 115,
+              "median": 8.4,
+              "p95": 16.1,
+              "over33": 1,
+              "max": 50.9
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 110,
+            "raf": {
+              "n": 182,
+              "median": 8.3,
+              "p95": 16.7,
+              "over33": 1,
+              "max": 34.1
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 28,
+            "raf": {
+              "n": 116,
+              "median": 8.3,
+              "p95": 16.7,
+              "over33": 0,
+              "max": 26
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 110,
+            "raf": {
+              "n": 183,
+              "median": 8.3,
+              "p95": 16.3,
+              "over33": 1,
+              "max": 34.2
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 28,
+            "raf": {
+              "n": 120,
+              "median": 8.3,
+              "p95": 25.3,
+              "over33": 2,
+              "max": 34.3
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 111,
+            "raf": {
+              "n": 265,
+              "median": 8.3,
+              "p95": 16.8,
+              "over33": 3,
+              "max": 41.6
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 28,
+            "raf": {
+              "n": 146,
+              "median": 8.3,
+              "p95": 16.5,
+              "over33": 2,
+              "max": 34.3
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 110,
+            "raf": {
+              "n": 287,
+              "median": 8.3,
+              "p95": 16.7,
+              "over33": 2,
+              "max": 41.9
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 28,
+            "raf": {
+              "n": 122,
+              "median": 8.3,
+              "p95": 25,
+              "over33": 1,
+              "max": 33.4
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 110,
+            "raf": {
+              "n": 252,
+              "median": 8.3,
+              "p95": 16.8,
+              "over33": 2,
+              "max": 58.4
+            }
+          }
+        }
+      ],
+      "layerChanges": [
+        {
+          "layer": 1,
+          "frames": 47,
+          "slow": 9,
+          "p95": 50,
+          "max": 66
+        },
+        {
+          "layer": 2,
+          "frames": 24,
+          "slow": 9,
+          "p95": 100,
+          "max": 142
+        },
+        {
+          "layer": 0,
+          "frames": 53,
+          "slow": 5,
+          "p95": 58,
+          "max": 66
+        },
+        {
+          "layer": 1,
+          "frames": 53,
+          "slow": 4,
+          "p95": 43,
+          "max": 58
+        },
+        {
+          "layer": 2,
+          "frames": 31,
+          "slow": 8,
+          "p95": 100,
+          "max": 100
+        },
+        {
+          "layer": 0,
+          "frames": 52,
+          "slow": 7,
+          "p95": 42,
+          "max": 91
+        },
+        {
+          "layer": 1,
+          "frames": 52,
+          "slow": 8,
+          "p95": 58,
+          "max": 59
+        },
+        {
+          "layer": 2,
+          "frames": 33,
+          "slow": 8,
+          "p95": 92,
+          "max": 133
+        },
+        {
+          "layer": 0,
+          "frames": 50,
+          "slow": 7,
+          "p95": 58,
+          "max": 74
+        }
+      ],
+      "hoverLayoutProbe": [
+        {
+          "layout": 45,
+          "style": 133,
+          "layoutMs": 6.74,
+          "gaps": 1,
+          "props": 28,
+          "events": 110,
+          "frame": {
+            "n": 121,
+            "median": 8.3,
+            "p95": 16.5,
+            "over33": 1,
+            "max": 33.9
+          }
+        },
+        {
+          "layout": 44,
+          "style": 130,
+          "layoutMs": 6.18,
+          "gaps": 2,
+          "props": 28,
+          "events": 110,
+          "frame": {
+            "n": 118,
+            "median": 8.3,
+            "p95": 16.6,
+            "over33": 2,
+            "max": 41.6
+          }
+        },
+        {
+          "layout": 45,
+          "style": 137,
+          "layoutMs": 6.58,
+          "gaps": 1,
+          "props": 28,
+          "events": 110,
+          "frame": {
+            "n": 120,
+            "median": 8.3,
+            "p95": 17.3,
+            "over33": 1,
+            "max": 41
+          }
+        },
+        {
+          "layout": 45,
+          "style": 157,
+          "layoutMs": 6.81,
+          "gaps": 2,
+          "props": 28,
+          "events": 110,
+          "frame": {
+            "n": 143,
+            "median": 8.3,
+            "p95": 24.3,
+            "over33": 2,
+            "max": 41.7
+          }
+        },
+        {
+          "layout": 43,
+          "style": 133,
+          "layoutMs": 6.37,
+          "gaps": 0,
+          "props": 28,
+          "events": 110,
+          "frame": {
+            "n": 120,
+            "median": 8.3,
+            "p95": 17.3,
+            "over33": 0,
+            "max": 33.1
+          }
+        },
+        {
+          "layout": 46,
+          "style": 134,
+          "layoutMs": 6.56,
+          "gaps": 1,
+          "props": 28,
+          "events": 110,
+          "frame": {
+            "n": 122,
+            "median": 8.3,
+            "p95": 16.7,
+            "over33": 1,
+            "max": 33.4
+          }
+        }
+      ]
+    },
+    {
+      "build": "4aa781c546754325e017c5af3dd20668e1b75e59",
+      "summary": {
+        "hover": {
+          "events": 1320,
+          "caps": 0,
+          "gaps": 7,
+          "ms": 8.3,
+          "p95": 9.3,
+          "frames": 1392,
+          "ed": false
+        },
+        "drag": {
+          "events": 1320,
+          "caps": 4,
+          "gaps": 3,
+          "ms": 8.3,
+          "p95": 9.2,
+          "frames": 1450,
+          "ed": false
+        },
+        "edit": [
+          [
+            "Paint",
+            171,
+            15.1,
+            1.18
+          ],
+          [
+            "Layout",
+            14,
+            8.45,
+            4.3
+          ]
+        ],
+        "layer": [
+          [
+            "Paint",
+            45,
+            11.18,
+            1.43
+          ],
+          [
+            "Layout",
+            6,
+            2.83,
+            1.69
+          ]
+        ],
+        "gaps": 13,
+        "bytes": 1799096
+      },
+      "sweeps": [
+        13,
+        14,
+        15,
+        16
+      ],
+      "badTrials": [],
+      "peakUpdates": {
+        "hover": 0,
+        "drag": 1
+      },
+      "pointerRuns": [
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 0,
+            "raf": {
+              "n": 115,
+              "median": 8.3,
+              "p95": 9.3,
+              "over33": 0,
+              "max": 25.7
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 1,
+            "raf": {
+              "n": 121,
+              "median": 8.3,
+              "p95": 9.2,
+              "over33": 0,
+              "max": 25.1
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 0,
+            "raf": {
+              "n": 115,
+              "median": 8.3,
+              "p95": 9.3,
+              "over33": 0,
+              "max": 32.6
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 0,
+            "raf": {
+              "n": 122,
+              "median": 8.3,
+              "p95": 9.2,
+              "over33": 0,
+              "max": 24.9
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 0,
+            "raf": {
+              "n": 117,
+              "median": 8.3,
+              "p95": 9.2,
+              "over33": 1,
+              "max": 33.8
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 0,
+            "raf": {
+              "n": 116,
+              "median": 8.3,
+              "p95": 9.2,
+              "over33": 0,
+              "max": 33.3
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 0,
+            "raf": {
+              "n": 116,
+              "median": 8.3,
+              "p95": 9.3,
+              "over33": 0,
+              "max": 25
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 1,
+            "raf": {
+              "n": 121,
+              "median": 8.3,
+              "p95": 9.2,
+              "over33": 0,
+              "max": 16.4
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 0,
+            "raf": {
+              "n": 120,
+              "median": 8.3,
+              "p95": 9.2,
+              "over33": 0,
+              "max": 32.8
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 0,
+            "raf": {
+              "n": 143,
+              "median": 8.3,
+              "p95": 9.1,
+              "over33": 0,
+              "max": 25.6
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 0,
+            "raf": {
+              "n": 116,
+              "median": 8.3,
+              "p95": 9.2,
+              "over33": 1,
+              "max": 33.4
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 0,
+            "raf": {
+              "n": 120,
+              "median": 8.3,
+              "p95": 9.2,
+              "over33": 0,
+              "max": 25.9
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 0,
+            "raf": {
+              "n": 115,
+              "median": 8.3,
+              "p95": 9.4,
+              "over33": 0,
+              "max": 32.5
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 1,
+            "raf": {
+              "n": 117,
+              "median": 8.3,
+              "p95": 9.3,
+              "over33": 1,
+              "max": 34.3
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 0,
+            "raf": {
+              "n": 115,
+              "median": 8.3,
+              "p95": 9.3,
+              "over33": 1,
+              "max": 41.6
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 0,
+            "raf": {
+              "n": 115,
+              "median": 8.3,
+              "p95": 9.3,
+              "over33": 0,
+              "max": 33.3
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 0,
+            "raf": {
+              "n": 116,
+              "median": 8.3,
+              "p95": 9.3,
+              "over33": 0,
+              "max": 33.3
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 0,
+            "raf": {
+              "n": 118,
+              "median": 8.3,
+              "p95": 9.3,
+              "over33": 0,
+              "max": 24.9
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 0,
+            "raf": {
+              "n": 115,
+              "median": 8.3,
+              "p95": 9.2,
+              "over33": 0,
+              "max": 33.3
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 1,
+            "raf": {
+              "n": 116,
+              "median": 8.3,
+              "p95": 9.2,
+              "over33": 0,
+              "max": 33.3
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 0,
+            "raf": {
+              "n": 115,
+              "median": 8.3,
+              "p95": 9.3,
+              "over33": 2,
+              "max": 41.7
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 0,
+            "raf": {
+              "n": 118,
+              "median": 8.3,
+              "p95": 9.2,
+              "over33": 1,
+              "max": 34.1
+            }
+          }
+        },
+        {
+          "hover": {
+            "events": 110,
+            "idleProps": 0,
+            "raf": {
+              "n": 117,
+              "median": 8.3,
+              "p95": 9.4,
+              "over33": 2,
+              "max": 57.9
+            }
+          },
+          "drag": {
+            "events": 110,
+            "idleProps": 0,
+            "raf": {
+              "n": 123,
+              "median": 8.3,
+              "p95": 9.2,
+              "over33": 1,
+              "max": 41.6
+            }
+          }
+        }
+      ],
+      "layerChanges": [
+        {
+          "layer": 1,
+          "frames": 83,
+          "slow": 2,
+          "p95": 9,
+          "max": 67
+        },
+        {
+          "layer": 2,
+          "frames": 86,
+          "slow": 1,
+          "p95": 9,
+          "max": 75
+        },
+        {
+          "layer": 0,
+          "frames": 86,
+          "slow": 2,
+          "p95": 9,
+          "max": 59
+        },
+        {
+          "layer": 1,
+          "frames": 85,
+          "slow": 2,
+          "p95": 9,
+          "max": 58
+        },
+        {
+          "layer": 2,
+          "frames": 86,
+          "slow": 1,
+          "p95": 9,
+          "max": 58
+        },
+        {
+          "layer": 0,
+          "frames": 85,
+          "slow": 1,
+          "p95": 9,
+          "max": 58
+        },
+        {
+          "layer": 1,
+          "frames": 84,
+          "slow": 2,
+          "p95": 9,
+          "max": 59
+        },
+        {
+          "layer": 2,
+          "frames": 86,
+          "slow": 1,
+          "p95": 9,
+          "max": 66
+        },
+        {
+          "layer": 0,
+          "frames": 85,
+          "slow": 1,
+          "p95": 9,
+          "max": 51
+        }
+      ],
+      "hoverLayoutProbe": [
+        {
+          "layout": 0,
+          "style": 28,
+          "layoutMs": 0,
+          "gaps": 0,
+          "props": 0,
+          "events": 110,
+          "frame": {
+            "n": 115,
+            "median": 8.3,
+            "p95": 9.3,
+            "over33": 0,
+            "max": 16.9
+          }
+        },
+        {
+          "layout": 0,
+          "style": 28,
+          "layoutMs": 0,
+          "gaps": 0,
+          "props": 0,
+          "events": 110,
+          "frame": {
+            "n": 115,
+            "median": 8.3,
+            "p95": 9.2,
+            "over33": 0,
+            "max": 16.7
+          }
+        },
+        {
+          "layout": 0,
+          "style": 28,
+          "layoutMs": 0,
+          "gaps": 0,
+          "props": 0,
+          "events": 110,
+          "frame": {
+            "n": 115,
+            "median": 8.3,
+            "p95": 9.2,
+            "over33": 0,
+            "max": 16.6
+          }
+        },
+        {
+          "layout": 0,
+          "style": 28,
+          "layoutMs": 0,
+          "gaps": 0,
+          "props": 0,
+          "events": 110,
+          "frame": {
+            "n": 116,
+            "median": 8.3,
+            "p95": 9.1,
+            "over33": 0,
+            "max": 9.3
+          }
+        },
+        {
+          "layout": 0,
+          "style": 28,
+          "layoutMs": 0,
+          "gaps": 0,
+          "props": 0,
+          "events": 110,
+          "frame": {
+            "n": 115,
+            "median": 8.3,
+            "p95": 9.2,
+            "over33": 0,
+            "max": 16.5
+          }
+        },
+        {
+          "layout": 0,
+          "style": 28,
+          "layoutMs": 0,
+          "gaps": 0,
+          "props": 0,
+          "events": 110,
+          "frame": {
+            "n": 116,
+            "median": 8.3,
+            "p95": 9.2,
+            "over33": 0,
+            "max": 15.8
+          }
+        }
+      ]
+    }
+  ],
+  "order": [
+    [
+      "0.86.0",
+      13
+    ],
+    [
+      "local",
+      13
+    ],
+    [
+      "local",
+      14
+    ],
+    [
+      "0.86.0",
+      14
+    ],
+    [
+      "local",
+      15
+    ],
+    [
+      "0.86.0",
+      15
+    ],
+    [
+      "0.86.0",
+      16
+    ],
+    [
+      "local",
+      16
+    ]
+  ],
+  "taskChecks": [
+    {
+      "theme": "light",
+      "size": [
+        1440,
+        900
+      ],
+      "screens": [
+        "wall",
+        "desk",
+        "card",
+        "remap",
+        "sync",
+        "review",
+        "ask",
+        "well",
+        "deck",
+        "choc"
+      ],
+      "swapScreens": [
+        "draft-Glove80",
+        "lost-Glove80",
+        "saved-Glove80",
+        "restored-Glove80",
+        "draft-MacBook",
+        "lost-MacBook",
+        "saved-MacBook",
+        "restored-MacBook",
+        "draft-Corne",
+        "lost-Corne",
+        "saved-Corne",
+        "restored-Corne",
+        "draft-Moonlander",
+        "saved-Moonlander",
+        "restored-Moonlander"
+      ],
+      "axeAndPageWidthPassed": true,
+      "applies": 4,
+      "undos": 4,
+      "actions": [
+        {
+          "name": "Glove80",
+          "protected": true,
+          "focusedExplanation": true,
+          "start": true,
+          "saved": true,
+          "undone": true
+        },
+        {
+          "name": "MacBook",
+          "protected": true,
+          "focusedExplanation": true,
+          "start": true,
+          "saved": true,
+          "undone": true
+        },
+        {
+          "name": "Corne",
+          "protected": true,
+          "focusedExplanation": true,
+          "start": true,
+          "saved": true,
+          "undone": true
+        },
+        {
+          "name": "Moonlander",
+          "protected": false,
+          "focusedExplanation": false,
+          "start": true,
+          "saved": true,
+          "undone": true
+        }
+      ],
+      "askSwap": {
+        "initial": [
+          "Q",
+          "W"
+        ],
+        "preview": [
+          "Q",
+          "W"
+        ],
+        "afterCancel": [
+          "Q",
+          "W"
+        ],
+        "afterApply": [
+          "W",
+          "Q"
+        ],
+        "afterUndo": [
+          "Q",
+          "W"
+        ],
+        "callsBeforeApproval": [
+          "opened"
+        ]
+      },
+      "simulatedDevice": {
+        "states": {
+          "stale": "local",
+          "waiting": "local",
+          "building": "building",
+          "restarting": "restarting",
+          "writing": "writing",
+          "verifying": "verifying",
+          "failed": "attention",
+          "manual": "attention",
+          "paused": "local",
+          "unplugged": "local",
+          "confirmed": "confirmed",
+          "offline": "offline"
+        },
+        "writes": 0
+      },
+      "typingRequest": [
+        {
+          "board": "MacBook",
+          "requested": [
+            [
+              "POST",
+              "opened"
+            ]
+          ],
+          "message": "recording unsupported"
+        },
+        {
+          "board": "Glove80",
+          "requested": [
+            [
+              "POST",
+              "opened"
+            ],
+            [
+              "GET",
+              "passages"
+            ],
+            [
+              "GET",
+              "sessions"
+            ]
+          ],
+          "message": "start available"
+        },
+        {
+          "board": "Corne",
+          "requested": [
+            [
+              "POST",
+              "opened"
+            ],
+            [
+              "GET",
+              "passages"
+            ],
+            [
+              "GET",
+              "sessions"
+            ]
+          ],
+          "message": "start available"
+        },
+        {
+          "board": "Moonlander",
+          "requested": [
+            [
+              "POST",
+              "opened"
+            ],
+            [
+              "GET",
+              "passages"
+            ],
+            [
+              "GET",
+              "sessions"
+            ]
+          ],
+          "message": "start available"
+        }
+      ],
+      "canvasTextMeasurements": {
+        "open": 64,
+        "draft": 64
+      }
+    },
+    {
+      "theme": "dark",
+      "size": [
+        1440,
+        900
+      ],
+      "screens": [
+        "wall",
+        "desk",
+        "card",
+        "remap",
+        "sync",
+        "review",
+        "ask",
+        "well",
+        "deck",
+        "choc"
+      ],
+      "swapScreens": [
+        "draft-Glove80",
+        "lost-Glove80",
+        "saved-Glove80",
+        "restored-Glove80",
+        "draft-MacBook",
+        "lost-MacBook",
+        "saved-MacBook",
+        "restored-MacBook",
+        "draft-Corne",
+        "lost-Corne",
+        "saved-Corne",
+        "restored-Corne",
+        "draft-Moonlander",
+        "saved-Moonlander",
+        "restored-Moonlander"
+      ],
+      "axeAndPageWidthPassed": true,
+      "applies": 4,
+      "undos": 4,
+      "actions": [
+        {
+          "name": "Glove80",
+          "protected": true,
+          "focusedExplanation": true,
+          "start": true,
+          "saved": true,
+          "undone": true
+        },
+        {
+          "name": "MacBook",
+          "protected": true,
+          "focusedExplanation": true,
+          "start": true,
+          "saved": true,
+          "undone": true
+        },
+        {
+          "name": "Corne",
+          "protected": true,
+          "focusedExplanation": true,
+          "start": true,
+          "saved": true,
+          "undone": true
+        },
+        {
+          "name": "Moonlander",
+          "protected": false,
+          "focusedExplanation": false,
+          "start": true,
+          "saved": true,
+          "undone": true
+        }
+      ],
+      "askSwap": {
+        "initial": [
+          "Q",
+          "W"
+        ],
+        "preview": [
+          "Q",
+          "W"
+        ],
+        "afterCancel": [
+          "Q",
+          "W"
+        ],
+        "afterApply": [
+          "W",
+          "Q"
+        ],
+        "afterUndo": [
+          "Q",
+          "W"
+        ],
+        "callsBeforeApproval": [
+          "opened"
+        ]
+      },
+      "simulatedDevice": {
+        "states": {
+          "stale": "local",
+          "waiting": "local",
+          "building": "building",
+          "restarting": "restarting",
+          "writing": "writing",
+          "verifying": "verifying",
+          "failed": "attention",
+          "manual": "attention",
+          "paused": "local",
+          "unplugged": "local",
+          "confirmed": "confirmed",
+          "offline": "offline"
+        },
+        "writes": 0
+      },
+      "typingRequest": [
+        {
+          "board": "MacBook",
+          "requested": [
+            [
+              "POST",
+              "opened"
+            ]
+          ],
+          "message": "recording unsupported"
+        },
+        {
+          "board": "Glove80",
+          "requested": [
+            [
+              "POST",
+              "opened"
+            ],
+            [
+              "GET",
+              "passages"
+            ],
+            [
+              "GET",
+              "sessions"
+            ]
+          ],
+          "message": "start available"
+        },
+        {
+          "board": "Corne",
+          "requested": [
+            [
+              "POST",
+              "opened"
+            ],
+            [
+              "GET",
+              "passages"
+            ],
+            [
+              "GET",
+              "sessions"
+            ]
+          ],
+          "message": "start available"
+        },
+        {
+          "board": "Moonlander",
+          "requested": [
+            [
+              "POST",
+              "opened"
+            ],
+            [
+              "GET",
+              "passages"
+            ],
+            [
+              "GET",
+              "sessions"
+            ]
+          ],
+          "message": "start available"
+        }
+      ],
+      "canvasTextMeasurements": {
+        "open": 64,
+        "draft": 64
+      }
+    },
+    {
+      "theme": "light",
+      "size": [
+        390,
+        844
+      ],
+      "screens": [
+        "wall",
+        "desk",
+        "card",
+        "remap",
+        "sync",
+        "review",
+        "ask",
+        "well",
+        "deck",
+        "choc"
+      ],
+      "swapScreens": [
+        "draft-Glove80",
+        "lost-Glove80",
+        "saved-Glove80",
+        "restored-Glove80",
+        "draft-MacBook",
+        "lost-MacBook",
+        "saved-MacBook",
+        "restored-MacBook",
+        "draft-Corne",
+        "lost-Corne",
+        "saved-Corne",
+        "restored-Corne",
+        "draft-Moonlander",
+        "saved-Moonlander",
+        "restored-Moonlander"
+      ],
+      "axeAndPageWidthPassed": true,
+      "applies": 4,
+      "undos": 4,
+      "actions": [
+        {
+          "name": "Glove80",
+          "protected": true,
+          "focusedExplanation": true,
+          "start": true,
+          "saved": true,
+          "undone": true
+        },
+        {
+          "name": "MacBook",
+          "protected": true,
+          "focusedExplanation": true,
+          "start": true,
+          "saved": true,
+          "undone": true
+        },
+        {
+          "name": "Corne",
+          "protected": true,
+          "focusedExplanation": true,
+          "start": true,
+          "saved": true,
+          "undone": true
+        },
+        {
+          "name": "Moonlander",
+          "protected": false,
+          "focusedExplanation": false,
+          "start": true,
+          "saved": true,
+          "undone": true
+        }
+      ],
+      "askSwap": {
+        "initial": [
+          "Q",
+          "W"
+        ],
+        "preview": [
+          "Q",
+          "W"
+        ],
+        "afterCancel": [
+          "Q",
+          "W"
+        ],
+        "afterApply": [
+          "W",
+          "Q"
+        ],
+        "afterUndo": [
+          "Q",
+          "W"
+        ],
+        "callsBeforeApproval": [
+          "opened"
+        ]
+      },
+      "simulatedDevice": {
+        "states": {
+          "stale": "local",
+          "waiting": "local",
+          "building": "building",
+          "restarting": "restarting",
+          "writing": "writing",
+          "verifying": "verifying",
+          "failed": "attention",
+          "manual": "attention",
+          "paused": "local",
+          "unplugged": "local",
+          "confirmed": "confirmed",
+          "offline": "offline"
+        },
+        "writes": 0
+      },
+      "typingRequest": [
+        {
+          "board": "MacBook",
+          "requested": [
+            [
+              "POST",
+              "opened"
+            ]
+          ],
+          "message": "recording unsupported"
+        },
+        {
+          "board": "Glove80",
+          "requested": [
+            [
+              "POST",
+              "opened"
+            ],
+            [
+              "GET",
+              "passages"
+            ],
+            [
+              "GET",
+              "sessions"
+            ]
+          ],
+          "message": "read earlier sessions"
+        },
+        {
+          "board": "Corne",
+          "requested": [
+            [
+              "POST",
+              "opened"
+            ],
+            [
+              "GET",
+              "passages"
+            ],
+            [
+              "GET",
+              "sessions"
+            ]
+          ],
+          "message": "read earlier sessions"
+        },
+        {
+          "board": "Moonlander",
+          "requested": [
+            [
+              "POST",
+              "opened"
+            ],
+            [
+              "GET",
+              "passages"
+            ],
+            [
+              "GET",
+              "sessions"
+            ]
+          ],
+          "message": "read earlier sessions"
+        }
+      ],
+      "canvasTextMeasurements": {
+        "open": 0,
+        "draft": 0
+      }
+    },
+    {
+      "theme": "dark",
+      "size": [
+        390,
+        844
+      ],
+      "screens": [
+        "wall",
+        "desk",
+        "card",
+        "remap",
+        "sync",
+        "review",
+        "ask",
+        "well",
+        "deck",
+        "choc"
+      ],
+      "swapScreens": [
+        "draft-Glove80",
+        "lost-Glove80",
+        "saved-Glove80",
+        "restored-Glove80",
+        "draft-MacBook",
+        "lost-MacBook",
+        "saved-MacBook",
+        "restored-MacBook",
+        "draft-Corne",
+        "lost-Corne",
+        "saved-Corne",
+        "restored-Corne",
+        "draft-Moonlander",
+        "saved-Moonlander",
+        "restored-Moonlander"
+      ],
+      "axeAndPageWidthPassed": true,
+      "applies": 4,
+      "undos": 4,
+      "actions": [
+        {
+          "name": "Glove80",
+          "protected": true,
+          "focusedExplanation": true,
+          "start": true,
+          "saved": true,
+          "undone": true
+        },
+        {
+          "name": "MacBook",
+          "protected": true,
+          "focusedExplanation": true,
+          "start": true,
+          "saved": true,
+          "undone": true
+        },
+        {
+          "name": "Corne",
+          "protected": true,
+          "focusedExplanation": true,
+          "start": true,
+          "saved": true,
+          "undone": true
+        },
+        {
+          "name": "Moonlander",
+          "protected": false,
+          "focusedExplanation": false,
+          "start": true,
+          "saved": true,
+          "undone": true
+        }
+      ],
+      "askSwap": {
+        "initial": [
+          "Q",
+          "W"
+        ],
+        "preview": [
+          "Q",
+          "W"
+        ],
+        "afterCancel": [
+          "Q",
+          "W"
+        ],
+        "afterApply": [
+          "W",
+          "Q"
+        ],
+        "afterUndo": [
+          "Q",
+          "W"
+        ],
+        "callsBeforeApproval": [
+          "opened"
+        ]
+      },
+      "simulatedDevice": {
+        "states": {
+          "stale": "local",
+          "waiting": "local",
+          "building": "building",
+          "restarting": "restarting",
+          "writing": "writing",
+          "verifying": "verifying",
+          "failed": "attention",
+          "manual": "attention",
+          "paused": "local",
+          "unplugged": "local",
+          "confirmed": "confirmed",
+          "offline": "offline"
+        },
+        "writes": 0
+      },
+      "typingRequest": [
+        {
+          "board": "MacBook",
+          "requested": [
+            [
+              "POST",
+              "opened"
+            ]
+          ],
+          "message": "recording unsupported"
+        },
+        {
+          "board": "Glove80",
+          "requested": [
+            [
+              "POST",
+              "opened"
+            ],
+            [
+              "GET",
+              "passages"
+            ],
+            [
+              "GET",
+              "sessions"
+            ]
+          ],
+          "message": "read earlier sessions"
+        },
+        {
+          "board": "Corne",
+          "requested": [
+            [
+              "POST",
+              "opened"
+            ],
+            [
+              "GET",
+              "passages"
+            ],
+            [
+              "GET",
+              "sessions"
+            ]
+          ],
+          "message": "read earlier sessions"
+        },
+        {
+          "board": "Moonlander",
+          "requested": [
+            [
+              "POST",
+              "opened"
+            ],
+            [
+              "GET",
+              "passages"
+            ],
+            [
+              "GET",
+              "sessions"
+            ]
+          ],
+          "message": "read earlier sessions"
+        }
+      ],
+      "canvasTextMeasurements": {
+        "open": 0,
+        "draft": 0
+      }
+    }
+  ],
+  "earlierPair": {
+    "description": "This pair predates the change to the hover highlight. Compare only within the pair.",
+    "builds": [
+      {
+        "build": "0.86.0",
+        "summary": {
+          "hover": {
+            "events": 1320,
+            "caps": 336,
+            "gaps": 5,
+            "ms": 8.3,
+            "p95": 16.6,
+            "frames": 1387,
+            "ed": false
+          },
+          "drag": {
+            "events": 1320,
+            "caps": 1324,
+            "gaps": 26,
+            "ms": 8.3,
+            "p95": 16.65,
+            "frames": 2029,
+            "ed": false
+          },
+          "edit": [
+            [
+              "Paint",
+              339,
+              52.89,
+              0.79
+            ],
+            [
+              "Layout",
+              127,
+              15.86,
+              2.38
+            ]
+          ],
+          "layer": [
+            [
+              "Paint",
+              804,
+              11.08,
+              0.95
+            ],
+            [
+              "Layout",
+              6,
+              2.84,
+              1.14
+            ]
+          ],
+          "gaps": 68,
+          "bytes": 2136090
+        },
+        "pointerRuns": [
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 28,
+              "raf": {
+                "n": 116,
+                "median": 8.4,
+                "p95": 17.4,
+                "over33": 0,
+                "max": 33.3
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 111,
+              "raf": {
+                "n": 169,
+                "median": 8.3,
+                "p95": 17.2,
+                "over33": 3,
+                "max": 41.6
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 28,
+              "raf": {
+                "n": 117,
+                "median": 8.4,
+                "p95": 16.6,
+                "over33": 0,
+                "max": 25.1
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 110,
+              "raf": {
+                "n": 171,
+                "median": 8.3,
+                "p95": 16.7,
+                "over33": 4,
+                "max": 42.4
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 28,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 16.8,
+                "over33": 0,
+                "max": 25.3
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 110,
+              "raf": {
+                "n": 167,
+                "median": 8.3,
+                "p95": 16.7,
+                "over33": 1,
+                "max": 42.1
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 28,
+              "raf": {
+                "n": 117,
+                "median": 8.4,
+                "p95": 25,
+                "over33": 3,
+                "max": 109
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 111,
+              "raf": {
+                "n": 179,
+                "median": 8.3,
+                "p95": 24.1,
+                "over33": 5,
+                "max": 58.4
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 28,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 16.6,
+                "over33": 0,
+                "max": 25
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 110,
+              "raf": {
+                "n": 167,
+                "median": 8.3,
+                "p95": 16.5,
+                "over33": 2,
+                "max": 42
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 28,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 16.4,
+                "over33": 0,
+                "max": 25.7
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 110,
+              "raf": {
+                "n": 164,
+                "median": 8.3,
+                "p95": 16.6,
+                "over33": 1,
+                "max": 33.5
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 28,
+              "raf": {
+                "n": 116,
+                "median": 8.3,
+                "p95": 17.3,
+                "over33": 1,
+                "max": 34.2
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 111,
+              "raf": {
+                "n": 164,
+                "median": 8.3,
+                "p95": 15.8,
+                "over33": 4,
+                "max": 41.7
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 28,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 16.6,
+                "over33": 1,
+                "max": 33.4
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 110,
+              "raf": {
+                "n": 171,
+                "median": 8.3,
+                "p95": 16.6,
+                "over33": 0,
+                "max": 33.3
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 28,
+              "raf": {
+                "n": 116,
+                "median": 8.3,
+                "p95": 16.6,
+                "over33": 0,
+                "max": 32.6
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 110,
+              "raf": {
+                "n": 176,
+                "median": 8.3,
+                "p95": 16.7,
+                "over33": 2,
+                "max": 34
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 28,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 17.1,
+                "over33": 0,
+                "max": 25.1
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 111,
+              "raf": {
+                "n": 158,
+                "median": 8.3,
+                "p95": 16.7,
+                "over33": 2,
+                "max": 34
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 28,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 16.5,
+                "over33": 0,
+                "max": 25.3
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 110,
+              "raf": {
+                "n": 170,
+                "median": 8.3,
+                "p95": 16.6,
+                "over33": 1,
+                "max": 33.4
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 28,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 16.3,
+                "over33": 0,
+                "max": 25.8
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 110,
+              "raf": {
+                "n": 173,
+                "median": 8.3,
+                "p95": 16.6,
+                "over33": 1,
+                "max": 33.8
+              }
+            }
+          }
+        ],
+        "layerChanges": [
+          {
+            "layer": 1,
+            "frames": 43,
+            "slow": 9,
+            "p95": 59,
+            "max": 75
+          },
+          {
+            "layer": 2,
+            "frames": 25,
+            "slow": 8,
+            "p95": 108,
+            "max": 150
+          },
+          {
+            "layer": 0,
+            "frames": 48,
+            "slow": 7,
+            "p95": 66,
+            "max": 75
+          },
+          {
+            "layer": 1,
+            "frames": 48,
+            "slow": 7,
+            "p95": 67,
+            "max": 83
+          },
+          {
+            "layer": 2,
+            "frames": 26,
+            "slow": 7,
+            "p95": 108,
+            "max": 133
+          },
+          {
+            "layer": 0,
+            "frames": 45,
+            "slow": 7,
+            "p95": 75,
+            "max": 84
+          },
+          {
+            "layer": 1,
+            "frames": 47,
+            "slow": 7,
+            "p95": 66,
+            "max": 75
+          },
+          {
+            "layer": 2,
+            "frames": 22,
+            "slow": 9,
+            "p95": 108,
+            "max": 166
+          },
+          {
+            "layer": 0,
+            "frames": 50,
+            "slow": 7,
+            "p95": 51,
+            "max": 109
+          }
+        ]
+      },
+      {
+        "build": "f2a5ba129dc9859ea6fb937d921cbaf92aec9655",
+        "summary": {
+          "hover": {
+            "events": 1320,
+            "caps": 0,
+            "gaps": 11,
+            "ms": 8.3,
+            "p95": 9.3,
+            "frames": 1381,
+            "ed": false
+          },
+          "drag": {
+            "events": 1320,
+            "caps": 4,
+            "gaps": 9,
+            "ms": 8.3,
+            "p95": 9.2,
+            "frames": 1389,
+            "ed": false
+          },
+          "edit": [
+            [
+              "Paint",
+              169,
+              11.42,
+              0.85
+            ],
+            [
+              "Layout",
+              15,
+              5.74,
+              2.94
+            ]
+          ],
+          "layer": [
+            [
+              "Paint",
+              43,
+              8.73,
+              1.21
+            ],
+            [
+              "Layout",
+              6,
+              2.41,
+              1.65
+            ]
+          ],
+          "gaps": 11,
+          "bytes": 1799043
+        },
+        "pointerRuns": [
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 0,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 9.2,
+                "over33": 1,
+                "max": 33.4
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 1,
+              "raf": {
+                "n": 117,
+                "median": 8.3,
+                "p95": 9.1,
+                "over33": 1,
+                "max": 50.5
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 0,
+              "raf": {
+                "n": 115,
+                "median": 8.4,
+                "p95": 9.2,
+                "over33": 0,
+                "max": 33.3
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 0,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 9.2,
+                "over33": 1,
+                "max": 50.1
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 0,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 9.3,
+                "over33": 3,
+                "max": 41.5
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 0,
+              "raf": {
+                "n": 116,
+                "median": 8.3,
+                "p95": 9.3,
+                "over33": 0,
+                "max": 33.3
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 0,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 9.2,
+                "over33": 0,
+                "max": 32.9
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 1,
+              "raf": {
+                "n": 117,
+                "median": 8.3,
+                "p95": 9.2,
+                "over33": 1,
+                "max": 33.9
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 0,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 9.3,
+                "over33": 1,
+                "max": 33.9
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 0,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 9.3,
+                "over33": 0,
+                "max": 33.3
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 0,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 9.3,
+                "over33": 0,
+                "max": 33.1
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 0,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 9.2,
+                "over33": 1,
+                "max": 33.5
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 0,
+              "raf": {
+                "n": 117,
+                "median": 8.3,
+                "p95": 9.3,
+                "over33": 0,
+                "max": 33
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 1,
+              "raf": {
+                "n": 116,
+                "median": 8.3,
+                "p95": 9.3,
+                "over33": 1,
+                "max": 34.2
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 0,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 9.3,
+                "over33": 0,
+                "max": 33.3
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 0,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 9.2,
+                "over33": 0,
+                "max": 33.2
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 0,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 9.2,
+                "over33": 1,
+                "max": 33.7
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 0,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 9.2,
+                "over33": 1,
+                "max": 33.9
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 0,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 9.2,
+                "over33": 2,
+                "max": 34
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 1,
+              "raf": {
+                "n": 117,
+                "median": 8.3,
+                "p95": 9.3,
+                "over33": 1,
+                "max": 33.6
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 0,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 9.3,
+                "over33": 2,
+                "max": 42
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 0,
+              "raf": {
+                "n": 115,
+                "median": 8.3,
+                "p95": 9.3,
+                "over33": 1,
+                "max": 41.6
+              }
+            }
+          },
+          {
+            "hover": {
+              "events": 110,
+              "idleProps": 0,
+              "raf": {
+                "n": 114,
+                "median": 8.3,
+                "p95": 9.4,
+                "over33": 1,
+                "max": 34
+              }
+            },
+            "drag": {
+              "events": 110,
+              "idleProps": 0,
+              "raf": {
+                "n": 116,
+                "median": 8.3,
+                "p95": 9.2,
+                "over33": 1,
+                "max": 50
+              }
+            }
+          }
+        ],
+        "layerChanges": [
+          {
+            "layer": 1,
+            "frames": 83,
+            "slow": 2,
+            "p95": 9,
+            "max": 67
+          },
+          {
+            "layer": 2,
+            "frames": 89,
+            "slow": 1,
+            "p95": 9,
+            "max": 67
+          },
+          {
+            "layer": 0,
+            "frames": 88,
+            "slow": 1,
+            "p95": 9,
+            "max": 75
+          },
+          {
+            "layer": 1,
+            "frames": 89,
+            "slow": 1,
+            "p95": 9,
+            "max": 66
+          },
+          {
+            "layer": 2,
+            "frames": 87,
+            "slow": 1,
+            "p95": 9,
+            "max": 76
+          },
+          {
+            "layer": 0,
+            "frames": 89,
+            "slow": 1,
+            "p95": 9,
+            "max": 67
+          },
+          {
+            "layer": 1,
+            "frames": 88,
+            "slow": 2,
+            "p95": 9,
+            "max": 50
+          },
+          {
+            "layer": 2,
+            "frames": 89,
+            "slow": 1,
+            "p95": 9,
+            "max": 66
+          },
+          {
+            "layer": 0,
+            "frames": 90,
+            "slow": 1,
+            "p95": 9,
+            "max": 58
+          }
+        ]
+      }
+    ]
+  },
+  "generatedSources": [
+    {
+      "board": "corne",
+      "generatedFilesPerRevision": 2,
+      "source": "corne.keymap",
+      "changes": [
+        "Q to R",
+        "R to Q"
+      ],
+      "otherTokensUnchanged": true,
+      "matchingLayoutHistories": 4,
+      "comparedRevisions": [
+        "before",
+        "swap",
+        "undo"
+      ],
+      "undoRestoredAllSourcesExceptRevisionStamps": true
+    },
+    {
+      "board": "glove80",
+      "generatedFilesPerRevision": 2,
+      "source": "glove80.keymap",
+      "changes": [
+        "Q to R",
+        "R to Q"
+      ],
+      "otherTokensUnchanged": true,
+      "matchingLayoutHistories": 4,
+      "comparedRevisions": [
+        "before",
+        "swap",
+        "undo"
+      ],
+      "undoRestoredAllSourcesExceptRevisionStamps": true
+    },
+    {
+      "board": "macbook-ansi",
+      "generatedFilesPerRevision": 2,
+      "source": "keyloom.kbd",
+      "changes": [
+        "Q to R",
+        "R to Q"
+      ],
+      "otherTokensUnchanged": true,
+      "matchingLayoutHistories": 4,
+      "comparedRevisions": [
+        "before",
+        "swap",
+        "undo"
+      ],
+      "undoRestoredAllSourcesExceptRevisionStamps": true
+    },
+    {
+      "board": "moonlander",
+      "generatedFilesPerRevision": 4,
+      "source": "keymap.c",
+      "changes": [
+        "Q to R",
+        "R to Q"
+      ],
+      "otherTokensUnchanged": true,
+      "matchingLayoutHistories": 4,
+      "comparedRevisions": [
+        "before",
+        "swap",
+        "undo"
+      ],
+      "undoRestoredAllSourcesExceptRevisionStamps": true
+    }
+  ],
+  "kanataReplay": {
+    "tool": "jtroo/kanata v1.12.0 at 02242ef761ef43b860eac30067ce86904be7d466",
+    "simulator": "5655bf028510ee4799460ac290a551216a0c6013cab761280308974352d5a229",
+    "script": "d:q t:65 u:q t:250 d:r t:65 u:r t:250 d:q t:12 d:w t:60 u:w t:14 u:q t:450 d:w t:64 u:w t:250 d:e t:64 u:e t:550",
+    "inputs": [
+      "Q",
+      "R",
+      "Q + W",
+      "W",
+      "E"
+    ],
+    "outputs": {
+      "before": [
+        "Q",
+        "R",
+        "ESC",
+        "W",
+        "E"
+      ],
+      "swap": [
+        "R",
+        "Q",
+        "ESC",
+        "W",
+        "E"
+      ],
+      "undo": [
+        "Q",
+        "R",
+        "ESC",
+        "W",
+        "E"
+      ]
+    },
+    "allDownAndUpEventsMatched": true
+  },
+  "typing": {
+    "keyEvents": 212,
+    "steps": 1,
+    "scenario": "scripted Moonlander S and D rolls with two independent typos",
+    "title": "Raise the tapping term of Home-row mods from 200 to 280 ms",
+    "forecast": [
+      3,
+      0
+    ],
+    "counts": [
+      {
+        "misfireHold": 3,
+        "misfireTap": 0,
+        "typo": 2,
+        "missed": 0,
+        "double": 0
+      },
+      {
+        "misfireHold": 0,
+        "misfireTap": 0,
+        "typo": 2,
+        "missed": 0,
+        "double": 0
+      },
+      {
+        "misfireHold": 3,
+        "misfireTap": 0,
+        "typo": 2,
+        "missed": 0,
+        "double": 0
+      }
+    ],
+    "requestedApply": true,
+    "undoRestoredLayout": true,
+    "typedTextInReadout": false,
+    "automaticLayoutChanges": 0,
+    "replay": "scripted test model",
+    "transportChecks": {
+      "hid": {
+        "doctorOk": true,
+        "syntheticOnly": true,
+        "stopReopen": true,
+        "helperExitObserved": true,
+        "helperDeathIncomplete": true,
+        "savedSessions": 3,
+        "incompleteSessions": 1,
+        "analysisRefused": true
+      },
+      "serial": {
+        "doctorOk": true,
+        "syntheticOnly": true,
+        "stopReopen": true,
+        "helperExitObserved": true,
+        "helperDeathIncomplete": true,
+        "savedSessions": 3,
+        "incompleteSessions": 1,
+        "analysisRefused": true
+      }
+    },
+    "ui": {
+      "commit": "a5680bf10cab31632eda20918861b7dbcaef6375",
+      "pressMs": 150,
+      "releaseMs": 260,
+      "limitMs": 200,
+      "postActions": [
+        "opened",
+        "apply",
+        "undo"
+      ],
+      "undoRestoredDocument": true,
+      "deviceWrites": 0,
+      "viewports": {
+        "light 390x844": {
+          "pressRatio": 0.5768963117606124,
+          "limitRatio": 0.7691950823474831,
+          "axeViolations": 0,
+          "horizontalOverflow": 0
+        },
+        "dark 320x568": {
+          "pressRatio": 0.5768957766473441,
+          "limitRatio": 0.7691943688631255,
+          "axeViolations": 0,
+          "horizontalOverflow": 0
+        },
+        "light 600x420": {
+          "pressRatio": 0.576915785083229,
+          "limitRatio": 0.7692147271831039,
+          "axeViolations": 0,
+          "horizontalOverflow": 0
+        },
+        "dark 390x844": {
+          "pressRatio": 0.5768963117606124,
+          "limitRatio": 0.7691950823474831,
+          "axeViolations": 0,
+          "horizontalOverflow": 0
+        },
+        "dark 1440x900": {
+          "pressRatio": 0.5768988504540444,
+          "limitRatio": 0.7692247126135111,
+          "axeViolations": 0,
+          "horizontalOverflow": 0
+        },
+        "light 1440x900": {
+          "pressRatio": 0.5768988504540444,
+          "limitRatio": 0.7692247126135111,
+          "axeViolations": 0,
+          "horizontalOverflow": 0
+        }
+      }
+    },
+    "release": {
+      "version": "0.86.0",
+      "viewports": {
+        "L1440": {
+          "pressRatio": 0.423077,
+          "axeViolations": [
+            "aria-required-children"
+          ]
+        },
+        "D1440": {
+          "pressRatio": 0.423077,
+          "axeViolations": [
+            "aria-required-children"
+          ]
+        },
+        "L390": {
+          "pressRatio": 0.423077,
+          "axeViolations": [
+            "aria-required-children",
+            "scrollable-region-focusable"
+          ]
+        },
+        "D390": {
+          "pressRatio": 0.423077,
+          "axeViolations": [
+            "aria-required-children",
+            "scrollable-region-focusable"
+          ]
+        }
+      }
+    },
+    "firmwareReplay": {
+      "build": "a5680bf10cab31632eda20918861b7dbcaef6375",
+      "simulation": "native firmware engines in Docker with synthetic inputs",
+      "test": "test/lab/emulator.docker.test.ts",
+      "timingMs": {
+        "sDown": 0,
+        "dDown": 150,
+        "dUp": 190,
+        "sUp": 260,
+        "repeatEvery": 450,
+        "repeats": 4
+      },
+      "engines": [
+        {
+          "engine": "QMK",
+          "events": 30,
+          "reports": 30,
+          "best": "Raise the tapping term of Home-row mods from 200 to 280 ms",
+          "emulatorRuns": 5,
+          "accidentalHoldsBefore": 4,
+          "accidentalHoldsAfter": 0,
+          "newMisfires": 0
+        },
+        {
+          "engine": "ZMK",
+          "events": 30,
+          "reports": 30,
+          "best": "Let HOMEROW_MODS keys hold only when the next key is on the other hand (chordal hold)",
+          "emulatorRuns": 5,
+          "accidentalHoldsBefore": 4,
+          "accidentalHoldsAfter": 0,
+          "newMisfires": 0
+        }
+      ]
+    }
+  },
+  "finalScript": {
+    "build": "a5680bf10cab31632eda20918861b7dbcaef6375",
+    "bytes": 1799403,
+    "sha256": "9bdd571138eb7582aeb22c6cdd2ef63c99f442206c22d9faee66f39175674ddb",
+    "dev": 0,
+    "reactDev": false,
+    "prod": true,
+    "replay": true,
+    "repeatedChecks": [
+      {
+        "view": "l1440",
+        "referenceViews": 10,
+        "swapViews": 15,
+        "watchViews": 4,
+        "swaps": 4,
+        "undos": 4,
+        "typingRequests": 4,
+        "unsolicitedRecordings": 0
+      },
+      {
+        "view": "d1440",
+        "referenceViews": 10,
+        "swapViews": 15,
+        "watchViews": 4,
+        "swaps": 4,
+        "undos": 4,
+        "typingRequests": 4,
+        "unsolicitedRecordings": 0
+      },
+      {
+        "view": "l390",
+        "referenceViews": 10,
+        "swapViews": 15,
+        "watchViews": 4,
+        "swaps": 4,
+        "undos": 4,
+        "typingRequests": 4,
+        "unsolicitedRecordings": 0
+      },
+      {
+        "view": "d390",
+        "referenceViews": 10,
+        "swapViews": 15,
+        "watchViews": 4,
+        "swaps": 4,
+        "undos": 4,
+        "typingRequests": 4,
+        "unsolicitedRecordings": 0
+      }
+    ],
+    "extra": {
+      "trialKind": "follow-up only, outside the matched comparison",
+      "inputs": 110,
+      "hoverAndDrag": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "statusRepliesPerViewport": 12,
+      "viewports": [
+        [
+          390,
+          844
+        ],
+        [
+          1440,
+          900
+        ]
+      ],
+      "layoutDocumentsRestored": 4,
+      "deviceWrites": 0
+    }
+  },
+  "swapReplay": {
+    "command": "keyloom emulate",
+    "build": "4aa781c546754325e017c5af3dd20668e1b75e59",
+    "inputPositions": "physical keys Q, R, W and E on the first layer of the original layout",
+    "reports": {
+      "moonlander": {
+        "input": "tap 16 then wait 240 then tap 19 then wait 240 then tap 17 then wait 240 then tap 18",
+        "firmware": "qmk",
+        "steps": {
+          "before": {
+            "text": "qrwe",
+            "keyboardReports": [
+              {
+                "at": 0,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "Q"
+                ]
+              },
+              {
+                "at": 40,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 300,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "R"
+                ]
+              },
+              {
+                "at": 340,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 600,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "W"
+                ]
+              },
+              {
+                "at": 640,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 900,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "E"
+                ]
+              },
+              {
+                "at": 940,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              }
+            ]
+          },
+          "swap": {
+            "text": "rqwe",
+            "keyboardReports": [
+              {
+                "at": 0,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "R"
+                ]
+              },
+              {
+                "at": 40,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 300,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "Q"
+                ]
+              },
+              {
+                "at": 340,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 600,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "W"
+                ]
+              },
+              {
+                "at": 640,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 900,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "E"
+                ]
+              },
+              {
+                "at": 940,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              }
+            ]
+          },
+          "undo": {
+            "text": "qrwe",
+            "keyboardReports": [
+              {
+                "at": 0,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "Q"
+                ]
+              },
+              {
+                "at": 40,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 300,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "R"
+                ]
+              },
+              {
+                "at": 340,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 600,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "W"
+                ]
+              },
+              {
+                "at": 640,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 900,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "E"
+                ]
+              },
+              {
+                "at": 940,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              }
+            ]
+          }
+        }
+      },
+      "glove80": {
+        "input": "tap 24 then wait 240 then tap 27 then wait 240 then tap 25 then wait 240 then tap 26",
+        "firmware": "zmk",
+        "steps": {
+          "before": {
+            "text": "qrwe",
+            "keyboardReports": [
+              {
+                "at": 0,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "Q"
+                ]
+              },
+              {
+                "at": 40,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 340,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "R"
+                ]
+              },
+              {
+                "at": 340,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 600,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "W"
+                ]
+              },
+              {
+                "at": 640,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 900,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "E"
+                ]
+              },
+              {
+                "at": 940,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              }
+            ]
+          },
+          "swap": {
+            "text": "rqwe",
+            "keyboardReports": [
+              {
+                "at": 0,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "R"
+                ]
+              },
+              {
+                "at": 40,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 340,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "Q"
+                ]
+              },
+              {
+                "at": 340,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 600,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "W"
+                ]
+              },
+              {
+                "at": 640,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 900,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "E"
+                ]
+              },
+              {
+                "at": 940,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              }
+            ]
+          },
+          "undo": {
+            "text": "qrwe",
+            "keyboardReports": [
+              {
+                "at": 0,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "Q"
+                ]
+              },
+              {
+                "at": 40,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 340,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "R"
+                ]
+              },
+              {
+                "at": 340,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 600,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "W"
+                ]
+              },
+              {
+                "at": 640,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 900,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "E"
+                ]
+              },
+              {
+                "at": 940,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              }
+            ]
+          }
+        }
+      },
+      "corne": {
+        "input": "tap 2 then wait 240 then tap 5 then wait 240 then tap 3 then wait 240 then tap 4",
+        "firmware": "zmk",
+        "steps": {
+          "before": {
+            "text": "qrwe",
+            "keyboardReports": [
+              {
+                "at": 0,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "Q"
+                ]
+              },
+              {
+                "at": 40,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 300,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "R"
+                ]
+              },
+              {
+                "at": 340,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 600,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "W"
+                ]
+              },
+              {
+                "at": 640,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 900,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "E"
+                ]
+              },
+              {
+                "at": 940,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              }
+            ]
+          },
+          "swap": {
+            "text": "rqwe",
+            "keyboardReports": [
+              {
+                "at": 0,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "R"
+                ]
+              },
+              {
+                "at": 40,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 300,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "Q"
+                ]
+              },
+              {
+                "at": 340,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 600,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "W"
+                ]
+              },
+              {
+                "at": 640,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 900,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "E"
+                ]
+              },
+              {
+                "at": 940,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              }
+            ]
+          },
+          "undo": {
+            "text": "qrwe",
+            "keyboardReports": [
+              {
+                "at": 0,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "Q"
+                ]
+              },
+              {
+                "at": 40,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 300,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "R"
+                ]
+              },
+              {
+                "at": 340,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 600,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "W"
+                ]
+              },
+              {
+                "at": 640,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              },
+              {
+                "at": 900,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": [
+                  "E"
+                ]
+              },
+              {
+                "at": 940,
+                "kind": "keyboard",
+                "mods": [],
+                "keys": []
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

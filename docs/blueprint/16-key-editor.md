@@ -1,5 +1,7 @@
 # 16: Key editor: everything about a key is built on the key
 
+Source update, 2026-12-15. Click a key and press its replacement, including an arrow, Backspace or Delete. Enter can start the check. Point at **Swap**, focus it or hold it on a touch screen to see both actions and their locations. Leaving the preview restores the draft. Returning from Ask restores its reason and timing choice too. A tap change names the hold once. A modifier keeps its side (D-699 to D-701, D-709 to D-712, D-715 to D-719).
+
 Source update, 2026-12-12 (D-692). When a remap changes the key title, the heading shows both titles. After Apply, the card shows the sync state and the next action for that revision. Undo removes the saved action. [The remap check](../research/ui-audit/key-light/README.md) includes desktop and phone screenshots.
 
 Source update, 2026-11-14: the QMK Ploopy A+ has per-layer controls for both wheel directions (D-608). Each knob can retain factory mode or use custom turns. Its press stays separate. The [A+ reference](../../boards/ploopy/aplus/README.md) records the flow and firmware limits.

@@ -3719,3 +3719,141 @@ This extends D-111 and D-496. Users can choose an OpenAI-compatible Chat Complet
 A model ID can refer to different servers. Migration 24 preserves existing conversations and stores the base URL with each new compatible conversation. The system key store uses a separate account for each normalized URL. An environment key belongs to its paired URL, which defaults to https://api.openai.com/v1. Requests refuse redirects. Only loopback servers can use HTTP.
 
 Some servers omit model discovery or accept requests without a key. Saving checks the URL and model fields. The first message tests the connection.
+
+### D-699. Keep the physical key under the pointer (2026-12-13)
+
+D-265 still applies to layer changes. A remap lifts a copy of the selected cap into the editor. A swap sends the two faces along opposite arcs. A copy leaves the original in place. The buttons keep their positions and focus. The next input stops the lift. With reduced motion the editor skips the lift and the arcs.
+
+Give the pointer preview its own position. The board used to update untouched keys on each move. Inspect still follows the pointer. Hover changes the reflected light. Keep that highlight in place and change its visibility. Creating a new one on each key made the browser lay out the page 28 times on a trip from Q to P and back. Only a press or drag asks the browser to keep each key on its own layer, so it can move a target without repainting its neighbours. The Glove80 draws a different slope on each column of the well. LEDs fade from the old colour to the new one so the browser can reuse the blur. When the colour changes again, both fades start together.
+
+### D-700. Show both ends of a move before it lands (2026-12-13)
+
+This extends D-337. Label Swap, Copy and Paste on the card. Show the copied binding when a user picks another key. Choosing Swap frees the board for the second pick, even on another layer or the other half. Keep Cancel in view. When a plain letter has one plain match, the draft can also offer a swap. If the letter appears twice or carries extra actions, let the user pick the two keys.
+
+During a drag show the source, action and target. Changing Option while the pointer rests changes the preview. Commit the last previewed action on release. Some pointer events lose the modifier on the way up. On touch, hold before dragging so a swipe still changes halves. Escape, cancellation and a changed editing context leave the layout alone.
+
+### D-701. Accept Enter while a draft is waiting for its check (2026-12-13)
+
+A quick typist could press Enter before the 250 ms delay expired and get no save. Start the check immediately or wait for its one outstanding result. Only a check that passes for the same open draft, layout and revision can finish that save. A warning needs a second decision. The server still validates every write under D-014.
+
+If the change would remove the last Q, the footer says “You’d lose Q”. The link focuses the explanation so a second Enter cannot choose Drop. A swap keeps both letters. The review marker can use two lines on a phone so a warning can name the risk.
+
+This extends D-604. Size the key list to the space above the footer and follow the active choice as the user moves with the arrow keys. On short screens a single category menu makes room for more keys.
+
+### D-702. A saved key and a verified keyboard have different lifetimes (2026-12-13)
+
+This extends D-692 and D-697. Keep the saved revision, Undo and the next action together after the editor closes. Only a live report for the matching layout and revision can turn the changed key green. Undo withdraws a success notice even if the next device report has yet to arrive. Name each step during a write. If the connection drops, keep the edit and remove the claim that it reached the keyboard.
+
+Use the existing sync decision for Sync now and Retry sync. Offer them for a proven firmware board when that decision permits it. Keep first setup, recovery instructions and Mac remapping on their existing paths. A pending request cannot send a second write.
+
+### D-703. Resolve clear keyboard requests locally (2026-12-13)
+
+Ask can open Review and Typing lab without a provider. The phrases “swap Q and W” and “copy Q to W” need two unique labels on the current layer. “Swap these” needs two selected positions. Show the direction and ask for confirmation. The same checks apply as for a pointer move. Keep the message if the user backs out.
+
+A current review can open an affected key for editing. After a change, retire the old repair controls. Planning a repair keeps one editable request with the chosen model and a separate decision to send it. This extends D-479 and D-697.
+
+### D-704. A request to watch typing opens the choice of passage (2026-12-13)
+
+Recording starts only when the person chooses Start listening. The prompt follows the server’s passage steps, including holds. Local highlighting and Backspace help the person follow the text. The existing analysis judges the recording. Raw typing stays out of model requests.
+
+If focus leaves before Start returns, discard the late recording. If the answer is lost, keep a visible way to stop and discard it, even outside the lab. Block another start until the outcome is clear.
+
+### D-705. Keep setup out of an active edit (2026-12-13)
+
+This narrows D-336. If another keyboard arrives during an edit, review, conversation or practice session, let that task keep the space. After Not now, the setup button still names the keyboard when the phone hides its label.
+
+### D-706. Bundle the production JSX runtime on both serve paths (2026-12-13)
+
+The installed Mac binary shipped development checks in its editor bundle. Select the production runtime explicitly for the served editor and the standalone build. Test the generated script for development calls. Keep the development fixtures separate.
+
+### D-707. Mark the second press at the measured instant (2026-12-13)
+
+Subtract the overlap from the first key’s hold time. Put a point there for the second key. The readout has no release time for it. When there is no measured overlap, leave out the point. Put the times in words as well.
+
+Show the misfires before and after each proposed change, including any new ones. Let the person read the explanation, try the change or return to the exact suggestion they opened. Keep the result available after a decision.
+
+### D-708. Let the first combo time out in the command line too (2026-12-13)
+
+D-286 gave Typing lab a running QMK clock. The command line still put the first press at zero on that clock. The same saved layout produced Shift on the first S and D pair and letters on the next two. The [original recording check](../research/spikes/S53.md) explains how a combo timer stays unset at zero.
+
+Give the QMK emulator 100 ms before the first press by default. Subtract that time when reporting events so a press still starts at 0 ms. Keep explicit lead times, including zero. The workload check keeps its full second. The change affects the emulator only.
+
+### D-709. Let the person name a key as they see it (2026-12-15)
+
+This extends D-703. Ask accepts a printed symbol, a key name such as Left Arrow and the spelling a board uses. Match each source on the current layer. A second match rules out a direct command, even if the first match is nearer. A person can still point to the exact keys. Questions and requests with several steps keep the conversation path under D-695.
+
+“Change Q to Escape” opens the ordinary key editor with a draft. A tap can change while its hold and timing stay exactly as saved. Leave a modified tap, macro or other action that needs interpretation to the editor or conversation. Never treat a request for a change as permission to save one.
+
+### D-710. Show what a copy would replace (2026-12-15)
+
+This extends D-700 and D-701. In Ask, show the source and destination on the board while the person types. In the preview, put each proposed legend on the cap that would receive it. Check the proposed copy before offering to save it. If it would lose the last way to type a character, name the loss. Offer a swap to keep both functions. An explicit drop and the replacement belong to one checked change, so one Undo restores the original.
+
+Keep the choice on **Not now** through a retry. Holding down Enter must never step through two decisions. If the layout changes, retire the old preview. The server still checks every write against the current revision.
+
+### D-711. Keep unfinished edits on their original keys (2026-12-15)
+
+This extends D-317. Ask lists unfinished edits, including a hold that still needs a modifier. Each link takes the person back to that key and layer. Keep their reason and choice of timing with the draft. Discard clears both. Only complete bindings and their encoder actions can travel with a message.
+
+The same editor and composer stay mounted when a window moves between the side panel and the bottom sheet. Keep the text, cursor, selection and open confirmation. Read an edit from the last render React committed. An interrupted render cannot contribute a new draft.
+
+### D-712. Follow the edge of the lifted key (2026-12-15)
+
+This extends D-699. The connector meets the visible edge of the key after rotation and lift. Use the same outline for the lit area around a dial, an angled thumb key or a trackball button. The enlarged key and the small examples in Ask take their finish, light and markings from the physical position. On a pointed key, put the tap below the peak and move extra actions outside the cap when they need more room.
+
+Reserve space for the card and the selected key as the window changes size. While previewing a swap, keep both actions visible in the card even if a narrow window cannot show both ends of the keyboard. A phone keeps the selected key above the sheet.
+
+### D-713. Removing an earlier session cannot hide a live recording (2026-12-15)
+
+This extends D-704. A reply about a past recording can change the list of sessions. Only a recording action can end the listening screen. A late list keeps new results and omits sessions deleted while the request was running.
+
+Show the three newest sessions first. Let the person reach every older session, including incomplete ones. Before deleting one, name the passage, time and duration. Focus **Not now**. Delete removes the trace, typed text and analysis on this computer. Existing proposals stay. Keep the row and explain the failure if the server refuses.
+
+### D-714. The words on a button work in Ask (2026-12-15)
+
+This extends D-695 and D-703. “Review this config” opens the existing findings. “Review my layout” stays in the conversation so the person can ask for advice. “Sync now” opens Keyboard status. For a different config it opens the same confirmation as **Put on**. Asking for status alone leaves the current config and its drafts open.
+
+Moving focus must never turn one keypress into two decisions. Opening a menu can put focus on **Sync now**. Holding Enter used to activate it. A fresh press is required.
+
+### D-715. Show the swap on its own (2026-12-15)
+
+This extends D-700, D-709 and D-712. One remap can remove a letter that swapping would keep. While the person points at or focuses **Swap**, show both results in place of the remap controls and warning. Keep the draft, its scroll position and the button in place. Each key travels around the other. Reduced motion shows the result immediately.
+
+On a touch screen, hold for the same 380 ms as a key drag to preview. Lifting after a hold, moving away or cancelling leaves the draft alone. A tap saves the swap. Undo returns both keys.
+
+Choosing a physical key identifies the source, even if another key has the same tap. The editor needs a single matching destination and two plain key actions to offer an exchange. A request that names both keys in Ask still needs two unique matches.
+
+### D-716. Let the person point to a match (2026-12-15)
+
+This extends D-267, D-709 and D-710 and replaces the last sentence of D-715. Two matches rule out a direct command. Ask marks the candidates on the current layer and shows each key beside a map. The person can pick a marked key on the board or in the list. Resolve the source first and then the destination. Back restores the first choice. A selection that already identifies the named key settles that question. A key inherited from another layer still rules out a named edit.
+
+With two keys selected, “copy” asks which one to keep. The preview identifies the original and shows what the other key will do. A modifier with two possible sides needs an explicit choice. The cap keeps its symbol, while the title and save button name the chosen side. Holding Enter cannot make another choice. The usual checks still decide whether the edit can be saved.
+
+### D-717. Name a hold once when only the tap changes (2026-12-15)
+
+This extends D-692 and D-711. When the key keeps the same hold, show the original tap and the proposed action together. For example, “Esc → R, or hold for Control”. The button says **Change tap to R**. Show both full actions if the hold or its timing changes. Leave room for the modifier controls and the save label on short screens.
+
+### D-718. Show where both keys are during a swap (2026-12-15)
+
+This extends D-712 and D-715. Each cap in the preview gets a small map with its physical position marked. Swapping changes the action at that position. The map stays still. Even when only one half fits, the person can see which key on the other half would change.
+
+When both keys are visible on the same side of the card, order the two lines by their angle from a common point on the edge. The lines can then spread apart without crossing. A key outside the window has no line.
+
+### D-719. Keep a modifier’s name and side through Undo (2026-12-15)
+
+This extends D-267, D-312, D-715 and D-716. A single modifier can be stored as a key code or as an action. Both forms can participate in a swap. Match the side, require one destination and exchange the original bindings. Leave shortcuts, multiple modifiers and holds to an explicit two-key choice.
+
+Ask, the key card, the key’s accessible name and History call a single right Option key “Right Option”. The keyboard keeps its ⌥. Advanced view and the saved revision retain the firmware spelling.
+
+### D-720. Ask shows the layers where an edit would work (2026-12-15)
+
+This extends D-709, D-710 and D-716. On Corne, “Swap Left and Right” makes sense on Nav. If a named key is missing from the current layer, show the layers where the whole request works. Choosing one keeps the message and returns focus to it. The person can then pick a key, open a draft or preview the move. Switching layers never saves an edit.
+
+Use the current layer first. Respect a selection and leave unfinished work alone. Skip layers with inherited matches or no usable choice. When no layer fits, name the missing key and say how to select a position. Questions and requests with several steps stay in the conversation.
+
+### D-721. A live preview should keep pace with typing (2026-12-15)
+
+While Ask is open the browser can draw each key separately. Finishing “Right Option” can change the preview several times. Repainting a whole curved board each time made the next letter wait. Close Ask and the extra drawing layers go away.
+
+Use the editor’s current mode to place the board and sheet. Searching the whole workbench for the active panel forced the browser to check styles across the keyboard on each input. Let the browser grow the message box to fit. Keep the measured height for browsers that need it.
+
+The [before and after checks](../research/ui-audit/key-workshop/README.md) cover D-699 through D-721.

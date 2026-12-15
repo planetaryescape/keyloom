@@ -4,6 +4,8 @@
 
 keyloom is built; the [latest release](https://github.com/planetaryescape/keyloom/releases/latest) is its installable version. This blueprint is the design it was built from and the record of why. It was written on 2026-10-15 from BK's design conversations of 2026-09-28 and 2026-10-11, before any code existed, and has been extended since. Where a chapter says "proposal" or "not built", check its status line and [13-roadmap.md](13-roadmap.md), which says what each rung shipped in and what was observed on hardware. Where text and code disagree, the code is current and the text is stale. Tell BK, then fix the text.
 
+For the local editor changes, [compare the same tasks on the release and the new build](../research/ui-audit/key-workshop/README.md). The comparison separates observed edits from simulated device replies.
+
 ## Reading order
 
 To review firmware input isolation and distribution claims, read [build trust boundaries](../build-security.md). It maps each boundary to source and regression checks.
