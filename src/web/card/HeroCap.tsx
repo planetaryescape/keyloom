@@ -148,7 +148,7 @@ export function HeroCap({ position, capTone, deck, legend, compactTap, tone, key
     );
   return (
     <>
-    <div className="hero-cap cap" data-caps-room={capTone === room ? undefined : capTone} data-surface={deck ? "deck" : position === undefined ? undefined : finish.display?.surface} data-hand={finish.hand} data-tone={tone} data-keycap={keycap} data-profile={shape?.profile} data-rotary={shape?.kind === "rotary-encoder" || undefined} data-shaped={outline !== null} data-led={led !== undefined} data-draft={draft} style={{ ...capStyle, ...finish.style }}>
+    <div className="hero-cap cap" data-caps-room={capTone === room ? undefined : capTone} data-surface={deck ? "deck" : position === undefined ? undefined : finish.display?.surface} data-hand={finish.hand} data-relief={finish.relief} data-tone={tone} data-keycap={keycap} data-profile={shape?.profile} data-rotary={shape?.kind === "rotary-encoder" || undefined} data-shaped={outline !== null} data-led={led !== undefined} data-draft={draft} style={{ ...capStyle, ...finish.style }}>
       <span className="sr-only">{label}</span>
       <span className="cap-bleed" aria-hidden="true" />
       <span ref={face} className="cap-body" data-corners={hasCorners} style={outline === null ? undefined : { clipPath: `path("${outline}")` }}>

@@ -7,35 +7,52 @@
     var(--lift-shadow, 0 0 transparent);
 }
 
-:is(.keyboard:is([data-surface="slab"], [data-surface="wells"]):not([data-materials]), .transfer-pair, .card-hero, .card-exchange, .move-match, .combo-hero) .cap:not([data-surface="deck"], [data-surface="choc"], [data-profile="flat"], [data-rotary], [data-shaped="true"], [data-keycap="red"], [data-led="true"]) .cap-body {
+.cap[data-relief] .cap-body {
+  --plastic: color-mix(in srgb, var(--top-lo), var(--skirt-lo) 38%);
+  --shade: color-mix(in srgb, var(--plastic), var(--skirt-lo) calc(29% - var(--cap-light) * 29%));
+  --print: color-mix(in srgb, var(--front), var(--legend) 74%);
   background:
-    linear-gradient(90deg, #ffffff0f, transparent 10%, transparent 91%, #0b0c191c),
-    conic-gradient(from 42deg at 50% 42%, #0405130a, #08091d17 24%, transparent 26%, transparent 47%, #ffffff26 48.5%, #ffffff09 73%, #ffffff41 75%, transparent 78%, #ffffff1f 99%, transparent),
-    linear-gradient(180deg, var(--skirt-hi), var(--skirt-lo) 94%, color-mix(in srgb, var(--skirt-lo), black 17%));
+    url("./keycap-light.png") center var(--cap-angle) / 100% 700% no-repeat,
+    color-mix(in srgb, var(--shade), white calc(var(--cap-light) * var(--cap-light) * 4.7%));
 }
 
-:is(.keyboard:is([data-surface="slab"], [data-surface="wells"]):not([data-materials]), .transfer-pair, .card-hero, .card-exchange, .move-match, .combo-hero) .cap:not([data-surface="deck"], [data-surface="choc"], [data-profile="flat"], [data-rotary], [data-shaped="true"]) .cap-top {
-  box-shadow:
-    inset 0 0 0 0.9px var(--top-rim),
-    inset 0 calc(var(--u) * 0.03) calc(var(--u) * 0.11) #090b1817,
-    inset 0 -1.3px 1px #ffffff22,
-    0 1.5px 1px #0002;
+.cap[data-relief] .cap-body :is(.cap-front, .cap-corner, .hero-corner) {
+  color: var(--print);
 }
 
-:where(.keyboard[data-inspect="false"]:is([data-surface="slab"], [data-surface="wells"]):not([data-materials]), .card-hero, .transfer-pair, .card-exchange, .move-match, .combo-hero) .cap:where(:not([data-surface="deck"], [data-surface="choc"], [data-profile="flat"], [data-rotary], [data-shaped="true"], [data-keycap="red"], [data-lab-heat="true"])) .cap-top {
-  background: radial-gradient(84% 107% at 43% var(--pitch, 81%),
-    color-mix(in srgb, var(--top-hi), white var(--reflection, 4%)) 6%,
-    color-mix(in srgb, var(--top-lo), #161928 4%) 72%,
-    var(--top-hi));
+.cap[data-relief] .cap-top {
+  background: none;
+  box-shadow: none;
+}
+
+.cap[data-relief] .cap-bleed {
+  inset: calc(var(--u) * -0.056);
+}
+
+button.cap[data-relief] .cap-top::after {
+  background: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--legend) 38%, transparent), inset 0 1px 1px #fff5;
+}
+
+.cap[data-relief][data-led="true"] .cap-body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--led) calc(var(--led-wash) * 0.6), transparent),
+    transparent 25% 73%,
+    color-mix(in srgb, var(--led) var(--led-wash), transparent)
+  );
 }
 
 .keyboard[data-surface="wells"] .cap,
 .cap[data-surface="wells"] {
   --seat-radius: calc(var(--u) * 0.1);
-  --rear: max(0, -1 * var(--slope));
-  --near: max(0, var(--slope));
-  --pitch: calc(78% - var(--slope) * 28%);
-  --reflection: calc(3% + (var(--rear) + var(--near)) * 4%);
+  --rear: max(0, -1 * var(--slope, 0));
+  --near: max(0, var(--slope, 0));
 }
 
 .keyboard[data-surface="wells"] .cap-body,
@@ -51,21 +68,18 @@
   border-radius: calc(var(--u) * 0.08);
 }
 
-.keyboard[data-surface="wells"][data-inspect="false"] .cap:not([data-lab-heat="true"]) .cap-top::before,
-.cap[data-surface="wells"] .cap-top::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background:
-    linear-gradient(178deg, rgb(255 255 255 / calc(0.06 * var(--rear))), transparent 31%, rgb(255 255 255 / calc(0.03 * var(--near)))),
-    linear-gradient(170deg, rgb(4 7 14 / calc(0.16 - 0.14 * (var(--rear) + var(--near)))), transparent 86%);
-  pointer-events: none;
+.keyboard[data-surface="wells"] .cap[data-relief] .cap-face,
+.cap[data-surface="wells"][data-relief] .cap-face {
+  top: calc(var(--u) * (0.056 + var(--rear) * 0.129));
+  bottom: calc(var(--u) * (0.183 + var(--near) * 0.118));
 }
 
-.keyboard:not([data-materials]) button.cap[data-keycap="red"] .cap-top,
-span.cap[data-keycap="red"] .cap-top {
-  background: radial-gradient(ellipse 110% 140% at 35% 64%, var(--red-top-hi), var(--red-top-lo) 57%, color-mix(in srgb, var(--red-top-lo), #561913 16%));
+.cap[data-keycap="red"] .cap-body {
+  background: linear-gradient(95deg, color-mix(in srgb, var(--red-skirt-hi), #210402 15%), var(--red-skirt-hi) 24%, var(--red-skirt-lo));
+}
+
+.cap[data-keycap="red"] .cap-top {
+  background: radial-gradient(115% 101% at 41% 52%, var(--red-top-hi), var(--red-top-lo) 49%, color-mix(in srgb, var(--red-top-lo), #471407 24%));
   box-shadow: inset 0 calc(var(--u) * 0.03) calc(var(--u) * 0.11) #3e121426, inset 0 2px 1px #fff4, inset 1px 0 2px #ffdebf62;
 }
 

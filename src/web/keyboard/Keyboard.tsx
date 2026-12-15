@@ -5,7 +5,6 @@ import type { KeyDescription } from "../../layout/describe.ts";
 import { Cap } from "./Cap.tsx";
 import { CaseFinish } from "./CaseFinish.tsx";
 import { Underglow } from "./Underglow.tsx";
-import { wellSlopes } from "./well-slope.ts";
 import { useKeyTravel, type KeyTravel } from "./useKeyTravel.ts";
 import { ComboLines, type ComboLine } from "./ComboLines.tsx";
 import { MoveArrows } from "./MoveArrows.tsx";
@@ -26,7 +25,7 @@ import { useRoom } from "../shell/theme.ts";
 import "./keyboard.css";
 import "./colourway.css";
 import "./key-profile.css";
-import { materialStyle } from "./materials.ts";
+import { keyProfiles, materialStyle } from "./materials.ts";
 
 export { GAP };
 export { MARGIN } from "./canvas.ts";
@@ -235,7 +234,7 @@ export function Keyboard({
   const unit = cardUnit(fitUnit, scale);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   useKeyTravel(buttons, travel);
-  const slopes = useMemo(() => display?.surface === "wells" ? wellSlopes(keys) : null, [keys, display?.surface]);
+  const profiles = useMemo(() => keyProfiles(keys, display), [keys, display]);
   const shapes = display?.keyShapes;
   const caseId = useId().replace(/:/g, "");
   const generatedBody = (display?.case?.length ?? 0) === 0 && parts.some((part) => part.kind === "body");
@@ -466,7 +465,8 @@ export function Keyboard({
           const heat = lab?.heat?.get(index);
           if (heat !== undefined) Object.assign(style, { "--heat": String(heat) });
           if (display?.surface === "choc") Object.assign(style, { "--column": geometryKey.x });
-          if (slopes) Object.assign(style, { "--slope": slopes[index] });
+          const profile = profiles?.[index];
+          if (profile) Object.assign(style, profile);
           return (
             <Cap
               key={index}
@@ -475,6 +475,7 @@ export function Keyboard({
               }}
               data-rotary={shapes?.[String(index)]?.kind === "rotary-encoder" || undefined}
               data-profile={shapes?.[String(index)]?.profile}
+              data-relief={profile && !inspect && heat === undefined ? true : undefined}
               printArea={shapes?.[String(index)]?.printArea}
               gap={gap}
               tone={description.kind}

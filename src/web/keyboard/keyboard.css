@@ -476,15 +476,6 @@
 }
 
 /* The Moonlander's red thumb caps (board.json display.keycaps). */
-.cap[data-keycap="red"] .cap-body {
-  background: linear-gradient(180deg, var(--red-skirt-hi), var(--red-skirt-lo));
-}
-
-.cap[data-keycap="red"] .cap-top {
-  background: radial-gradient(130% 100% at 50% 20%, var(--red-top-hi), var(--red-top-lo) 72%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 1px 0 rgb(0 0 0 / 0.2);
-}
-
 .cap[data-keycap="red"] .cap-tap {
   color: var(--red-legend);
 }

@@ -28,6 +28,7 @@ interface CapProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style"
     "data-caps-room": "light" | "dark" | undefined;
     "data-surface": "slab" | "wells" | "deck" | "choc";
     "data-profile": "flat" | "homing" | undefined;
+    "data-relief": true | undefined;
     "data-rotary": true | undefined;
     "data-hand": "left" | "right" | undefined;
   };

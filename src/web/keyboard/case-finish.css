@@ -20,6 +20,19 @@
   stroke-width: 0.042;
 }
 
+.keyboard:not([data-materials]) .keyboard-case[data-surface="slab"] .case-bevel {
+  stroke-width: 0.062;
+}
+
+.keyboard:not([data-materials]) .keyboard-case[data-surface="slab"] .mat-lit-mid {
+  stop-color: color-mix(in srgb, var(--case-hi), var(--case-lo) 67%);
+}
+
+.keyboard:not([data-materials]) .keyboard-case[data-surface="slab"] .mat-lit-lo {
+  stop-color: color-mix(in srgb, var(--case-lo), #0b0d11 8%);
+}
+
+.keyboard:not([data-materials]) .keyboard-case[data-surface="slab"] .mat-lit-hi,
 .keyboard-case[data-surface="wells"] .mat-lit-hi {
   stop-color: color-mix(in srgb, var(--case-hi), white 17%);
 }

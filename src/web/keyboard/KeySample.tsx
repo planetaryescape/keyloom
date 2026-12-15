@@ -4,9 +4,8 @@ import { useRoom } from "../shell/theme.ts";
 import { Cap } from "./Cap.tsx";
 import type { Tones } from "./colourway.ts";
 import { fittedFrontMode } from "./front-words.ts";
-import { materialStyle } from "./materials.ts";
+import { keyProfiles, materialStyle } from "./materials.ts";
 import { Silhouette } from "./Silhouette.tsx";
-import { wellSlopes } from "./well-slope.ts";
 
 type BoardFinish = {
   board: BoardDefinition;
@@ -15,12 +14,12 @@ type BoardFinish = {
   tone: Tones["caps"];
 };
 
-const Samples = createContext<(BoardFinish & { slopes: number[] | null }) | null>(null);
+const Samples = createContext<(BoardFinish & { profiles: ReturnType<typeof keyProfiles> }) | null>(null);
 
 export function KeySamples({ board, keys, lights, tone, children }: BoardFinish & { children: ReactNode }) {
   const room = useRoom();
-  const slopes = useMemo(() => board.display?.surface === "wells" ? wellSlopes(keys) : null, [board.display?.surface, keys]);
-  const value = useMemo(() => ({ board, keys, lights, slopes, tone: tone === room ? null : tone }), [board, keys, lights, slopes, tone, room]);
+  const profiles = useMemo(() => keyProfiles(keys, board.display), [board.display, keys]);
+  const value = useMemo(() => ({ board, keys, lights, profiles, tone: tone === room ? null : tone }), [board, keys, lights, profiles, tone, room]);
   return <Samples.Provider value={value}>{children}</Samples.Provider>;
 }
 
@@ -32,21 +31,23 @@ export function KeyLocation({ position }: { position: number }) {
 export function useKeyFinish(position: number | undefined) {
   const samples = useContext(Samples);
   const display = samples?.board.display;
+  const profile = position === undefined ? undefined : samples?.profiles?.[position];
   const hand: "left" | "right" | undefined = samples && position !== undefined ? (samples.board.hands.left.includes(position) ? "left" : "right") : undefined;
   return {
     display,
+    relief: profile ? true as const : undefined,
     room: samples?.tone ?? undefined,
     hand,
     light: position === undefined ? undefined : samples?.lights?.get(position),
     style: {
-      "--slope": position === undefined ? 0 : samples?.slopes?.[position],
+      ...profile,
       "--column": position === undefined ? 0 : samples?.keys[position]?.x,
     },
   };
 }
 
 export function KeySample({ position, unit, tone, legend, led }: Pick<ComponentProps<typeof Cap>, "unit" | "tone" | "legend"> & { position: number | undefined; led?: string | null }) {
-  const { display, room, hand, style, light } = useKeyFinish(position);
+  const { display, room, hand, style, light, relief } = useKeyFinish(position);
   const surface = display?.surface ?? "slab";
   const profile = display?.keyShapes?.[String(position)];
   return <Cap
@@ -57,6 +58,7 @@ export function KeySample({ position, unit, tone, legend, led }: Pick<ComponentP
       "data-caps-room": room,
       "data-surface": surface,
       "data-profile": profile?.profile,
+      "data-relief": relief,
       "data-rotary": profile?.kind === "rotary-encoder" || undefined,
       "data-hand": hand,
     }}
