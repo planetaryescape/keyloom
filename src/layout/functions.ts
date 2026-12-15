@@ -1,8 +1,14 @@
 // A function is what a binding ultimately produces, independent of where it sits (02#functions-and-reachability).
 // The strings are canonical: modifiers in a fixed order, so two spellings of one function compare equal.
+import type { KeyCode } from "./keycodes.ts";
 import type { Binding, HoldAction, Mod, SlotAction, TapAction, TapDance } from "./schema.ts";
 
-const MOD_ORDER: readonly Mod[] = ["LCTL", "LSFT", "LALT", "LGUI", "RCTL", "RSFT", "RALT", "RGUI"];
+export const MOD_ORDER: readonly Mod[] = ["LCTL", "LSFT", "LALT", "LGUI", "RCTL", "RSFT", "RALT", "RGUI"];
+
+export const MODIFIER_KEY = {
+  LCTL: "LEFT_CTRL", LSFT: "LEFT_SHIFT", LALT: "LEFT_ALT", LGUI: "LEFT_GUI",
+  RCTL: "RIGHT_CTRL", RSFT: "RIGHT_SHIFT", RALT: "RIGHT_ALT", RGUI: "RIGHT_GUI",
+} as const satisfies Record<Mod, KeyCode>;
 
 const modsText = (mods: readonly Mod[]) => MOD_ORDER.filter((m) => mods.includes(m)).join("+");
 

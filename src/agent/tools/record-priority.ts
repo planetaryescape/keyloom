@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { SlotSchema } from "../../layout/change.ts";
 import { PRIORITY_KINDS } from "../../memory/priorities.ts";
-import { findOccurrences, normalizeFunction } from "../layout-facts.ts";
+import { locateFunctions } from "../../layout/locations.ts";
+import { normalizeFunction } from "../layout-facts.ts";
 import type { AgentPorts, RecordedPriority } from "../ports.ts";
 import { defineTool } from "./define.ts";
 
@@ -40,7 +41,7 @@ export const recordPriorityTool = (ports: AgentPorts, onRecorded: (p: RecordedPr
       for (const requested of subject.functions ?? []) {
         const fn = normalizeFunction(requested);
         if (fn === null) throw new Error(`"${requested}" is not a function id; use forms like key:BACKSPACE, mod:LGUI, layer:momentary:layer-1 or macro:<id>`);
-        if (findOccurrences(document, fn).length === 0) notes.push(`${fn} is on no key right now; it is remembered anyway.`);
+        if (locateFunctions(document, [fn]).keys.length === 0) notes.push(`${fn} is on no key right now; it is remembered anyway.`);
         if (!functions.includes(fn)) functions.push(fn);
       }
       const slots = subject.slots ?? [];
