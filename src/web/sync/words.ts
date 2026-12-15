@@ -6,6 +6,7 @@ import { syncBuildFailureLine } from "../release/build-failure-words.ts";
 import { type PermissionFix, permissionFix } from "../release/flash-words.ts";
 import { plain } from "../release/release-words.ts";
 import { wayOutFor } from "../shell/unexpected.ts";
+import { revisionSync } from "./revision-sync.ts";
 
 export type SyncTone = "success" | "busy" | "neutral" | "warning" | "error";
 /**
@@ -104,7 +105,15 @@ function openFailedBuild(board: BoardSync): SyncAction & { id: "open_release" } 
 export const NEEDS_MAC: SyncLine = { label: "Needs a Mac", short: "Needs a Mac", detail: "The MacBook keyboard needs keyloom running on a Mac. You can still read and edit its layout on this computer.", tone: "neutral", action: null };
 
 /** `selectedLayoutId` is the layout on screen: a keyboard that runs another layout of the same board says so. */
-export function syncLine(board: BoardSync, selectedLayoutId: string | null): SyncLine {
+export function syncLine(board: BoardSync, selectedLayoutId: string | null, revisionId?: string): SyncLine {
+  const line = boardLine(board, selectedLayoutId);
+  const progress = selectedLayoutId === null ? null : revisionSync(board, selectedLayoutId, revisionId);
+  if (progress?.kind !== "checking") return line;
+  if (board.state.kind === "syncing") return { ...line, detail: [progress.detail, line.detail].filter(Boolean).join(" ") };
+  return { tone: "busy", label: "Checking the latest change", short: "Checking", detail: "The keyboard has not confirmed this version yet.", action: null };
+}
+
+function boardLine(board: BoardSync, selectedLayoutId: string | null): SyncLine {
   if (board.needsMac === true) return NEEDS_MAC;
   const name = board.boardName;
   const s = board.state;

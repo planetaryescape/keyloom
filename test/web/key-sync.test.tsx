@@ -4,6 +4,11 @@ import { localReversal, reconcileSavedSlots } from "../../src/web/editor/saved-s
 import type { BoardSync } from "../../src/api/http.ts";
 import { AfterApplyContext, AfterApplyNote } from "../../src/web/release/AfterApply.tsx";
 
+const activeRun = {
+  id: "sync", trigger: "manual", status: "flashing", step: "writing", revisionId: "new", startedAt: 1,
+  finishedAt: null, failure: null, error: null, timings: { waitMs: null, buildMs: null, flashMs: null, totalMs: null },
+} as const;
+
 function saved(state: BoardSync["state"], headRevisionId = "new", layoutId = "daily", last: BoardSync["last"] = null, live = true, proven = false, completed?: "undo" | "redo") {
   const board = { firmware: "qmk", name: "Moonlander" };
   const sync: BoardSync = {
@@ -53,7 +58,7 @@ test("a saved key only confirms the revision and layout on screen", () => {
 });
 
 test("the key card offers a failed build again and leaves a running sync alone", () => {
-  const running = saved({ kind: "syncing", step: "writing", trigger: "manual", startedAt: 1, syncId: "sync" });
+  const running = saved({ kind: "syncing", step: "writing", trigger: "manual", startedAt: 1, syncId: "sync" }, "new", "daily", activeRun);
   expect(running).toContain("Writing to your Moonlander");
   expect(running).not.toContain("<button");
   const failed = saved({ kind: "behind", changes: 1, why: "failed", error: "build failed" });
@@ -78,17 +83,16 @@ test("a proven board can retry an interrupted write but a failed build still ope
 
 test("editing while an older version writes does not attribute that write to the new key", () => {
   const state = { kind: "syncing", step: "writing", trigger: "manual", startedAt: 1, syncId: "sync" } as const;
-  const last = {
-    id: "sync", trigger: "manual", status: "flashing", step: "writing", revisionId: "old", startedAt: 1,
-    finishedAt: null, failure: null, error: null, timings: { waitMs: null, buildMs: null, flashMs: null, totalMs: null },
-  } as const;
+  const last = { ...activeRun, revisionId: "old" };
   expect(saved(state, "new", "daily", last)).toContain("An earlier version is still syncing.");
   expect(saved(state, "new", "daily", { ...last, revisionId: "new" })).toContain("Writing to your Moonlander");
 });
 
 test("the cap names the actual step and only confirms a live matching board", () => {
   for (const [step, label] of [["building", "Building firmware"], ["restarting", "Restarting your Moonlander"], ["writing", "Writing to your Moonlander"], ["verifying", "Checking your Moonlander"]] as const) {
-    const running = saved({ kind: "syncing", step, trigger: "manual", startedAt: 1, syncId: "sync" });
+    const running = saved({ kind: "syncing", step, trigger: "manual", startedAt: 1, syncId: "sync" }, "new", "daily", {
+      ...activeRun, step, status: step === "building" ? "building" : "flashing",
+    });
     expect(running).toContain(label);
     expect(running).toContain(`data-phase="${step}"`);
     expect(running).not.toContain("Verified");
@@ -148,4 +152,21 @@ test("a reversal stays pending if the last edit may already be on the keyboard",
   expect(local({ ...current, state: { kind: "in_sync" } })).toBe(false);
   expect(local({ ...current, state: { kind: "syncing" } })).toBe(false);
   expect(local({ ...current, last: { revisionId: "edit" } })).toBe(false);
+});
+
+test("a missing, unrelated or finished run cannot light up the latest edit", () => {
+  const state = { kind: "syncing", step: "writing", trigger: "manual", startedAt: 1, syncId: "sync" } as const;
+  for (const last of [null, { ...activeRun, id: "older" }, { ...activeRun, status: "succeeded" as const, finishedAt: 2 }]) {
+    const view = saved(state, "new", "daily", last);
+    expect(view).toContain("Checking which version is syncing.");
+    expect(view).not.toContain("Writing to");
+    expect(view).not.toContain("<button");
+  }
+});
+
+test("a delayed failure cannot offer to retry a newer edit, but a physical prompt stays visible", () => {
+  const stale = saved({ kind: "behind", why: "failed", changes: 1, error: "Failed" }, "old");
+  expect(stale).toContain("Checking the latest change.");
+  expect(stale).not.toContain("<button");
+  expect(saved({ kind: "needs_hand", instruction: "Connect both halves", reason: "" }, "old")).toContain("Show steps");
 });

@@ -114,7 +114,7 @@ import type { ReleaseStatus } from "./release/status.ts";
 import { AfterApplyContext, AfterApplyNote, type AfterApplyKeyboard } from "./release/AfterApply.tsx";
 import { OtherLayoutsContext } from "./editor/LayoutGone.tsx";
 import { rereadToast } from "./editor/reread-toast.ts";
-import { syncingAnotherRevision } from "./release/flash-words.ts";
+import { revisionSync } from "./sync/revision-sync.ts";
 import { reachWords } from "./light/reach-words.ts";
 import { HalfSwitcher, type Half } from "./shell/HalfSwitcher.tsx";
 import { useFocusOnOpen } from "./shell/useFocusOnOpen.ts";
@@ -327,8 +327,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     onOpenStatus: openStatus,
     onReplaceForeign: () => sync.setReplaceAsk(summary.id),
   };
-  const syncState = sync.live && boardSync?.layoutId === summary.id && boardSync.headRevisionId === revision.id ? boardSync.state.kind : null;
-  const synced = syncState === "in_sync" && boardSync?.needsMac !== true;
+  const progress = sync.live ? revisionSync(boardSync, summary.id, revision.id) : null;
+  const synced = progress?.kind === "confirmed";
   useEffect(() => {
     if (latestSave === null || !synced) return;
     const timeout = window.setTimeout(() => setAcknowledged(latestSave.revisionId), 3000);
@@ -432,7 +432,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     ? (configs.live.find((c) => c.onKeyboard) ?? null)
     : { id: boardSync.layoutId, name: boardSync.layoutName };
   const editingOther = keyboardConfig !== null && keyboardConfig.id !== summary.id;
-  const verifiedConfig = sync.live && boardSync?.state.kind === "in_sync" && !boardSync.needsMac
+  const verifiedConfig = sync.live && boardSync?.state.kind === "in_sync" && !boardSync.needsMac && (editingOther || synced)
     ? { id: boardSync.layoutId, revisionId: boardSync.headRevisionId }
     : null;
   const [configDialog, setConfigDialog] = useState<
@@ -2340,7 +2340,10 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
         onManageKeyboards={chrome.onManageKeyboards}
         onAddKeyboard={chrome.onAddKeyboard}
         boards={{
-          entries: boardEntries(chrome.layouts, chrome.boardChoices).map((entry) => ({ ...entry, tone: sync.live ? boardLight(sync.boards.find((candidate) => candidate.boardId === entry.id)) : null })),
+          entries: boardEntries(chrome.layouts, chrome.boardChoices).map((entry) => {
+            const report = sync.live ? sync.boards.find((candidate) => candidate.boardId === entry.id) : undefined;
+            return { ...entry, tone: entry.id === summary.boardId && progress?.kind === "checking" ? "pending" : boardLight(report) };
+          }),
           active: summary.boardId,
           onSelect: openBoard,
         }}
@@ -2408,7 +2411,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
           data-defer-setup={deferSetup || undefined}
           data-placing={placing !== null || swapping !== null}
           data-card={!narrow && editing !== null}
-          data-syncing={syncState === "syncing" && boardSync !== undefined && !syncingAnotherRevision(boardSync, revision.id)}
+          data-syncing={progress?.kind === "syncing"}
           data-bar={!narrow && chatOpen && !chatPanel ? (barFit.collapsed ? "line" : "open") : undefined}
           style={{ "--board-lift": `${barFit.lift}px`, "--bar-room": `${barFit.room}px` } as CSSProperties}
         >

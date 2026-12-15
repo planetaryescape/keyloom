@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { BoardSyncSchema, type BoardSync } from "../../src/api/http.ts";
 import { useToasts } from "../../src/web/shell/Toasts.tsx";
+import { syncLine } from "../../src/web/sync/words.ts";
 import { useSyncToasts } from "../../src/web/sync/useSyncToasts.ts";
 import { mount, setUpDom } from "../helpers/dom.tsx";
 
@@ -54,4 +55,27 @@ test("disconnect clears a matching notice and reconnect does not replay it", asy
   expect(message()).toBe("");
   await render(<Screen boards={confirmed} />);
   expect(message()).toBe("");
+});
+
+test("a failed sync clears when the person saves a newer revision and stays clear on a late report", async () => {
+  const failed = [report({ kind: "behind", changes: 1, why: "failed", error: "Sync failed" })];
+  const { render } = await mount(<Screen boards={writing} />);
+  await render(<Screen boards={failed} />);
+  expect(message()).toContain("Couldn't put the change");
+  await render(<Screen boards={failed} revisionId="next" />);
+  expect(message()).toBe("");
+  await render(<Screen boards={writing} revisionId="next" />);
+  await render(<Screen boards={failed} revisionId="next" />);
+  expect(message()).toBe("");
+  await render(<Screen boards={[report({ kind: "needs_hand", reason: "", instruction: "Connect both halves" })]} revisionId="next" />);
+  expect(message()).toBe("Your Moonlander needs a hand");
+});
+
+test("keyboard status withholds stale actions and keeps the unplug warning for an unidentified write", () => {
+  const failed = report({ kind: "behind", changes: 1, why: "failed", error: "Sync failed" });
+  expect(syncLine(failed, "daily", "next")).toMatchObject({ tone: "busy", action: null });
+  expect(syncLine(failed, "daily", "saved").action?.id).toBe("sync_now");
+  const busy = syncLine(writing[0]!, "daily", "saved");
+  expect(busy.detail).toContain("Checking which version is syncing.");
+  expect(busy.detail).toContain("Don't unplug");
 });

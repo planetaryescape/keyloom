@@ -219,12 +219,9 @@ export function openKeyboardStatus(): void {
 export function SyncStatus({ sync, layoutId, layoutName, boardId, revisionId, onOpenRelease, onPutOn, onUndo, onOpenHistory }: Props) {
   const board = sync.boards.find((candidate) => candidate.boardId === boardId);
   if (board === undefined) return null;
-  const previous = board.layoutId === layoutId && revisionId !== undefined && board.headRevisionId !== revisionId;
   const line: SyncLine = sync.live === false
     ? { tone: "busy", label: "Reconnecting to keyloom", short: "Reconnecting", detail: "Waiting for the keyboard status.", action: null }
-    : previous && board.state.kind === "in_sync"
-      ? { tone: "busy", label: "Checking the latest change", short: "Checking", detail: "The keyboard has not confirmed this version yet.", action: null }
-      : syncLine(board, layoutId);
+    : syncLine(board, layoutId, revisionId);
   return (
     <div className="sync-status">
       {/* The pill is a button, so the change of state is announced from here. */}

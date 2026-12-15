@@ -205,12 +205,18 @@ describe("afterApply", () => {
   });
 
   test("once the sync view has this change, the line follows it: applying now, then on the keyboard with no button", () => {
-    const off = (state: BoardSync["state"], head = "rev_2") => afterApply(MACBOOK, macSync({ on: false }, { state, headRevisionId: head }), "lay_1", "rev_2");
+    const off = (state: BoardSync["state"], head = "rev_2") => afterApply(MACBOOK, macSync({ on: false }, {
+      state, headRevisionId: head,
+      last: state.kind !== "syncing" ? null : {
+        id: state.syncId, revisionId: head, trigger: state.trigger, status: "flashing", step: state.step, startedAt: state.startedAt,
+        finishedAt: null, failure: null, error: null, timings: { waitMs: null, buildMs: null, flashMs: null, totalMs: null },
+      },
+    }), "lay_1", "rev_2");
     expect(off({ kind: "behind", changes: 1, why: "auto_off", error: null }).action?.id).toBe("apply_now");
     expect(off({ kind: "syncing", step: "writing", syncId: "syn_1", startedAt: 1, trigger: "manual" })).toMatchObject({ text: "keyloom is applying it to your MacBook keyboard now. Undo above the board takes it back.", action: null });
     expect(off({ kind: "in_sync" })).toEqual({ lead: "Applied.", text: "It is on your MacBook keyboard. Undo above the board takes it back.", toast: "It is on your MacBook keyboard.", action: null });
     // A view from before the Apply (the toast's) is in sync with the old head, which says nothing about this change.
-    expect(off({ kind: "in_sync" }, "rev_1").action?.id).toBe("apply_now");
+    expect(off({ kind: "in_sync" }, "rev_1")).toMatchObject({ toast: "Checking the latest change.", action: null });
     expect(afterApply(GLOVE, synced({ state: { kind: "in_sync" }, headRevisionId: "rev_2" }, { on: false }), "lay_1", "rev_2").action).toBeNull();
   });
 });
