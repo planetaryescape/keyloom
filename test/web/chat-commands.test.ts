@@ -14,6 +14,13 @@ const ctx: CommandContext = {
 const kinds = (text: string, c: CommandContext = ctx) => matchCommands(text, c).map((m) => ("id" in m ? `${m.kind}:${m.id}` : m.kind));
 
 describe("the typing lab", () => {
+  test("an exercise named in Ask starts at the passage chooser for that exercise", () => {
+    expect(matchCommands("Test my home row mods", ctx)).toMatchObject([{ kind: "lab", passage: "home-row-rolls" }]);
+    expect(matchCommands("Test home row holds", ctx)).toMatchObject([{ kind: "lab", passage: "home-row-holds" }]);
+    expect(matchCommands("How fast are my fingers", ctx)).toMatchObject([{ kind: "lab", passage: "finger-drill" }]);
+    expect(matchCommands("Typing lab", ctx)[0]).not.toHaveProperty("passage");
+  });
+
   test("opens from the words chapter 24 uses", () => {
     expect(kinds("typing lab")).toEqual(["lab"]);
     expect(kinds("test my home row mods")).toEqual(["lab"]);

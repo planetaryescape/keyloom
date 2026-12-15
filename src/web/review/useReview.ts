@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { LayoutDetail } from "../../api/http.ts";
 import type { ReviewActivity, ReviewEvent, ReviewResponse } from "../../api/review.ts";
 import { isReviewCurrent } from "../../api/review.ts";
 import type { FixedItem } from "../../validation/review-item.ts";
+import { reviewChecks } from "../../validation/review-checks.ts";
 import { ApiError } from "../api.ts";
 import * as api from "./api-review.ts";
 import { type PageFailure, pageFailure } from "../shell/unexpected.ts";
@@ -14,7 +16,7 @@ export const asFailure = (error: unknown): { code: string | undefined; status: n
 // The board review of the config on screen (D-340): read when the page opens, again whenever the head moves, and again on each `review`
 // frame for this config. Results stay non-interactive until the current run finishes. Only explicit UI actions request runs here;
 // the engine handles automatic refresh on connect, apply, import and changed inputs on connected configs.
-export function useReview(token: string, layoutId: string, headRevisionId: string, lastEvent: ReviewEvent | null) {
+export function useReview(token: string, layoutId: string, headRevisionId: string, lastEvent: ReviewEvent | null, detail?: LayoutDetail) {
   const [saved, setSaved] = useState<{ token: string; layoutId: string; headRevisionId: string; response: ReviewResponse } | null>(null);
   const response = saved?.token === token && saved.layoutId === layoutId ? saved.response : null;
   // The request that failed, in words, and the way on: the same request again, or a fresh read when it was refused (R5-10).
@@ -83,8 +85,11 @@ export function useReview(token: string, layoutId: string, headRevisionId: strin
 
   const review = response?.review ?? null;
   const refreshing = response === null || saved?.headRevisionId !== headRevisionId || event !== settledEvent || (busy && action?.kind === "run");
+  const unchecked = review === null && !refreshing && failure?.action !== "load" && response?.headRevisionId === headRevisionId && detail?.revision.id === headRevisionId;
+  const local = useMemo(() => unchecked && detail ? reviewChecks(detail.board, detail.document) : null, [unchecked, detail]);
   return {
     review,
+    ...(local ? { local } : {}),
     activities: response?.workloadActivities ?? [],
     /** The revision or other inputs changed; old recommendations are withheld. */
     stale: review !== null && !isReviewCurrent(review, headRevisionId),

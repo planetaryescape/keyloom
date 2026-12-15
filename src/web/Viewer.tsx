@@ -25,6 +25,7 @@ import { useLab } from "./lab/useLab.ts";
 import { usePracticeKeys } from "./lab/usePracticeKeys.ts";
 import { applyChangeSet } from "./api-write.ts";
 import { LabPanel, LabStage } from "./lab/LabScreens.tsx";
+import type { PracticePassage } from "./lab/practice-prompt.ts";
 import { matchCommands, type Command } from "./chat/commands.ts";
 import type { MovePath, PickKey } from "./chat/key-move.ts";
 import { ChatPanel } from "./chat/ChatPanel.tsx";
@@ -418,6 +419,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const setSettingsOpen = sidebarSetter("settings");
   // The typing lab (D-314): over the stage while choosing and listening, beside the board for the read-out.
   const labOpen = sidebar === "lab";
+  const [initialPassage, setInitialPassage] = useState<PracticePassage>("starter");
   const setLabOpen = sidebarSetter("lab");
   const lab = useLab(token, layoutRef, labOpen);
   const [labHeat, setLabHeat] = useState<"speed" | "errors">("speed");
@@ -478,6 +480,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const layer = layout.layers.find((candidate) => candidate.id === (preview?.layerId ?? focusLayerId)) ?? layout.layers[headIndex];
   // The lab's marks on the board: the keys just typed, the findings' keys (the open one's, else all), and a heat per key from its
   // finger's speed or errors (D-314).
+  const choosingPassage = labOpen && lab.phase.kind === "start";
   const labPanelShown = labOpen && lab.phase.kind === "readout" && !narrow;
   // A new keyboard (D-336): the card over the stage, then its board on the stage and its questions in the column beside it.
   // App's memory of the cards, so a config switch doesn't open one already closed; none opens by itself over the review or a dialog (R10-08).
@@ -524,7 +527,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     return () => controller.abort();
   }, [token, layoutRef, revision.id, waitingRead]);
   // The board review (D-340): read without being asked, its marker by the config name, its marks on the caps and the strip.
-  const boardReview = useReview(token, summary.id, revision.id, sync.lastReview);
+  const boardReview = useReview(token, summary.id, revision.id, sync.lastReview, detail);
   const reviewOpen = sidebar === "review";
   const setReviewOpen = sidebarSetter("review");
   const reviewShown = reviewOpen && !newBoardPanel && !labPanelShown;
@@ -539,14 +542,15 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const proposalsShown = proposalsOpen && !newBoardPanel && !labPanelShown && !reviewShown;
   const reviewMarks = useMemo(() => {
     const unavailable = boardReview.readFailed || boardReview.refreshing || boardReview.stale || boardReview.review?.ai.status === "pending" || boardReview.review?.ai.status === "running";
-    const items = (unavailable ? [] : boardReview.review?.items ?? []).filter((i) => i.dismissedAt === null);
+    const findings = boardReview.review ?? boardReview.local;
+    const items = (unavailable ? [] : findings?.items ?? []).filter((i) => i.dismissedAt === null);
     const on = (kind: "problem" | "hint") => new Set(items.filter((i) => i.kind === kind).flatMap((i) => i.keys.filter((k) => k.layerId === layer?.id).map((k) => k.position)));
     const problems = items.filter((item) => item.kind === "problem");
     const first = problems[0] ?? items.find((item) => item.kind === "suggestion") ?? items[0];
     const headline = first && reviewTextWords(first.title, layout, board, geometry);
-    const count = unavailable || boardReview.review === null ? undefined : markerWords(boardReview.review) ?? undefined;
+    const count = unavailable || !findings ? undefined : markerWords(findings) ?? "No issues found in the layout";
     return { headline, detail: headline ?? count, problems: on("problem"), hints: on("hint"), layers: new Set(problems.flatMap((item) => item.layers)) };
-  }, [boardReview.review, boardReview.readFailed, boardReview.refreshing, boardReview.stale, layer?.id, layout, board, geometry]);
+  }, [boardReview.review, boardReview.local, boardReview.readFailed, boardReview.refreshing, boardReview.stale, layer?.id, layout, board, geometry]);
   const [reviewFocus, setReviewFocus] = useState<{ revision: string; keys: readonly Slot[] } | null>(null);
   useEffect(() => {
     if (!reviewFocus) return;
@@ -1080,7 +1084,19 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     setHistoryOpen(!historyOpen);
   }
 
-  function toggleLab() {
+  function openPractice(passage: PracticePassage = "starter") {
+    if (draftBlocks()) return false;
+    if (lab.startPending || lab.discardPending || lab.phase.kind === "listening" || lab.phase.kind === "reading") {
+      toasts.show({ kind: "info", message: "Finish the current typing session first" });
+      return false;
+    }
+    if (lab.phase.kind === "readout") lab.again();
+    if (!labOpen) toggleLab(passage);
+    else setInitialPassage(passage);
+    return true;
+  }
+
+  function toggleLab(passage: PracticePassage = "starter") {
     if (labOpen) {
       setLabOpen(false);
       setPinnedProposal(null);
@@ -1096,6 +1112,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     // Findings are on the first layer's keys, so the lab shows it.
     const first = layout.layers[0];
     if (first !== undefined) setLayerId(first.id);
+    setInitialPassage(passage);
     setLabOpen(true);
   }
 
@@ -1787,15 +1804,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
         } else requestAnimationFrame(openKeyboardStatus);
         return true;
       }
-      if (command.kind === "lab") {
-        if (draftBlocks()) return false;
-        if (lab.startPending || lab.discardPending || lab.phase.kind === "listening" || lab.phase.kind === "reading") {
-          toasts.show({ kind: "info", message: "Finish the current typing session first" });
-          return false;
-        }
-        if (lab.phase.kind === "readout") lab.again();
-        if (!labOpen) toggleLab();
-      }
+      if (command.kind === "lab" && !openPractice(command.passage)) return false;
       setChatOpen(false);
       if (command.kind === "lab") return;
       if (command.kind === "settings") setSettingsOpen(true);
@@ -2317,6 +2326,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             )
   );
 
+  const labStage = labOpen ? <LabStage lab={lab} initialPassage={initialPassage} boardName={boardDisplayName(board.name)} phone={narrow} onClose={() => toggleLab()} {...practice} onGuide={layer.id === layout.layers[0]?.id && !preview ? practice.onGuide : undefined} fixes={{ onSync: () => void sync.syncNow(summary.id), onOpenRelease: () => onOpenRelease(), onOpenInputMonitoring: openInputMonitoring }} /> : null;
+
   return (
     <AfterApplyContext.Provider value={afterApplyKeyboard}>
     <OtherLayoutsContext.Provider value={chrome.onHome ?? null}>
@@ -2387,7 +2398,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
           ...(chrome.release === undefined ? {} : { release: chrome.release }),
         }}
       />
-      <div ref={workbenchRef} className="workbench" data-tool={mode} data-key-light={keyLight} data-newboard={newBoardDrawn !== null || undefined} data-lab={labOpen ? lab.phase.kind : undefined} data-side={labPanelShown || (newBoardPanel && !narrow) || (proposalsShown && !narrow) || (reviewShown && !narrow) ? "chat" : chatPanel && !keyOverChat ? "chat" : keyOverChat ? "open" : mode === "summary" || (!narrow && (mode === "key" || mode === "chat")) ? "closed" : "open"} data-sheet={narrow && mode !== "summary" ? sheet : undefined} data-over-chat={keyOverChat || undefined} style={workbenchStyle}>
+      <div ref={workbenchRef} className="workbench" data-tool={mode} data-key-light={keyLight} data-newboard={newBoardDrawn !== null || undefined} data-lab={labOpen ? lab.phase.kind : undefined} data-side={(choosingPassage && !narrow) || labPanelShown || (newBoardPanel && !narrow) || (proposalsShown && !narrow) || (reviewShown && !narrow) ? "chat" : chatPanel && !keyOverChat ? "chat" : keyOverChat ? "open" : mode === "summary" || (!narrow && (mode === "key" || mode === "chat")) ? "closed" : "open"} data-sheet={narrow && mode !== "summary" ? sheet : undefined} data-over-chat={keyOverChat || undefined} style={workbenchStyle}>
         <section
           ref={stageRef}
           className="stage"
@@ -2536,7 +2547,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
               <NewBoardPanel flow={newBoard} sources={putSources} onMade={openMadeConfig} onImport={importForBoard} />
             </div>
           ) : null}
-          {labOpen ? <LabStage lab={lab} boardName={boardDisplayName(board.name)} phone={narrow} onClose={() => toggleLab()} {...practice} fixes={{ onSync: () => void sync.syncNow(summary.id), onOpenRelease: () => onOpenRelease(), onOpenInputMonitoring: openInputMonitoring }} /> : null}
+          {!choosingPassage && labStage}
           {/* A narrow screen has no column beside the board, so a past session's read-out is a sheet at the stage's foot (D-314). */}
           {labOpen && narrow && lab.phase.kind === "readout" ? (
             <div className="lab-sheet">
@@ -2760,6 +2771,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             <ReviewPanel
               token={token}
               review={boardReview}
+              onPractice={narrow || board.firmware === "kanata" ? undefined : () => openPractice("home-row-rolls")}
               layout={layout}
               board={board}
               rows={board.rows}
@@ -2836,6 +2848,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             />
           </div>
         ) : null}
+        {choosingPassage && labStage}
         {labPanelShown ? (
           <div className="lab-column">
             <LabPanel lab={lab} heat={labHeat} onHeat={setLabHeat} onTry={(card) => setPinnedProposal(card)} onApply={labApply} onClose={() => toggleLab()} />

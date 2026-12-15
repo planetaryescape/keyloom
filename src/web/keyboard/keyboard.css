@@ -1273,7 +1273,8 @@ button.cap[data-dragging="true"] {
 /* ---------- the typing lab (D-314) ----------
    Keys pressed just now light; a finding's keys carry a rose ring and dot, rose being the lab's own colour for "this went wrong"
    (amber stays "not on your keyboard yet"); the per-finger heat rises from below each cap. */
-button.cap[data-practice="hold"] .cap-body {
+button.cap[data-practice="hold"] .cap-body,
+button.cap[data-practice="guide"] .cap-body {
   box-shadow: 0 0 0 2px var(--ink), 0 0 calc(var(--u) * 0.34) color-mix(in oklab, var(--ink) 24%, transparent);
 }
 

@@ -104,6 +104,35 @@
   color: var(--ink-2);
 }
 
+.br-letter-keys,
+.br-letter-keys > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.br-letter-keys {
+  padding-block: var(--space-3);
+  gap: var(--space-2) var(--space-4);
+}
+
+.br-letter-keys button {
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.br-letter-keys button > span {
+  display: flex;
+}
+
+.br-letter-keys button:is(:hover, :focus-visible) {
+  background: var(--ink);
+}
+
 .br-marker[aria-pressed="true"] {
   background: var(--surface-3);
   color: var(--ink);

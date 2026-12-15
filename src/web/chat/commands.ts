@@ -2,6 +2,7 @@
 // "Ask keyloom", and Enter runs it. Matching is plain words, not a model, so it works with no model set up and never guesses wide.
 
 import type { KeyEdit } from "./key-move.ts";
+import type { PracticePassage } from "../lab/practice-prompt.ts";
 
 export type Command =
   | KeyEdit
@@ -12,7 +13,7 @@ export type Command =
   | { kind: "history"; label: string; detail: string }
   | { kind: "library"; label: string; detail: string }
   | { kind: "combos"; label: string; detail: string }
-  | { kind: "lab"; label: string; detail: string }
+  | { kind: "lab"; label: string; detail: string; passage?: PracticePassage }
   | { kind: "new-config"; label: string; detail: string }
   | { kind: "switch"; id: string; label: string; detail: string }
   | { kind: "put-on"; id: string; name: string; label: string; detail: string };
@@ -48,7 +49,7 @@ const REVIEW_REQUEST = /^(?:please )?(?:(?:review|check) (?:this|my) (?:config|l
 const REVIEW = { kind: "review", label: "Review this config", detail: "See checks and findings for this config" } satisfies Command;
 
 // Chapter 24's ways in: "typing lab", "test my home row mods", "how fast are my fingers".
-const LAB = (t: string) => has(t, "lab", "typing", "test", "finger speed", "fingers speed", "how fast") || /\bfingers?\b.*\b(speed|fast|slow)\b/.test(t);
+const LAB = (t: string) => has(t, "lab", "typing", "test", "finger drill", "finger speed", "fingers speed", "how fast") || /\bfingers?\b.*\b(speed|fast|slow)\b/.test(t);
 const NEW_CONFIG = (t: string) => /\b(new|make|create|add|start)\b.*\b(config|layout)\b/.test(t) || /\b(config|layout)\b.*\bnew\b/.test(t);
 const PUT_ON = (t: string) => /\bput\b.*\bon\b/.test(t) || has(t, "flash", "sync", "use") || /\bon (the|my|your) keyboard\b/.test(t);
 const SWITCH = (t: string) => has(t, "switch", "open", "edit", "go to", "show", "change to");
@@ -63,7 +64,7 @@ export function matchCommands(text: string, ctx: CommandContext): Command[] {
   const request = t.replace(/^(open|show|go to) (my |the )?/, "");
   const current = ctx.configs.find((c) => c.id === ctx.currentId);
   const destination = ctx.configs.some((c) => c.id !== ctx.currentId && words(c.name) === request) ? "" : request;
-  if (destination === "review" || destination === "board review" || REVIEW_QUESTION.test(destination) || REVIEW_REQUEST.test(t) && destination) return [REVIEW];
+  if (destination === "review" || destination === "board review" || REVIEW_QUESTION.test(destination) || (destination && REVIEW_REQUEST.test(t))) return [REVIEW];
   const syncNow = /^(?:sync(?: now)?|retry sync)$/.test(t);
   const status = syncNow || /^(?:check )?(?:keyboard|sync) status$/.test(request);
   if (status && destination) {
@@ -76,7 +77,12 @@ export function matchCommands(text: string, ctx: CommandContext): Command[] {
   if (destination === "history" || destination === "version history") out.push({ kind: "history", label: "History", detail: "Compare or restore saved versions" });
   if (destination === "library") out.push({ kind: "library", label: "Library", detail: "Find macros, tap dances and timing profiles" });
   if (destination === "combos") out.push({ kind: "combos", label: "Combos", detail: "See keys that work together" });
-  if (LAB(t)) out.push(TYPING_LAB);
+  if (LAB(t)) {
+    if (/^test (?:my )?home row (?:mods|rolls|modifiers)$/.test(t)) out.push({ ...TYPING_LAB, passage: "home-row-rolls", detail: "Try typing neighbouring letters with one hand" });
+    else if (/^test (?:my )?home row holds$/.test(t)) out.push({ ...TYPING_LAB, passage: "home-row-holds", detail: "Try holding letters for shortcuts" });
+    else if (/^(?:how fast (?:are my fingers|is each finger)|finger speed|finger drill)$/.test(t)) out.push({ ...TYPING_LAB, passage: "finger-drill", detail: "Try the keys for each finger" });
+    else out.push(TYPING_LAB);
+  }
   if (NEW_CONFIG(t)) out.push({ kind: "new-config", label: "New config", detail: `Another layout for your ${ctx.boardName}, kept beside this one` });
 
   // A config is named when its whole name is in the text; longer names first, so "Colemak DH" wins over "Colemak".

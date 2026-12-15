@@ -13,6 +13,18 @@ const baseLab = (over: Partial<Lab>): Lab => ({
   showSession: async () => {}, remove: async () => {}, openFinding: () => {}, tryFix: () => {}, again: () => {}, readAgain: null, ...over,
 });
 
+test("a focused exercise only preselects a passage and explains a missing exercise", () => {
+  const starter = { id: "starter", title: "Starter", why: "Try several keys", text: "starter" };
+  const rolls = { id: "home-row-rolls", title: "Home row rolls", why: "Try one hand", text: "asas" };
+  const show = (offered: boolean) => renderToStaticMarkup(<LabStage lab={baseLab({ passages: offered ? [starter, rolls] : [starter] })} initialPassage="home-row-rolls" boardName="Corne" phone={false} onClose={() => {}} onType={() => {}} fixes={fixes} />);
+  const present = show(true);
+  expect(present).toMatch(/<input[^>]*(?:checked=""[^>]*value="home-row-rolls"|value="home-row-rolls"[^>]*checked="")/);
+  expect(present).toContain("Start listening");
+  expect(present).toContain("Your recording stays on this computer");
+  expect(present).not.toContain("Choose another passage");
+  expect(show(false)).toContain("Choose another passage");
+});
+
 for (const phone of [false, true]) {
   test(`saved incomplete recording remains visible on ${phone ? "phone" : "desktop"}`, () => {
     const lab = baseLab({ problem: "This recording is incomplete. Start a new recording; the partial recording is still saved." });

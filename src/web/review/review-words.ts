@@ -34,11 +34,12 @@ export function segments(text: string): Segment[] {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** The items that show: not hidden. */
-export const shownItems = (review: BoardReview): ReviewItem[] => review.items.filter((i) => i.dismissedAt === null);
+export const shownItems = (review: Pick<BoardReview, "items">): ReviewItem[] => review.items.filter((i) => i.dismissedAt === null);
 
 /** Counts every visible item, including suggestions nested under findings. */
-export function markerWords(review: BoardReview): string | null {
+export function markerWords(review: Pick<BoardReview, "items">): string | null {
   const shown = shownItems(review);
+  if (!shown.length && review.items.length) return plural(review.items.length, "hidden finding", "hidden findings");
   const problems = shown.filter((i) => i.kind === "problem").length;
   const hints = shown.filter((i) => i.kind === "hint").length;
   const suggestions = shown.filter((i) => i.kind === "suggestion").length;
@@ -51,7 +52,7 @@ export function markerWords(review: BoardReview): string | null {
 }
 
 /** Problems, then suggestions (each right under what it fixes when that is shown), then hints. */
-export function grouped(review: BoardReview): { problems: ReviewItem[]; suggestions: ReviewItem[]; hints: ReviewItem[] } {
+export function grouped(review: Pick<BoardReview, "items">): { problems: ReviewItem[]; suggestions: ReviewItem[]; hints: ReviewItem[] } {
   const shown = shownItems(review);
   return {
     problems: shown.filter((i) => i.kind === "problem"),
@@ -60,7 +61,7 @@ export function grouped(review: BoardReview): { problems: ReviewItem[]; suggesti
   };
 }
 
-export const foundBy = (source: ReviewItem["source"]): string => (source === "check" ? "Found by a check" : "Found by the model");
+export const foundBy = (source: ReviewItem["source"]): string => (source === "check" ? "Local check" : "Full review");
 
 /** The suggestions that fix an item, so they sit under it. */
 export const fixesFor = (review: BoardReview, id: string): ReviewItem[] => shownItems(review).filter((i) => i.kind === "suggestion" && i.fixes.includes(id));
@@ -228,12 +229,12 @@ export function reviewHeadline(state: ReviewHeadlineState, configName: string, n
     case "unavailable":
       return { title: "Review unavailable", lead: "The last results are withheld until this config's review can be read." };
     case "looking":
-      return { title: "Looking over…", lead: `Checking ${configName}; nothing is applied to your layout or sent to the keyboard.` };
+      return { title: "Looking over…", lead: `Checking ${configName} without changing your layout or keyboard.` };
     case "none":
-      return { title: "Not looked over yet", lead: `keyloom checks ${configName} for problems and suggestions; nothing changes until you apply one.` };
+      return { title: "Not looked over yet", lead: `Check ${configName} for problems and choose which suggestions to apply.` };
     case "stale":
-      return { title: "Review out of date", lead: state.reason ?? "These checks cover an earlier version; run a fresh review before using its suggestions." };
+      return { title: "Review out of date", lead: state.reason ?? "Run a fresh review to check the current version." };
     case "done":
-      return { title: `Looked over ${reviewWhen(state.checkedAt, now)}`, lead: `keyloom checked this config's source ${TRIGGER[state.trigger]}, not the firmware on the keyboard, and looks again after each change.` };
+      return { title: `Looked over ${reviewWhen(state.checkedAt, now)}`, lead: `keyloom checked this config's source ${TRIGGER[state.trigger]} and checks again after each change.` };
   }
 }

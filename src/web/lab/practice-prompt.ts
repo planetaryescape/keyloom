@@ -1,5 +1,17 @@
 import type { LabPassage } from "../../api/lab.ts";
 
+export type PracticePassage = "starter" | "home-row-rolls" | "home-row-holds" | "finger-drill";
+export type PracticeGuide = { hold: string | null; taps: string };
+export type ShowGuide = (guide: PracticeGuide) => () => void;
+
+export function firstExercise(passage: LabPassage): PracticeGuide | null {
+  const { holds, text } = practicePrompt(passage);
+  const first = holds[0];
+  if (first) return { hold: first.key, taps: first.then };
+  const taps = /^[a-z0-9]{1,6}/i.exec(text.trimStart())?.[0];
+  return taps ? { hold: null, taps } : null;
+}
+
 export function practicePrompt(passage: LabPassage) {
   const holds = passage.steps?.filter((step) => step.kind === "hold") ?? [];
   const text = passage.steps?.filter((step) => step.kind === "text").map((step) => step.text).join("").trim() ?? passage.text;

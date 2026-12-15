@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
 import type { Binding } from "../../layout/schema.ts";
 import { keyForChar } from "../panel/slots.ts";
+import type { ShowGuide } from "./practice-prompt.ts";
 
 export type Pair = { key: string; then: string };
 
@@ -48,5 +49,16 @@ export function usePracticeKeys(root: RefObject<HTMLElement | null>, bindings: r
     };
   }, [key]);
 
-  return { onType, onPrompt };
+  const onGuide = useCallback<ShowGuide>(({ hold, taps }) => {
+    const caps: HTMLElement[] = [];
+    for (const char of new Set((hold ?? "") + taps)) {
+      const cap = key(char);
+      if (!cap) continue;
+      cap.dataset.practice = hold === char ? "hold" : "guide";
+      caps.push(cap);
+    }
+    return () => { for (const cap of caps) delete cap.dataset.practice; };
+  }, [key]);
+
+  return { onType, onPrompt, onGuide };
 }

@@ -77,10 +77,10 @@ export const realLabDeps = (): LabDeps => ({ startCapture: startRealCapture, rep
 
 // --- passages ---------------------------------------------------------------------------------
 
-export type PassageView = { id: string; title: string; why: string; text: string };
+export type PassageView = { id: string; title: string; why: string; text: string; steps: Passage["steps"] };
 
 export function passageView(passage: Passage): PassageView {
-  return { id: passage.id, title: passage.title, why: passage.why, text: passageLines(passage) };
+  return { id: passage.id, title: passage.title, why: passage.why, text: passageLines(passage), steps: passage.steps };
 }
 
 export function labPassages(app: App, ref: string): PassageView[] {
