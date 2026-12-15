@@ -31,6 +31,15 @@ test("a modifier can be a key or a hold, never a transparent copy or the opposit
   expect(locateFunctions(layout, ["key:S"]).keys[0]?.gesture).toBe("tap");
 });
 
+test("one shortcut tap can be stored as a macro, but matching one step of a sequence is insufficient", () => {
+  const tap = { op: "tap" as const, code: "N4", mods: ["LSFT" as const, "LGUI" as const] };
+  const { keys } = locateFunctions({
+    ...layout, layers: [{ id: "main", name: "Main", bindings: [{ kind: "macro", macroId: "capture" }, { kind: "macro", macroId: "two" }] }],
+    macros: [{ id: "capture", name: "Screen", steps: [tap] }, { id: "two", name: "Again", steps: [tap, tap] }],
+  }, ["key:N4+LSFT+LGUI"]);
+  expect(keys.map((hit) => [hit.position, hit.fn])).toEqual([[0, "macro:capture"]]);
+});
+
 test("all matching gestures keep their real slot, including a dance without a hold", () => {
   const escape = locateFunctions(layout, ["key:ESCAPE"]);
   expect(escape.keys.map((k) => k.gesture)).toEqual(["tap", "tapThenHold"]);

@@ -117,6 +117,78 @@ test("a pair on another layer offers a visit before a preview and keeps the requ
   }
 });
 
+test("a question about another layer points to the keys to press, then opens the chosen key without sending", async () => {
+  const chat = await modelOff();
+  try {
+    await type(draftInput, "Find Left Arrow");
+    const answer = document.querySelector<HTMLButtonElement>(".key-choices [data-layer=nav]");
+    expect(answer?.textContent).toContain("Hold Nav and press H");
+    expect(chat.highlights.at(-1)).toEqual([62, 38]);
+    await enter();
+    expect(document.activeElement).toBe(answer);
+    await choiceKey("Escape");
+    expect(document.activeElement).toBe(document.querySelector(draftInput));
+    expect(chat.calls).toEqual([]);
+    await act(() => answer?.click());
+    expect(chat.calls).toEqual(["open nav 38"]);
+    expect(document.querySelector<HTMLTextAreaElement>(draftInput)?.value).toBe("Find Left Arrow");
+    expect(chat.paths).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
+
+test("the highlighted switch can open a lookup in place and clearing the query removes the highlights", async () => {
+  const chat = await modelOff();
+  try {
+    await type(draftInput, "Where is Left Control?");
+    const result = document.querySelector<HTMLButtonElement>(".key-choices [data-layer=base]");
+    expect(result?.textContent).toContain("Hold A");
+    const index = Number(result?.dataset.position);
+    await act(async () => { expect(chat.pickKey.current?.(index)).toBe(true); });
+    expect(chat.calls).toEqual([`open base ${index}`]);
+    await type(draftInput, "");
+    expect(chat.highlights.at(-1)).toBeNull();
+    expect(chat.pickKey.current).toBeNull();
+    expect(chat.paths).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
+
+test("trying an absent output is optional, reversible and only stages the key the user chooses", async () => {
+  const chat = await modelOff();
+  try {
+    await type(draftInput, "Where is F23?");
+    await enter();
+    const start = () => document.querySelector<HTMLButtonElement>(".key-choices .local-pair");
+    expect(document.activeElement).toBe(start());
+    expect(start()?.textContent).toContain("Try F23 on a key");
+    expect(chat.highlights).toEqual([]);
+    await act(() => start()?.click());
+    expect(start()?.textContent).toContain("Unassigned");
+    expect(document.querySelectorAll(".key-choices button[data-position]")).toHaveLength(6);
+    const more = document.querySelector<HTMLButtonElement>(".key-choices .local-pair:last-child");
+    await act(() => more?.click());
+    expect(document.activeElement).toBe(document.querySelectorAll(".key-choices button[data-position]").item(6));
+    await choiceKey("Escape");
+    expect(document.activeElement).toBe(start());
+    expect(chat.highlights.at(-1)).toBeNull();
+    expect(document.querySelector<HTMLTextAreaElement>(draftInput)?.value).toBe("Where is F23?");
+    await act(() => start()?.click());
+    await act(async () => { expect(chat.pickKey.current?.(62)).toBe(true); });
+    expect(document.activeElement?.textContent).toContain("needs a manual edit");
+    expect(chat.calls).toEqual([]);
+    await act(async () => { expect(chat.pickKey.current?.(0)).toBe(true); });
+    expect(chat.calls).toEqual(["remap"]);
+    expect(chat.edits).toEqual([0]);
+    expect(chat.paths).toEqual([]);
+    expect(chat.pickKey.current).toBeNull();
+  } finally {
+    chat.restore();
+  }
+});
+
 test("a missing match names the key and gives a way to select it without guessing", async () => {
   const chat = await modelOff();
   try {

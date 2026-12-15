@@ -1,4 +1,4 @@
-import { bindingFunctions, MODIFIER_KEY, MOD_ORDER, tapDanceSlots, type TapDanceSlotName } from "./functions.ts";
+import { bindingFunctions, MODIFIER_KEY, MOD_ORDER, slotFunction, tapDanceSlots, type TapDanceSlotName } from "./functions.ts";
 import type { Binding, Combo, Layout } from "./schema.ts";
 
 export type Gesture = "press" | TapDanceSlotName;
@@ -13,6 +13,13 @@ export function locateFunctions(layout: Layout, targets: readonly string[]) {
     const key = `key:${MODIFIER_KEY[mod]}`;
     if (wanted.has(modifier)) wanted.add(key);
     if (wanted.has(key)) wanted.add(modifier);
+  }
+  for (const macro of layout.macros) {
+    const tap = macro.steps[0];
+    if (macro.steps.length !== 1 || tap?.op !== "tap") continue;
+    const output = tap.code ? slotFunction({ kind: "key", code: tap.code, mods: tap.mods })
+      : tap.mods?.length ? slotFunction({ kind: "modifier", mods: tap.mods }) : null;
+    if (output && wanted.has(output)) wanted.add(`macro:${macro.id}`);
   }
   const keys: KeyHit[] = [];
   const turns: TurnHit[] = [];

@@ -17,7 +17,7 @@ export function movePlace(board: BoardDefinition, geometry: Geometry | undefined
 
 export function moveCap(layout: Layout, index: number, position: number, unit: number, replacement?: Binding) {
   const legend = replacement ? bindingLegend(replacement, layout) : describeKey(layout, index, position)?.legend;
-  return legend && <KeySample position={position} unit={unit} tone={legend.kind} legend={legend} />;
+  return legend && <KeySample position={position} unit={unit} tone={legend.kind} legend={legend} layer={layout.layers[index]} />;
 }
 
 export function MoveChange({ layout, board, geometry, at, source }: {

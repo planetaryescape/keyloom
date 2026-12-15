@@ -23,6 +23,78 @@ test("a request stays on this layer until the person visits another one", () => 
   expect(search("Make Q Tab", "symbols", { layerId: "symbols", positions: [0] }, true)).toBeNull();
 });
 
+test("local lookups are read only, preserve the current selection and ignore unrelated questions", () => {
+  const search = keySearch(layout);
+  expect(search("Where's Q?", "base", null, true)).toMatchObject({ kind: "locate", results: [{ positions: [0], label: "Press Q" }] });
+  expect(search("Show me A", "base", null, true)).toMatchObject({ kind: "locate", results: [{ positions: [2] }, { positions: [3] }] });
+  expect(search("Find Q", "base", { layerId: "base", positions: [0] }, true)).toBeNull();
+  expect(search("Find Q", "base", null, false)).toBeNull();
+  for (const text of ["Show me all keys", "Find Q on my other layout", "Find Q and save", "Where should I put Escape?", "Which key sends Ctrl+?", "Where is my keyboard?", "How do I type faster?", "Where is Q on layer 8?", "How do I press Shift twice?", "Show me Ctrl+Ctrl+C"]) {
+    expect(search(text, "base", null, true)).toBeNull();
+  }
+});
+
+test("lookup matches either hand of a shortcut but keeps explicit modifier sides, exact punctuation and gestures", () => {
+  const doc = tinyLayout([
+    { kind: "key", code: "N4", mods: ["RGUI", "LSFT"] },
+    { kind: "holdTap", tap: { code: "DOT" }, hold: { mods: ["RGUI"] }, profileId: "home" },
+    { kind: "modifier", mods: ["LSFT", "LGUI"] },
+    { kind: "key", code: "N4", mods: ["LGUI", "RALT", "LSFT"] },
+  ]);
+  const search = (text: string) => keySearch(doc)(text, "base", null, true);
+  expect(search("Where is ⌘⇧4?")).toMatchObject({ results: [{ positions: [0] }] });
+  expect(search("Where is Command+Shift?")).toMatchObject({ results: [{ positions: [2] }] });
+  expect(search("Find Right Command")).toMatchObject({ results: [{ positions: [1], label: "Hold ." }] });
+  expect(search("Find Left Command")).toMatchObject({ results: [] });
+  expect(search("Which key sends .?")).toMatchObject({ results: [{ positions: [1], label: "Tap ." }] });
+});
+
+test("an absent output can go on an unused key or a plain tap without disturbing other actions", () => {
+  const held: Binding = { kind: "holdTap", tap: { code: "A" }, hold: { mods: ["LCTL"] }, profileId: "home" };
+  const doc = tinyLayout([held, { kind: "key", code: "B", mods: ["LSFT"] }, none, { kind: "transparent" }]);
+  const search = (text: string) => {
+    const lookup = keySearch(doc)(text, "base", null, true);
+    if (lookup?.kind !== "locate") throw new Error(text);
+    return lookup.placement;
+  };
+  const absent = search("Where is Delete?");
+  expect(absent?.positions).toEqual([2, 0]);
+  expect(absent?.choose(0)).toMatchObject({ kind: "remap", from: 0, binding: { ...held, tap: { code: "DELETE" } } });
+  expect(absent?.choose(2)).toMatchObject({ from: 2, binding: key("DELETE") });
+  for (const i of [-1, 1, 3, 4]) expect(absent?.choose(i)).toBeNull();
+  expect(search("Find Cmd+Shift+4")?.positions).toEqual([2]);
+  expect(search("Find Cmd+Shift+4")?.choose(2)).toMatchObject({ binding: { kind: "key", code: "N4", mods: ["LSFT", "LGUI"] } });
+  for (const text of ["Where is A?", "Where is Shift?", "Find Return", "Find Command+Option"]) expect(search(text)).toBeNull();
+  expect(doc.layers[0]?.bindings[0]).toEqual(held);
+  doc.firmware = "kanata";
+  expect(search("Find KC_RETN")).toBeNull();
+});
+
+test("a combo lists all the layers it works on, opening on the current layer when possible", () => {
+  const doc = tinyLayout([key("F"), key("D"), key("Y"), none], [key("I"), key("L"), none, none]);
+  const combo = { id: "chord", name: "Tab", positions: [0, 1], output: key("TAB") };
+  doc.combos.push({ ...combo, layerIds: "all" });
+  const lookup = () => keySearch(doc)("Find Tab", "symbols", null, true);
+  expect(lookup()).toMatchObject({
+    question: "Tab on 2 layers", results: [{ layerId: "symbols", comboId: "chord", label: "Press I + L together", scope: "All layers" }],
+  });
+  doc.combos[0] = { ...combo, layerIds: ["base"] };
+  expect(lookup()).toMatchObject({
+    question: "Tab on Base", results: [{ layerId: "base", scope: "Base", label: "Press F + D together" }],
+  });
+});
+
+test("a path from the base layer cannot rely on holding its destination switch", () => {
+  const held: Binding = { kind: "layer", action: "momentary", layerId: "symbols" };
+  const keys = tinyLayout([held, key("H"), key("Y"), key("N")], [key("UP"), key("LEFT"), none, none]);
+  const search = keySearch(keys);
+  const up = search("Find Up Arrow", "base", null, true);
+  expect(up?.kind).toBe("locate");
+  if (up?.kind !== "locate") return;
+  expect(up.results[0]?.via).toBeUndefined();
+  expect(search("Find Left Arrow", "base", null, true)).toMatchObject({ results: [{ layerId: "symbols", via: { position: 0, action: "Hold", target: "H" } }] });
+});
+
 test("layers that inherit either key, repeat an action or have no usable choice cannot take the edit", () => {
   const keys = tinyLayout([key("Q"), key("W"), key("A"), key("B")], [key("R"), { kind: "transparent" }, none, none]);
   const shift: Binding = { kind: "holdTap", tap: { code: "R" }, hold: { mods: ["LSFT"] }, profileId: "home" };
@@ -33,7 +105,8 @@ test("layers that inherit either key, repeat an action or have no usable choice 
   expect(search("Change R to Escape", "base", null, true)).toMatchObject({ kind: "choose-layer", options: [
     { layerId: "symbols", kind: "remap" }, { layerId: "shift", kind: "choose-key" },
   ] });
-  for (const text of ["Swap R and W?", "Do not copy R to W", "Copy R to W then sync", "Make R better", "Make R R", "Change R to Escape and save", "Swap R and R", "Where is X?"]) {
+  expect(search("Where is X?", "base", null, true)).toMatchObject({ kind: "locate", results: [] });
+  for (const text of ["Swap R and W?", "Do not copy R to W", "Copy R to W then sync", "Make R better", "Make R R", "Change R to Escape and save", "Swap R and R", "Where is X in my other config?"]) {
     expect(search(text, "base", null, true)).toBeNull();
   }
 });
@@ -76,7 +149,8 @@ test("a tap change preserves the complete hold and never unwraps a compound or i
   expect(keyRemap("change a to b", keys, "base", null)?.binding).toEqual({ kind: "holdTap", tap: { code: "B" }, hold: { layerId: "symbols" }, profileId: "thumb" });
   expect(keyRemap("Change S to Left Shift", keys, "base", null)).toBeNull();
   expect(keyRemap("Change S to X", keys, "symbols", null)).toBeNull();
-  for (const i of [2, 3, 4, 5, 6, 7]) {
+  expect(keyRemap("Make it Escape", keys, "base", { layerId: "base", positions: [6] })).toMatchObject({ from: 6, binding: key("ESCAPE") });
+  for (const i of [2, 3, 4, 5, 7]) {
     expect(keyRemap("Make it Escape", keys, "base", { layerId: "base", positions: [i] })).toBeNull();
   }
 });

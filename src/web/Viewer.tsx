@@ -837,9 +837,11 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const mode: PanelMode = chatOpen && !keyOverChat ? "chat" : editing !== null ? "key" : combosOpen ? "combo" : repeating ? "repeat" : historyOpen ? "history" : libraryOpen ? "library" : settingsOpen ? "settings" : "summary";
   const path = mode === "chat" && preview === null && movePath?.layerId === layer?.id ? movePath : null;
   useEffect(() => {
-    if (!path || !phoneHands || path.kind === "choose-key") return;
-    const hand = phoneHands.left.includes(path.kind === "key-move" ? path.to : path.from) ? "left" : "right";
-    if (path.kind === "remap" || path.copy || phoneHands[hand].includes(path.from)) setHalf(hand);
+    if (!path || !phoneHands) return;
+    const target = path.kind === "choose-key" ? path.reveal : path.kind === "key-move" ? path.to : path.from;
+    if (target === undefined) return;
+    const hand = phoneHands.left.includes(target) ? "left" : "right";
+    if (path.kind !== "key-move" || path.copy || phoneHands[hand].includes(path.from)) setHalf(hand);
   }, [path, phoneHands]);
   const libraryHighlight = useMemo(() => {
     const keys = new Set(mode === "library" && libraryKeys !== null ? libraryKeys : []);
@@ -1006,21 +1008,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             setLayerId(slot.layerId);
             openEditor(slot.position, slot.layerId);
           },
-          openCombo: (id) => {
-            // A combo being made or changed would be replaced without asking (#290 review): it is finished or closed first, and the
-            // same combo shows the card with its edits. The dialog says why and shows that card, before it closes (R5-13). A key's
-            // unapplied draft can't block here: it turns the layer menu off, so this dialog can't open while one is held.
-            const action = openComboFromElsewhere(comboDraft, layout.combos, id);
-            const showDraft = () => {
-              if (editing !== null) closeEditor(false);
-              setChatOpen(false);
-              setCombosOpen(true);
-            };
-            if (action === "blocked" && comboDraft !== null) return { text: comboDraftWaits(comboDraft), action: { label: "Show the combo you're editing", run: showDraft } };
-            if (action === "open") openCombo(id);
-            else showDraft();
-            return null;
-          },
+          openCombo: visitCombo,
           removeTapDance: (id) => {
             const name = layout.tapDances.find((dance) => dance.id === id)?.name ?? id;
             return perform([{ op: "removeTapDance", tapDanceId: id }], `Removed the tap dance ${name}`, { quiet: true });
@@ -1058,6 +1046,21 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     setComboPicking(true);
     setCombosOpen(true);
     setChatSelection(null);
+  }
+
+  function visitCombo(id: string, layerId?: string) {
+    const action = openComboFromElsewhere(comboDraft, layout.combos, id);
+    const showDraft = () => {
+      if (editing !== null) closeEditor(false);
+      setChatOpen(false);
+      setCombosOpen(true);
+    };
+    if (action === "blocked" && comboDraft !== null) return { text: comboDraftWaits(comboDraft), action: { label: "Show the combo you're editing", run: showDraft } };
+    if (action === "open") {
+      if (layerId !== undefined) setLayerId(layerId);
+      openCombo(id);
+    } else showDraft();
+    return null;
   }
 
   function openCombo(id: string) {
@@ -2122,6 +2125,11 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 selection={chatSelection}
                 onRemoveKey={removeChatKey}
                 onOpenKey={openKeyFromChip}
+                onOpenCombo={(id, layerId) => {
+                  if (changing || draftBlocks() || preview !== null) return;
+                  const blocked = visitCombo(id, layerId);
+                  if (blocked) toasts.show({ kind: "info", message: blocked.text, action: blocked.action });
+                }}
                 onClearSelection={() => setChatSelection(null)}
                 onRestoreSelection={(restored) => setChatSelection((current) => current ?? restored)}
                 pinnedId={pinnedProposal?.changeSetId ?? null}
@@ -2338,7 +2346,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   return (
     <AfterApplyContext.Provider value={afterApplyKeyboard}>
     <OtherLayoutsContext.Provider value={chrome.onHome ?? null}>
-    <KeySamples board={board} keys={keys} tone={tones.caps} lights={ledColors}>
+    <KeySamples board={board} keys={keys} tone={tones.caps} layerId={layer.id} lights={ledColors}>
     <div className="workspace">
       <TopBar
         onHome={chrome.onHome}
