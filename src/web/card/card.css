@@ -1266,9 +1266,10 @@
 .card-exchange-pair {
   --pair-scale: 1;
   --orbit: 80px;
+  --pair-gap: var(--space-4);
   display: grid;
   grid-template-columns: 128px 32px 128px;
-  grid-template-rows: auto 0;
+  grid-template-rows: 0 auto 0;
   place-items: center;
   color: var(--ink-2);
   zoom: var(--pair-scale);
@@ -1277,20 +1278,26 @@
   overflow-wrap: anywhere;
 }
 
-.card-exchange-pair > svg {
+.card-exchange-pair > svg:not(.silhouette) {
   grid-column: 2;
-  grid-row: 1;
+  grid-row: 1 / -1;
   color: var(--pending-ink);
 }
 
-.card-exchange-pair > :nth-child(3),
-.card-exchange-pair > :last-child {
-  grid-column: 3;
+.card-exchange-pair > .silhouette {
+  grid-row: 1;
+  align-self: end;
+  margin-bottom: var(--pair-gap);
+}
+
+.card-exchange-pair > .cap {
+  grid-row: 2;
 }
 
 .card-exchange-pair > span:not(.cap) {
+  grid-row: 3;
   align-self: start;
-  margin-top: var(--space-4);
+  margin-top: var(--pair-gap);
   font-size: calc(var(--text-md) / var(--pair-scale));
 }
 
@@ -1301,6 +1308,7 @@
 @container (height < 248px) or (width < 300px) {
   .card-exchange-pair {
     --pair-scale: 0.86;
+    --pair-gap: var(--space-3);
   }
 }
 

@@ -28,7 +28,7 @@ import type { PanelSnapshot } from "../editor/parked-drafts.ts";
 import { useOpsCheck } from "../editor/useCheck.ts";
 import { Validation } from "../editor/Validation.tsx";
 import { advancedLegend } from "../keyboard/advanced-legend.ts";
-import { KeySample } from "../keyboard/KeySample.tsx";
+import { KeyLocation, KeySample } from "../keyboard/KeySample.tsx";
 import type { BoardDefinition, KeycapColour } from "../../boards/schema.ts";
 import { EncoderTurns } from "./EncoderTurns.tsx";
 import { layerDisplayName } from "../../layout/cap-words.ts";
@@ -963,6 +963,8 @@ export function KeyPanel(props: Props) {
           <KeySample position={preview.to.position} unit={96} legend={originalLegend} tone={originalLegend.kind} />
           <span>{preview.fromLabel} sends <strong>{preview.toLabel}</strong></span>
           <span>{preview.toLabel} sends <strong>{preview.fromLabel}</strong></span>
+          <KeyLocation position={position} />
+          <KeyLocation position={preview.to.position} />
         </div>
       </div>}
       </div>

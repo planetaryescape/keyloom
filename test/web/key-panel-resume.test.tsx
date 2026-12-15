@@ -2,6 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import { createRef } from "react";
 import { draftFromBinding } from "../../src/web/editor/draft.ts";
 import type { PanelSnapshot } from "../../src/web/editor/parked-drafts.ts";
+import { KeySamples } from "../../src/web/keyboard/KeySample.tsx";
 import { KeyPanel, type KeyPanelHandle } from "../../src/web/panel/KeyPanel.tsx";
 import { act, button, mount, setUpDom, type } from "../helpers/dom.tsx";
 import { loadFixture } from "../server/fixture.ts";
@@ -9,16 +10,20 @@ import { loadFixture } from "../server/fixture.ts";
 await setUpDom();
 
 async function editKey() {
-  const { document: layout, board } = await loadFixture();
+  const { document: layout, board, geometry } = await loadFixture();
   layout.holdTapProfiles.push({ id: "deliberate", name: "Deliberate", firmware: "qmk", options: { tapping_term: 230 } });
   const handle = createRef<KeyPanelHandle>();
-  const render = (resume: PanelSnapshot, previewSwap = false) => <KeyPanel
-    token="test" layoutRef="sample" revisionId="one" board={board} layout={layout}
-    layerId="base" position={16} finger={undefined} homeRow={false} advanced={false} autoFocus={true}
-    blocked={false} onDraft={() => {}} resume={resume} handle={handle} placements={[]} placing={null} previewSwap={previewSwap}
-    onPlace={() => {}} onUnplace={() => {}} onClose={() => {}} onApplied={async () => {}}
-    onTuned={async () => {}} onStale={() => {}} onShowLayer={() => {}}
-  />;
+  const render = (resume: PanelSnapshot, previewSwap = false) => (
+    <KeySamples board={board} keys={geometry.keys} lights={undefined} tone={null}>
+      <KeyPanel
+        token="test" layoutRef="sample" revisionId="one" board={board} layout={layout}
+        layerId="base" position={16} finger={undefined} homeRow={false} advanced={false} autoFocus={true}
+        blocked={false} onDraft={() => {}} resume={resume} handle={handle} placements={[]} placing={null} previewSwap={previewSwap}
+        onPlace={() => {}} onUnplace={() => {}} onClose={() => {}} onApplied={async () => {}}
+        onTuned={async () => {}} onStale={() => {}} onShowLayer={() => {}}
+      />
+    </KeySamples>
+  );
   const panel = draftFromBinding({ kind: "key", code: "R" }, layout, "base");
   const root = await mount(render({ panel }));
   return { handle, panel, render, root };
@@ -49,6 +54,8 @@ test("a swap preview during validation keeps the draft and never submits the edi
     await root.render(render({ panel }, true));
     const faces = document.querySelectorAll(".card-exchange .cap-tap");
     expect([...faces].map((el) => el.textContent)).toEqual(["R", "Q"]);
+    const positions = document.querySelectorAll(".card-exchange .silhouette circle");
+    expect([...positions].map((el) => [el.getAttribute("cx"), el.getAttribute("cy")])).toEqual([["2.5", "1.625"], ["6.5", "1.75"]]);
     expect(document.querySelector(".card-swap-offer")?.getAttribute("aria-description")).toBe("Q sends R. R sends Q.");
     const enter = () => new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
     await act(async () => {

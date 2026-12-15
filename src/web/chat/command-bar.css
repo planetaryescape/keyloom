@@ -755,19 +755,6 @@
   text-transform: uppercase;
 }
 
-.key-choices .silhouette rect,
-.move-origin .silhouette rect {
-  fill: var(--ink);
-  opacity: 0.28;
-}
-
-.key-choices .silhouette circle,
-.move-origin .silhouette circle {
-  fill: var(--pending);
-  stroke: var(--surface-2);
-  stroke-width: 0.28;
-}
-
 .key-choices .local-pair > span:first-child {
   flex: none;
   line-height: 0;

@@ -4,6 +4,7 @@ import { useRoom } from "../shell/theme.ts";
 import { Cap } from "./Cap.tsx";
 import type { Tones } from "./colourway.ts";
 import { materialStyle } from "./materials.ts";
+import { Silhouette } from "./Silhouette.tsx";
 import { wellSlopes } from "./well-slope.ts";
 
 type BoardFinish = {
@@ -20,6 +21,11 @@ export function KeySamples({ board, keys, lights, tone, children }: BoardFinish 
   const slopes = useMemo(() => board.display?.surface === "wells" ? wellSlopes(keys) : null, [board.display?.surface, keys]);
   const value = useMemo(() => ({ board, keys, lights, slopes, tone: tone === room ? null : tone }), [board, keys, lights, slopes, tone, room]);
   return <Samples.Provider value={value}>{children}</Samples.Provider>;
+}
+
+export function KeyLocation({ position }: { position: number }) {
+  const samples = useContext(Samples);
+  return samples && <Silhouette keys={samples.keys} width={116} height={52} pointAt={position} />;
 }
 
 export function useKeyFinish(position: number | undefined) {

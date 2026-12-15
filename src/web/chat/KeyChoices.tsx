@@ -1,14 +1,12 @@
 import { ArrowLeft, ArrowRight, MessageSquare } from "lucide-react";
-import { memo, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import type { BoardDefinition, Geometry } from "../../boards/schema.ts";
 import type { Layout } from "../../layout/schema.ts";
 import { physicalKeyName } from "../card/card-words.ts";
-import { Silhouette } from "../shell/TopBar.tsx";
+import { Silhouette } from "../keyboard/Silhouette.tsx";
 import { moveAction, type KeyChoice, type KeyEdit, type KeyQuestion, type MovePath, type OutputChoice, type PickKey } from "./key-move.ts";
 import { moveCap, movePlace } from "./MoveKeys.tsx";
 import { keyLabel } from "./proposal-facts.ts";
-
-const Locator = memo(Silhouette);
 
 function options(list: HTMLElement) {
   return Array.from(list.querySelectorAll<HTMLButtonElement>("button.local-pair")).filter((button) => !button.disabled);
@@ -94,7 +92,7 @@ function PositionRows({ choice, pickKey, layout, board, geometry, onPreview, onC
         onClick={() => pick(position)}>
         <span aria-hidden="true">{moveCap(layout, index, position, 40)}</span>
         <span className="choice-name">{moveAction(binding, layout)}<small>{location}{repeated && ` · Key ${position + 1}`}</small></span>
-        {geometry && <Locator keys={geometry.keys} display={board.display} pointAt={position} width={100} height={46} />}
+        {geometry && <Silhouette keys={geometry.keys} display={board.display} pointAt={position} width={100} height={46} />}
         {enabled ? <ArrowRight size={16} aria-hidden="true" /> : <small>Unavailable</small>}
       </button>
     );

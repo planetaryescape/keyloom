@@ -4,7 +4,7 @@ import type { BoardDefinition, Geometry } from "../../boards/schema.ts";
 import { keyWords } from "../../layout/describe.ts";
 import type { Layout } from "../../layout/schema.ts";
 import { ConfirmDialog } from "../configs/ConfigDialogs.tsx";
-import { Silhouette } from "../shell/TopBar.tsx";
+import { Silhouette } from "../keyboard/Silhouette.tsx";
 import { functionName } from "../editor/function-label.ts";
 import { dropsToAllow } from "../editor/lost-functions.ts";
 import { copyOps } from "../editor/move-ops.ts";
