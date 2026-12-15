@@ -5,7 +5,7 @@ import type { Slot } from "../../layout/change.ts";
 import { describeKey } from "../../layout/describe.ts";
 import { bindingLegend } from "../../layout/legend.ts";
 import type { Binding, Layout } from "../../layout/schema.ts";
-import { physicalKeyName } from "../card/card-words.ts";
+import { macMeaning, physicalKeyName } from "../card/card-words.ts";
 import { KeySample } from "../keyboard/KeySample.tsx";
 import { moveAction, type KeyEdit } from "./key-move.ts";
 import { layerName } from "./proposal-facts.ts";
@@ -54,6 +54,9 @@ export function MoveKeys({ board, geometry, layout, move, compact }: {
   const layer = layout.layers[index];
   const operation = move.kind === "remap" ? "Remap" : move.copy ? "Copy" : "Swap";
   const Arrow = move.kind === "remap" || move.copy ? ArrowRight : ArrowLeftRight;
+  const note = move.kind === "remap" && move.binding.kind === "key" && move.binding.mods?.length
+    ? macMeaning(move.binding.code, move.binding.mods, bindingLegend(move.binding, layout).tap)
+    : null;
   const key = (position: number, replacement?: Binding) => {
     const binding = replacement ?? layer?.bindings[position];
     if (!binding) return null;
@@ -72,6 +75,7 @@ export function MoveKeys({ board, geometry, layout, move, compact }: {
         <Arrow size={compact ? 17 : 24} aria-hidden="true" />
         {move.kind === "remap" ? key(from, move.binding) : key(move.to)}
       </div>
+      {note && !compact && <p className="chat-draft-hint">{note}</p>}
     </div>
   );
 }

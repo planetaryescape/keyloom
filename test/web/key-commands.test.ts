@@ -108,8 +108,64 @@ test("an unsided modifier asks for a hand, even when the source also needs a cho
   expect(keyRequest("Change Q to Control", held, "base", null)).toBeNull();
 });
 
+test("a shortcut in words or symbols opens a single draft on the named key", () => {
+  for (const [text, code, mods] of [
+    ["Make Q send Cmd+Shift+4", "N4", ["LSFT", "LGUI"]],
+    ["Map Q to Ctrl+C", "C", ["LCTL"]],
+    ["Make Q ⌘K", "K", ["LGUI"]],
+    ["Change Q to Shift + A", "A", ["LSFT"]],
+    ["Make Q send Command Space", "SPACE", ["LGUI"]],
+    ["Set Q to Ctrl+Alt+Delete", "DELETE", ["LCTL", "LALT"]],
+    ["Remap Q to ⌥⇧P", "P", ["LSFT", "LALT"]],
+    ["Make Q send ⌘⇧4", "N4", ["LSFT", "LGUI"]],
+    ["Map Q to Control + Shift + Tab", "TAB", ["LCTL", "LSFT"]],
+    ["Make Q Ctrl+Left Arrow", "LEFT", ["LCTL"]],
+    ["Map Q to Cmd+/", "SLASH", ["LGUI"]],
+    ["Set Q to Win+D", "D", ["LGUI"]],
+    ["Make Q Ctrl+.", "DOT", ["LCTL"]],
+    ["Change Q to ⌘.", "DOT", ["LGUI"]],
+    ["Change Q to Ctrl+Q.", "Q", ["LCTL"]],
+  ] as const) {
+    const edit = keyRemap(text, layout, "base", null);
+    expect(edit).toMatchObject({ kind: "remap", from: 0, layerId: "base", binding: { kind: "key", code, mods } });
+    expect(defaultCommandIndex(text, [edit!])).toBe(0);
+  }
+  expect(keyRemap("Make this key ⌘C", layout, "base", { layerId: "base", positions: [1] })).toMatchObject({ from: 1, binding: { kind: "key", code: "C", mods: ["LGUI"] } });
+  expect(keySearch(layout)("Make R send Ctrl+S", "base", null, true)).toMatchObject({ kind: "choose-layer", options: [{ layerId: "symbols", kind: "remap", from: 0 }] });
+  expect(keyRequest("Set A to Ctrl+S", layout, "base", null)).toMatchObject({ kind: "choose-key", positions: [2, 3] });
+  expect(layout.layers[0]?.bindings[0]).toEqual(key("Q"));
+});
+
+test("a shortcut never discards a hold, an existing shortcut or a firmware constraint", () => {
+  const hold: Binding = { kind: "holdTap", tap: { code: "S" }, hold: { layerId: "symbols" }, profileId: "thumb" };
+  const board = tinyLayout([hold, { kind: "key", code: "Q", mods: ["RCTL"] }]);
+  expect(keyRemap("Make S send Cmd+S", board, "base", null)).toBeNull();
+  for (const firmware of ["zmk", "kanata"] as const) {
+    const keys = { ...board, firmware };
+    expect(keyRemap("Make S send Cmd+S", keys, "base", null)?.binding).toEqual({ ...hold, tap: { code: "S", mods: ["LGUI"] } });
+    expect(keyRemap("Make this key ⌘C", keys, "base", { layerId: "base", positions: [1] })).toBeNull();
+  }
+  expect(keyRemap("Make Q send Cmd+Print Screen", { ...layout, firmware: "kanata" }, "base", null)).toBeNull();
+});
+
+test("a sided modifier in a request never turns an arrow into a shortcut by mistake", () => {
+  const arrow = tinyLayout([key("LEFT")]);
+  const both = tinyLayout([key("LEFT"), key("LEFT_SHIFT")]);
+  expect(keyRequest("Make Left Shift A", arrow, "base", null)).toBeNull();
+  expect(keyRequest("Make Left Shift + A", both, "base", null)).toBeNull();
+  expect(keyRequest("Make Left Shift A", both, "base", null)).toMatchObject({ from: 1, binding: key("A") });
+  expect(keyRequest("Make Left send Shift + A", both, "base", null)).toMatchObject({ from: 0, binding: { code: "A", mods: ["LSFT"] } });
+});
+
 test("questions, ambiguous keys, compound requests and unsupported outputs stay out of the editor", () => {
-  for (const text of ["Change A to B", "Change Q to Q", "Change Q to W?", "Can you make Q Escape?", "Do not change Q to R", "Set Q to W and sync", "Make Q better", "Make Q X\nthen sync", "Change Q to Control", "Map Q to ⌘", "Change Q to Shift + A", "Change Q to R or S"]) {
+  for (const text of [
+    "Change A to B", "Change Q to Q", "Change Q to W?", "Can you make Q Escape?", "Do not change Q to R",
+    "Set Q to W and sync", "Make Q better", "Make Q X\nthen sync", "Change Q to Control", "Map Q to ⌘", "Change Q to R or S",
+    "Make Q send Cmd+Shift+4 and sync", "Make Q send Cmd+C or Cmd+V", "What if I map Q to Ctrl+W?", "Map Q to Ctrl+",
+    "Map Q to Command+Control+Shift", "Make W send Cmd V wait 0", "Make W send Cmd V wait 20", "Make Q send Ctrl + C twice",
+    "Make Q send Ctrl+C then Ctrl+V", "Map Q to Cmd Cmd C", "Map Q to Shift+⇧X", "Map Q to Ctrl++", "Make Q send ⌘⌘C",
+    "Map Q to Cmd+Left Shift", "Change W to Meta+Control+", "Make W send Cmd+K?",
+  ]) {
     expect(keyRemap(text, layout, "base", null)).toBeNull();
   }
   expect(keyRemap("Make Q Print Screen", { ...layout, firmware: "kanata" }, "base", null)).toBeNull();

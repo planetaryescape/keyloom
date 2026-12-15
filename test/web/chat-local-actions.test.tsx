@@ -274,6 +274,25 @@ test("a named edit shows both caps and opens the editor without a provider, a sa
   }
 });
 
+test("a shortcut shows its action in words before Enter opens the key", async () => {
+  const chat = await modelOff();
+  try {
+    await type(draftInput, "Make Q send Cmd+Shift+4");
+    const preview = document.querySelector(".move-match");
+    expect(preview?.textContent).toContain("Shift + Command + 4");
+    expect(preview?.textContent).toContain("a screenshot of an area");
+    expect(chat.calls).toEqual([]);
+    await enter();
+    expect(chat.calls).toEqual(["remap"]);
+    await type(draftInput, "What should I fix?");
+    await enter();
+    expect(chat.calls).toEqual(["remap", "review"]);
+    expect(chat.paths).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
+
 test("a parked edit shows the before and after keys and returns to its own layer without sending the message", async () => {
   const chat = await modelOff({ drafts: [{ layerId: "base", position: 16, binding: { kind: "key", code: "R" } }] });
   try {

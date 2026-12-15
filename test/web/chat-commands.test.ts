@@ -104,6 +104,12 @@ describe("Enter in the command bar", () => {
       "Can you watch how I type and give me suggestions?",
       "Watch me type and suggest improvements to my keyboard layout",
       "Please watch me typing and tell me how to improve.",
+      "Watch me type and tell me what to fix",
+      "Watch my typing and help me improve",
+      "Could you watch me type and suggest better keys?",
+      "Watch how I type and give feedback",
+      "Watch me type and show me what to improve",
+      "Watch my typing and tell me what to change",
     ]) expect(enter(request)).toBe("lab");
 
     for (const question of [
@@ -113,6 +119,11 @@ describe("Enter in the command bar", () => {
       "Can you explain what watch me type means?",
       "Could you watch how I type and send the results to someone else?",
       "Can you watch me type and give me suggestions without recording?",
+      "Watch my typing in other apps",
+      "Watch my typing without saving it",
+      "Don't watch my typing",
+      "Watch my typing then change it automatically",
+      "Watch me type and save my next password",
     ]) expect(enter(question)).toBe("ask");
   });
 
@@ -127,7 +138,15 @@ describe("Enter in the command bar", () => {
     for (const request of ["Review this config", "Please review this layout.", "Check this config"]) expect(enter(request)).toBe("review");
     expect(enter("Review this config?")).toBe("ask");
     expect(enter("Review this config and fix it")).toBe("ask");
-    expect(enter("review my layout")).toBe("ask");
+    for (const request of [
+      "What should I fix?", "Check my layout", "Review my keyboard layout", "Any problems with this layout?",
+      "What can I improve on this keyboard?", "Show me what needs fixing", "Find issues with my layout",
+      "What should I fix on my keyboard?", "review my layout",
+    ]) expect(enter(request)).toBe("review");
+    for (const request of [
+      "What should I fix in my document?", "What should I fix about this code?",
+      "What should I fix and flash now?", "Check my layout and switch to work",
+    ]) expect(enter(request)).toBe("ask");
   });
 
   test("sync opens status for the active config or offers the existing confirmation for another one", () => {
