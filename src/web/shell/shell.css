@@ -1798,7 +1798,7 @@ a.menu-item {
   }
 
   .workbench[data-sheet="half"]:has(.side[data-mode="chat"]) .caption-aside .half-switcher {
-    padding: 2px;
+    padding: calc(var(--space-1) / 2);
   }
 
   .workbench[data-sheet="half"]:has(.side[data-mode="chat"]) :is(.caption-layout, .caption-reach) {

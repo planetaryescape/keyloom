@@ -50,7 +50,7 @@ import { OneShotChoice } from "./OneShotChoice.tsx";
 import { SlotPicker } from "./SlotPicker.tsx";
 import {
   addHold, canAddHold, canToggleTapMods, clearHold, hasHold, isOneShotMod, keyForCard, modOfKey, pickHold, pickTap, profileFor, setOneShot, tapKind, tapMods,
-  toggleHoldMod, toggleTapMod, type TapPick,
+  toggleHoldMod, toggleTapMod, type HoldPick, type TapPick,
 } from "./slots.ts";
 import { whereElse, whereElseSentence } from "./where-else.ts";
 import "./panel.css";
@@ -174,7 +174,7 @@ export function KeyPanel(props: Props) {
   // An empty key opens its tap picker at once, so "click the key, pick A" is two clicks.
   const [picker, setPicker] = useState<OpenPicker>(() => (original?.kind === "transparent" || original?.kind === "none" ? { slot: "tap", tab: "letters" } : null));
   const [focusPicker, setFocusPicker] = useState(autoFocus);
-  const [profileTouched, setProfileTouched] = useState(false);
+  const [profileTouched, setProfileTouched] = useState(resume?.profileTouched ?? false);
   const [choosingProfile, setChoosingProfile] = useState(false);
   const [tuning, setTuning] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -200,10 +200,7 @@ export function KeyPanel(props: Props) {
     // Only on mount: later focus belongs to what the person is doing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // The handle outlives renders, so it calls through a ref to the latest apply and closePicker.
   const explanation = useRef<HTMLDivElement>(null);
-  const latest = useRef<KeyPanelHandle>({ apply: () => {}, closePicker: () => false, snapshot: () => null });
-  useImperativeHandle(handle, () => ({ apply: () => latest.current.apply(), closePicker: () => latest.current.closePicker(), snapshot: () => latest.current.snapshot() }), []);
 
   const draftBinding = draft === null ? null : bindingFromDraft(draft, layout);
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(initial);
@@ -308,6 +305,11 @@ export function KeyPanel(props: Props) {
     root.current?.focus({ preventScroll: true });
   }
 
+  function withHold(previous: Draft, choice: HoldPick) {
+    const next = pickHold(previous, choice);
+    return profileTouched ? next : { ...next, profileId: profileFor(layout, choice.t, homeRow) };
+  }
+
   function pick(slotName: SlotName, choice: TapPick) {
     if (choice.t === "dance") {
       useDance(choice.danceId);
@@ -319,14 +321,9 @@ export function KeyPanel(props: Props) {
         const action = slotFromPick(choice);
         return action === null ? previous : setExtraSlot(previous, slotName as ExtraSlot, action, layout, slot);
       }
-      if (choice.t === "layer") {
-        const next = pickHold(previous, { t: "layer", layerId: choice.layerId });
-        return profileTouched ? next : { ...next, profileId: profileFor(layout, "layer", homeRow) };
-      }
+      if (choice.t === "layer") return withHold(previous, { t: "layer", layerId: choice.layerId });
       const mod = choice.t === "key" ? modOfKey(choice.code) : undefined;
-      if (mod === undefined) return previous;
-      const next = pickHold(previous, { t: "mods", mods: [mod] });
-      return profileTouched ? next : { ...next, profileId: profileFor(layout, "mods", homeRow) };
+      return mod === undefined ? previous : withHold(previous, { t: "mods", mods: [mod] });
     });
     setPicker(null);
     root.current?.focus({ preventScroll: true });
@@ -361,7 +358,13 @@ export function KeyPanel(props: Props) {
     if (scroller !== null && scroller !== undefined) scroller.scrollTop = 0;
   }, [pickerSlot, onPickerOpen]);
 
-  if (draft === null || layer === undefined || original === undefined) return null;
+  const ready = draft !== null && layer !== undefined && original !== undefined;
+  useImperativeHandle(handle, () => ({
+    apply: () => { if (ready) void apply(); },
+    closePicker,
+    snapshot: () => ready ? { panel: draft, reason, profileTouched } : null,
+  }));
+  if (!ready) return null;
 
   const incomplete = incompleteReason(draft, layout);
   const turnsOnly = draft.sensorBindings !== undefined && binding !== null && deepEqual(binding, original);
@@ -419,8 +422,6 @@ export function KeyPanel(props: Props) {
       setApplying(false);
     }
   }
-
-  latest.current = { apply: () => void apply(), closePicker, snapshot: () => draft === null ? null : { panel: draft, reason } };
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -536,7 +537,7 @@ export function KeyPanel(props: Props) {
     const selected = which === "tap" ? selectedTap : which === "hold" ? selectedHold : new Set(extra === null ? [] : slotSelectedIds(extra));
     const clear =
       which === "hold" && hasHold(draft)
-        ? { label: "Remove the hold", run: () => update((previous) => clearHold(previous)) }
+        ? { label: "Remove the hold", run: () => { setProfileTouched(false); update(clearHold); } }
         : isExtraSlot(which) && extra !== null
           ? { label: which === "doubleTap" ? "Remove the double tap" : "Remove tap, then hold", run: () => update((previous) => clearExtraSlot(previous, which as ExtraSlot)) }
           : null;
@@ -591,16 +592,10 @@ export function KeyPanel(props: Props) {
 
   // The hold's two groups keep the picker open, so the choice shows lit in place, as in the comp.
   function chooseHoldMods(mods: Mod[]) {
-    update((previous) => {
-      const next = pickHold(previous, { t: "mods", mods });
-      return profileTouched ? next : { ...next, profileId: profileFor(layout, "mods", homeRow) };
-    });
+    update((previous) => withHold(previous, { t: "mods", mods }));
   }
   function chooseHoldLayer(id: string) {
-    update((previous) => {
-      const next = pickHold(previous, { t: "layer", layerId: id });
-      return profileTouched ? next : { ...next, profileId: profileFor(layout, "layer", homeRow) };
-    });
+    update((previous) => withHold(previous, { t: "layer", layerId: id }));
   }
 
   // Opening a part of the cap opens its picker; a hold or an extra slot that isn't there yet is added first.
@@ -927,6 +922,7 @@ export function KeyPanel(props: Props) {
               disabled={applying}
               onClick={() => {
                 setDraft(initial);
+                setProfileTouched(false);
                 setReason("");
                 setReasonOpen(false);
                 setApplyError(null);

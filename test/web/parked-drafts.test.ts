@@ -33,7 +33,7 @@ describe("kept drafts", () => {
   });
 
   test("the reason stays with the key and only complete bindings go to the chat", () => {
-    const kept = { ...entry(30, { kind: "key", code: "Q" }), reason: "Keep the hold" };
+    const kept = { ...entry(30, { kind: "key", code: "Q" }), reason: "Keep the hold", profileTouched: true };
     const drafts = park(park(new Map(), kept), entry(31, null));
     expect(stillApplying(drafts, layout(S)).kept.get(slotKey(kept.slot))?.reason).toBe("Keep the hold");
     expect(draftsForChat(drafts)).toEqual([{ layerId: "base", position: 30, binding: { kind: "key", code: "Q" } }]);

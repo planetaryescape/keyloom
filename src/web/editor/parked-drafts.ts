@@ -11,13 +11,14 @@ export type Parked = {
   /** The card's own working state, so the key reopens exactly where it was left. */
   panel: Draft;
   reason?: string;
+  profileTouched?: boolean;
   /** The draft as a binding when it is complete; null while it is still incomplete (a hold with no modifier, say). */
   binding: Binding | null;
   /** What the key was when the draft was kept: if the key changes under it (an undo, the chat), the draft no longer applies. */
   original: Binding;
 };
 
-export type PanelSnapshot = Pick<Parked, "panel" | "reason">;
+export type PanelSnapshot = Pick<Parked, "panel" | "reason" | "profileTouched">;
 
 export type ParkedDrafts = ReadonlyMap<string, Parked>;
 
