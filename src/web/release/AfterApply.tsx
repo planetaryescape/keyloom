@@ -1,4 +1,4 @@
-import { Check, CircleAlert, Hammer, HardDrive, Keyboard, Play, Replace, Settings2, Undo2, Upload } from "lucide-react";
+import { Check, CircleAlert, Hammer, HardDrive, Keyboard, Play, Redo2, Replace, Settings2, Undo2, Upload } from "lucide-react";
 import { createContext, useContext } from "react";
 import type { BoardSync } from "../../api/http.ts";
 import { keyDelivery } from "../sync/key-delivery.ts";
@@ -42,11 +42,11 @@ export function afterApplyRun(action: AfterApply["action"], keyboard: AfterApply
 }
 
 /** The sentence and its one button. Without a page around it, a board that is built offers Build and flash, as before. */
-export function AfterApplyNote({ board, onOpenRelease, compact = false, undo }: {
+export function AfterApplyNote({ board, onOpenRelease, compact = false, history }: {
   compact?: boolean;
   board: { firmware: string; name: string };
   onOpenRelease: () => void;
-  undo?: { busy: boolean; run: () => void } | null;
+  history?: { direction: "undo" | "redo"; completed?: "undo" | "redo" | undefined; busy: boolean; run: () => void } | null;
 }) {
   const keyboard = useContext(AfterApplyContext);
   const current = keyboard?.board ?? board;
@@ -56,6 +56,8 @@ export function AfterApplyNote({ board, onOpenRelease, compact = false, undo }: 
   const run = afterApplyRun(action, keyboard, onOpenRelease);
   const requesting = action?.id === "apply_now" && keyboard?.requesting === true;
   const Icon = action === null ? null : ICONS[action.id];
+  const HistoryIcon = history?.direction === "redo" ? Redo2 : Undo2;
+  const completed = history?.completed === "undo" ? "Undone here" : history?.completed === "redo" ? "Redone here" : null;
   return (
     <>
       {delivery === null ? <p><strong>{line.lead}</strong> {line.text}</p> : (
@@ -66,8 +68,12 @@ export function AfterApplyNote({ board, onOpenRelease, compact = false, undo }: 
             {delivery.phase === "confirmed" ? <Check size={17} /> : delivery.phase === "attention" ? <CircleAlert size={17} /> : <Keyboard size={18} />}
           </span>
           <p>
-            <strong>{delivery.title}</strong>
-            {undo ? <button type="button" className="delivery-undo" disabled={undo.busy} onClick={undo.run}><Undo2 size={13} aria-hidden="true" />Undo</button> : null}
+            <strong>{delivery.phase === "confirmed" ? delivery.title : completed ?? delivery.title}</strong>
+            {history ? (
+              <button type="button" className="delivery-undo" disabled={history.busy} onClick={history.run}>
+                <HistoryIcon size={13} aria-hidden="true" />{history.direction === "redo" ? "Redo" : "Undo"}
+              </button>
+            ) : null}
             <span>{delivery.detail}</span>
           </p>
         </div>

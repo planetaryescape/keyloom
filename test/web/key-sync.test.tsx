@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { reconcileSavedSlots } from "../../src/web/editor/saved-slots.ts";
+import { localReversal, reconcileSavedSlots } from "../../src/web/editor/saved-slots.ts";
 import type { BoardSync } from "../../src/api/http.ts";
 import { AfterApplyContext, AfterApplyNote } from "../../src/web/release/AfterApply.tsx";
 
-function saved(state: BoardSync["state"], headRevisionId = "new", layoutId = "daily", last: BoardSync["last"] = null, live = true, proven = false) {
+function saved(state: BoardSync["state"], headRevisionId = "new", layoutId = "daily", last: BoardSync["last"] = null, live = true, proven = false, completed?: "undo" | "redo") {
   const board = { firmware: "qmk", name: "Moonlander" };
   const sync: BoardSync = {
     boardId: "zsa/moonlander", boardName: board.name, layoutId, layoutName: "Work", headRevisionId,
@@ -16,10 +16,26 @@ function saved(state: BoardSync["state"], headRevisionId = "new", layoutId = "da
     <AfterApplyContext.Provider value={{
       board, sync, layoutId: "daily", revisionId: "new", live, onApplyNow: noop, onOpenStatus: noop, onReplaceForeign: noop, onPutOn: noop,
     }}>
-      <AfterApplyNote board={board} onOpenRelease={noop} compact />
+      <AfterApplyNote board={board} onOpenRelease={noop} compact
+        history={completed ? { completed, direction: completed === "undo" ? "redo" : "undo", busy: false, run: noop } : null} />
     </AfterApplyContext.Provider>,
   );
 }
+
+test("a reversed edit offers the opposite action even while the keyboard still reports the previous version", () => {
+  const state = { kind: "in_sync" } as const;
+  const undone = saved(state, "old", "daily", null, true, true, "undo");
+  expect(undone).toContain("Undone here");
+  expect(undone).toContain("Redo</button>");
+  expect(undone).toContain("Checking the latest change.");
+  expect(undone).not.toContain("Verified");
+  const redone = saved(state, "old", "daily", null, true, true, "redo");
+  expect(redone).toContain("Redone here");
+  expect(redone).toContain("Undo</button>");
+  const confirmed = saved(state, "new", "daily", null, true, true, "undo");
+  expect(confirmed).toContain("Verified");
+  expect(confirmed).toContain("Redo</button>");
+});
 
 test("a saved key only confirms the revision and layout on screen", () => {
   const done = saved({ kind: "in_sync" });
@@ -103,4 +119,33 @@ test("a failed read keeps the write pending until its own revision appears", () 
   expect(reconcileSavedSlots(recovered, "new", true)).toEqual({ visible: [] });
   expect(reconcileSavedSlots(saved, "new", true)).toEqual({ visible: [] });
   expect(reconcileSavedSlots(saved, "another", false)).toEqual({ visible: [first] });
+});
+
+test("undoing a local edit restores the marks from before that edit, including a key changed twice", () => {
+  const a = { layerId: "base", position: 1 };
+  const b = { layerId: "base", position: 2 };
+  const c = { layerId: "other", position: 2 };
+  const original = [a, c];
+  const edited = [a, b, c];
+  const pending = { visible: edited, awaiting: { from: "edit", revisionId: "undo", slots: [a, b], restore: original } };
+  expect(reconcileSavedSlots(pending, "edit", false)).toBe(pending);
+  expect(reconcileSavedSlots(pending, "another", false)).toEqual({ visible: edited });
+  expect(reconcileSavedSlots(pending, "undo", true)).toEqual({ visible: [] });
+  const undone = reconcileSavedSlots(pending, "undo", false);
+  expect(undone).toEqual({ visible: original });
+  const redo = { ...undone, awaiting: { from: "undo", revisionId: "redo", slots: [a, b], restore: edited } };
+  expect(reconcileSavedSlots(redo, "redo", false)).toEqual({ visible: edited });
+  expect(reconcileSavedSlots({ ...pending, awaiting: { ...pending.awaiting, restore: [] } }, "undo", false)).toEqual({ visible: [] });
+});
+
+test("a reversal stays pending if the last edit may already be on the keyboard", () => {
+  const current = { headRevisionId: "edit", layoutId: "daily", state: { kind: "not_connected" }, last: null } as const;
+  const local = (sync: Parameters<typeof localReversal>[0], live = true) => localReversal(sync, live, "daily", "edit");
+  expect(local(current)).toBe(true);
+  expect(local({ ...current, state: { kind: "behind" } })).toBe(true);
+  expect(local(current, false)).toBe(false);
+  expect(local({ ...current, headRevisionId: "earlier" })).toBe(false);
+  expect(local({ ...current, state: { kind: "in_sync" } })).toBe(false);
+  expect(local({ ...current, state: { kind: "syncing" } })).toBe(false);
+  expect(local({ ...current, last: { revisionId: "edit" } })).toBe(false);
 });

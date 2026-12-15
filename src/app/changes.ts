@@ -1,7 +1,7 @@
 // Use cases for changing a layout: check, propose, apply, reject, list, show and undo
 // (02#applying-undoing-and-stale-bases, 07). The agent proposes and the validator decides (D-014):
 // every path that writes a revision runs `evaluate` against the head it is about to extend.
-import { plainSummary } from "../layout/history-summary.ts";
+import { plainSummary, revisionStep } from "../layout/history-summary.ts";
 import { proposalReview } from "../persistence/reviews.ts";
 import { reviewFreshness } from "./review-freshness.ts";
 import { automaticReviewErrors } from "../validation/review-policy.ts";
@@ -350,11 +350,6 @@ function goBackTarget(app: App, view: LayoutView, to: string): { row: RevisionRo
  * that happens to start with "Undo: " is left alone.
  */
 function undoSummary(head: { origin: string; summary: string }): string {
-  if (head.origin === "undo") {
-    if (head.summary.startsWith("Undo: ")) return `Redo: ${head.summary.slice("Undo: ".length)}`;
-    if (head.summary.startsWith("Redo: ")) return `Undo: ${head.summary.slice("Redo: ".length)}`;
-    // Undoing a go-back puts the later work back.
-    if (head.summary.startsWith("Back to: ")) return `Redo: ${head.summary}`;
-  }
-  return `Undo: ${head.summary}`;
+  const step = revisionStep(head);
+  return `${step.direction === "undo" ? "Undo" : "Redo"}: ${step.summary}`;
 }

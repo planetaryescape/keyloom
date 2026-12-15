@@ -2,6 +2,15 @@
 // into "Back to: Redo: Back to: X" when an undo is itself undone or gone back to.
 const PREFIXES = /^((?:Back to|Redo|Undo): )+/;
 
+export function revisionStep({ origin, summary }: { origin: string; summary: string }): { direction: "undo" | "redo"; summary: string } {
+  if (origin === "undo") {
+    if (summary.startsWith("Undo: ")) return { direction: "redo", summary: summary.slice("Undo: ".length) };
+    if (summary.startsWith("Redo: ")) return { direction: "undo", summary: summary.slice("Redo: ".length) };
+    if (summary.startsWith("Back to: ")) return { direction: "redo", summary };
+  }
+  return { direction: "undo", summary };
+}
+
 /** A summary without any of those prefixes: the change itself. */
 export function plainSummary(summary: string): string {
   return summary.replace(PREFIXES, "");

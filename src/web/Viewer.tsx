@@ -7,6 +7,7 @@ import type { Binding, Layout } from "../layout/schema.ts";
 import type { ChangeOp, Slot } from "../layout/change.ts";
 import { addLayerChange, convertLayerOps, duplicateLayerChange, moveLayerOps, niceLayerName } from "../layout/layer-ops.ts";
 import { bindingLegend } from "../layout/legend.ts";
+import { revisionStep } from "../layout/history-summary.ts";
 import type { ApplyResponse, BoardChoice, ChatPresentation, ChatSelection, LayoutDetail, LayoutSummary as Summary, ProposalCard } from "../api/http.ts";
 import { describeKey } from "../layout/describe.ts";
 import { ApiError } from "./api.ts";
@@ -38,7 +39,7 @@ import { OpenProposals } from "./keyboards/OpenProposals.tsx";
 import { useReview } from "./review/useReview.ts";
 import { ReviewMarker, ReviewPanel, reviewTextWords } from "./review/ReviewPanel.tsx";
 import { APPLIED_NOT_SHOWN, markerWords } from "./review/review-words.ts";
-import { reconcileSavedSlots, type SavedSlots } from "./editor/saved-slots.ts";
+import { localReversal, reconcileSavedSlots, type SavedEdit, type SavedSlots } from "./editor/saved-slots.ts";
 import { readAfterApply, readIfChanged } from "./editor/read-after-apply.ts";
 import { NOT_SHOWN_LINE, notShownLine } from "./editor/not-shown.ts";
 import { LATEST_NOT_SHOWN, STALE_CHECK, STALE_EDIT, STALE_UNDO } from "./editor/stale-edit-words.ts";
@@ -213,6 +214,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     setChatOpen(true);
   };
   const { document: layout, board, geometry, revision } = detail;
+  const step = revisionStep(revision);
   // The revision on screen when a read after a write failed (R7-06): the editor marks it until a read works.
   const [notShownOn, setNotShownOn] = useState<string | null>(null);
   // Each question asked from Build and flash once (R5-02): into the chat as a request to check and send, unless one is already waiting there.
@@ -308,8 +310,10 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     return refusalProblem(error, handlers, (action) => (action === "open_release" ? { name: target.name, open: () => switchLayout(target.id) } : undefined));
   };
   const [savedSlots, setSavedSlots] = useState<SavedSlots>({ visible: [] });
-  const [recentSave, setRecentSave] = useState<{ revisionId: string; slots: readonly Slot[]; proposal?: string } | null>(null);
-  const latestSave = recentSave?.revisionId === revision.id ? recentSave : null;
+  const [recentSave, setRecentSave] = useState<SavedEdit | null>(null);
+  const [acknowledged, setAcknowledged] = useState<string | null>(null);
+  const currentSave = recentSave?.revisionId === revision.id ? recentSave : null;
+  const latestSave = acknowledged === revision.id ? null : currentSave;
   const boardSync = sync.boards.find((b) => b.boardId === summary.boardId);
   // The line a proposal card shows after Apply depends on this keyboard (R2-01): kanata applies it, auto-sync flashes it, or Build and flash does.
   const afterApplyKeyboard: AfterApplyKeyboard = {
@@ -325,7 +329,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const synced = syncState === "in_sync" && boardSync?.needsMac !== true;
   useEffect(() => {
     if (latestSave === null || !synced) return;
-    const timeout = window.setTimeout(() => setRecentSave(null), 3000);
+    const timeout = window.setTimeout(() => setAcknowledged(latestSave.revisionId), 3000);
     return () => window.clearTimeout(timeout);
   }, [latestSave, synced]);
   const reconciled = reconcileSavedSlots(savedSlots, revision.id, synced);
@@ -1596,7 +1600,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   function rememberSavedSlots(result: ApplyResponse, proposal?: string) {
     const slots = [...result.validation.diff.changed, ...result.validation.diff.retuned];
     const awaiting = { from: revision.id, revisionId: result.revisionId, slots };
-    setRecentSave(proposal !== undefined ? { slots, revisionId: result.revisionId, proposal } : slots.length > 0 ? { slots, revisionId: result.revisionId } : null);
+    const edit = { slots, revisionId: result.revisionId, prior: unsynced };
+    setRecentSave(proposal !== undefined ? { ...edit, proposal } : slots.length > 0 ? edit : null);
     setSavedSlots(({ visible }) => ({ visible, awaiting }));
     return slots;
   }
@@ -1860,20 +1865,33 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   /** Resolves true when the step back went through, so Compare closes only then and a failure keeps it open beside the toast (R3-23). */
   async function undo(target?: { id: string; summary: string }, after?: () => void): Promise<boolean> {
     setUndoing(true);
-    const undone = target?.summary ?? revision.summary;
-    const restored = target === undefined && revision.origin === "undo";
+    const undone = target?.summary ?? step.summary;
     try {
-      await undoChange(token, layoutRef, { revisionId: revision.id, ...(target === undefined ? {} : { to: target.id }) });
-      setSavedSlots({ visible: [] });
-      setRecentSave(null);
-      setLastChange((last) => last && { ...last, revisionId: null });
+      const { revisionId } = await undoChange(token, layoutRef, { revisionId: revision.id, ...(target === undefined ? {} : { to: target.id }) });
+      const previous = target === undefined && currentSave?.slots.length ? currentSave : null;
+      if (previous) {
+        const resume = localReversal(boardSync, sync.live, summary.id, revision.id);
+        const awaiting = { from: revision.id, revisionId, slots: previous.slots, ...(resume ? { restore: previous.prior } : {}) };
+        setSavedSlots(({ visible }) => ({ visible, awaiting }));
+        setRecentSave({ revisionId, slots: previous.slots, prior: unsynced, completed: step.direction });
+      } else {
+        setSavedSlots({ visible: [] });
+        setRecentSave(null);
+      }
+      setLastChange((last) => {
+        if (!last) return null;
+        if (!previous || last.revisionId !== revision.id) return { ...last, revisionId: null };
+        const title = step.direction === "undo" ? beforeTitle(last.after, last.before, layout) : beforeTitle(last.before, last.after, layout);
+        return { ...last, revisionId, beforeTitle: title };
+      });
       // The step is written; a failed read says so with Show the new layout, never "Couldn't undo" (R6-03).
       // What the caller does once the step has landed, such as closing Compare; a retry from the toast runs it too (PR #310 CodeRabbit).
       after?.();
       if (!(await readAfterApply(onChanged, showAppliedNotShown))) return true;
+      if (previous && (editing ? previous.slots.some((slot) => sameSlot(slot, editing)) : deliveryVisible && !busyHere)) return true;
       toasts.show(
         target === undefined
-          ? { kind: "info", message: restored ? "Change restored" : "Undone", detail: `“${undone.replace(/^(Undo|Redo): /, "")}”` }
+          ? { kind: "info", message: step.direction === "redo" ? "Change restored" : "Undone", detail: `“${undone}”` }
           : { kind: "info", message: "Went back", detail: undone },
       );
       return true;
@@ -1894,13 +1912,13 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   // head's own step does that whichever way it goes: a refused undo is gone back from by its redo. History, which marks the version on
   // the keyboard, stays the fallback for a head the page can't step (one the server says can't be undone, or a head newer than the toast).
   function undoRefused() {
-    if (boardSync !== undefined && undoReachesKanata(boardSync) && boardSync.headRevisionId === revision.id && revision.undoable) stepRevision(revision.origin === "undo" ? "redo" : "undo");
+    if (boardSync !== undefined && undoReachesKanata(boardSync) && boardSync.headRevisionId === revision.id && revision.undoable) stepRevision(step.direction);
     else setHistoryOpen(true);
   }
 
   // The toolbar's two buttons call the same route; the shortcut says why when the one it means is off.
   function stepRevision(direction: "undo" | "redo") {
-    const allowed = direction === "undo" ? revision.origin !== "undo" && revision.undoable : revision.origin === "undo" && revision.undoable;
+    const allowed = revision.undoable && direction === step.direction;
     if (undoing) return;
     if (undoBlock !== null) {
       toasts.show({ kind: "info", message: undoBlock });
@@ -2124,11 +2142,13 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   );
   // One key card: floating beside its key on a wide screen, the bottom sheet on a narrow one (23#the-key-card).
   const savedKey = editing !== null && lastChange?.revisionId === revision.id && lastChange.layerId === editing.layerId && lastChange.position === editing.position;
-  const savedInCard = savedKey || (editing !== null && latestSave?.slots.some((s) => s.position === editing.position && s.layerId === editing.layerId) === true);
-  const keyLight = draft.dirty ? "pending" : savedInCard ? (synced ? "ok" : "pending") : undefined;
+  const savedInCard = savedKey || (editing !== null && latestSave?.slots.some((s) => sameSlot(s, editing)) === true);
+  const keyPending = editing !== null && unsynced.some((s) => sameSlot(s, editing));
+  const keyLight = draft.dirty ? "pending" : savedInCard && synced ? "ok" : keyPending ? "pending" : undefined;
   const savedNote = <AfterApplyNote board={afterApplyKeyboard.board} onOpenRelease={() => onOpenRelease()} compact
-    undo={revision.undoable && revision.origin !== "undo" ? { busy: undoing, run: () => stepRevision("undo") } : null} />;
-  const showDelivery = latestSave !== null && mode === "summary" && sidebar === null && (!busyHere || latestSave.proposal !== undefined && !newBoardPanel) && !chatSelection && preview === null && !selectMode;
+    history={revision.undoable ? { direction: step.direction, completed: currentSave?.completed, busy: undoing, run: () => stepRevision(step.direction) } : null} />;
+  const deliveryVisible = mode === "summary" && sidebar === null && !chatSelection && preview === null && !selectMode;
+  const showDelivery = latestSave !== null && deliveryVisible && (!busyHere || latestSave.proposal !== undefined && !newBoardPanel);
   const recordingAlert = !labOpen && uncertainRecording ? (
     <div className="nb-waiting-failed lab-urgent" role="alert">
       Keyloom may still be listening.
@@ -2288,11 +2308,11 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
         }
         ask={{ open: chatOpen, onToggle: toggleChat }}
         undo={{
-          canUndo: revision.origin !== "undo" && revision.undoable,
-          canRedo: revision.origin === "undo" && revision.undoable,
+          canUndo: step.direction === "undo" && revision.undoable,
+          canRedo: step.direction === "redo" && revision.undoable,
           busy: undoing,
           blockedReason: undoBlock,
-          summary: revision.summary,
+          summary: step.summary,
           onUndo: () => void undo(),
         }}
         menu={{
