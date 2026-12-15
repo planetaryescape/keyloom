@@ -1,6 +1,6 @@
 # 01: Architecture
 
-Status: local server and CLI built. The audit closeout implements the one-second SQLite head watcher and verifies CLI-to-editor updates against the compiled client. See [verification scope](../research/blueprint-audit-closeout.md); no hardware validation is claimed.
+Status: the CLI can control the running server and open windows (D-722). The audit closeout implements the one-second SQLite head watcher and verifies CLI-to-editor updates against the compiled client. See [verification scope](../research/blueprint-audit-closeout.md); no hardware validation is claimed.
 
 ```
  ┌────────────── browser (localhost) ──────────────┐      ┌──────────── terminal ────────────┐
@@ -31,7 +31,7 @@ Rung 24b implements an embedded Rust diagnostics child, owned only by `doctor`, 
 
 1. **Local, not hosted** (D-028). Firmware builds and USB flashing have to happen on BK's machine. A hosted app would need accounts, storage of other people's layouts and chats, and a processor contract for them. BK rejected that for an open-source tool he isn't running as a business (D-007).
 2. **A web UI, with an optional desktop shell.** D-028 originally rejected native packaging; D-320 later added a Tauri shell around the same local server ([26](26-desktop-app.md)). Browser mode remains available.
-3. **No separate daemon.** CLI commands call the same `app/` use cases in their own process against the same SQLite file. While `serve` runs, its sync engine can automatically build and flash the active config after Apply when auto-sync is enabled ([17](17-keyboard-sync.md)); it stops/drains with the server. WAL mode plus transactional apply with a head check ([02](02-layout-model.md#applying-undoing-and-stale-bases)) protects concurrent server and CLI writes. Use scratch data for agent verification.
+3. **No separate daemon.** Except for live server commands, CLI commands call the same `app/` use cases in their own process against the same SQLite file. While `serve` runs, its sync engine can automatically build and flash the active config after Apply when auto-sync is enabled ([17](17-keyboard-sync.md)); it stops/drains with the server. WAL mode plus transactional apply with a head check ([02](02-layout-model.md#applying-undoing-and-stale-bases)) protects concurrent server and CLI writes. Use scratch data for agent verification.
 4. **The CLI is canonical** (D-030). Every use case in `app/` is reachable from the CLI. The server is a thin HTTP adapter over the same functions.
 
 ## Modules
@@ -52,7 +52,7 @@ TypeScript, strict, ESM, on bun (D-029). One package. Folders are grouped by job
 | `src/persistence/` | Database, migrations, repositories | `layout` |
 | `src/app/` | Use cases: import, propose, apply, undo, agent turn, generate, build, flash | everything above |
 | `src/api/` | The HTTP wire contract (zod schemas) shared by the server and the browser | `layout`, `boards`, `validation` (schema types) |
-| `src/server/` | HTTP routes, SSE, static web assets | `app`, `api`, `layout`, `boards` and `validation` (schema types), `web` (the bundled HTML entry it serves) |
+| `src/server/` | HTTP routes, SSE, window WebSockets, static web assets | `app`, `api`, `layout`, `boards` and `validation` (schema types), `web` (the bundled HTML entry it serves) |
 | `src/cli/` | Commands ([10](10-cli.md)); `keyloom serve` composes the server; the review-fix request text it sends is the web's ([api](27-board-review.md)) | `app`, `server`, `api` |
 | `src/web/` | The React editor ([09](09-web-editor.md)) | `layout` and `validation` (pure; the validator also runs in the browser), `boards` and `api` (schema types); talks to `server` over HTTP |
 | `boards/` (repo root) | Board definitions and skills (data) | n/a |
@@ -62,7 +62,7 @@ TypeScript, strict, ESM, on bun (D-029). One package. Folders are grouped by job
 ## Server and transport
 
 - `Bun.serve` on `127.0.0.1:4477` by default (`--port`). It never binds `0.0.0.0`.
-- **Requests carry a per-launch token.** `keyloom serve` generates a random token, opens `http://127.0.0.1:4477/?t=<token>`, and the page sends it as a header on every request. The server also rejects any `Host` header other than `127.0.0.1:<port>` or `localhost:<port>`. Why: this local server can spend BK's Anthropic credits and flash his keyboard, and without a token any web page could reach it through DNS rebinding.
+- **Requests carry a per-launch token.** `keyloom serve` generates a random token, opens `http://127.0.0.1:4477/?t=<token>`, and the page sends it as a header on API calls. The window WebSocket sends the token in the handshake URL. The server checks the origin too. The server also rejects any `Host` header other than `127.0.0.1:<port>` or `localhost:<port>`. Why: this local server can spend BK's Anthropic credits and flash his keyboard, and without a token any web page could reach it through DNS rebinding.
 - **API:** JSON over `/api/…`, one route per use case, with bodies validated by the same zod schemas.
 - **Configs and versions (rung 23):** the routes are listed at the top of `src/api/configs.ts`: `GET|POST /api/configs` (`POST` takes `from: "config" | "blank" | "import"` and answers with the config and a `note` saying where a blank one started), `POST /api/configs/:ref/{rename,archive,restore,delete,use}`, `GET /api/configs/:ref/versions`, `POST /api/configs/:ref/versions/{name,restore}` and `GET /api/configs/:ref/compare?to=`. `:ref` is a config's ID or name. `use` answers like `POST /api/sync` (202 with the boards), and a refusal is 400 with the choice unchanged.
 - **Streaming:** Server-Sent Events. Legacy `POST /api/layouts/:ref/chat` streams one turn; `/api/agent/v1/runs/:id/events` follows saved run snapshots. `/api/events` carries sync snapshots, review notifications and `layout.updated`; build/flash detail is polled from the corresponding job routes, not separate `build.progress`/`flash.progress` frames.

@@ -6,6 +6,7 @@ import {
   requireCommandSupport, type App, type ImportOutcome, type WorkloadDeps, dataDir as dataDirOf, PROVIDERS, boardDevView, closeApp, shutdownDeviceConnections, checkBoard, exportLayout, getLayout, importLayout, layoutSettings, listBoardDefinitions, listLayouts, openApp, upgradeLayout, backfillLayerRefs, backfillConditionalLayers,
   loadUserBoards, regenerateGeometry, renderLayoutText, renderPositionGrid, runCredentialChecks, runDeviceHelperCheck, runDoctor, runKeyboardChecks, runRemapperChecks, runToolchainChecks, reasonWithHint, restartDocker, startDocker, type HandsFreeOverrides, type SyncDeps, selectLayers, showBoard, UsageError, IncompatibleError, ValidationFailedError,
 } from "../app/index.ts";
+import { registerLiveCommands } from "./commands/live.ts";
 import { registerChangeCommands } from "./commands/change.ts";
 import { registerConfigCommands } from "./commands/config.ts";
 import { type ChatDeps, parseProvider, registerChatCommands } from "./commands/chat.ts";
@@ -64,6 +65,7 @@ export function buildProgram(io: Io, state: { exitCode: number; dataDir: string;
     loadUserBoards(globals().dataDir);
   });
 
+  registerLiveCommands(program, io, state);
   const globals = (): Globals => program.opts<Globals>();
   const format = (): Format => globals().format ?? defaultFormat(io);
 

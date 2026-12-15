@@ -80,7 +80,7 @@ Research behind these decisions:
 ## Summary
 
 - **Stack:** TypeScript (strict, ESM) on bun, React through Bun's HTML imports, `bun:sqlite`, zod, `web-tree-sitter` and `@anthropic-ai/sdk` (D-029).
-- **Runtime:** `keyloom serve` runs a localhost web app while BK edits. The CLI calls the same use cases in-process. There's no daemon and no hosted backend (D-028, D-030).
+- **Runtime:** `keyloom serve` runs a localhost web app while BK edits. The CLI calls the same use cases in-process. `keyloom live` connects to the running app (D-722). There's no daemon and no hosted backend (D-028, D-030).
 - **Boards:** Moonlander and Ploopy A+ use QMK. Glove80, foostan Corne and Keebart Corne Choc Pro BT use ZMK. The MacBook keyboard uses kanata. Run `keyloom boards list` for the installed definitions.
 - **The core rule:** the agent proposes structured change sets; a pure validator decides whether they're valid, and nothing is lost silently (D-014, D-020).
 - **Model:** `keyloom provider status --json` shows the default for new conversations. Each conversation keeps its provider, any recorded model and the compatible server URL where applicable (D-111, D-698).

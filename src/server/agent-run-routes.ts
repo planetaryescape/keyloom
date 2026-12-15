@@ -1,9 +1,7 @@
 import { z } from "zod";
-import { AgentRunRequestSchema, AgentRunSnapshotSchema, AgentRequestCancellationSchema } from "../api/agent-runs.ts";
+import { AgentAnswerRequestSchema, AgentRunRequestSchema, AgentRunSnapshotSchema, AgentRequestCancellationSchema } from "../api/agent-runs.ts";
 import { type ChatBackend, ChatError } from "./chat-backend.ts";
 import { ViewAckSchema, ViewResultSchema } from "../api/open-view.ts";
-
-const answerSchema = z.object({ version: z.literal(1), requestId: z.string().min(1).max(128), answer: z.object({ toolUseId: z.string().min(1).max(128), text: z.string().trim().min(1).max(500) }) });
 
 /** Latest-snapshot catch-up: sequences may coalesce, never replay model/tool execution. */
 export async function agentRunRoute(request: Request, pathname: string, backend: ChatBackend): Promise<Response> {
@@ -34,7 +32,7 @@ export async function agentRunRoute(request: Request, pathname: string, backend:
   }
   if (verb === undefined && request.method === "GET") return Response.json(AgentRunSnapshotSchema.parse(await runs.get(id)));
   if (verb === "answer" && request.method === "POST") {
-    const input = answerSchema.parse(await json(request));
+    const input = AgentAnswerRequestSchema.parse(await json(request));
     return Response.json(AgentRunSnapshotSchema.parse(await runs.answer(id, input.requestId, input.answer)), { status: 202 });
   }
   if (verb === "cancel" && request.method === "POST") {

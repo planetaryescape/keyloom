@@ -159,7 +159,7 @@ The agent only proposes. A validator checks every change set against the board a
 
 ## The CLI
 
-Everything the web app does has a CLI command. Output is a table in a terminal and JSON when piped.
+Run `keyloom live --help` to [control the running app](docs/blueprint/10-cli.md#control-a-running-keyloom-session). Use `keyloom live layouts` to list layouts or `keyloom live windows` to find an open editor. Live commands return server JSON, files or event streams. Other commands default to a table in a terminal and JSON when piped.
 
 | Command | What it does |
 |---|---|
