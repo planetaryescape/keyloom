@@ -13,7 +13,7 @@ import { keyLabel, layerName } from "./proposal-facts.ts";
 const QUERY = /^(?:please )?(?:where(?: is|['’]s)|find|show me|which key (?:sends|is)|how do i (?:type|press)) (?:the )?([^?？\r\n]{1,64}?)(?: key)?(?: on (?:this|my) (?:layout|keyboard|board))?[?？]?$/i;
 const ACTION: Record<Gesture, string> = { press: "Press", tap: "Tap", hold: "Hold", doubleTap: "Double-tap", tapThenHold: "Tap then hold" };
 
-type Via = { position: number; action: string; key: string; next: string; target: string };
+type Via = { position: number; action: "Hold" | "Toggle" | "Tap"; key: string; next: string; target: string; gesture: Gesture };
 export type Location = { layerId: string; positions: number[]; label: string; comboId?: string; scope?: string; via?: Via | undefined };
 export type Locations = {
   kind: "locate";
@@ -67,7 +67,7 @@ function fromBase(layout: Layout, fingers: BoardDefinition["fingers"] | undefine
     const key = label(position);
     const print = label(target);
     if (key === "empty" || print === "empty" || key.length > 12 || print.length > 12) return;
-    return { position, action, key, next: `${held ? "and" : "then"} ${ACTION[gesture].toLowerCase()}`, target: print };
+    return { position, action, key, next: `${held ? "and" : "then"} ${ACTION[gesture].toLowerCase()}`, target: print, gesture };
   };
 }
 

@@ -6,6 +6,7 @@ import { keyPressTitle, modWords, physicalKeyName } from "../card/card-words.ts"
 import { readChord } from "../editor/chord.ts";
 import { bindingSummary, sameBinding, sortMods } from "../editor/draft.ts";
 import { matchingKeys, namedOutputs, singleKeyCode } from "../editor/move-targets.ts";
+import type { Demonstration } from "../keyboard/demonstration.ts";
 import { modOfKey } from "../panel/slots.ts";
 import { keyLabel, layerName } from "./proposal-facts.ts";
 
@@ -53,7 +54,8 @@ function resolveKey<T extends KeyEdit | OutputChoice>(layerId: string, question:
 }
 
 export type PickKey = (position: number) => boolean;
-export type MovePath = Pick<KeyMove, "kind" | "from" | "to" | "copy" | "layerId"> | Pick<Remap, "kind" | "from" | "layerId"> | (Pick<KeyChoice, "kind" | "layerId" | "positions"> & { reveal?: number });
+type Highlight = Pick<KeyChoice, "kind" | "layerId" | "positions"> & { reveal?: number; demo?: Demonstration; instruction?: string };
+export type MovePath = Pick<KeyMove, "kind" | "from" | "to" | "copy" | "layerId"> | Pick<Remap, "kind" | "from" | "layerId"> | Highlight;
 
 export function movePath(move: { command: KeyMove; revision: string } | null, current: KeyEdit | null, revision: string, layerId: string | undefined): KeyEdit | null {
   if (move && move.revision !== revision) return null;

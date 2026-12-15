@@ -1,4 +1,5 @@
-import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref } from "react";
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref } from "react";
+import { demonstrate, type Demonstration } from "./demonstration.ts";
 import type { BoardDefinition, GeometryKey, KeycapColour } from "../../boards/schema.ts";
 import { RIPPLE_MS_PER_UNIT, useRipple } from "./useRipple.ts";
 import type { KeyDescription } from "../../layout/describe.ts";
@@ -96,6 +97,7 @@ interface KeyboardProps {
   comboLit?: ReadonlySet<number>;
   /** Keys the library is pointing at (a macro's or a tap dance's users), drawn with an outline. */
   highlighted?: ReadonlySet<number>;
+  demo?: Demonstration | undefined;
   onComboHover?: (id: string | null) => void;
   onComboOpen?: (id: string) => void;
   /** Combos switched on: each output in its chip, not just a dot (D-311). */
@@ -188,6 +190,7 @@ export function Keyboard({
   comboHovered = null,
   comboLit,
   highlighted,
+  demo,
   onComboHover,
   onComboOpen,
   comboLabels = false,
@@ -237,6 +240,9 @@ export function Keyboard({
   const unit = cardUnit(fitUnit, scale);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   useKeyTravel(buttons, travel);
+  useLayoutEffect(() => {
+    if (demo) return demonstrate(demo.action, buttons.current[demo.first], buttons.current[demo.second]);
+  }, [demo, half]);
   const profiles = useMemo(() => keyProfiles(keys, display), [keys, display]);
   const shapes = display?.keyShapes;
   const caseId = useId().replace(/:/g, "");

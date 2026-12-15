@@ -18,7 +18,8 @@ async function enter() {
   await act(async () => document.querySelector(draftInput)?.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
 }
 
-async function modelOff({ blocked = false, kanata = false, selected = false, drafts = [], draftSlots = drafts }: {
+async function localChat({ ready = false, blocked = false, kanata = false, selected = false, drafts = [], draftSlots = drafts }: {
+  ready?: boolean;
   blocked?: boolean;
   kanata?: boolean;
   selected?: boolean;
@@ -38,7 +39,7 @@ async function modelOff({ blocked = false, kanata = false, selected = false, dra
       active: { provider: "anthropic", model: "example", effort: "default" },
       lockedBy: "--provider",
       keyStore: "keychain",
-      providers: [{ id: "anthropic", label: "Anthropic", defaultModel: "example", ready: false, setup: "Add a key", command: "fixture" }],
+      providers: [{ id: "anthropic", label: "Anthropic", defaultModel: "example", ready, setup: "Add a key", command: "fixture" }],
     });
     return realFetch(input, init);
   };
@@ -95,7 +96,7 @@ async function choiceKey(key: string, repeat = false) {
 }
 
 test("a pair on another layer offers a visit before a preview and keeps the request", async () => {
-  const chat = await modelOff();
+  const chat = await localChat();
   try {
     const phrase = "Swap Left and Right";
     await type(draftInput, phrase);
@@ -117,8 +118,37 @@ test("a pair on another layer offers a visit before a preview and keeps the requ
   }
 });
 
+for (const ready of [false, true]) {
+  test(`examples point at the real keys and fill the composer without sending, chat ready ${ready}`, async () => {
+    const chat = await localChat({ ready });
+    try {
+      const first = document.querySelector<HTMLButtonElement>('[aria-label="Try a command"] button');
+      expect(first?.textContent).toContain("Where is Left Arrow?");
+      expect(document.querySelector("details summary")?.textContent).toBe(ready ? "More ideas" : "Set up chat");
+      await act(async () => first?.focus());
+      expect(chat.highlights.at(-1)).toEqual([62, 38]);
+      await act(async () => first?.click());
+      expect(document.activeElement).toBe(document.querySelector(draftInput));
+      expect(document.querySelector<HTMLTextAreaElement>(draftInput)?.value).toBe("Where is Left Arrow?");
+      expect(document.querySelector(".shortcut-keys")?.textContent).toContain("Left arrow");
+      expect(chat.highlights.at(-1)).toEqual([62, 38]);
+      const replay = document.querySelector<HTMLButtonElement>('button[aria-label="Replay shortcut"]');
+      expect(replay).toBeTruthy();
+      await act(async () => replay?.click());
+      expect(chat.highlights.at(-1)).toEqual([62, 38]);
+      await type(draftInput, "");
+      expect(chat.highlights.at(-1)).toBeNull();
+      expect(document.querySelector(".shortcut-demo")).toBeNull();
+      expect(chat.paths).toEqual([]);
+      expect(chat.calls).toEqual([]);
+    } finally {
+      chat.restore();
+    }
+  });
+}
+
 test("a question about another layer points to the keys to press, then opens the chosen key without sending", async () => {
-  const chat = await modelOff();
+  const chat = await localChat();
   try {
     await type(draftInput, "Find Left Arrow");
     const answer = document.querySelector<HTMLButtonElement>(".key-choices [data-layer=nav]");
@@ -139,7 +169,7 @@ test("a question about another layer points to the keys to press, then opens the
 });
 
 test("the highlighted switch can open a lookup in place and clearing the query removes the highlights", async () => {
-  const chat = await modelOff();
+  const chat = await localChat();
   try {
     await type(draftInput, "Where is Left Control?");
     const result = document.querySelector<HTMLButtonElement>(".key-choices [data-layer=base]");
@@ -157,7 +187,7 @@ test("the highlighted switch can open a lookup in place and clearing the query r
 });
 
 test("trying an absent output is optional, reversible and only stages the key the user chooses", async () => {
-  const chat = await modelOff();
+  const chat = await localChat();
   try {
     await type(draftInput, "Where is F23?");
     await enter();
@@ -190,7 +220,7 @@ test("trying an absent output is optional, reversible and only stages the key th
 });
 
 test("a missing match names the key and gives a way to select it without guessing", async () => {
-  const chat = await modelOff();
+  const chat = await localChat();
   try {
     await type(draftInput, "Swap Left and F23");
     const hint = document.querySelector(".chat-draft-hint")?.textContent;
@@ -207,7 +237,7 @@ test("a missing match names the key and gives a way to select it without guessin
 });
 
 test("choosing between two Esc keys focuses each on the board and waits for a separate decision", async () => {
-  const chat = await modelOff();
+  const chat = await localChat();
   try {
     await type(draftInput, "Make Escape send Q");
     expect(document.querySelector(".choice-heading")?.textContent).toContain("Which Escape should send Q?");
@@ -231,7 +261,7 @@ test("choosing between two Esc keys focuses each on the board and waits for a se
 });
 
 test("only marked keys answer the current question and the board stops accepting answers after the draft opens", async () => {
-  const chat = await modelOff();
+  const chat = await localChat();
   try {
     expect(chat.pickKey.current).toBeNull();
     await type(draftInput, "Change Escape to R");
@@ -247,7 +277,7 @@ test("only marked keys answer the current question and the board stops accepting
 });
 
 test("a source picked on the board lights every matching destination without picking a side", async () => {
-  const chat = await modelOff();
+  const chat = await localChat();
   try {
     await type(draftInput, "Copy Escape to Enter");
     await act(() => { expect(chat.pickKey.current?.(63)).toBe(true); });
@@ -264,7 +294,7 @@ test("a source picked on the board lights every matching destination without pic
 });
 
 test("an unsided output lights the chosen source and waits for a modifier before opening the editor", async () => {
-  const chat = await modelOff();
+  const chat = await localChat();
   try {
     await type(draftInput, "Change Escape to Control");
     await act(() => { expect(chat.pickKey.current?.(63)).toBe(true); });
@@ -288,7 +318,7 @@ test("an unsided output lights the chosen source and waits for a modifier before
 });
 
 test("Back returns to the chosen source, Escape preserves the request and a fresh request forgets the source", async () => {
-  const chat = await modelOff();
+  const chat = await localChat();
   try {
     await type(draftInput, "Copy Escape to Enter");
     await enter();
@@ -315,7 +345,7 @@ test("Back returns to the chosen source, Escape preserves the request and a fres
 });
 
 test("the words on Review and Sync open their local screens without sending a message", async () => {
-  const chat = await modelOff();
+  const chat = await localChat();
   try {
     await type(draftInput, "Review this config");
     await enter();
@@ -329,7 +359,7 @@ test("the words on Review and Sync open their local screens without sending a me
 });
 
 test("a named edit shows both caps and opens the editor without a provider, a save or a message", async () => {
-  const chat = await modelOff();
+  const chat = await localChat();
   try {
     const request = "Change Q to R";
     await type(draftInput, request);
@@ -347,7 +377,7 @@ test("a named edit shows both caps and opens the editor without a provider, a sa
 });
 
 test("a shortcut shows its action in words before Enter opens the key", async () => {
-  const chat = await modelOff();
+  const chat = await localChat();
   try {
     await type(draftInput, "Make Q send Cmd+Shift+4");
     const preview = document.querySelector(".move-match");
@@ -366,7 +396,7 @@ test("a shortcut shows its action in words before Enter opens the key", async ()
 });
 
 test("a parked edit shows the before and after keys and returns to its own layer without sending the message", async () => {
-  const chat = await modelOff({ drafts: [{ layerId: "base", position: 16, binding: { kind: "key", code: "R" } }] });
+  const chat = await localChat({ drafts: [{ layerId: "base", position: 16, binding: { kind: "key", code: "R" } }] });
   try {
     await type(draftInput, "Swap Q and W");
     expect(document.querySelector(".move-match")).toBeNull();
@@ -383,7 +413,7 @@ test("a parked edit shows the before and after keys and returns to its own layer
 });
 
 test("an unfinished hold can be reopened even though it has no binding to send", async () => {
-  const chat = await modelOff({ draftSlots: [{ layerId: "numbers", position: 10 }] });
+  const chat = await localChat({ draftSlots: [{ layerId: "numbers", position: 10 }] });
   try {
     await type(draftInput, "Change Q to R");
     expect(document.querySelector(".move-match")).toBeNull();
@@ -398,7 +428,7 @@ test("an unfinished hold can be reopened even though it has no binding to send",
 });
 
 test("the draft stays in Ask when the editor cannot open", async () => {
-  const chat = await modelOff({ blocked: true });
+  const chat = await localChat({ blocked: true });
   try {
     const request = "Change Q to Left Arrow";
     await type(draftInput, request);
@@ -412,13 +442,13 @@ test("the draft stays in Ask when the editor cannot open", async () => {
 });
 
 test("local actions come before model setup and can open a current review without a provider", async () => {
-  const chat = await modelOff();
+  const chat = await localChat();
   try {
     const actions = document.querySelector('nav[aria-label="For this config"]');
     const setup = document.querySelector("details summary");
     expect(actions?.textContent).toContain("1 problem");
     expect(actions?.textContent).toContain("Typing lab");
-    expect(setup?.textContent).toContain("Set up a model to chat");
+    expect(setup?.textContent).toContain("Set up chat");
     expect(setup?.closest("details")?.open).toBe(false);
     expect(setup && ((actions?.compareDocumentPosition(setup) ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
     await act(async () => actions?.querySelector("button")?.click());
@@ -429,8 +459,29 @@ test("local actions come before model setup and can open a current review withou
   }
 });
 
+test("a question needs an explicit choice before a related command runs without chat", async () => {
+  const chat = await localChat();
+  try {
+    await type(draftInput, "Is my typing private?");
+    expect(document.querySelector(".bar-command-label")?.textContent).toBe("Typing lab");
+    expect(document.querySelector(".bar-command[aria-current=true]")).toBeNull();
+    expect(document.querySelector(".bar-command:disabled")).toBeNull();
+    await enter();
+    expect(chat.calls).toEqual([]);
+    await act(async () => document.querySelector<HTMLElement>(draftInput)?.focus());
+    await choiceKey("ArrowDown");
+    await choiceKey("ArrowDown");
+    expect(document.querySelector(".bar-command[aria-current=true]")?.textContent).toContain("Typing lab");
+    await enter();
+    expect(chat.calls).toEqual(["lab"]);
+    expect(chat.paths).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
+
 test("a watch request uses the local lane and keeps selected keys when navigation is refused", async () => {
-  const chat = await modelOff({ blocked: true, selected: true });
+  const chat = await localChat({ blocked: true, selected: true });
   try {
     await type(draftInput, explicitWatch);
     await enter();
@@ -444,7 +495,7 @@ test("a watch request uses the local lane and keeps selected keys when navigatio
 });
 
 test("the composer button can open the lab with a model off", async () => {
-  const chat = await modelOff();
+  const chat = await localChat();
   try {
     await type(draftInput, explicitWatch);
     const submit = document.querySelector<HTMLButtonElement>(".composer-submit");
@@ -460,7 +511,7 @@ test("the composer button can open the lab with a model off", async () => {
 });
 
 test("the MacBook explains that it cannot record and keeps the explicit watch request local", async () => {
-  const chat = await modelOff({ kanata: true });
+  const chat = await localChat({ kanata: true });
   try {
     expect(document.querySelector('nav[aria-label="For this config"]')?.textContent).not.toContain("Typing lab");
     await type(draftInput, explicitWatch);

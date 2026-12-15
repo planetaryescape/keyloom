@@ -7,6 +7,7 @@ import { bindingLegend } from "../../layout/legend.ts";
 import type { Binding, Layout } from "../../layout/schema.ts";
 import { macMeaning, physicalKeyName } from "../card/card-words.ts";
 import { KeySample } from "../keyboard/KeySample.tsx";
+import { useMediaQuery } from "../shell/useMediaQuery.ts";
 import { moveAction, type KeyEdit } from "./key-move.ts";
 import { layerName } from "./proposal-facts.ts";
 
@@ -42,13 +43,14 @@ export function MoveChange({ layout, board, geometry, at, source }: {
   );
 }
 
-export function MoveKeys({ board, geometry, layout, move, compact }: {
+export function MoveKeys({ board, geometry, layout, move, compact: sheet }: {
   board: BoardDefinition;
   geometry: Geometry | undefined;
   layout: Layout;
   move: KeyEdit;
   compact: boolean;
 }) {
+  const compact = useMediaQuery("(max-height: 560px)") || sheet;
   const { layerId, from } = move;
   const index = layout.layers.findIndex((candidate) => candidate.id === layerId);
   const layer = layout.layers[index];

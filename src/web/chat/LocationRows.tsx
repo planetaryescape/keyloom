@@ -1,5 +1,5 @@
 import { ArrowRight, Keyboard } from "lucide-react";
-import { useImperativeHandle, useLayoutEffect, useState, type RefObject } from "react";
+import { useImperativeHandle, useLayoutEffect, useMemo, useState, type RefObject } from "react";
 import type { BoardDefinition, Geometry } from "../../boards/schema.ts";
 import type { Layout } from "../../layout/schema.ts";
 import { Silhouette } from "../keyboard/Silhouette.tsx";
@@ -7,6 +7,7 @@ import type { MovePath, PickKey } from "./key-move.ts";
 import type { Location, Locations } from "./locate.ts";
 import { moveCap, movePlace } from "./MoveKeys.tsx";
 import { layerName } from "./proposal-facts.ts";
+import { demonstration, ShortcutDemo } from "./ShortcutDemo.tsx";
 import { useChoicePage } from "./useChoicePage.tsx";
 
 type Props = {
@@ -24,6 +25,7 @@ type Props = {
 
 export function LocationRows({ choice, board, geometry, layout, pickKey, onPreview, openKey, openCombo, onEditText, onPlace }: Props) {
   const [active, setActive] = useState<Location | null>(null);
+  const [play, setPlay] = useState(0);
   const { layerId, results } = choice;
   const { visible, rowRef, more } = useChoicePage(results);
   function open(hit: Location) {
@@ -31,7 +33,12 @@ export function LocationRows({ choice, board, geometry, layout, pickKey, onPrevi
     else if (hit.positions[0] !== undefined) openKey?.(hit.positions[0], hit.layerId);
   }
 
-  const current = active && results.includes(active) ? active : results.length === 1 ? results[0] : undefined;
+  const initial = results.length === 1 || results[0]?.via ? results[0] : undefined;
+  const current = active && results.includes(active) ? active : initial;
+  const demo = useMemo(() => {
+    if (!current || results.length > 3 || !results.every((hit) => demonstration(layout, layerId, hit))) return null;
+    return demonstration(layout, layerId, current);
+  }, [current, results, layout, layerId, play]);
   useImperativeHandle(pickKey, () => (position) => {
     if (current && (current.via || current.layerId === layerId) && current.positions.includes(position)) {
       if (current.comboId ? !openCombo : !openKey) return false;
@@ -49,10 +56,17 @@ export function LocationRows({ choice, board, geometry, layout, pickKey, onPrevi
     const [from] = positions;
     if (from === undefined) return;
     const target = current?.positions[0];
+    const via = current?.via;
+    const instruction = via ? `${via.action} ${via.key} ${via.next} ${via.target}` : current?.comboId ? current.label : undefined;
     onPreview(positions.length === 1 ? { kind: "remap", layerId, from }
-      : { kind: "choose-key", layerId, positions, ...(target !== undefined ? { reveal: target } : {}) });
+      : {
+        kind: "choose-key", layerId, positions,
+        ...(target !== undefined ? { reveal: target } : {}),
+        ...(demo ? { demo } : {}),
+        ...(instruction ? { instruction: `${instruction} for ${choice.label}` } : {}),
+      });
     return () => onPreview(null);
-  }, [current, layerId, onPreview, results]);
+  }, [current, demo, layerId, onPreview, results, choice.label]);
 
   if (!results.length) return <>
     <p className="chat-draft-hint">A macro or imported binding may still send it.</p>
@@ -64,6 +78,8 @@ export function LocationRows({ choice, board, geometry, layout, pickKey, onPrevi
     <button type="button" className="choice-text" data-edit-search="" onClick={onEditText}>Edit search</button>
   </>;
   return <>
+    {demo && current && <ShortcutDemo layout={layout} layerId={layerId} demo={demo} hit={current}
+      label={choice.label} replay={() => setPlay((count) => count + 1)} />}
     {visible.map((hit, i) => {
       const index = layout.layers.findIndex((candidate) => candidate.id === hit.layerId);
       const layer = layerName(layout, hit.layerId);

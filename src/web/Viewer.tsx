@@ -2256,7 +2256,11 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       busy={changing}
     />
   );
-  const boardHint = board.id === "ploopy/aplus" ? "Choose a button or knob to edit it"
+  const chatHint = path?.kind === "choose-key" && path.instruction ? path.instruction
+    : path ? "Preview only · Your layout hasn’t changed" : "Pick a key to ask about it · Pick two to swap or copy";
+  const boardHint = mode === "chat" ? chatHint
+    : comboPicking ? "Choose the keys you want to press together"
+    : board.id === "ploopy/aplus" ? "Choose a button or knob to edit it"
     : touch || phone ? "Tap to edit · Hold and drag to swap"
     : inspect ? "Hover over a key to see its combo partners"
     : "Click to edit · Drag to swap · Option-drag to copy · Press a key to find it";
@@ -2530,6 +2534,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             scale={!narrow && editing !== null && !keyOverChat ? boardLayout.scale : 1}
             chatSelected={chatSelected}
             highlighted={libraryHighlight}
+            demo={path?.kind === "choose-key" ? path.demo : undefined}
             arrows={path?.kind === "key-move" ? path.copy ? [path] : [path, { from: path.to, to: path.from }] : []}
             marks={marks}
             remembered={remembered}

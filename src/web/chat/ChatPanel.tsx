@@ -1,5 +1,5 @@
 import { RetryOrRestart } from "../shell/UnexpectedWayOut.tsx";
-import { Activity, ArrowRight, ArrowRightLeft, ClipboardCheck, Cpu, Ellipsis, History, Library, SlidersHorizontal, Spline, Keyboard, MessageSquare, MessagesSquare, Plus, ScrollText, SquarePen, X } from "lucide-react";
+import { Activity, ArrowRight, ArrowRightLeft, ClipboardCheck, Cpu, Ellipsis, History, Library, Lightbulb, SlidersHorizontal, Spline, Keyboard, MessageSquare, MessagesSquare, Plus, ScrollText, SquarePen, X } from "lucide-react";
 import { Menu } from "../shell/Menu.tsx";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -17,6 +17,7 @@ import { moveBetween, movePath, type KeyMove, type MovePath, type PickKey } from
 import { keySearch } from "./key-search.ts";
 import { focusChoice, KeyChoices } from "./KeyChoices.tsx";
 import { DraftKeys, KeyShortcuts } from "./KeyShortcuts.tsx";
+import { KeyExamples } from "./KeyExamples.tsx";
 import { KeyMovePreview } from "./KeyMovePreview.tsx";
 import { MoveKeys } from "./MoveKeys.tsx";
 import { defaultCommandIndex, isWatchTypingRequest, TYPING_LAB, type Command } from "./commands.ts";
@@ -280,8 +281,10 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
       return true;
     }
     if (commandRows.length === 0) return false;
-    if (key === "ArrowDown") setCommandAt((i) => Math.min(commandRows.length, i + 1));
-    else if (key === "ArrowUp") setCommandAt((i) => Math.max(0, i - 1));
+    if (key === "ArrowDown") {
+      const last = needsModel ? commandRows.length - 1 : commandRows.length;
+      setCommandAt((i) => i > last ? 0 : Math.min(last, i + 1));
+    } else if (key === "ArrowUp") setCommandAt((i) => Math.max(0, i - 1));
     else {
       const chosen = commandRows[commandAt];
       if (chosen === undefined) return false;
@@ -369,7 +372,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   // has proposals or an open question, it stops at the first card instead, so the options are read from the top.
   useEffect(() => {
     const element = log.current;
-    if (element === null) return;
+    if (element === null || element.querySelector(".key-examples")) return;
     const ours = placedAt.current !== null && Math.abs(element.scrollTop - placedAt.current) < 2;
     if (!stick.current && !ours && chat.observationFailure === null) return;
     const active = document.activeElement;
@@ -624,8 +627,8 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   const providerForRequest = status?.providers.find((candidate) => candidate.id === status.active?.provider);
   const modelButton = (
     <button type="button" className="chat-model" aria-haspopup="dialog" aria-expanded={modelOpener === "composer"} onClick={() => setModelOpener(modelOpener === "composer" ? null : "composer")}>
-      <Cpu size={14} aria-hidden="true" />
-      <span>{editingRequest ? (providerForRequest ? providerName(providerForRequest) : "Choose a model") : needsModel ? "Model" : answering ? providerName(answering) : usedProvider ? PROVIDER_NAMES[usedProvider] : "Model"}</span>
+      {needsModel ? <SlidersHorizontal size={14} aria-hidden="true" /> : <Cpu size={14} aria-hidden="true" />}
+      <span>{editingRequest ? (providerForRequest ? providerName(providerForRequest) : "Chat settings") : needsModel ? "Chat settings" : answering ? providerName(answering) : usedProvider ? PROVIDER_NAMES[usedProvider] : "Chat settings"}</span>
       {editingRequest ? <small>{status?.active?.model}</small> : !needsModel && modelName ? <small title={modelName}>{modelName}</small> : null}
     </button>
   );
@@ -648,7 +651,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             </button>
             <button type="button" role="menuitem" className="menu-item" onClick={() => { close(); setModelOpener("menu"); }}>
               <Cpu size={14} aria-hidden="true" />
-              <span className="menu-item-label">Model…</span>
+              <span className="menu-item-label">Chat settings…</span>
             </button>
           </>
         )}
@@ -664,6 +667,22 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   const presentation: "bar" | "panel" = sheet || variant === "bar" ? "panel" : "bar";
   // The folded line existed only to keep the foot bar off a short board; the side column doesn't cover the board, so it never folds.
   const folded = presentation === "bar" && collapsed && view === "chat" && !needsModel && chat.problem === null && !newestFailed && !streaming && (lineProposal !== undefined || empty);
+  const localStart = variant === "bar" && moveLayer !== undefined && empty && !draft.trim() && !carried && !chat.problem && !folded;
+  const pickExample = (text: string) => {
+    composerEpoch.current++;
+    setDraft(text);
+    input.current?.focus();
+  };
+  function revealOptions(panel: HTMLDetailsElement) {
+    const list = log.current;
+    if (!panel.open || !list) return;
+    const start = panel.getBoundingClientRect().top;
+    const end = panel.querySelector("button, input")?.getBoundingClientRect().bottom ?? start;
+    list.scrollTop += Math.max(start, end + 8 - list.clientHeight) - list.getBoundingClientRect().top;
+  }
+  const prompts = empty && !needsModel && !draft.trim() && !chat.problem && !carried && !folded
+    ? <EmptyChat selection={chips} promptsOnly={!!localStart && (!selection || selection.positions.length <= 2)} onPick={pickExample} />
+    : null;
   useEffect(() => {
     if (variant === "bar" && !sheet) onPresentation?.(presentation);
     // The panel is laid out after this render; rest the log once it has its height.
@@ -789,11 +808,12 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             }}
           >
             {match && <MoveKeys move={match} board={board} geometry={commands?.geometry} layout={layout} compact={sheet} />}
-            {variant === "bar" && moveLayer && empty && !draft.trim() && !carried && !chat.problem && (needsModel || selection?.positions.length === 2) ? (
+            {localStart && !selection && <KeyExamples layout={layout} layerId={moveLayer} search={search}
+              canLocate={canSwitch} compact={sheet} showMove={showMove} onPick={pickExample} />}
+            {localStart && selection ? (
               <KeyShortcuts
                 board={board} geometry={commands?.geometry} compact={sheet}
                 layout={layout} layerId={moveLayer} selection={selection} onEdit={onOpenKey} onPreview={runCommand}
-                onExample={(text) => { setDraft(text); input.current?.focus(); }}
               />
             ) : null}
             {shortcuts.length === 0 || chat.problem !== null ? null : (
@@ -801,7 +821,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
                 {shortcuts.map((command) => (
                   <button key={command.kind} type="button" onClick={() => runCommand(command)}>
                     <CommandIcon kind={command.kind} />
-                    <span><strong>{command.label}</strong><small>{command.detail}</small></span>
+                    <span><strong>{command.kind === "review" ? <>Review<span> this config</span></> : command.label}</strong><small>{command.detail}</small></span>
                     <ArrowRight size={14} aria-hidden="true" />
                   </button>
                 ))}
@@ -810,15 +830,15 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             {request?.kind === "no-match" && !chat.problem && <p role="status" className="chat-draft-hint">{request.message}</p>}
             {needsModel && chat.problem === null && variant === "bar" ? (
               <>
-              {draft.trim() && !commandRows.length && !request ? <p className="chat-draft-hint">{
+              {draft.trim() && !currentCommand && !request ? <p className="chat-draft-hint">{
                 draftSlots.length ? (draftSlots.length === 1 ? "Save or discard your unfinished edit first." : "Save or discard your unfinished edits first.")
                   : !moveLayer ? "Finish your current edit before changing another key. You can still open History."
                   : selection?.positions.length === 1 ? "Try “Make this key Escape” or select a second key to swap or copy."
                     : selection ? "Select two keys and type “swap” to preview the change."
-                      : "Name a key and what it should send, or pick two keys to swap or copy. You can also open Review or History."
+                      : "Type “Review” to check this layout, or pick two keys to swap or copy. For other questions, set up chat."
               }</p> : null}
-              <details className="chat-model-setup" hidden={!!match}>
-                <summary>Set up a model to chat</summary>
+              <details className="chat-model-setup" hidden={!!match} onToggle={(event) => revealOptions(event.currentTarget)}>
+                <summary><SlidersHorizontal size={16} aria-hidden="true" />Set up chat</summary>
                 {offersPicker(status) ? (
                   <div className="bar-needs-model">
                     <p>{PROVIDER_NAMES[status.active?.provider ?? "anthropic"]} needs setup. Choose a model that is ready, or set this one up.</p>
@@ -838,12 +858,12 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             ) : needsModel && chat.problem === null ? (
               <MissingKey setup={setup} />
             ) : match ? null : empty && chat.problem === null && carried === null ? (
-              draft.trim() ? <p className="chat-draft-hint">{chips ? "Your selected keys go with this message." : "Select keys to include them in your message."} You can review any proposed changes before you apply them.</p> : (
-                <EmptyChat selection={chips} promptsOnly={!!moveLayer && variant === "bar" && selection?.positions.length === 2} onPick={(prompt) => {
-                  setDraft(prompt);
-                  input.current?.focus();
-                }} />
-              )
+              draft.trim() ? <p className="chat-draft-hint">{chips ? "Your selected keys go with this message." : "Select keys to include them in your message."} You can review any proposed changes before you apply them.</p>
+                : localStart && !selection ? <details className="chat-model-setup" onToggle={(event) => revealOptions(event.currentTarget)}>
+                  <summary><Lightbulb size={16} aria-hidden="true" />More ideas</summary>
+                  {prompts}
+                </details>
+                  : prompts
             ) : (
               <>
               {carried === null ? null : <CarriedThreadView thread={carried} boardName={board.name.replace(/ keyboard \(ANSI\)$/, "")} {...(configCards === undefined ? {} : { configCards })} reference={drawCarriedReference} />}
@@ -942,14 +962,14 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
                   </button>
                 </li>
               ))}
-              <li data-current={commandAt === commandRows.length}>
-                <button type="button" className="bar-command" aria-current={commandAt === commandRows.length} disabled={needsModel} onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setCommandAt(commandRows.length)} onClick={() => send(draft)}>
+              {!needsModel && <li data-current={commandAt === commandRows.length}>
+                <button type="button" className="bar-command" aria-current={commandAt === commandRows.length} onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setCommandAt(commandRows.length)} onClick={() => send(draft)}>
                   <MessageSquare size={14} aria-hidden="true" />
                   <span className="bar-command-label">Ask keyloom</span>
                   <span className="bar-command-detail">“{draft.trim()}”</span>
                   {commandAt === commandRows.length ? <kbd className="bar-command-key">↵</kbd> : null}
                 </button>
-              </li>
+              </li>}
             </ul>
           )}
           {move && createPortal(<KeyMovePreview
@@ -986,8 +1006,8 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             {...(onOpenKey === undefined ? {} : { onOpenKey })}
             onClearSelection={onClearSelection}
             inputRef={input}
-            blockedReason={needsModel ? "Set up a model to send a message." : null}
-            {...(variant === "bar" ? { quiet: { model: modelButton, command: choice?.kind === "locate" ? "Review search results" : choice?.kind === "choose-layer" ? "Choose a layer" : choice ? "Choose a key" : commandRows[commandAt]?.label, menu: barMenu, placeholder: empty ? (needsModel ? "Change a key or find a command" : "Ask about this keyboard or change a key") : "Reply, or ask for something else" } } : {})}
+            blockedReason={needsModel ? "Find a key or try a command. Set up chat for other questions." : null}
+            {...(variant === "bar" ? { quiet: { model: modelButton, command: choice?.kind === "locate" ? "Review search results" : choice?.kind === "choose-layer" ? "Choose a layer" : choice ? "Choose a key" : commandRows[commandAt]?.label, menu: barMenu, placeholder: empty ? (needsModel ? "Find or change a key" : "Ask or change a key") : "Reply, or ask for something else" } } : {})}
           />}
         </>
       )}

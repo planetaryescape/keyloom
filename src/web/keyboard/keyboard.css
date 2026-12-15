@@ -833,6 +833,10 @@ button.cap[data-combo-hover="true"] .cap-body {
   box-shadow: 0 0 0 2px var(--ink-2), 0 calc(var(--u) * 0.1) calc(var(--u) * 0.2) var(--cap-drop);
 }
 
+.workbench[data-tool="chat"] button.cap[data-highlight="true"] .cap-body {
+  box-shadow: 0 0 0 2px var(--ink), 0 0 calc(var(--u) * .45) color-mix(in oklab, var(--ink) 32%, transparent);
+}
+
 /* A key a drag is over, and the key being dragged. */
 button.cap[data-drop="true"] .cap-body {
   box-shadow: 0 0 0 3px var(--ink), 0 calc(var(--u) * 0.1) calc(var(--u) * 0.2) var(--cap-drop);
