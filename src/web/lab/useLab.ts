@@ -25,6 +25,8 @@ export function useLab(token: string, layoutRef: string, open: boolean) {
   const [passages, setPassages] = useState<LabPassage[]>([]);
   const [canRecord, setCanRecord] = useState<{ ok: boolean; why: string | null } | null>(null);
   const [sessions, setSessions] = useState<LabSession[]>([]);
+  const removedDuringLoad = useRef<Set<string> | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   // The server's code for the problem, which puts its fix beside it (R1-19), and whether the lab's own lists failed to load.
   const [problemCode, setProblemCode] = useState<string | null>(null);
@@ -40,6 +42,19 @@ export function useLab(token: string, layoutRef: string, open: boolean) {
   const [discardProblem, setDiscardProblem] = useState<{ message: string; code: string } | null>(null);
   // What was last asked for, so Try again after a refusal (an Input Monitoring prompt, a busy keyboard) starts the same passage.
   const lastChoice = useRef<{ passageId?: string; text?: string }>({});
+
+  const refreshSessions = useCallback(async (signal?: AbortSignal) => {
+    const removed = new Set<string>();
+    removedDuringLoad.current = removed;
+    try {
+      const next = await api.fetchSessions(token, layoutRef, signal);
+      if (removedDuringLoad.current === removed && !signal?.aborted) setSessions(next.filter((s) => !removed.has(s.id)));
+    } catch (error) {
+      if (removedDuringLoad.current === removed && !signal?.aborted) throw error;
+    } finally {
+      if (removedDuringLoad.current === removed) removedDuringLoad.current = null;
+    }
+  }, [token, layoutRef]);
 
   const cancel = useCallback(async () => {
     if (cancelling.current) return;
@@ -91,11 +106,9 @@ export function useLab(token: string, layoutRef: string, open: boolean) {
       setPassages(r.passages);
       setCanRecord({ ok: r.canRecord, why: r.why });
     }, failed);
-    void api.fetchSessions(token, layoutRef, controller.signal).then((next) => {
-      if (!controller.signal.aborted) setSessions(next);
-    }, failed);
+    void refreshSessions(controller.signal).catch(failed);
     return () => controller.abort();
-  }, [token, layoutRef, open, loads]);
+  }, [token, layoutRef, open, loads, refreshSessions]);
 
   // A later action's own failure replaces a failed list load's, so its code picks the button, not the load's Try again (#313 review).
   const say = (error: unknown) => {
@@ -139,6 +152,7 @@ export function useLab(token: string, layoutRef: string, open: boolean) {
   }, [open, canRecord, discardProblem, token, layoutRef, cancel]);
 
   const showSession = useCallback(async (id: string, run: boolean) => {
+    if (listening.current || starting.current || cancelling.current) return;
     setPhase({ kind: "reading" });
     setProblem(null);
     setProblemCode(null);
@@ -155,9 +169,9 @@ export function useLab(token: string, layoutRef: string, open: boolean) {
       setPhase({ kind: "start" });
     } finally {
       // An incomplete capture is saved even when analysis is refused.
-      void api.fetchSessions(token, layoutRef).then(setSessions, () => {});
+      void refreshSessions().catch(() => {});
     }
-  }, [token, layoutRef]);
+  }, [token, refreshSessions]);
 
   const stop = useCallback(async (typed: string) => {
     if (phase.kind !== "listening" || !listening.current) return;
@@ -175,15 +189,19 @@ export function useLab(token: string, layoutRef: string, open: boolean) {
 
   // A session leaves the list only once the server has deleted it; a failed delete keeps the row and says why (R3-23).
   const remove = useCallback(async (id: string) => {
+    if (deleting !== null) return;
+    setDeleting(id);
     try {
       await api.deleteSession(token, id);
+      removedDuringLoad.current?.add(id);
+      setSessions((list) => list.filter((s) => s.id !== id));
+      setFailedRead((current) => current === id ? null : current);
     } catch (error) {
       say(error);
-      return;
+    } finally {
+      setDeleting(null);
     }
-    setSessions((list) => list.filter((s) => s.id !== id));
-    setPhase({ kind: "start" });
-  }, [token]);
+  }, [token, deleting]);
 
   const openFinding = (id: string | null) => setPhase((p) => (p.kind === "readout" ? { ...p, open: id, trying: null } : p));
   const tryFix = (index: number | null) => setPhase((p) => (p.kind === "readout" ? { ...p, trying: index } : p));
@@ -191,8 +209,8 @@ export function useLab(token: string, layoutRef: string, open: boolean) {
   return {
     token, phase, passages, canRecord, sessions, problem: discardProblem?.message ?? problem, problemCode: discardProblem?.code ?? problemCode,
     loadFailed: discardProblem === null && loadFailed, startPending, discardPending, reload: () => setLoads((n) => n + 1), start, retry: () => start(lastChoice.current),
-    stop, cancel, showSession, remove, openFinding, tryFix, again: () => setPhase({ kind: "start" }),
-    readAgain: failedRead === null ? null : () => void showSession(failedRead, true),
+    stop, cancel, showSession, remove, deleting, openFinding, tryFix, again: () => setPhase({ kind: "start" }),
+    readAgain: failedRead === null || failedRead === deleting ? null : () => void showSession(failedRead, true),
   };
 }
 

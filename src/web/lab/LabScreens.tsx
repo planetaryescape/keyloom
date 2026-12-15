@@ -1,10 +1,11 @@
-import { ArrowLeft, LoaderCircle, Play, RotateCw, Trash2, X } from "lucide-react";
+import { ArrowLeft, LoaderCircle, Play, RotateCw, X } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
 import type { FingerReadout, LabReadout } from "../../api/lab.ts";
 import type { ProposalCard } from "../../api/http.ts";
 import { formatWhen } from "../history/words.ts";
 import type { Lab } from "./useLab.ts";
 import { Listening } from "./Listening.tsx";
+import { SessionHistory } from "./SessionHistory.tsx";
 import { ReplayCounts, TimingExample } from "./Replay.tsx";
 import type { Pair } from "./usePracticeKeys.ts";
 import { clock, LAB_NEEDS_DOCKER, labApplyFailure, labFixClosed, labFixes, labNeedsDocker, labProblemText, noProposalWords, notProposed, READ_WITH_FIXES } from "./lab-words.ts";
@@ -114,30 +115,7 @@ function StartCard({ lab, boardName, phone, onClose, fixes }: { lab: Lab; boardN
           </div>
         );
       })()}
-      {lab.sessions.length === 0 ? null : (
-        <div className="lab-past">
-          <h3>Earlier sessions</h3>
-          <ul>
-            {lab.sessions.slice(0, 3).map((s) => (
-              <li key={s.id}>
-                {/* keyloom refuses to read a recording that lost keys, so it isn't a button: it says why, and Start listening records again (R4-14). */}
-                {s.incomplete === true ? (
-                  <span className="lab-past-row" data-incomplete="true">
-                    <span>{formatWhen(s.startedAt, Date.now())}</span>
-                    <span className="lab-note">{clock(s.endedAt - s.startedAt)} · incomplete, so it can&apos;t be read</span>
-                  </span>
-                ) : (
-                  <button type="button" className="lab-past-row" disabled={blocked} onClick={() => void lab.showSession(s.id, false)}>
-                    <span>{formatWhen(s.startedAt, Date.now())}</span>
-                    <span className="lab-note">{clock(s.endedAt - s.startedAt)} · {s.analysed ? "read" : "not read yet"}</span>
-                  </button>
-                )}
-                <button type="button" className="sheet-close" aria-label="Delete this session" disabled={blocked} onClick={() => void lab.remove(s.id)}><Trash2 size={14} aria-hidden="true" /></button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <SessionHistory lab={lab} blocked={blocked} />
     </section>
   );
 }

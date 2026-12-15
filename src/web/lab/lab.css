@@ -12,7 +12,9 @@
      less the top bar's row bounds it too, and the card scrolls inside. */
   max-height: min(calc(100% - 2 * var(--space-5)), calc(100dvh - 120px));
   overflow-y: auto;
-  padding: var(--space-5) var(--space-5) var(--space-4);
+  --lab-edge: var(--space-5);
+  padding: 0 var(--lab-edge) var(--space-4);
+  scroll-padding-top: calc(var(--lab-edge) + var(--space-7));
   border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--card-shadow);
@@ -25,6 +27,14 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
+}
+
+.lab-card > .lab-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--lab-edge) 0 var(--space-1);
+  background: var(--surface);
 }
 
 .lab-head h2,
@@ -152,7 +162,11 @@
 .lab-past-row {
   display: flex;
   flex: 1;
+  align-items: center;
+  gap: var(--space-2);
   justify-content: space-between;
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);
@@ -162,6 +176,35 @@
   font-size: var(--text-sm);
   text-align: left;
   cursor: pointer;
+}
+
+.lab-past .link-button {
+  padding: var(--space-2);
+}
+
+.lab-past .sheet-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.lab-session-name {
+  display: grid;
+  min-width: 0;
+  gap: calc(var(--space-1) / 2);
+  font-variant-numeric: tabular-nums;
+}
+
+.lab-duration {
+  white-space: nowrap;
+}
+
+.lab-session-action {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
 }
 
 .lab-past-row:hover {
@@ -604,7 +647,7 @@
 
   .lab-card {
     top: var(--space-3);
-    padding: var(--space-4);
+    --lab-edge: var(--space-4);
   }
 
   .lab-choices {
