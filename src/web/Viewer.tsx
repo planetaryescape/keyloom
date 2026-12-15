@@ -393,7 +393,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const keyboard = useRef<KeyboardHandle>(null);
   const stageRef = useRef<HTMLElement>(null);
   const workbenchRef = useRef<HTMLDivElement>(null);
-  useKeyLift(workbenchRef, editing?.position ?? null);
+  const captureKey = useKeyLift(workbenchRef, editing?.position ?? null);
   // How the board moves for the key card: its halves part when the card would cover a key, and it slides only if that can't fit (P2).
   const [boardLayout, setBoardLayout] = useState<BoardLayout>({ shift: 0, part: null, scale: 1 });
   // A key another key's card points at ("Also on Colemak"), lit on the board while pointed at.
@@ -1375,6 +1375,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     // A draft is the person's work: moving to another key keeps it on its key, dashed amber, to come back to (D-317).
     setSelected(index);
     if (index !== editing.position) {
+      captureKey(index);
       keepOpenDraft();
       setDraft(CLEAN);
       setEditing({ layerId: editing.layerId, position: index, focus: false, ...resumeFor(editing.layerId, index) });
@@ -1443,6 +1444,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     setComboDraft(null);
     setComboPicking(false);
     if (editing?.position === position && editing.layerId === (onLayer ?? layer.id)) return;
+    if (editing?.position !== position) captureKey(position);
     keepOpenDraft();
     setDraft(CLEAN);
     setPlacing(null);
