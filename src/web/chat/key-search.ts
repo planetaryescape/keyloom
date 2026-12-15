@@ -1,7 +1,9 @@
 import type { ChatSelection } from "../../api/http.ts";
+import type { BoardDefinition } from "../../boards/schema.ts";
 import type { Layout } from "../../layout/schema.ts";
 import { matchingKeys } from "../editor/move-targets.ts";
 import { keyRequest, namedKeys, type KeyEdit, type KeyQuestion } from "./key-move.ts";
+import { locateRequest, type Locations } from "./locate.ts";
 import { layerName } from "./proposal-facts.ts";
 
 export type LayerChoice = {
@@ -11,7 +13,7 @@ export type LayerChoice = {
   options: (KeyEdit | KeyQuestion)[];
 };
 
-export function keySearch(layout: Layout) {
+export function keySearch(layout: Layout, board?: BoardDefinition) {
   const layers = new Map<string, ReturnType<typeof matchingKeys>>();
   const lookup: typeof matchingKeys = (document, id) => {
     const cached = layers.get(id);
@@ -20,9 +22,11 @@ export function keySearch(layout: Layout) {
     layers.set(id, index);
     return index;
   };
-  return (text: string, layerId: string, selection: ChatSelection | null, otherLayers: boolean): KeyEdit | KeyQuestion | LayerChoice | { kind: "no-match"; message: string } | null => {
+  return (text: string, layerId: string, selection: ChatSelection | null, otherLayers: boolean): KeyEdit | KeyQuestion | LayerChoice | Locations | { kind: "no-match"; message: string } | null => {
     const request = keyRequest(text, layout, layerId, selection, lookup);
     if (request || selection || !otherLayers) return request;
+    const locations = locateRequest(text, layout, layerId, board);
+    if (locations) return locations;
     const edit = namedKeys(text);
     if (!edit) return null;
     const missing = edit.names.filter((name) => lookup(layout, layerId)(name).length === 0);

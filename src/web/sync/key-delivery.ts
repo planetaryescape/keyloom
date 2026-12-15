@@ -1,6 +1,7 @@
 import type { BoardSync } from "../../api/http.ts";
-import { afterApply, syncingAnotherRevision, type AfterApply } from "../release/flash-words.ts";
-import { syncLine } from "./words.ts";
+import { afterApply, type AfterApply } from "../release/flash-words.ts";
+import { revisionSync } from "./revision-sync.ts";
+import { syncDuration, syncLine } from "./words.ts";
 
 interface Delivery {
   phase: "local" | "building" | "restarting" | "writing" | "verifying" | "confirmed" | "attention" | "offline";
@@ -17,20 +18,18 @@ export function keyDelivery(board: { name: string; firmware: string }, sync: Boa
   if (!sync || layoutId !== sync.layoutId) return pending;
   if (sync.needsMac) return { phase: "attention", title, detail: "Open keyloom on your Mac to use this layout.", action: null };
   const state = sync.state;
-  const current = revisionId === sync.headRevisionId;
-  if (state.kind === "syncing") {
-    if (!current || syncingAnotherRevision(sync, revisionId)) {
-      return { phase: "local", title, detail: "An earlier version is still syncing.", action: null };
-    }
+  const progress = revisionSync(sync, layoutId, revisionId);
+  if (progress?.kind === "checking") return pending;
+  if (progress?.kind === "syncing") {
     const writing = board.firmware === "kanata"
       ? { building: "Preparing the layout", restarting: "Restarting kanata", writing: "Applying the layout", verifying: "Checking the remap" }
       : { building: "Building firmware", restarting: `Restarting your ${board.name}`, writing: `Writing to your ${board.name}`, verifying: `Checking your ${board.name}` };
-    return { phase: state.step, title, detail: writing[state.step], action: null };
+    return { phase: progress.step, title, detail: writing[progress.step], action: null };
   }
-  if (!current) return state.kind === "in_sync" || (state.kind === "behind" && state.why === "waiting")
-    ? { phase: "local", title, detail: "Checking the latest change.", action: null }
-    : pending;
-  if (state.kind === "in_sync") return { phase: "confirmed", title: "Verified", detail: note.toast, action: null };
+  if (progress?.kind === "confirmed") {
+    const duration = syncDuration(sync);
+    return { phase: "confirmed", title: "Verified", detail: duration ? `On your ${board.name} in ${duration}.` : note.toast, action: null };
+  }
   if (state.kind === "needs_hand") {
     return { phase: "attention", title, detail: `Your ${board.name} needs a hand.`, action: { id: "open_status", label: "Show steps" } };
   }

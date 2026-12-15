@@ -45,7 +45,7 @@ try {
     browser("wait", ".workbench");
     openChat();
     removePopoverSupport();
-    menu(); choose("Model…");
+    menu(); choose("Chat settings…");
     browser("wait", ".provider-picker");
     check(`${width}x${height}: fields and footer within viewport without Popover API`, `const p=document.querySelector('.provider-picker'),r=p.getBoundingClientRect(),f=p.querySelector('.provider-actions').getBoundingClientRect();if(!document.querySelector('.workbench')||window.pickerErrors.length||p.parentElement!==document.body)throw Error('portal/app failed');if(r.top<11||r.left<11||r.bottom>innerHeight-11||r.right>innerWidth-11||f.bottom>innerHeight-11)throw Error(JSON.stringify({r:r.toJSON(),f:f.toJSON()}));if(!p.contains(document.activeElement))throw Error('picker focus missing');`);
     rectangles.push(browser("eval", `JSON.stringify({viewport:[innerWidth,innerHeight],picker:document.querySelector('.provider-picker').getBoundingClientRect().toJSON(),body:document.querySelector('.provider-picker-content').getBoundingClientRect().toJSON(),scrollHeight:document.querySelector('.provider-picker-content').scrollHeight,footer:document.querySelector('.provider-actions').getBoundingClientRect().toJSON()})`));
@@ -70,14 +70,14 @@ try {
     }
     browser("press", "Escape");
     check("Escape closes only picker and restores More focus", "if(document.querySelector('.provider-picker')||document.activeElement!==document.querySelector('.chat .bar-more')||!document.querySelector('.chat textarea')?.checkVisibility())throw Error('Escape/focus failed');");
-    menu(); choose("Model…");
+    menu(); choose("Chat settings…");
     browser("find", "role", "button", "click", "--name", "Cancel", "--exact");
     check("pointer Cancel restores trigger", "if(document.querySelector('.provider-picker')||document.activeElement!==document.querySelector('.chat .bar-more'))throw Error('Cancel failed');");
-    menu(); choose("Model…");
+    menu(); choose("Chat settings…");
     browser("fill", ".provider-model input", "synthetic-viewport-model");
     browser("find", "role", "button", "click", "--name", "Use for new conversations");
     browser("wait", "--fn", "!document.querySelector('.provider-picker')");
-    menu(); choose("Model…");
+    menu(); choose("Chat settings…");
     browser("mouse", "move", "4", "4");
     browser("mouse", "down");
     browser("mouse", "up");

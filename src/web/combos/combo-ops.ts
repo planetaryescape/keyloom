@@ -2,6 +2,9 @@
 // tested without a browser. A combo is stored by key position, which is what both firmwares need.
 import type { ChangeOp } from "../../layout/change.ts";
 import type { Binding, Combo, Layout } from "../../layout/schema.ts";
+import { describeKey } from "../../layout/describe.ts";
+import { deepEqual } from "../../layout/equal.ts";
+import { cardTitle } from "../card/card-words.ts";
 import { bindingSummary } from "../editor/draft.ts";
 
 /** Two keys at least make a combo; the firmware has no ceiling of its own that keyloom knows (16#positions). */
@@ -59,10 +62,34 @@ export function comboProblem(layout: Layout, combo: Combo, isNew: boolean): stri
   return null;
 }
 
-/** The history line for a combo change. */
+export function comboLayer(layout: Layout, combo: Pick<Combo, "layerIds">, current?: string) {
+  const ids = combo.layerIds;
+  const available = (id: string) => ids === "all" || ids.includes(id);
+  const index = current ? layout.layers.findIndex((layer) => layer.id === current && available(current)) : -1;
+  if (index >= 0) return index;
+  return Math.max(0, layout.layers.findIndex((layer) => available(layer.id)));
+}
+
+export function comboKeys(layout: Layout, combo: Pick<Combo, "layerIds" | "positions">): string {
+  const layer = comboLayer(layout, combo);
+  return combo.positions.map((position) => describeKey(layout, layer, position)?.legend.tap || "blank key").join(" + ");
+}
+
+export function comboAction(layout: Layout, combo: Combo): string {
+  return `${comboKeys(layout, combo)} → ${cardTitle(combo.output, layout)}`;
+}
+
 export function comboSummary(layout: Layout, combo: Combo, verb: "Added" | "Changed" | "Removed"): string {
-  const keys = combo.positions.map((position) => position + 1).join(" + ");
-  return `${verb} combo ${combo.name} (keys ${keys})`;
+  const original = verb === "Changed" && layout.combos.find((item) => item.id === combo.id);
+  const keys = comboKeys(layout, combo);
+  const named = comboNameFor(layout, combo.output, combo.id) !== combo.name && combo.name.toLowerCase() !== keys.toLowerCase();
+  let words = `${verb} combo${named ? ` “${combo.name}”` : ""} ${comboAction(layout, combo)}`;
+  if (original && deepEqual(original.output, combo.output) && sameKeys(original.positions, combo.positions)) {
+    if (original.name !== combo.name) words = `Renamed ${keys} to “${combo.name}”`;
+    else if (!deepEqual(original.layerIds, combo.layerIds)) words = `Changed the layers for ${comboAction(layout, combo)}`;
+    else if (original.timeoutMs !== combo.timeoutMs) words = `Set the timing for ${keys} to ${combo.timeoutMs ? `${combo.timeoutMs} ms` : "the default"}`;
+  }
+  return words.length > 200 ? `${verb} combo ${combo.name}`.slice(0, 200) : words;
 }
 
 /** Combos that apply on a layer, for the lines drawn over the board. */

@@ -58,7 +58,7 @@ export function appLabBackend(app: App, deps: LabDeps): LabBackend {
         if (why !== null) throw new UsageError(why);
         recording = await beginRecording(app, ref, deps, { ...(request.passageId ? { passageId: request.passageId } : {}), ...(request.text !== undefined ? { text: request.text } : {}) });
         const { passage, startedAt } = recording;
-        return { passage: { ...passageView(passage), steps: passage.steps }, startedAt };
+        return { passage: passageView(passage), startedAt };
       });
       starting.add(operation);
       void operation.then(() => { starting.delete(operation); }, () => { starting.delete(operation); });

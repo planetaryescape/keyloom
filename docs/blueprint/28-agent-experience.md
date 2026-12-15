@@ -1,5 +1,7 @@
 # 28: The agent works beside the keyboard
 
+Source update, 2026-12-15. Ask shows how to reach a key on another layer. It can preview a shortcut, open Review or offer an exercise without sending a message (D-725).
+
 Source update, 2026-12-15. Ask opens named edits and previews moves locally. If several keys match, pick one on the board or in the list. If a key is missing, Ask can show a layer where the edit works. A copy shows which key stays put and offers a swap if that would keep both functions. “Review this config” opens the findings. “Sync now” shows the next choice. A person can resume a draft or choose a typing passage. Saving a change and starting a recording each need a separate choice (D-703, D-704, D-709 to D-711, D-714, D-716, D-719, D-720).
 
 Status update, 2026-12-12. D-698 lets a user choose an OpenAI-compatible server for new conversations. D-697 puts the model and Send in the composer. The header offers New conversation and Conversations. Small proposals show the keys that will change before Apply. A selected key changes the suggested questions. Exact commands open Settings, History, Library, Combos, Review and Proposals unless a different config has the same name. D-695 keeps Ask selected for short questions that also match commands.

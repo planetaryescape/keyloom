@@ -1,3 +1,4 @@
+import type { KeyStep } from "../keyboard/KeySignal.tsx";
 import type { ApplyRequest, ApplyResponse } from "../../api/http.ts";
 import { keyIn } from "../../validation/words.ts";
 import { ArrowLeftRight, ArrowRight, LoaderCircle, Plus, Timer, TriangleAlert, X } from "lucide-react";
@@ -130,7 +131,9 @@ interface Props {
   /** A notice that belongs to this key, such as the offer to read an old tap dance into keyloom. */
   notice?: ReactNode;
   saved?: ReactNode;
+  signal?: KeyStep | undefined;
   savedBeforeTitle?: string | undefined;
+  savedPartner?: ReactNode;
   /** The physical cap colour, LED and layer light, so the hero looks like the key on the board. */
   capTone?: "light" | "dark" | null;
   keycap?: KeycapColour | undefined;
@@ -650,7 +653,9 @@ export function KeyPanel(props: Props) {
   const title = isEncoder ? aplus ? `${position === 6 ? "Left" : "Right"} knob` : `${props.board?.hands.left.includes(position) ? "Left" : "Right"} encoder` : pressTitle;
   const previousTitle = dirty && binding !== null ? beforeTitle(original, binding, layout) : props.savedBeforeTitle;
   const Direction = preview ? ArrowLeftRight : ArrowRight;
-  const transition = previousTitle !== undefined && previousTitle !== pressTitle
+  const transition = !dirty && props.savedPartner
+    ? <span className="card-previous">{props.savedPartner}<ArrowLeftRight size={16} aria-hidden="true" /><span className="sr-only"> swapped with </span></span>
+    : previousTitle !== undefined && previousTitle !== pressTitle
     ? <span className="card-previous">{previousTitle}<Direction size={16} aria-hidden="true" /><span className="sr-only">{preview ? " swaps with " : " changes to "}</span></span>
     : null;
   const where2 = [fingerWords(finger), layerDisplayName(layer.name)].filter(Boolean).join(" · ");
@@ -710,7 +715,7 @@ export function KeyPanel(props: Props) {
           <p>
             {isEncoder && transition ? <>Press {transition}{pressTitle} · </> : null}
             <span className={showNoteInHeading ? "sr-only" : undefined}>{where2}{advanced ? ` · key ${position + 1}` : ""}</span>
-            {showNoteInHeading ? <span className="card-tools-note">{toolsNote}</span> : null}
+            {showNoteInHeading ? <span className="card-tools-note" role="status">{toolsNote}</span> : null}
           </p>
         </div>
         <div className="card-tools">
@@ -731,11 +736,12 @@ export function KeyPanel(props: Props) {
       </header>
       <div className="card-edit">
       <div className="card-scroll">
-      {showNoteInHeading || toolsNote === null ? null : <p className="card-tools-note">{toolsNote}</p>}
+      {showNoteInHeading || toolsNote === null ? null : <p className="card-tools-note" role="status">{toolsNote}</p>}
       <fieldset className="card-body" disabled={applying}>
         {props.board === undefined ? null : <EncoderTurns board={props.board} layer={layer} position={position} draft={draft.sensorBindings} onChange={(sensorBindings) => update((previous) => ({ ...previous, sensorBindings, sensorBindingsOriginal: previous.sensorBindingsOriginal === undefined ? layer.sensorBindings ?? null : previous.sensorBindingsOriginal }))} />}
         <div className="card-hero">
           <HeroCap
+            signal={!showFoot && picker === null ? props.signal : undefined}
             position={position}
             capTone={props.capTone}
             deck={props.board?.display?.surface === "deck"}

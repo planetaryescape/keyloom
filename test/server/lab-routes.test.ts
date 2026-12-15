@@ -52,6 +52,8 @@ describe("a session through the routes", () => {
     const passages = LabPassagesResponseSchema.parse(await (await call(`/api/lab/${layoutId}/passages`)).json());
     expect(passages.canRecord).toBe(true);
     expect(passages.passages.map((p) => p.id)).toContain("finger-drill");
+    expect(passages.passages.find((passage) => passage.id === "starter")?.steps?.[0]?.kind).toBe("hold");
+    expect(passages.passages.find((passage) => passage.id === "home-row-rolls")?.steps?.[0]?.kind).toBe("text");
 
     const started = await post(`/api/lab/${layoutId}/recording`, { text: `  ${SCRIPT.toUpperCase()}!   ` });
     expect(started.status).toBe(201);

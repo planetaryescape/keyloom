@@ -111,9 +111,19 @@ describe("the review", () => {
     expect((await post(`${base}/stop`, { extra: 1 })).status).toBe(400);
   });
 
-  test("before any run there is none, and the head is named so the page can tell", async () => {
-    const { w, read, base } = await serve();
-    expect(await read(base)).toEqual({ layoutId: w.layoutId, headRevisionId: w.head(), review: null });
+  test("before any run the saved layout has local checks that can be hidden and restored", async () => {
+    const { w, read, post, base } = await serve();
+    const first = await read(base);
+    expect(first).toMatchObject({ layoutId: w.layoutId, headRevisionId: w.head(), review: null, local: { revisionId: w.head() } });
+    const items = first.local!.items;
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((i) => i.source === "check" && i.proposalId === null)).toBe(true);
+    const url = `${base}/items/${encodeURIComponent(items[0]!.id)}`;
+    const hidden = ReviewResponseSchema.parse(await (await post(`${url}/dismiss`)).json());
+    expect(hidden.local?.items[0]?.dismissedAt).toBeGreaterThan(0);
+    expect(await read(base)).toEqual(hidden);
+    expect(ReviewResponseSchema.parse(await (await post(`${url}/restore`)).json())).toEqual(first);
+    expect(w.app.db.query("SELECT count(*) AS n FROM board_reviews").get()).toEqual({ n: 0 });
   });
 
   test("run answers with the checks at once, and the agent's part is in the review when it finishes", async () => {
@@ -164,6 +174,7 @@ describe("the events stream", () => {
     const decoder = new TextDecoder();
     const named: string[] = [];
     const statuses: string[] = [];
+    const visibility: string[] = [];
     let pending = "";
     void (async () => {
       for (;;) {
@@ -176,11 +187,21 @@ describe("the events stream", () => {
           const name = raw.split("\n").find((l) => l.startsWith("event:"))?.slice(6).trim();
           if (name === undefined) continue;
           named.push(name);
-          if (name === "review") statuses.push(ReviewEventSchema.parse(JSON.parse(raw.split("\n").find((l) => l.startsWith("data:"))?.slice(5) ?? "null")).aiStatus);
+          if (name === "review") {
+            const event = ReviewEventSchema.parse(JSON.parse(raw.split("\n").find((l) => l.startsWith("data:"))?.slice(5) ?? "null"));
+            if ("change" in event) visibility.push(event.revisionId);
+            else statuses.push(event.aiStatus);
+          }
         }
       }
     })();
     await waitFor(() => named.includes("sync"), "the opening sync frame");
+
+    const id = engine.show(w.layoutId).local!.items[0]!.id;
+    engine.dismiss(w.layoutId, id);
+    engine.restore(w.layoutId, id);
+    await waitFor(() => visibility.length === 2, "finding visibility updates");
+    expect(visibility).toEqual([w.head(), w.head()]);
 
     engine.review(w.layoutId, "manual");
     await waitFor(() => statuses.includes("done"), "the review frames");

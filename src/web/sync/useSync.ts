@@ -130,14 +130,15 @@ export function useSync(token: string): SyncApi {
   // after a newer frame would otherwise put an old state back on screen.
   const liveRef = useRef(false);
   liveRef.current = live;
-  // The Sync now that is waiting for a running build or flash to end (R3-18). A new Sync now, or leaving the page, stops it.
-  const waiting = useRef<AbortController | null>(null);
+  const waiting = useRef<{ layoutId: string; controller: AbortController } | null>(null);
   const [requestingLayout, setRequestingLayout] = useState<string | null>(null);
-  useEffect(() => () => waiting.current?.abort(), []);
+  useEffect(() => () => waiting.current?.controller.abort(), []);
   const syncNow = useCallback(async (layoutId: string) => {
-    waiting.current?.abort();
+    const pending = waiting.current;
+    if (pending?.layoutId === layoutId && !pending.controller.signal.aborted) return;
+    pending?.controller.abort();
     const controller = new AbortController();
-    waiting.current = controller;
+    waiting.current = { layoutId, controller };
     setRequestingLayout(layoutId);
     setError(null);
     try {
@@ -153,7 +154,7 @@ export function useSync(token: string): SyncApi {
     } catch (e) {
       if (!controller.signal.aborted) setError(asSyncError(e));
     } finally {
-      if (waiting.current === controller) {
+      if (waiting.current?.controller === controller) {
         waiting.current = null;
         setRequestingLayout(null);
       }
@@ -172,7 +173,13 @@ export function useSync(token: string): SyncApi {
   return {
     token, boards, newKeyboards, setupBoards, lastReview, lastLayoutUpdated, live, tokenRejected, error, replaceAsk, setReplaceAsk,
     syncNow, requestingLayout,
-    stopWaiting: () => waiting.current?.abort(),
+    stopWaiting: () => {
+      if (!waiting.current) return;
+      waiting.current.controller.abort();
+      waiting.current = null;
+      setRequestingLayout(null);
+      setError((e) => e?.code === "busy_waiting" ? null : e);
+    },
     setAuto: (boardId, enabled) => act(async () => (await request("POST", "/api/sync/auto", token, SyncStatusResponseSchema, undefined, { boardId, enabled })).boards),
     disableRemapping: (boardId) => act(async () => (await request("POST", "/api/sync/disable-remapping", token, SyncStatusResponseSchema, undefined, { boardId })).boards),
     remapperSetup: {

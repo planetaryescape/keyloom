@@ -1,4 +1,4 @@
-import { ArrowRight, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { BoardDefinition, Geometry } from "../../boards/schema.ts";
 import { keyWords } from "../../layout/describe.ts";
@@ -9,7 +9,7 @@ import { functionName } from "../editor/function-label.ts";
 import { dropsToAllow } from "../editor/lost-functions.ts";
 import { copyOps } from "../editor/move-ops.ts";
 import { type CheckState, useOpsCheck } from "../editor/useCheck.ts";
-import { moveCap, movePlace } from "./MoveKeys.tsx";
+import { MoveChange, moveCap, movePlace } from "./MoveKeys.tsx";
 import { RetryOrRestart } from "../shell/UnexpectedWayOut.tsx";
 import { moveAction, type KeyMove } from "./key-move.ts";
 import { layerName } from "./proposal-facts.ts";
@@ -78,21 +78,9 @@ export function KeyMovePreview({ move, board, geometry, layout, token, layoutRef
   const blocked = stale || !layer?.bindings[from] || !layer.bindings[to] || (copy && !ops) || (state.status === "error" && state.stale);
   const drops = !copy ? [] : state.status === "done" ? dropsToAllow(state.result) : null;
   const names = drops?.map((fn) => fn.startsWith("key:") && !fn.includes("+") ? keyWords(fn.slice(4)) : functionName(fn, layout)) ?? [];
-  const change = (before: number, after: number) => {
-    const a = layer?.bindings[before];
-    const b = layer?.bindings[after];
-    if (!a || !b) return null;
-    const place = movePlace(board, geometry, before);
-    return (
-      <div className="move-preview-row">
-        <div className="transfer-pair" aria-hidden="true">{moveCap(layout, index, before, 46)}<ArrowRight size={15} />{moveCap(layout, index, before, 46, b)}</div>
-        <div>
-          <strong>{place}</strong>
-          <p>{moveAction(a, layout)} <span aria-hidden="true">→</span><span className="sr-only"> changes to </span> {moveAction(b, layout)}</p>
-        </div>
-      </div>
-    );
-  };
+  const change = (before: number, after: number) => (
+    <MoveChange board={board} geometry={geometry} layout={layout} at={{ layerId, position: before }} source={{ layerId, position: after }} />
+  );
   return (
     <ConfirmDialog
       title={blocked ? "Check the keys again" : `${copy ? "Copy" : "Swap"} on ${layerName(layout, layerId)}?`}

@@ -1,10 +1,15 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { reconcileSavedSlots } from "../../src/web/editor/saved-slots.ts";
+import { confirmedPositions, localReversal, reconcileSavedSlots } from "../../src/web/editor/saved-slots.ts";
 import type { BoardSync } from "../../src/api/http.ts";
 import { AfterApplyContext, AfterApplyNote } from "../../src/web/release/AfterApply.tsx";
 
-function saved(state: BoardSync["state"], headRevisionId = "new", layoutId = "daily", last: BoardSync["last"] = null, live = true, proven = false) {
+const activeRun = {
+  id: "sync", trigger: "manual", status: "flashing", step: "writing", revisionId: "new", startedAt: 1,
+  finishedAt: null, failure: null, error: null, timings: { waitMs: null, buildMs: null, flashMs: null, totalMs: null },
+} as const;
+
+function saved(state: BoardSync["state"], headRevisionId = "new", layoutId = "daily", last: BoardSync["last"] = null, live = true, proven = false, completed?: "undo" | "redo") {
   const board = { firmware: "qmk", name: "Moonlander" };
   const sync: BoardSync = {
     boardId: "zsa/moonlander", boardName: board.name, layoutId, layoutName: "Work", headRevisionId,
@@ -16,10 +21,26 @@ function saved(state: BoardSync["state"], headRevisionId = "new", layoutId = "da
     <AfterApplyContext.Provider value={{
       board, sync, layoutId: "daily", revisionId: "new", live, onApplyNow: noop, onOpenStatus: noop, onReplaceForeign: noop, onPutOn: noop,
     }}>
-      <AfterApplyNote board={board} onOpenRelease={noop} compact />
+      <AfterApplyNote board={board} onOpenRelease={noop} compact
+        history={completed ? { completed, direction: completed === "undo" ? "redo" : "undo", busy: false, run: noop } : null} />
     </AfterApplyContext.Provider>,
   );
 }
+
+test("a reversed edit offers the opposite action even while the keyboard still reports the previous version", () => {
+  const state = { kind: "in_sync" } as const;
+  const undone = saved(state, "old", "daily", null, true, true, "undo");
+  expect(undone).toContain("Undone here");
+  expect(undone).toContain("Redo</button>");
+  expect(undone).toContain("Checking the latest change.");
+  expect(undone).not.toContain("Verified");
+  const redone = saved(state, "old", "daily", null, true, true, "redo");
+  expect(redone).toContain("Redone here");
+  expect(redone).toContain("Undo</button>");
+  const confirmed = saved(state, "new", "daily", null, true, true, "undo");
+  expect(confirmed).toContain("Verified");
+  expect(confirmed).toContain("Redo</button>");
+});
 
 test("a saved key only confirms the revision and layout on screen", () => {
   const done = saved({ kind: "in_sync" });
@@ -37,7 +58,7 @@ test("a saved key only confirms the revision and layout on screen", () => {
 });
 
 test("the key card offers a failed build again and leaves a running sync alone", () => {
-  const running = saved({ kind: "syncing", step: "writing", trigger: "manual", startedAt: 1, syncId: "sync" });
+  const running = saved({ kind: "syncing", step: "writing", trigger: "manual", startedAt: 1, syncId: "sync" }, "new", "daily", activeRun);
   expect(running).toContain("Writing to your Moonlander");
   expect(running).not.toContain("<button");
   const failed = saved({ kind: "behind", changes: 1, why: "failed", error: "build failed" });
@@ -62,17 +83,16 @@ test("a proven board can retry an interrupted write but a failed build still ope
 
 test("editing while an older version writes does not attribute that write to the new key", () => {
   const state = { kind: "syncing", step: "writing", trigger: "manual", startedAt: 1, syncId: "sync" } as const;
-  const last = {
-    id: "sync", trigger: "manual", status: "flashing", step: "writing", revisionId: "old", startedAt: 1,
-    finishedAt: null, failure: null, error: null, timings: { waitMs: null, buildMs: null, flashMs: null, totalMs: null },
-  } as const;
+  const last = { ...activeRun, revisionId: "old" };
   expect(saved(state, "new", "daily", last)).toContain("An earlier version is still syncing.");
   expect(saved(state, "new", "daily", { ...last, revisionId: "new" })).toContain("Writing to your Moonlander");
 });
 
 test("the cap names the actual step and only confirms a live matching board", () => {
   for (const [step, label] of [["building", "Building firmware"], ["restarting", "Restarting your Moonlander"], ["writing", "Writing to your Moonlander"], ["verifying", "Checking your Moonlander"]] as const) {
-    const running = saved({ kind: "syncing", step, trigger: "manual", startedAt: 1, syncId: "sync" });
+    const running = saved({ kind: "syncing", step, trigger: "manual", startedAt: 1, syncId: "sync" }, "new", "daily", {
+      ...activeRun, step, status: step === "building" ? "building" : "flashing",
+    });
     expect(running).toContain(label);
     expect(running).toContain(`data-phase="${step}"`);
     expect(running).not.toContain("Verified");
@@ -103,4 +123,67 @@ test("a failed read keeps the write pending until its own revision appears", () 
   expect(reconcileSavedSlots(recovered, "new", true)).toEqual({ visible: [] });
   expect(reconcileSavedSlots(saved, "new", true)).toEqual({ visible: [] });
   expect(reconcileSavedSlots(saved, "another", false)).toEqual({ visible: [first] });
+});
+
+test("undoing a local edit restores the marks from before that edit, including a key changed twice", () => {
+  const a = { layerId: "base", position: 1 };
+  const b = { layerId: "base", position: 2 };
+  const c = { layerId: "other", position: 2 };
+  const original = [a, c];
+  const edited = [a, b, c];
+  const pending = { visible: edited, awaiting: { from: "edit", revisionId: "undo", slots: [a, b], restore: original } };
+  expect(reconcileSavedSlots(pending, "edit", false)).toBe(pending);
+  expect(reconcileSavedSlots(pending, "another", false)).toEqual({ visible: edited });
+  expect(reconcileSavedSlots(pending, "undo", true)).toEqual({ visible: [] });
+  const undone = reconcileSavedSlots(pending, "undo", false);
+  expect(undone).toEqual({ visible: original });
+  const redo = { ...undone, awaiting: { from: "undo", revisionId: "redo", slots: [a, b], restore: edited } };
+  expect(reconcileSavedSlots(redo, "redo", false)).toEqual({ visible: edited });
+  expect(reconcileSavedSlots({ ...pending, awaiting: { ...pending.awaiting, restore: [] } }, "undo", false)).toEqual({ visible: [] });
+});
+
+test("a reversal stays pending if the last edit may already be on the keyboard", () => {
+  const current = { headRevisionId: "edit", layoutId: "daily", state: { kind: "not_connected" }, last: null } as const;
+  const local = (sync: Parameters<typeof localReversal>[0], live = true) => localReversal(sync, live, "daily", "edit");
+  expect(local(current)).toBe(true);
+  expect(local({ ...current, state: { kind: "behind" } })).toBe(true);
+  expect(local(current, false)).toBe(false);
+  expect(local({ ...current, headRevisionId: "earlier" })).toBe(false);
+  expect(local({ ...current, state: { kind: "in_sync" } })).toBe(false);
+  expect(local({ ...current, state: { kind: "syncing" } })).toBe(false);
+  expect(local({ ...current, last: { revisionId: "edit" } })).toBe(false);
+});
+
+test("a missing, unrelated or finished run cannot light up the latest edit", () => {
+  const state = { kind: "syncing", step: "writing", trigger: "manual", startedAt: 1, syncId: "sync" } as const;
+  for (const last of [null, { ...activeRun, id: "older" }, { ...activeRun, status: "succeeded" as const, finishedAt: 2 }]) {
+    const view = saved(state, "new", "daily", last);
+    expect(view).toContain("Checking which version is syncing.");
+    expect(view).not.toContain("Writing to");
+    expect(view).not.toContain("<button");
+  }
+});
+
+test("a delayed failure cannot offer to retry a newer edit, but a physical prompt stays visible", () => {
+  const stale = saved({ kind: "behind", why: "failed", changes: 1, error: "Failed" }, "old");
+  expect(stale).toContain("Checking the latest change.");
+  expect(stale).not.toContain("<button");
+  expect(saved({ kind: "needs_hand", instruction: "Connect both halves", reason: "" }, "old")).toContain("Show steps");
+});
+
+test("one confirmed version includes the whole pending batch, once per position on this layer", () => {
+  const a = { layerId: "base", position: 5 };
+  const b = { layerId: "base", position: 6 };
+  const c = { layerId: "nav", position: 7 };
+  const saved = { revisionId: "new", slots: [b, c], prior: [a, b] };
+  expect([...confirmedPositions(saved, "base")]).toEqual([5, 6]);
+  expect([...confirmedPositions(saved, "nav")]).toEqual([7]);
+  expect(confirmedPositions(saved, "symbols").size).toBe(0);
+});
+
+test("the saved key shows the measured time only for its own successful sync", () => {
+  const last = { ...activeRun, status: "succeeded" as const, finishedAt: 55_100, timings: { ...activeRun.timings, totalMs: 55_000 } };
+  const state = { kind: "in_sync" } as const;
+  expect(saved(state, "new", "daily", last)).toContain("On your Moonlander in 55 s.");
+  expect(saved(state, "new", "daily", { ...last, revisionId: "old" })).not.toContain("55 s");
 });

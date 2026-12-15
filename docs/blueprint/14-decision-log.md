@@ -3863,3 +3863,21 @@ The [before and after checks](../research/ui-audit/key-workshop/README.md) cover
 A second process cannot cancel an in-memory build or select a key in an open editor by reading SQLite. Keep the standalone commands. Add `keyloom live` for the session that owns the work. It reads the selected directory's server record and uses the existing authenticated loopback routes. It never starts a second sync engine. The [CLI guide](10-cli.md#control-a-running-keyloom-session) covers discovery, input and results.
 
 The server assigns a separate ID to each connected page. A window accepts a fixed set of actions on numbered controls. The CLI cannot send scripts. Each inspection invalidates the old targets. A disconnect or timeout ends the request without replaying it. The caller checks the result before retrying. These controls belong to the local CLI. They add no tools to the chat agent.
+
+### D-723. A saved key keeps its place through Undo and sync (2026-12-15)
+
+A local save can finish while the keyboard is writing an older layout. Track the revision and the affected keys together, including both ends of a swap and the keys in a combo. Share a pending sync request across controls. Only confirm the batch when the keyboard reports that revision. Undo and Redo restore the earlier marks.
+
+### D-724. Show what a key does before replacing it (2026-12-15)
+
+Copying onto the only key for an action can lose it. Offer a checked swap where possible. Show the loss before replacing or removing a combo. Keep independent edits from another window and ask which value to keep when both windows change the same field.
+
+### D-725. Ask and the layout use the same keys (2026-12-15)
+
+Look up the actual gesture, layer, combo or encoder turn before showing how to press a shortcut. Keep the draft local until the person chooses what to do. A request for typing help opens the exercise choices. Only the separate recording control starts listening.
+
+### D-726. Check the saved layout when a full review is missing or old (2026-12-15)
+
+An older review can point at keys that have moved. Run local checks on the saved revision, share hidden findings across views and keep older recommendations out of current results. Leave blank imports alone while they await a copy. Review contract 2 also retires the warning about same-hand rolls for Kanata profiles that already treat them as taps.
+
+See the [editor and Ask checks](../research/ui-audit/revision-feedback/README.md) for D-723 through D-726.

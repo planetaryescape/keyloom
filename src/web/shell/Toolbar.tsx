@@ -1,6 +1,7 @@
 import { CircleHelp, History, Library, LoaderCircle, Redo2, SlidersHorizontal, Spline, Undo2 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { RevisionInfo } from "../../api/http.ts";
+import { revisionStep } from "../../layout/history-summary.ts";
 
 interface Props {
   tabs: ReactNode;
@@ -27,11 +28,10 @@ interface Props {
 
 const WHY_ID = "toolbar-why";
 
-// An undo is itself a revision, so undoing it puts the change back: with the head an undo, the
-// Undo button is off and Redo is on, and the other way round otherwise. Both call the same route.
 export function Toolbar({ tabs, revision, busy, blockedReason, onUndo, historyOpen, onHistory, combosShown, onCombos, libraryOpen, onLibrary, settingsOpen, onSettings, onShortcuts, advanced, onAdvanced }: Props) {
-  const canRedo = revision.origin === "undo" && revision.undoable;
-  const canUndo = revision.origin !== "undo" && revision.undoable;
+  const step = revisionStep(revision);
+  const canRedo = step.direction === "redo" && revision.undoable;
+  const canUndo = step.direction === "undo" && revision.undoable;
   const icon = (Icon: typeof Undo2) => (busy ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : <Icon size={16} aria-hidden="true" />);
   const reason = (action: string) => blockedReason ?? action;
   return (
@@ -45,7 +45,7 @@ export function Toolbar({ tabs, revision, busy, blockedReason, onUndo, historyOp
             aria-label="Undo"
             aria-describedby={blockedReason === null ? undefined : WHY_ID}
             disabled={!canUndo || busy || blockedReason !== null}
-            title={canUndo ? reason(`Undo: ${revision.summary} (⌘Z)`) : "Nothing to undo"}
+            title={canUndo ? reason(`Undo: ${step.summary} (⌘Z)`) : "Nothing to undo"}
             onClick={onUndo}
           >
             {icon(Undo2)}

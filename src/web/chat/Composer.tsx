@@ -96,7 +96,7 @@ export function Composer({ value, onChange, onSend, onStop, streaming, selection
           rows={1}
           value={value}
           aria-label="Message to keyloom"
-          aria-describedby={blockedReason === null ? undefined : "composer-why"}
+          aria-describedby={blockedReason === null || canSubmit ? undefined : "composer-why"}
           placeholder={selection !== null ? "Say what to do with these keys" : quiet !== undefined ? quiet.placeholder : "Describe what isn't working"}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={onKeyDown}

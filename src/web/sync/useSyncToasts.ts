@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import type { BoardSync } from "../../api/http.ts";
 import type { useToasts } from "../shell/Toasts.tsx";
 import type { ConfirmProblem } from "../configs/ConfigDialogs.tsx";
 import type { PageFailure } from "../shell/unexpected.ts";
 import type { SettingsPaneName } from "../../api/system-remapper.ts";
 import type { SyncApi } from "./useSync.ts";
+import { revisionSync } from "./revision-sync.ts";
 import { type RefusalAction, knownRefusal, noticeOnPage, refusalNotice, settingsOpenFailure, syncNotice } from "./words.ts";
 
 /**
@@ -47,7 +48,7 @@ export function refusalProblem(error: { code?: string | undefined }, handlers: R
 export type Elsewhere = { name: string; open: () => void };
 
 /** The board and config on screen, and how to open another board's or config's page, which a toast about that one offers. */
-export type SyncToastPage = { boardId: string; layoutId: string; revisionId: string; openBoard: (boardId: string) => void; openConfig: (layoutId: string) => void };
+export type SyncToastPage = { receipt?: RefObject<HTMLDivElement | null>; boardId: string; layoutId: string; revisionId: string; openBoard: (boardId: string) => void; openConfig: (layoutId: string) => void };
 
 type SyncReports = Pick<SyncApi, "boards" | "live" | "error"> & { remapperSetup: Pick<SyncApi["remapperSetup"], "openSettings"> };
 
@@ -71,12 +72,17 @@ export function useSyncToasts(sync: SyncReports, { show, dismiss }: Pick<ReturnT
     openPaneNow.current = openPane;
   });
   useEffect(() => {
-    const relevant = (board: BoardSync) => board.boardId !== boardId || (board.layoutId === layoutId && board.headRevisionId === revisionId);
+    const relevant = (board: BoardSync, success: boolean) => {
+      if (board.boardId !== boardId || !layoutId) return true;
+      const progress = revisionSync(board, layoutId, revisionId);
+      if (!success) return progress?.kind !== "checking";
+      return progress?.kind === "confirmed" && pageNow.current?.receipt?.current?.dataset.phase !== "confirmed";
+    };
     const now = new Map(sync.boards.map((b) => [b.boardId, b]));
     for (const [id, toast] of active.current) {
       const old = before.current?.get(id);
       const board = now.get(id);
-      if (sync.live && old && board && (!toast.success || relevant(board)) && old.layoutId === board.layoutId && old.headRevisionId === board.headRevisionId &&
+      if (sync.live && old && board && relevant(board, toast.success) && old.layoutId === board.layoutId && old.headRevisionId === board.headRevisionId &&
         old.state.kind === board.state.kind && (old.state.kind !== "behind" || (board.state.kind === "behind" && old.state.why === board.state.why)) &&
         (old.state.kind !== "needs_hand" || (board.state.kind === "needs_hand" && old.state.instruction === board.state.instruction))) continue;
       dismiss(toast.id);
@@ -86,7 +92,7 @@ export function useSyncToasts(sync: SyncReports, { show, dismiss }: Pick<ReturnT
     if (before.current !== null) {
       for (const board of sync.boards) {
         const raw = syncNotice(before.current.get(board.boardId), board);
-        if (raw === null || (raw.kind === "success" && !relevant(board))) continue;
+        if (raw === null || !relevant(board, raw.kind === "success")) continue;
         const onScreen = pageNow.current;
         const notice = noticeOnPage(raw, board, onScreen);
         const to = notice.action;

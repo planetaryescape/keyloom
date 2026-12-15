@@ -1,0 +1,46 @@
+export type Demonstration = {
+  first: number;
+  second: number;
+  action: "hold" | "toggle" | "tap" | "together";
+};
+
+export function pressTiming(action: Demonstration["action"]) {
+  const second = action === "together" ? 120 : 470;
+  return {
+    first: { delay: 120, duration: action === "hold" ? 700 : 260 },
+    second: { delay: second, duration: 260 },
+    result: second + 72,
+  };
+}
+
+export function demonstrate(action: Demonstration["action"], first?: Element | null, second?: Element | null, output?: Element | null) {
+  if (typeof matchMedia !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const timing = pressTiming(action);
+  const press = (key: Element | null | undefined, { delay, duration }: typeof timing.first) => {
+    const body = key?.querySelector(".cap-body");
+    if (!body?.animate) return;
+    const pressed = { translate: "0 7%", scale: "0.96" };
+    const rest = { translate: "0 0%", scale: "1" };
+    return body.animate([
+      { ...rest, offset: 0, easing: "cubic-bezier(.3,0,.5,1)" },
+      { ...pressed, offset: 76 / duration },
+      { ...pressed, offset: 1 - 120 / duration, easing: "cubic-bezier(.23,1,.32,1)" },
+      { ...rest, offset: 1 },
+    ], { delay, duration });
+  };
+  const animations = [
+    press(first, timing.first),
+    press(second, timing.second),
+    output?.animate?.([{ opacity: 0.6, scale: "0.97" }, { opacity: 1, scale: "1" }],
+      { delay: timing.result, duration: 220, fill: "backwards", easing: "ease-out" }),
+  ];
+  return () => {
+    for (const animation of animations) {
+      if (!animation) continue;
+      void animation.finished.catch((error: unknown) => {
+        if (!(error instanceof Error && error.name === "AbortError")) throw error;
+      });
+      animation.cancel();
+    }
+  };
+}

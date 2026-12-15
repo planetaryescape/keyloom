@@ -20,13 +20,13 @@ try {
     browser("wait", "--fn", "document.querySelector('.chat textarea')?.checkVisibility()"); settle();
     // Match the compiled acceptance journey before leaving the final picker open.
     for (const action of ["save", "cancel", "escape"]) {
-      browser("eval", "document.querySelector('.chat .bar-more').focus()"); browser("press", "Enter"); browser("wait", "[role=menuitem]"); browser("find", "role", "menuitem", "click", "--name", "Model…"); browser("wait", ".provider-picker"); settle();
+      browser("eval", "document.querySelector('.chat .bar-more').focus()"); browser("press", "Enter"); browser("wait", "[role=menuitem]"); browser("find", "role", "menuitem", "click", "--name", "Chat settings…"); browser("wait", ".provider-picker"); settle();
       if (action === "escape") browser("press", "Escape");
       else { browser("fill", ".provider-model input", "synthetic-resize-model"); browser("find", "role", "button", "click", "--name", action === "save" ? "Use for new conversations" : "Cancel", "--exact"); }
       browser("wait", "--fn", "!document.querySelector('.provider-picker')");
     }
     browser("eval", "window.geometryTrace=[];const rect=Element.prototype.getBoundingClientRect;Element.prototype.getBoundingClientRect=function(){const r=rect.call(this);if((this.classList.contains('bar-more')||this.classList.contains('provider-picker'))&&window.geometryTrace.length<512)window.geometryTrace.push({at:performance.now(),kind:this.className,viewport:[innerWidth,innerHeight],rect:r.toJSON()});return r;};document.querySelector('.chat .bar-more').focus();");
-    browser("press", "Enter"); browser("wait", "[role=menuitem]"); browser("find", "role", "menuitem", "click", "--name", "Model…"); browser("wait", ".provider-picker"); settle();
+    browser("press", "Enter"); browser("wait", "[role=menuitem]"); browser("find", "role", "menuitem", "click", "--name", "Chat settings…"); browser("wait", ".provider-picker"); settle();
     browser("eval", "window.styleObserver=new MutationObserver(()=>window.geometryTrace.push({at:performance.now(),kind:'final-style',style:document.querySelector('.provider-picker')?.getAttribute('style'),viewport:[innerWidth,innerHeight]}));window.styleObserver.observe(document.querySelector('.provider-picker'),{attributes:true,attributeFilter:['style']});");
     for (const [width, height] of [[1280, 577], [1440, 900], [1000, 320], [1280, 577]] as const) {
       browser("set", "viewport", String(width), String(height)); settle();

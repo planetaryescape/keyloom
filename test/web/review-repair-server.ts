@@ -10,6 +10,8 @@ import { draft } from "../helpers/ops.ts";
 import { fakeAnthropic, type SeenRequest } from "../helpers/fake-anthropic.ts";
 import { anthropicModel } from "../../src/agent/anthropic-model.ts";
 import { appChatBackend } from "../../src/cli/chat-backend.ts";
+import { appConfigsBackend } from "../../src/cli/configs-backend.ts";
+import { appDecisionsBackend } from "../../src/cli/decisions-backend.ts";
 import { appEditorBackend } from "../../src/cli/editor-backend.ts";
 import { appLayoutSource } from "../../src/cli/serve.ts";
 import { appReviewBackend } from "../../src/cli/review-backend.ts";
@@ -52,15 +54,17 @@ const script = async (seen: SeenRequest) => {
     if (repairCalls === 1) return { blocks: [{ tool: "get_review", input: {} }] };
     if (repairCalls === 2) return { blocks: [{ tool: "propose_changes", input: { alternatives: [{
       title: "Put F17 on the empty key", ops: [{ op: "setBinding", at: { layerId: "layer-0", position: 33 }, binding: { kind: "key", code: "F17" } }],
-      explanation: "The left empty key now types F17.", tradeoffs: { gains: ["One more key works"], costs: [] },
+      explanation: "The empty key on the left would send F17.", tradeoffs: { gains: ["One more key works"], costs: [] },
       decisionDraft: draft({ goal: "Repair the selected empty-key finding", choice: "Put F17 on the left empty key", reason: "You asked to repair this review finding." }),
     }] } }] };
-    return { blocks: [{ text: "The selected empty key now types F17." }] };
+    return { blocks: [{ text: "You can preview F17 before applying the change." }] };
 };
 const fake = fakeAnthropic([script, script, script, script]);
 const server = startServer({
   port: 4531, token: "review-repair-synthetic-token", source: appLayoutSource(app),
   editor: appEditorBackend(app), chat: appChatBackend(app, { model: anthropicModel(fake.client) }),
+  configs: appConfigsBackend(app, { views: () => [], notifyApplied() {}, useConfig: async () => { throw new Error("This fixture has no connected keyboard."); } }),
+  decisions: appDecisionsBackend(app),
   review: appReviewBackend(engine),
 });
   console.log(JSON.stringify({ url: server.url, layoutId: layoutId.id, dataDir, stateFile: join(dataDir, "keyloom.db") }));

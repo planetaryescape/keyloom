@@ -3,6 +3,7 @@ import type { BoardDefinition, KeycapColour } from "../../boards/schema.ts";
 import type { Legend } from "../../layout/legend.ts";
 import { frontWords } from "../keyboard/front-words.ts";
 import { CAP_INSET, LEGEND_FLOOR_PX, fitLegend, isCondensed } from "../keyboard/fit.ts";
+import { KeySignal, type KeyStep } from "../keyboard/KeySignal.tsx";
 import { shapePath } from "../keyboard/Cap.tsx";
 import { useKeyFinish } from "../keyboard/KeySample.tsx";
 import { useRoom } from "../shell/theme.ts";
@@ -29,6 +30,7 @@ interface Props {
   tone: Legend["kind"];
   /** The physical cap's colour, so the Moonlander's red thumb keys look red here too. */
   keycap?: KeycapColour | undefined;
+  signal?: KeyStep | undefined;
   /** The key's LED colour on this layer. */
   led?: string | undefined;
   /** For a key that reaches a layer: that layer's light, as the dot on the front print. */
@@ -47,6 +49,7 @@ interface Props {
   onOpen: (slot: HeroSlot) => void;
   /** Words under the cap for a screen reader: what the key does now. */
   label: string;
+  tapLabel?: string;
   size?: number;
   shape?: NonNullable<NonNullable<BoardDefinition["display"]>["keyShapes"]>[string] | undefined;
   materials?: NonNullable<BoardDefinition["display"]>["materials"] | undefined;
@@ -58,7 +61,7 @@ const withSpaceMark = (text: string): ReactNode[] =>
 // The card's hero (23#the-key-card): the key drawn large, in the same five layers as on the board. Its parts are its slots: the top face
 // is what a tap sends, the front skirt what a hold does, the top corners a double tap and a tap-then-hold. An empty slot is a faint word
 // on the cap, never a row of dashed boxes. Each part is a button that opens that slot's picker under the cap.
-export function HeroCap({ position, capTone, deck, legend, compactTap, tone, keycap, led, reach, hold, staticFront = null, doubleTap, tapThenHold, open, draft, changed, onOpen, label, size = 112, shape, materials }: Props) {
+export function HeroCap({ position, capTone, deck, legend, compactTap, tone, keycap, led, reach, hold, staticFront = null, doubleTap, tapThenHold, open, draft, changed, signal, onOpen, label, tapLabel, size = 112, shape, materials }: Props) {
   const room = useRoom();
   const finish = useKeyFinish(position);
   const face = useRef<HTMLSpanElement>(null);
@@ -138,8 +141,8 @@ export function HeroCap({ position, capTone, deck, legend, compactTap, tone, key
         data-open={open === slot}
         data-changed={changed?.has(slot) === true}
         data-empty={value.text === null}
-        title={`${value.name}: ${value.text ?? "nothing yet"}`}
-        aria-label={`${value.name}: ${value.text ?? "nothing yet"}. ${value.text === null ? "Add" : "Change"}`}
+        title={slot === "tap" && tapLabel ? tapLabel : `${value.name}: ${value.text ?? "nothing yet"}`}
+        aria-label={slot === "tap" && tapLabel ? tapLabel : `${value.name}: ${value.text ?? "nothing yet"}. ${value.text === null ? "Add" : "Change"}`}
         aria-expanded={open === slot}
         onClick={() => onOpen(slot)}
       >
@@ -148,11 +151,12 @@ export function HeroCap({ position, capTone, deck, legend, compactTap, tone, key
     );
   return (
     <>
-    <div className="hero-cap cap" data-caps-room={capTone === room ? undefined : capTone} data-surface={deck ? "deck" : position === undefined ? undefined : finish.display?.surface} data-hand={finish.hand} data-tone={tone} data-keycap={keycap} data-profile={shape?.profile} data-rotary={shape?.kind === "rotary-encoder" || undefined} data-shaped={outline !== null} data-led={led !== undefined} data-draft={draft} style={{ ...capStyle, ...finish.style }}>
+    <div className="hero-cap cap" data-caps-room={capTone === room ? undefined : capTone} data-surface={deck ? "deck" : position === undefined ? undefined : finish.display?.surface} data-hand={finish.hand} data-relief={finish.relief} data-tone={tone} data-keycap={keycap} data-profile={shape?.profile} data-rotary={shape?.kind === "rotary-encoder" || undefined} data-shaped={outline !== null} data-led={led !== undefined} data-draft={draft} style={{ ...capStyle, ...finish.style }}>
       <span className="sr-only">{label}</span>
       <span className="cap-bleed" aria-hidden="true" />
       <span ref={face} className="cap-body" data-corners={hasCorners} style={outline === null ? undefined : { clipPath: `path("${outline}")` }}>
         <span className="cap-top" aria-hidden="true" style={dish === null ? undefined : { clipPath: `path("${dish}")` }} />
+        {signal && <KeySignal step={signal} outline={outline} />}
         {externalTap ? null : region("tap", { text: legend.tap, name: "When tapped" }, "hero-tap", <>
           <span ref={probe} className="cap-tap hero-fit-probe" aria-hidden="true" data-stretch={isCondensed(legend.tap) ? "condensed" : undefined} style={{ fontSize: tapFit }}>{print(legend.tap === "" ? "·" : legend.tap)}</span>
           <span ref={compactProbe} className="cap-tap hero-fit-probe" aria-hidden="true" data-stretch={isCondensed(shortTap) ? "condensed" : undefined} style={{ fontSize: shortFit }}>{print(shortTap)}</span>

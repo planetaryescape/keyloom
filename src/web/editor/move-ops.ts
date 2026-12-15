@@ -25,6 +25,14 @@ export function swapOps(layout: Layout, a: Slot, b: Slot): ChangeOp[] | null {
   return transferable(layout, a, b) === null ? null : [{ op: "swapBindings", a, b }];
 }
 
+export function swapForCopy(layout: Layout, from: Slot, ops: readonly ChangeOp[]) {
+  const change = ops[0];
+  if (ops.length !== 1 || change?.op !== "setBinding") return null;
+  const source = transferable(layout, from, change.at);
+  if (!source || !sameBinding(source, change.binding)) return null;
+  return { op: "swapBindings" as const, a: from, b: change.at };
+}
+
 export function matchingSwap(layout: Layout, ops: readonly ChangeOp[] | null) {
   const change = ops?.[0];
   if (!ops || ops.length !== 1 || change?.op !== "setBinding") return null;

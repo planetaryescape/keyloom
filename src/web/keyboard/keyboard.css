@@ -293,7 +293,8 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  border-radius: calc(var(--u) * 0.13);
+  --key-radius: calc(var(--u) * 0.13);
+  border-radius: var(--key-radius);
   background:
     conic-gradient(from 45deg, rgb(0 0 0 / 0.12), transparent 22%, transparent 53%, rgb(255 255 255 / 0.09) 55%, transparent 74%, var(--top-rim) 99%, rgb(0 0 0 / 0.12)),
     linear-gradient(180deg, var(--skirt-hi), var(--skirt-lo));
@@ -476,15 +477,6 @@
 }
 
 /* The Moonlander's red thumb caps (board.json display.keycaps). */
-.cap[data-keycap="red"] .cap-body {
-  background: linear-gradient(180deg, var(--red-skirt-hi), var(--red-skirt-lo));
-}
-
-.cap[data-keycap="red"] .cap-top {
-  background: radial-gradient(130% 100% at 50% 20%, var(--red-top-hi), var(--red-top-lo) 72%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 1px 0 rgb(0 0 0 / 0.2);
-}
-
 .cap[data-keycap="red"] .cap-tap {
   color: var(--red-legend);
 }
@@ -571,7 +563,7 @@ button.cap[data-shaped="true"]:hover .cap-outline {
 
 .keyboard[data-surface="deck"] .cap-body,
 .cap[data-surface="deck"] .cap-body {
-  border-radius: calc(var(--u) * 0.1);
+  --key-radius: calc(var(--u) * 0.1);
   background: var(--mac-key);
   box-shadow: 0 1px 1px rgb(0 0 0 / 0.5);
 }
@@ -841,6 +833,10 @@ button.cap[data-combo-hover="true"] .cap-body {
   box-shadow: 0 0 0 2px var(--ink-2), 0 calc(var(--u) * 0.1) calc(var(--u) * 0.2) var(--cap-drop);
 }
 
+.workbench[data-tool="chat"] button.cap[data-highlight="true"] .cap-body {
+  box-shadow: 0 0 0 2px var(--ink), 0 0 calc(var(--u) * .45) color-mix(in oklab, var(--ink) 32%, transparent);
+}
+
 /* A key a drag is over, and the key being dragged. */
 button.cap[data-drop="true"] .cap-body {
   box-shadow: 0 0 0 3px var(--ink), 0 calc(var(--u) * 0.1) calc(var(--u) * 0.2) var(--cap-drop);
@@ -915,17 +911,65 @@ button.cap[data-dragging="true"] {
   box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-focus);
 }
 
+.touch-detail {
+  max-width: calc(100dvw - var(--space-5));
+  max-height: calc(100dvh - var(--space-5));
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--ink);
+}
+
+.touch-detail[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.touch-detail::backdrop {
+  background: rgb(0 0 0 / 0.48);
+}
+
+.touch-detail-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: var(--space-4) var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.touch-detail-scroll {
+  min-height: 0;
+  padding: var(--space-2);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
 .touch-chooser {
-  position: absolute;
-  z-index: 30;
+  position: relative;
   display: grid;
   min-width: 176px;
-  padding: var(--space-1);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-pop);
-  color: var(--color-text);
+}
+
+.touch-chooser button.cap:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 0;
+  border-radius: calc(var(--u) * 0.13);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .touch-detail[open] {
+    animation: touch-detail-in 150ms var(--ease-out);
+  }
+
+  @keyframes touch-detail-in {
+    from { opacity: 0; scale: 0.92; }
+    to { opacity: 1; scale: 1; }
+  }
 }
 
 .touch-chooser-key {
@@ -1225,7 +1269,8 @@ button.cap[data-dragging="true"] {
 /* ---------- the typing lab (D-314) ----------
    Keys pressed just now light; a finding's keys carry a rose ring and dot, rose being the lab's own colour for "this went wrong"
    (amber stays "not on your keyboard yet"); the per-finger heat rises from below each cap. */
-button.cap[data-practice="hold"] .cap-body {
+button.cap[data-practice="hold"] .cap-body,
+button.cap[data-practice="guide"] .cap-body {
   box-shadow: 0 0 0 2px var(--ink), 0 0 calc(var(--u) * 0.34) color-mix(in oklab, var(--ink) 24%, transparent);
 }
 
@@ -1351,7 +1396,7 @@ button.cap[data-review="hint"]::before {
 
 .keyboard[data-surface="choc"] .cap:not([data-rotary]) .cap-body,
 .cap[data-surface="choc"]:not([data-rotary]) .cap-body {
-  border-radius: calc(var(--u) * 0.115);
+  --key-radius: calc(var(--u) * 0.115);
   background:
     conic-gradient(from 46deg, #0007, #0009 24%, #0002 26%, #0005 49%, #fff2 51%, #fff1 74%, #0001 76%, #0007),
     linear-gradient(180deg, var(--skirt-hi), color-mix(in srgb, var(--led, var(--skirt-lo)) var(--led-wash), var(--skirt-lo)));
@@ -1442,7 +1487,7 @@ button.cap[data-review="hint"]::before {
 
 /* Encoder presses remain editable keys; the concentric rim shows the physical rotary control. */
 .cap[data-rotary] .cap-body {
-  border-radius: 50%;
+  --key-radius: 50%;
   background:
     linear-gradient(135deg, #fff4, transparent 32%, #0007 64%, #fff2),
     repeating-conic-gradient(#17181b 0deg 3deg, #626367 4deg, #242529 6deg 9deg);

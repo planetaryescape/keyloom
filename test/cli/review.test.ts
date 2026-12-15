@@ -49,13 +49,18 @@ describe("keyloom review", () => {
     } finally { w.app.db.close(); }
   });
 
-  test("before any review it says how to make one", async () => {
+  test("before any review it shows local checks and says how to run a full review", async () => {
     const { dir } = await optionOptionApp();
     const r = await cli(["review", "bk", "--format", "table", "--data-dir", dir]);
     expect(r.code).toBe(0);
-    expect(r.out).toContain("No review of bk yet. Make one with: keyloom review bk --run");
+    expect(r.out).toContain("Local checks of bk");
+    expect(r.out).toContain("2 keys do nothing on Layer 1");
+    expect(r.out).toContain("No full review yet.");
+    expect(r.out).toContain("keyloom review bk --run");
     const json = JSON.parse((await cli(["review", "bk", "--json", "--data-dir", dir])).out);
     expect(json).toMatchObject({ schema_version: 1, stale: false, review: null });
+    expect(json.local.revision_id).toBe(json.head_revision_id);
+    expect(json.local.items[0]).toMatchObject({ source: "check", proposal_id: null });
   });
 
   test("--run with no model provider still gives the checks, in words, and says what is missing", async () => {

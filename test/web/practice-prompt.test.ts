@@ -1,7 +1,14 @@
 import { expect, test } from "bun:test";
-import { practiceProgress, practicePrompt } from "../../src/web/lab/practice-prompt.ts";
+import { firstExercise, practiceProgress, practicePrompt } from "../../src/web/lab/practice-prompt.ts";
 
 const base = { id: "starter", title: "Starter", why: "Practice", text: "[hold s, press j] ab cd" };
+
+test("the passage chooser shows the first real pair or run of keys", () => {
+  expect(firstExercise({ ...base, steps: [{ kind: "hold", key: "s", then: "j" }] })).toEqual({ hold: "s", taps: "j" });
+  expect(firstExercise({ ...base, steps: [{ kind: "text", text: "asasas sasasa" }] })).toEqual({ hold: null, taps: "asasas" });
+  expect(firstExercise({ ...base, text: "123456789" })).toEqual({ hold: null, taps: "123456" });
+  expect(firstExercise(base)).toBeNull();
+});
 
 test("structured hold instructions stay separate from the words to type", () => {
   const hold = { kind: "hold", key: "s", then: "j" } as const;

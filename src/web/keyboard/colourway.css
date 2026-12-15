@@ -26,7 +26,6 @@
   --shadow-pop: 0 30px 80px rgb(0 0 0 / 0.55), 0 4px 14px rgb(0 0 0 / 0.35);
   --pending: #a86500;
   --ok: #16a05a;
-  --ok-ink: #13723f;
   --bad: #c0362c;
   --bad-ink: #a3170f;
   --finding: #d23a52;
@@ -77,7 +76,6 @@
   --shadow-pop: 0 30px 70px rgb(30 34 48 / 0.3), 0 3px 10px rgb(30 34 48 / 0.18);
   --pending: #ffb340;
   --ok: #3ddc84;
-  --ok-ink: #6fdc9b;
   --bad: #ff6b5e;
   --bad-ink: #ff8a80;
   --finding: #ff6b7d;
@@ -140,6 +138,7 @@
   --front: #3f4249;
   --ghost: #50535a;
   --pending-ink: #7a4500;
+  --ok-ink: #13723f;
   --cap-drop: rgb(0 0 0 / 0.5);
   --cap-shadow-edge: rgb(0 0 0 / 0.42);
   --cap-highlight: rgb(255 255 255 / 0.75);
@@ -178,6 +177,7 @@
   --front: #aeb2ba;
   --ghost: #8f949c;
   --pending-ink: #ffb340;
+  --ok-ink: #6fdc9b;
   --cap-drop: rgb(30 34 48 / 0.5);
   --cap-shadow-edge: rgb(20 22 30 / 0.5);
   --cap-highlight: rgb(255 255 255 / 0.16);

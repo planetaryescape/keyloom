@@ -1,8 +1,9 @@
 import { ArrowLeft, LoaderCircle, Play, RotateCw, X } from "lucide-react";
-import { useId, useRef, useState, type ReactNode } from "react";
-import type { FingerReadout, LabReadout } from "../../api/lab.ts";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { FingerReadout, LabPassage, LabReadout } from "../../api/lab.ts";
 import type { ProposalCard } from "../../api/http.ts";
 import { formatWhen } from "../history/words.ts";
+import { firstExercise, type PracticePassage, type ShowGuide } from "./practice-prompt.ts";
 import type { Lab } from "./useLab.ts";
 import { Listening } from "./Listening.tsx";
 import { SessionHistory } from "./SessionHistory.tsx";
@@ -28,9 +29,9 @@ const fingerWords = (f: string) => f.replace("-", " ");
  */
 type LabFixHandlers = { onSync: () => void; onOpenRelease: () => void; onOpenInputMonitoring: () => void };
 
-export function LabStage({ lab, boardName, phone, onClose, onType, onPrompt, fixes }: { lab: Lab; boardName: string; phone: boolean; onClose: () => void; onType: (ch: string) => void; onPrompt?: (pair: Pair) => () => void; fixes: LabFixHandlers }) {
+export function LabStage({ lab, initialPassage = "starter", onGuide, boardName, phone, onClose, onType, onPrompt, fixes }: { lab: Lab; initialPassage?: PracticePassage; onGuide?: ShowGuide | undefined; boardName: string; phone: boolean; onClose: () => void; onType: (ch: string) => void; onPrompt?: (pair: Pair) => () => void; fixes: LabFixHandlers }) {
   const { phase } = lab;
-  if (phase.kind === "start") return <StartCard lab={lab} boardName={boardName} phone={phone} onClose={onClose} fixes={fixes} />;
+  if (phase.kind === "start") return <StartCard key={initialPassage} onGuide={onGuide} initialPassage={initialPassage} lab={lab} boardName={boardName} phone={phone} onClose={onClose} fixes={fixes} />;
   if (phase.kind === "listening") return <Listening lab={lab} boardName={boardName} startedAt={phase.startedAt} passage={phase.passage} onType={onType} onPrompt={onPrompt} />;
   if (phase.kind === "reading") {
     return (
@@ -42,11 +43,23 @@ export function LabStage({ lab, boardName, phone, onClose, onType, onPrompt, fix
   return null;
 }
 
-function StartCard({ lab, boardName, phone, onClose, fixes }: { lab: Lab; boardName: string; phone: boolean; onClose: () => void; fixes: LabFixHandlers }) {
+function PassageExample({ passage, onGuide }: { passage: LabPassage; onGuide: ShowGuide | undefined }) {
+  const guide = useMemo(() => firstExercise(passage), [passage]);
+  useLayoutEffect(() => guide ? onGuide?.(guide) : undefined, [guide, onGuide]);
+  if (!guide) return null;
+  return (
+    <span className="lab-passage-preview">
+      {guide.hold && <>Hold <kbd>{guide.hold.toUpperCase()}</kbd> and tap </>}
+      {[...guide.taps.toUpperCase()].map((tap, i) => <kbd key={i}>{tap}</kbd>)}
+    </span>
+  );
+}
+
+function StartCard({ lab, initialPassage, onGuide, boardName, phone, onClose, fixes }: { lab: Lab; initialPassage: PracticePassage; onGuide: ShowGuide | undefined; boardName: string; phone: boolean; onClose: () => void; fixes: LabFixHandlers }) {
   const root = useRef<HTMLElement>(null);
   useFocusOnOpen(root, "lab");
   const group = useId();
-  const [chosenId, setChosenId] = useState<string>("starter");
+  const [chosenId, setChosenId] = useState<string>(initialPassage);
   const [own, setOwn] = useState("");
   // The built-in passages: the starter, home row rolls and holds, each finger on its own, and BK's own text.
   const offered = ["starter", "home-row-rolls", "home-row-holds", "finger-drill"].flatMap((id) => lab.passages.filter((p) => p.id === id));
@@ -63,7 +76,7 @@ function StartCard({ lab, boardName, phone, onClose, fixes }: { lab: Lab; boardN
         <button type="button" className="sheet-close" aria-label="Close the typing lab" onClick={onClose}><X size={16} aria-hidden="true" /></button>
       </header>
       {canRecord ? (
-        <p className="lab-lead">Choose a passage to measure how you type on your {boardName} and try timing fixes. Your recording stays on this computer.</p>
+        <p className="lab-lead">Choose what to try on your {boardName}. Your recording stays on this computer.</p>
       ) : (
         phone ? <p className="lab-lead">You can read earlier sessions here. To record, open the Typing lab on the computer that runs keyloom.</p> :
           lab.canRecord?.why ? <p className="lab-lead">{lab.canRecord.why}</p> :
@@ -71,6 +84,7 @@ function StartCard({ lab, boardName, phone, onClose, fixes }: { lab: Lab; boardN
       )}
       {canRecord ? (
         <>
+          {choice !== chosenId && initialPassage !== "starter" && <p className="lab-note" role="status">That exercise is unavailable on this layout. Choose another passage.</p>}
           <fieldset className="lab-choices" disabled={pending}>
             <legend className="sr-only">What to type</legend>
             {shown.map((p) => (
@@ -78,6 +92,7 @@ function StartCard({ lab, boardName, phone, onClose, fixes }: { lab: Lab; boardN
                 <input className="sr-only" type="radio" name={group} value={p.id} checked={choice === p.id} onChange={() => setChosenId(p.id)} />
                 <strong>{p.id === "finger-drill" ? "How fast is each finger" : p.title}</strong>
                 <span>{p.why}</span>
+                {choice === p.id && <PassageExample passage={p} onGuide={onGuide} />}
               </label>
             ))}
             <label className="lab-choice">

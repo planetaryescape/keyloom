@@ -1,5 +1,7 @@
 # 27: Board review
 
+Source update, 2026-12-15. Local checks cover the saved layout when the full review is missing or stale. Dismissals carry across windows. Blank imports wait for a copy (D-726).
+
 Source update, 2026-12-13. The marker names a current finding. A person can edit an affected key or prepare a repair request with the chosen model (D-703).
 
 Status update, 2026-11-13 round 11 (D-562): the review's "couldn't read this config's proposals" keeps its code, so a read that fails the same way offers Restart keyloom, not Try again, and a config deleted elsewhere offers the other layouts.

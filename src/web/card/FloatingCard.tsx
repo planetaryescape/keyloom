@@ -244,7 +244,6 @@ export function FloatingCard({ light, stage, keys, display, position, exchange, 
       <motion.div
         ref={card}
         className="floating-card"
-        data-landing={seat?.y}
         style={{ left: seat?.x ?? 0, top: 0, maxHeight: seat?.maxH, pointerEvents: seat === null ? "none" : "auto" }}
         initial={reduce ? false : { opacity: 0, scale: 0.97, x: seat?.from ?? 0 }}
         animate={{ opacity: seat === null ? 0 : 1, scale: 1, x: 0, y: seat?.y ?? 0 }}

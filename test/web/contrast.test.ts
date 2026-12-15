@@ -7,10 +7,10 @@ import { colourwayAttributes } from "../../src/web/keyboard/colourway.ts";
 const css = await Bun.file(new URL("../../src/web/tokens.css", import.meta.url)).text();
 
 // A block runs from its selector to the first closing brace; none of the token blocks nest.
-function tokens(selector: string): Map<string, string> {
-  const start = css.indexOf(selector);
-  if (start < 0) throw new Error(`tokens.css has no ${selector}`);
-  const body = css.slice(css.indexOf("{", start) + 1, css.indexOf("}", start));
+function tokens(selector: string, source = css): Map<string, string> {
+  const start = source.indexOf(selector);
+  if (start < 0) throw new Error(`Missing token block for ${selector}`);
+  const body = source.slice(source.indexOf("{", start) + 1, source.indexOf("}", start));
   return new Map(
     [...body.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-f]{6})\s*;/g)].map((m) => [m[1] as string, m[2] as string]),
   );
@@ -58,6 +58,9 @@ const PAIRS: readonly (readonly [string, string, number])[] = [
   ["front", "skirt-hi", TEXT],
   ["ghost", "skirt-hi", TEXT],
   ["pending-ink", "skirt-lo", TEXT],
+  ["pending-ink", "skirt-hi", UI],
+  ["ok-ink", "skirt-lo", UI],
+  ["ok-ink", "skirt-hi", UI],
   ["red-legend", "red-top-lo", TEXT],
   ["red-legend", "red-top-hi", TEXT],
   ["red-front", "red-skirt-lo", TEXT],
@@ -258,7 +261,7 @@ describe("a pinned colourway keeps the board readable", () => {
   }
 
   test("a pin's case or caps declare every board token the theme does, so nothing falls through to the room's", () => {
-    const capNames = ["skirt-hi", "skirt-lo", "top-hi", "top-lo", "legend", "front", "ghost", "pending-ink", "red-skirt-hi", "red-skirt-lo", "red-top-hi", "red-top-lo", "red-legend", "red-front", "keycap-red", "cap-key", "cap-key-ink", "cap-modifier", "cap-hold", "cap-layer", "cap-macro", "cap-dance", "cap-native"];
+    const capNames = ["skirt-hi", "skirt-lo", "top-hi", "top-lo", "legend", "front", "ghost", "pending-ink", "ok-ink", "red-skirt-hi", "red-skirt-lo", "red-top-hi", "red-top-lo", "red-legend", "red-front", "keycap-red", "cap-key", "cap-key-ink", "cap-modifier", "cap-hold", "cap-layer", "cap-macro", "cap-dance", "cap-native"];
     const caseNames = ["room", "ink", "ink-2", "ink-3", "surface", "pending", "ok", "bad", "finding", "case-hi", "case-lo", "leg", "knob", "knurl", "hole", "ball-hi", "ball-lo", "screen", "color-combo", "layer-1", "layer-6"];
     for (const [room, tone] of [["dark", "light"], ["light", "dark"]] as const) {
       const caps = composed(room, { "data-caps-room": tone });
@@ -277,6 +280,24 @@ describe("a pinned colourway keeps the board readable", () => {
   });
 });
 
+const profileCss = await Bun.file(new URL("../../src/web/keyboard/key-profile.css", import.meta.url)).text();
+
+function checkSignal(selector: string, surfaces: string[]) {
+  const signal = tokens(selector, profileCss);
+  for (const state of ["pending-ink", "ok-ink"]) {
+    const color = signal.get(state);
+    if (!color) throw new Error(`Missing ${state} for ${selector}`);
+    for (const face of surfaces) expect(ratio(color, face)).toBeGreaterThanOrEqual(UI);
+  }
+}
+
+test("the sync outline stands out on red thumb keys, black laptop keys and rotary encoders", () => {
+  for (const values of [themes.light, themes.dark]) {
+    const face = (name: string) => values.get(name)!;
+    checkSignal('.cap[data-keycap="red"] .key-signal', ["red-top-hi", "red-top-lo", "red-skirt-hi", "red-skirt-lo"].map(face));
+    checkSignal('[data-surface="deck"] .key-signal', [face("mac-top"), face("mac-key"), "#626367"]);
+  }
+});
 
 test("the A+'s yellow button legends retain text contrast in both themes", async () => {
   const board = await loadBoardDir(`${import.meta.dir}/../../boards/ploopy/aplus`);
@@ -285,6 +306,7 @@ test("the A+'s yellow button legends retain text contrast in both themes", async
     const value = Object.entries(style).find(([key]) => key === face)?.[1];
     const legend = Object.entries(style).find(([key]) => key === "--legend")?.[1];
     expect(ratio(String(legend), String(value))).toBeGreaterThanOrEqual(TEXT);
+    checkSignal('.cap[data-profile="flat"] .key-signal', [String(value)]);
   }
 });
 

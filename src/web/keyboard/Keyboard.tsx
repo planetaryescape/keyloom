@@ -1,11 +1,12 @@
-import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref } from "react";
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref } from "react";
+import { demonstrate, type Demonstration } from "./demonstration.ts";
 import type { BoardDefinition, GeometryKey, KeycapColour } from "../../boards/schema.ts";
 import { RIPPLE_MS_PER_UNIT, useRipple } from "./useRipple.ts";
 import type { KeyDescription } from "../../layout/describe.ts";
+import type { KeyStep } from "./KeySignal.tsx";
 import { Cap } from "./Cap.tsx";
 import { CaseFinish } from "./CaseFinish.tsx";
 import { Underglow } from "./Underglow.tsx";
-import { wellSlopes } from "./well-slope.ts";
 import { useKeyTravel, type KeyTravel } from "./useKeyTravel.ts";
 import { ComboLines, type ComboLine } from "./ComboLines.tsx";
 import { MoveArrows } from "./MoveArrows.tsx";
@@ -19,23 +20,17 @@ import { GAP, canvasAround } from "./canvas.ts";
 import { caseParts } from "./case-shape.ts";
 import { fittedFrontMode } from "./front-words.ts";
 import { keyRect, type Bounds, type KeyRect } from "./geometry.ts";
-import { neighbour, type Direction } from "./navigate.ts";
+import { ARROWS, neighbour } from "./navigate.ts";
 import { cardUnit, useFitUnit } from "./useFitUnit.ts";
 import { colourwayAttributes, type Tones } from "./colourway.ts";
 import { useRoom } from "../shell/theme.ts";
 import "./keyboard.css";
 import "./colourway.css";
 import "./key-profile.css";
-import { materialStyle } from "./materials.ts";
+import { keyProfiles, materialStyle } from "./materials.ts";
 
 export { GAP };
 export { MARGIN } from "./canvas.ts";
-const ARROWS: Record<string, Direction> = {
-  ArrowLeft: "left",
-  ArrowRight: "right",
-  ArrowUp: "up",
-  ArrowDown: "down",
-};
 
 export interface KeyboardHandle {
   focusKey: (index: number) => void;
@@ -78,7 +73,7 @@ interface KeyboardProps {
   travel?: KeyTravel | null;
   /** Keys changed since the keyboard last had the layout: an amber dot until it does (D-263, P3 review). */
   unsynced?: ReadonlySet<number> | undefined;
-  verified?: ReadonlySet<number> | undefined;
+  signal?: { step: KeyStep; positions: ReadonlySet<number> } | undefined;
   /** Keys in the chat's "Asking about" chips. */
   chatSelected?: ReadonlySet<number>;
   /** Keys a hovered proposal changes, and where a displaced function lands. */
@@ -102,6 +97,7 @@ interface KeyboardProps {
   comboLit?: ReadonlySet<number>;
   /** Keys the library is pointing at (a macro's or a tap dance's users), drawn with an outline. */
   highlighted?: ReadonlySet<number>;
+  demo?: Demonstration | undefined;
   onComboHover?: (id: string | null) => void;
   onComboOpen?: (id: string) => void;
   /** Combos switched on: each output in its chip, not just a dot (D-311). */
@@ -142,7 +138,7 @@ interface KeyboardProps {
   scale?: number;
 }
 
-function ariaLabel(index: number, description: KeyDescription, finger: string | undefined, pending: boolean, mark: "changed" | "home" | "draft" | undefined, remembered = false, unsynced = false): string {
+function ariaLabel(index: number, description: KeyDescription, finger: string | undefined, pending: boolean, mark: "changed" | "home" | "draft" | undefined, remembered = false, unsynced = false, step?: KeyStep): string {
   // The headline carries the meaning in words; the printed legend can be a symbol a screen
   // reader says badly.
   const parts = [`Key ${index + 1}`, description.headline];
@@ -154,7 +150,9 @@ function ariaLabel(index: number, description: KeyDescription, finger: string | 
   if (mark === "changed") parts.push("Proposed change, not applied yet");
   if (mark === "home") parts.push("Where a moved function would go");
   if (mark === "draft") parts.push("Draft kept, not applied yet");
-  if (unsynced && !pending && mark === undefined) parts.push("Saved to the layout. Sync not confirmed yet");
+  if (step === "confirmed") parts.push("Verified on the keyboard");
+  else if (step) parts.push("Syncing with the keyboard");
+  else if (unsynced && !pending && mark === undefined) parts.push("Saved to the layout. Sync not confirmed yet");
   if (remembered) parts.push("keyloom remembers why this key is set up this way");
   return parts.join(". ");
 }
@@ -178,7 +176,7 @@ export function Keyboard({
   pendingIndex = null,
   travel = null,
   unsynced,
-  verified,
+  signal,
   chatSelected,
   marks,
   remembered,
@@ -192,6 +190,7 @@ export function Keyboard({
   comboHovered = null,
   comboLit,
   highlighted,
+  demo,
   onComboHover,
   onComboOpen,
   comboLabels = false,
@@ -241,7 +240,10 @@ export function Keyboard({
   const unit = cardUnit(fitUnit, scale);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   useKeyTravel(buttons, travel);
-  const slopes = useMemo(() => display?.surface === "wells" ? wellSlopes(keys) : null, [keys, display?.surface]);
+  useLayoutEffect(() => {
+    if (demo) return demonstrate(demo.action, buttons.current[demo.first], buttons.current[demo.second]);
+  }, [demo, half]);
+  const profiles = useMemo(() => keyProfiles(keys, display), [keys, display]);
   const shapes = display?.keyShapes;
   const caseId = useId().replace(/:/g, "");
   const generatedBody = (display?.case?.length ?? 0) === 0 && parts.some((part) => part.kind === "body");
@@ -472,7 +474,9 @@ export function Keyboard({
           const heat = lab?.heat?.get(index);
           if (heat !== undefined) Object.assign(style, { "--heat": String(heat) });
           if (display?.surface === "choc") Object.assign(style, { "--column": geometryKey.x });
-          if (slopes) Object.assign(style, { "--slope": slopes[index] });
+          const step = signal?.positions.has(index) && pendingIndex !== index && !marks?.has(index) && !previewing ? signal.step : undefined;
+          const profile = profiles?.[index];
+          if (profile) Object.assign(style, profile);
           return (
             <Cap
               key={index}
@@ -481,6 +485,7 @@ export function Keyboard({
               }}
               data-rotary={shapes?.[String(index)]?.kind === "rotary-encoder" || undefined}
               data-profile={shapes?.[String(index)]?.profile}
+              data-relief={profile && !inspect && heat === undefined ? true : undefined}
               printArea={shapes?.[String(index)]?.printArea}
               gap={gap}
               tone={description.kind}
@@ -507,7 +512,7 @@ export function Keyboard({
               {...(Math.abs(rect.rotate) > UPRIGHT_ABOVE_DEG ? { legendTurn: -rect.rotate, ...uprightBox(rect) } : {})}
               style={style}
               tabIndex={index === tabStop ? 0 : -1}
-              aria-label={ariaLabel(index, description, fingers[String(index)], pendingIndex === index, marks?.get(index), remembered?.has(index), unsynced?.has(index))}
+              aria-label={ariaLabel(index, description, fingers[String(index)], pendingIndex === index, marks?.get(index), remembered?.has(index), unsynced?.has(index), step)}
               // Pressed means "in the chat's Asking about chips"; `data-current` is the key whose panel is open.
               aria-pressed={chatSelected?.has(index) ?? false}
               data-current={current === index}
@@ -517,7 +522,8 @@ export function Keyboard({
               data-draft={marks?.get(index) === "draft"}
               data-applied={travel?.positions.includes(index) ?? false}
               data-unsynced={unsynced?.has(index) ?? false}
-              data-verified={verified?.has(index) && pendingIndex !== index && !marks?.has(index) && !previewing || undefined}
+              signal={step}
+              data-verified={step === "confirmed" || undefined}
               data-found={found === index}
               data-lab-finding={lab?.findings?.has(index) ?? false}
               data-lab-heat={heat === undefined ? undefined : "true"}
@@ -557,7 +563,26 @@ export function Keyboard({
         {groups.length === 0 ? null : (
           <TouchChooser
             groups={groups}
-            board={{ width: canvas.width * unit, height: canvas.height * unit }}
+            keys={keys}
+            magnify={(index, rect, size, label, choose) => {
+              const description = descriptions[index];
+              if (!description) return null;
+              return <Cap
+                key={index}
+                unit={size}
+                width={rect.width}
+                height={rect.height}
+                style={keyStyle(rect, size)}
+                legend={overrideLegend(legendOverrides?.[index], short) ?? description.legend}
+                tone={description.kind}
+                surface={display?.surface === "deck" ? "deck" : "sculpted"}
+                keycap={keycaps?.[String(index)]}
+                led={ledColors?.get(index)}
+                {...(Math.abs(rect.rotate) > UPRIGHT_ABOVE_DEG ? { legendTurn: -rect.rotate, ...uprightBox(rect) } : {})}
+                aria-label={label}
+                onClick={choose}
+              />;
+            }}
             describe={(index) => {
               const description = descriptions[index];
               if (description === undefined || description === null) return null;

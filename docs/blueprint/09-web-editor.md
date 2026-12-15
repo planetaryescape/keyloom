@@ -1,5 +1,7 @@
 # 09: Web editor
 
+Source update, 2026-12-15. The saved key keeps Undo and Redo in view. A combo draft survives opening Ask or another key (D-723, D-724).
+
 Source update, 2026-12-15. Ask opens a named edit, a copy or swap preview, Review, Keyboard status or Typing lab locally. It marks matching keys on the board and can show other layers where the edit works. Resizing preserves the open edit or message. The editor follows a saved change until the device confirms it. Both serve paths use the production React runtime (D-702, D-703, D-706, D-709 to D-712, D-714, D-716, D-719 to D-721).
 
 Status update, 2026-11-13 round 11 (D-562, D-563): a failed open-proposals read keeps its code, so a read that fails the same way offers Restart keyloom and a config deleted elsewhere offers **Show your other layouts**; a layer's Delete or conditions change shows Restart keyloom and the log beside a failure no screen planned for, and Delete goes off where it would fail the same way; on a phone the agent's pill rides in the open sheet's bar, not over its Apply; the dev editor serves the configs routes and Restart keyloom by default.

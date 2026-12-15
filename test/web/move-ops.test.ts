@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { applyOps } from "../../src/layout/apply-ops.ts";
+import { savedKeys, swapPartner } from "../../src/web/editor/saved-slots.ts";
 import {
-  copyOps, copySummary, matchingSwap, pasteOps, pasteSummary, quickAssignOps, quickAssignSummary, sameSlot, swapOps, swapSummary,
+  copyOps, copySummary, matchingSwap, pasteOps, pasteSummary, quickAssignOps, quickAssignSummary, sameSlot, swapForCopy, swapOps, swapSummary,
 } from "../../src/web/editor/move-ops.ts";
 import { validate } from "../../src/validation/validate.ts";
 import { key, tiny, tinyBoard } from "../helpers/tiny.ts";
@@ -9,6 +10,32 @@ import { key, tiny, tinyBoard } from "../helpers/tiny.ts";
 const at = (layerId: string, position: number) => ({ layerId, position });
 
 describe("swapping", () => {
+  test("only one destination and the original copied binding qualify for an exchange", () => {
+    const source = at("num", 0);
+    const dest = at("base", 0);
+    const ops = pasteOps(tiny(), key("N1"), [dest])!;
+    expect(swapForCopy(tiny(), source, ops)).toEqual({ op: "swapBindings", a: source, b: dest });
+    expect(swapForCopy(tiny(), at("num", 1), ops)).toBeNull();
+    expect(swapForCopy(tiny(), at("gone", 0), ops)).toBeNull();
+    expect(swapForCopy(tiny(), source, pasteOps(tiny(), key("N1"), [dest, at("base", 1)])!)).toBeNull();
+    expect(swapForCopy(tiny(), source, [{ op: "setBinding", at: dest, binding: { kind: "key", code: "N1", mods: ["LCTL"] } }])).toBeNull();
+  });
+
+  test("the saved swap follows both positions across layers regardless of the order in the diff", () => {
+    const a = at("base", 0);
+    const b = at("num", 3);
+    const ops = swapOps(tiny(), a, b)!;
+    const swap = savedKeys(tiny(), [b, a], ops);
+    if (swap?.op !== "swapBindings") throw new Error("Expected a saved swap");
+    expect(swapPartner(swap, a)).toEqual(b);
+    expect(swapPartner(swap, b)).toEqual(a);
+    expect(swapPartner(swap, at("num", 0))).toBeNull();
+    expect(savedKeys(tiny(), [b, a])).toBeUndefined();
+    expect(savedKeys(tiny(), [b, at("base", 1)], ops)).toBeUndefined();
+    expect(savedKeys(tiny(), [b, a], [...ops, ...ops])).toBeUndefined();
+    expect(savedKeys(tiny(), [b], copyOps(tiny(), a, b)!)).toEqual({ op: "setBinding", at: b, before: key("N4") });
+  });
+
   test("two keys on different layers are one swapBindings op, and it swaps both", () => {
     const ops = swapOps(tiny(), at("base", 0), at("num", 3));
     expect(ops).toEqual([{ op: "swapBindings", a: at("base", 0), b: at("num", 3) }]);

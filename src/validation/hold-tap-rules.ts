@@ -153,12 +153,7 @@ const isLetter = (code: string) => /^[A-Z]$/.test(code);
 const handOf = (board: BoardDefinition, position: number): "left" | "right" | undefined =>
   board.hands.left.includes(position) ? "left" : board.hands.right.includes(position) ? "right" : undefined;
 
-/**
- * Whether a home-row hold-tap only holds when the other hand is involved (07). On QMK that is
- * Chordal Hold, a layout-wide setting a profile may repeat. On ZMK it is `hold-trigger-key-positions`
- * naming positions that are not on the key's own hand, apart from thumb keys, which may trigger it.
- */
-function constrained(board: BoardDefinition, doc: Layout, at: HoldTapAt): boolean {
+function protectsSameHandRolls(board: BoardDefinition, doc: Layout, at: HoldTapAt): boolean {
   const profile = profileOf(doc, at.binding.profileId);
   if (doc.firmware === "qmk") {
     const setting = doc.settings.find((s) => s.firmware === "qmk" && s.key === "CHORDAL_HOLD")?.value;
@@ -167,7 +162,7 @@ function constrained(board: BoardDefinition, doc: Layout, at: HoldTapAt): boolea
   }
   if (doc.firmware === "kanata") {
     const read = profile ? readKanataProfile(profile) : undefined;
-    return read?.ok === true && isOppositeHand(read.spec.variant);
+    return read?.ok === true && (isOppositeHand(read.spec.variant) || read.spec.variant === "tap-hold-tap-keys");
   }
   const positions = profile?.options["hold-trigger-key-positions"];
   if (!Array.isArray(positions) || positions.length === 0) return false;
@@ -187,7 +182,7 @@ export function homerowSameHandMods(board: BoardDefinition, doc: Layout): Issue[
   const byProfile = new Map<string, Slot[]>();
   for (const at of holdTaps(doc)) {
     if (!home.has(at.slot.position) || !("mods" in at.binding.hold) || !isLetter(at.binding.tap.code)) continue;
-    if (constrained(board, doc, at)) continue;
+    if (protectsSameHandRolls(board, doc, at)) continue;
     byProfile.set(at.binding.profileId, [...(byProfile.get(at.binding.profileId) ?? []), at.slot]);
   }
   const how = doc.firmware === "qmk" ? "turn on CHORDAL_HOLD" : doc.firmware === "kanata" ? "give its profile the opposite-hand variant" : "give its profile hold-trigger-key-positions for the opposite hand";

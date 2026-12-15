@@ -29,7 +29,7 @@ const script: ScriptStep[] = [
   // Turn 1: look, then ask.
   { blocks: [{ tool: "get_layout", input: { layers: ["layer-0"] } }, { tool: "find_function", input: { function: "mod:LGUI+LSFT" } }] },
   (seen) => {
-    expect(seen.toolResults[1]).toContain("mod:LGUI+LSFT is produced by no key");
+    expect(seen.toolResults[1]).toContain("mod:LSFT+LGUI is produced by no key");
     expect(seen.body.system).toContain("Nothing recorded yet");
     return { blocks: [{ text: "Which shortcuts, which hand stays free, and what do you barely use or need to keep?" }] };
   },

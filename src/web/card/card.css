@@ -192,10 +192,17 @@
 
 .card-hero.key-lift {
   position: fixed;
+  top: 0;
+  left: 0;
   z-index: 28;
   width: max-content;
   padding: 0;
   pointer-events: none;
+  will-change: transform;
+}
+
+.hero-cap[data-lifting] {
+  opacity: 0;
 }
 
 .hero-cap {
@@ -270,14 +277,6 @@
 .hero-cap[data-keycap="red"] .hero-region {
   outline-color: var(--red-legend);
   opacity: 1;
-}
-
-.hero-cap[data-keycap="red"] .cap-body {
-  background: linear-gradient(180deg, var(--red-skirt-hi), var(--red-skirt-lo));
-}
-
-.hero-cap[data-keycap="red"] .cap-top {
-  background: radial-gradient(130% 100% at 50% 20%, var(--red-top-hi), var(--red-top-lo) 72%);
 }
 
 .hero-cap[data-keycap="red"] .cap-tap {
@@ -1685,6 +1684,73 @@
   margin-top: calc(-1 * var(--space-2));
 }
 
+@media (max-width: 539px), (max-width: 900px) and (max-height: 500px) {
+  .key-panel > .card-head {
+    --tool-size: 44px;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-rows: repeat(2, minmax(var(--tool-size), auto));
+    align-items: center;
+    gap: 0 var(--space-1);
+    padding-block: 0 var(--space-1);
+  }
+
+  .key-panel .card-head .card-tools {
+    display: contents;
+  }
+
+  .key-panel .card-head .card-heading h2 {
+    grid-column: 1 / 3;
+  }
+
+  .key-panel .card-previous:has(.saved-key) {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+  }
+
+  .key-panel .card-head .saved-key {
+    flex-direction: row;
+    min-height: 36px;
+  }
+
+  .key-panel .card-head .key-colour {
+    grid-area: 1 / 3;
+  }
+
+  .key-panel .card-head .card-tools > .card-icon {
+    grid-area: 1 / 4;
+  }
+
+  .key-panel .card-head .card-heading p {
+    grid-area: 2 / 1;
+    margin: 0;
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+
+  .key-panel .card-head :is(.card-moves, .card-swap-offer) {
+    grid-area: 2 / 2 / 3 / -1;
+    border-right: 0;
+  }
+
+  .key-panel .card-head .card-moves {
+    justify-content: end;
+    padding-right: 0;
+  }
+
+  .key-panel .card-hero {
+    padding-block: 0;
+  }
+
+  .key-panel .card-foot-row :is(.card-discard, .card-apply) {
+    min-height: 44px;
+  }
+
+  .key-panel .card-apply kbd {
+    display: none;
+  }
+}
+
 @media (max-height: 440px) and (max-width: 900px) {
   .key-card > .card-head {
     padding-bottom: var(--space-1);
@@ -1701,6 +1767,17 @@
 
   .key-card .card-hero {
     padding-block: 0;
+  }
+}
+
+@media (max-height: 400px) and (max-width: 900px) {
+  .key-panel > .card-head {
+    --tool-size: 36px;
+  }
+
+  .key-panel > .card-head .card-tools :is(.card-icon, .key-colour summary, .card-swap-offer) {
+    height: var(--tool-size);
+    min-height: var(--tool-size);
   }
 }
 

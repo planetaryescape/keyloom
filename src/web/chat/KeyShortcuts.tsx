@@ -1,5 +1,4 @@
 import { ArrowLeftRight, ArrowRight, Pencil } from "lucide-react";
-import { useMemo } from "react";
 import type { ChatSelection } from "../../api/http.ts";
 import { keyPlace } from "../../boards/key-names.ts";
 import type { BoardDefinition, Geometry } from "../../boards/schema.ts";
@@ -10,19 +9,7 @@ import { physicalKeyName } from "../card/card-words.ts";
 import { moveCap } from "./MoveKeys.tsx";
 import { keyLabel, layerName, slotKey } from "./proposal-facts.ts";
 import type { ChatDrafts } from "./useChat.ts";
-import { keyMove, moveAction, moveBetween, type KeyMove } from "./key-move.ts";
-
-function example(layout: Layout, layerId: string) {
-  const layer = layout.layers.find((candidate) => candidate.id === layerId);
-  if (!layer) return null;
-  const letters = layer.bindings.flatMap((binding) =>
-    binding.kind === "key" && !binding.mods?.length && /^[A-Z]$/.test(binding.code) ? [binding.code] : []);
-  const [first, second] = letters.filter((code) => letters.indexOf(code) === letters.lastIndexOf(code));
-  if (!first || !second) return null;
-  const text = `Swap ${first} and ${second}`;
-  const move = keyMove(text, layout, layerId, null);
-  return move && { text, move, change: `Change ${first} to Escape` };
-}
+import { moveAction, moveBetween, type KeyMove } from "./key-move.ts";
 
 export function DraftKeys({ layout, slots, drafts, canSend, onEdit }: {
   layout: Layout;
@@ -51,37 +38,21 @@ export function DraftKeys({ layout, slots, drafts, canSend, onEdit }: {
   </div>;
 }
 
-export function KeyShortcuts({ layout, board, geometry, layerId, selection, compact, onEdit, onPreview, onExample }: {
+export function KeyShortcuts({ layout, board, geometry, layerId, selection, compact, onEdit, onPreview }: {
   board: BoardDefinition;
   geometry: Geometry | undefined;
   compact: boolean;
   layout: Layout;
   layerId: string;
-  selection: ChatSelection | null;
+  selection: ChatSelection;
   onEdit: ((position: number) => void) | undefined;
   onPreview: (move: KeyMove) => void;
-  onExample: (text: string) => void;
 }) {
-  const sample = useMemo(() => selection ? null : example(layout, layerId), [layout, layerId, selection]);
   const index = layout.layers.findIndex((candidate) => candidate.id === layerId);
   const layer = layout.layers[index];
-  if (!layer || (selection && selection.layerId !== layerId)) return null;
+  if (!layer || selection.layerId !== layerId) return null;
   const unit = compact ? 34 : 40;
   const cap = (position: number) => moveCap(layout, index, position, unit);
-  if (!selection) {
-    return (
-      <div className="chat-empty chat-intro">
-        {compact ? <h3>Remap, swap or copy keys</h3> : <>
-          <h3>What would you like to change?</h3>
-          <p>Pick a key on {layerName(layout, layerId)}{sample && ` or type “${sample.change}”`}. Pick two to swap or copy.</p>
-        </>}
-        {sample && <button className="local-pair" type="button" onClick={() => onExample(sample.text)}>
-          <span className="transfer-pair" aria-hidden="true">{cap(sample.move.from)}<ArrowLeftRight size={16} />{cap(sample.move.to)}</span>
-          <span>Try “{sample.text}”</span><ArrowRight size={15} aria-hidden="true" />
-        </button>}
-      </div>
-    );
-  }
   const [a, b] = selection.positions;
   if (a === undefined || selection.positions.length > 2) return null;
   const binding = layer.bindings[a];

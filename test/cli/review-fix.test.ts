@@ -214,7 +214,7 @@ describe("keyloom review fix", () => {
     const fake = fakeAnthropic([]);
     const r = await cli(["review", "fix", "bk", "--format", "table", "--data-dir", w.dir], { model: anthropicModel(fake.client) });
     expect(r.code).toBe(2);
-    expect(r.err).toContain("no review of bk yet; make one with: keyloom review bk --run");
+    expect(r.err).toContain("no full review of bk yet. Run keyloom review bk --run");
     expect(fake.requests).toHaveLength(0);
   });
 

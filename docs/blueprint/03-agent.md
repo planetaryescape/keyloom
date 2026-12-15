@@ -1,5 +1,7 @@
 # 03: Agent
 
+Source update, 2026-12-15. Function lookup covers key gestures, combos and encoder turns. Review reads use the current saved layout (D-725, D-726).
+
 Source update, 2026-11-01: encoder edits use the same checked proposals as key edits (D-471). `get_layout` includes effective per-layer sensor bindings and their press positions; `find_function` includes understood encoder turns and accepts firmware aliases and media labels. Invalid calls carry public failure codes, not proof of a keyboard limitation (D-472).
 
 Status update, 2026-11-11 (D-517): a run the provider fails after acceptance saves `failure: { code, message }` on its presentation, so a watched or reopened run shows the same reason and buttons as a streamed failure. A prompt too long for the model is `context_full`.

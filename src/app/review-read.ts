@@ -4,13 +4,15 @@ import type { ReviewFinding, ReviewFindings } from "../agent/ports.ts";
 import { keyName } from "../boards/key-names.ts";
 import { layerDisplayName } from "../layout/cap-words.ts";
 import type { ReviewActivity, ReviewWorkload } from "../layout/review-workload.ts";
-import { type ChangeSetRow, findChangeSet } from "../persistence/change-sets.ts";
-import { findLayoutRow } from "../persistence/layouts.ts";
+import type { Layout } from "../layout/schema.ts";
+import { type ChangeSetRow, findChangeSet, listChangeSets } from "../persistence/change-sets.ts";
+import { findLayoutRow, type RevisionRow } from "../persistence/layouts.ts";
 import { reviewActivities, reviewWorkload } from "../persistence/review-workloads.ts";
 import {
    type AiStatus, type BoardReviewRow, type ReviewItemRow, type ReviewTrigger, dismissals, latestReview, listReviewItems, reviewBehavior,
 } from "../persistence/reviews.ts";
 import { type FixedItem, type ReviewItem } from "../validation/review-item.ts";
+import { reviewChecks } from "../validation/review-checks.ts";
 import type { App } from "./context.ts";
 import { NotFoundError } from "./errors.ts";
 import { getLayout } from "./layouts.ts";
@@ -41,6 +43,7 @@ export type ReviewView = {
   headRevisionId: string;
   /** The newest review of the config, or null when none has run. */
   review: BoardReview | null;
+  local?: ReturnType<typeof reviewChecks> & { revisionId: string };
   workloadActivities?: ReviewActivity[];
 };
 
@@ -62,19 +65,36 @@ export function toReview(app: App, row: BoardReviewRow): BoardReview {
   };
 }
 
+export function waitingForCopy(app: App, revision: RevisionRow, document: Layout): boolean {
+  return revision.origin === "import"
+    && document.layers.every((layer) => layer.bindings.every((binding) => binding.kind === "none" || binding.kind === "transparent"))
+    && listChangeSets(app.db, revision.layoutId, { status: "proposed" }).some((change) =>
+      change.baseRevisionId === revision.id && change.proposalGroup !== null && change.conversationId === null);
+}
+
 export function showReview(app: App, ref: string): ReviewView {
   const layout = findLayoutRow(app.db, ref);
   if (!layout) throw new NotFoundError(`no layout "${ref}"`);
   const row = latestReview(app.db, layout.id);
   const activities = reviewActivities(app.db, layout.id);
-  return { layoutId: layout.id, headRevisionId: layout.headRevisionId, review: row ? toReview(app, row) : null, ...(activities.length ? { workloadActivities: activities } : {}) };
+  const review = row ? toReview(app, row) : null;
+  const result: ReviewView = { layoutId: layout.id, headRevisionId: layout.headRevisionId, review,
+    ...(activities.length ? { workloadActivities: activities } : {}) };
+  if (!isReviewCurrent(review, layout.headRevisionId)) {
+    const head = getLayout(app, layout.id, layout.headRevisionId);
+    if (waitingForCopy(app, head.revision, head.document)) return result;
+    const { summary, items } = reviewChecks(head.board.definition, head.document);
+    const hidden = dismissals(app.db, layout.id);
+    result.local = { revisionId: head.revision.id, summary, items: items.map((item) => itemOf(item, hidden)) };
+  }
+  return result;
 }
 
 /**
  * A title or body with its key and layer markers written as words, for the CLI: "S hold ⌥ (left ring, home row, Layer 0)" and "Magic layer".
  * The review's own revision is read, so a review of an older version still names its keys as they were.
  */
-function wordsFor(app: App, review: BoardReview): (text: string) => string {
+function wordsFor(app: App, review: Pick<BoardReview, "layoutId" | "revisionId">): (text: string) => string {
   const view = getLayout(app, review.layoutId, review.revisionId);
   return (text) =>
     text.replace(/\{(key|layer):([^{}:]+)(?::(\d+))?\}/g, (whole, kind: string, layerId: string, position: string | undefined) => {
@@ -85,7 +105,7 @@ function wordsFor(app: App, review: BoardReview): (text: string) => string {
     });
 }
 
-export function reviewWords(app: App, review: BoardReview, text: string): string {
+export function reviewWords(app: App, review: Pick<BoardReview, "layoutId" | "revisionId">, text: string): string {
   return wordsFor(app, review)(text);
 }
 
@@ -98,41 +118,42 @@ function proposalOf(row: ChangeSetRow | undefined, id: string): ReviewFinding["p
   return { id, title, status: null, ops: row.ops };
 }
 
+function visibleFindings(app: App, layoutId: string, revisionId: string, source: readonly ReviewItem[]) {
+  const words = wordsFor(app, { layoutId, revisionId });
+  const items = source.filter((item) => item.dismissedAt === null).map((item): ReviewFinding => ({
+    id: item.id,
+    source: item.source,
+    kind: item.kind,
+    severity: item.severity,
+    title: words(item.title),
+    body: words(item.body),
+    keys: item.keys,
+    layers: item.layers,
+    fixes: item.fixes,
+    proposal: item.proposalId === null ? null : proposalOf(findChangeSet(app.db, item.proposalId), item.proposalId),
+  }));
+  return { revisionId, items, hidden: source.length - items.length };
+}
+
 /**
  * The newest review of a config with the findings BK has not hidden, in the form the agent acts on (D-461): plain words (no markers),
  * the keys by position, and a suggestion's proposal with the ops that still apply. Findings he hid are his decision, so they are
  * counted and left out.
  */
 export function reviewFindings(app: App, ref: string): ReviewFindings {
-  const view = showReview(app, ref);
-  const review = view.review;
-  if (review === null) return { layoutId: view.layoutId, headRevisionId: view.headRevisionId, review: null };
-  const words = wordsFor(app, review);
-  const shown = review.items.filter((item) => item.dismissedAt === null);
+  const { layoutId, headRevisionId, review, local } = showReview(app, ref);
   return {
-    layoutId: view.layoutId,
-    headRevisionId: view.headRevisionId,
-    review: {
+    layoutId,
+    headRevisionId,
+    ...(local ? { local: visibleFindings(app, layoutId, local.revisionId, local.items) } : {}),
+    review: review && {
       id: review.id,
-      revisionId: review.revisionId,
       trigger: review.trigger,
       checkedAt: review.checkedAt,
       ai: { status: review.ai.status, reason: review.ai.reason },
-      current: isReviewCurrent(review, view.headRevisionId),
+      current: isReviewCurrent(review, headRevisionId),
       freshnessReason: review.freshness?.reason ?? null,
-      items: shown.map((item) => ({
-        id: item.id,
-        source: item.source,
-        kind: item.kind,
-        severity: item.severity,
-        title: words(item.title),
-        body: words(item.body),
-        keys: item.keys,
-        layers: item.layers,
-        fixes: item.fixes,
-        proposal: item.proposalId === null ? null : proposalOf(findChangeSet(app.db, item.proposalId), item.proposalId),
-      })),
-      hidden: review.items.length - shown.length,
+      ...visibleFindings(app, layoutId, review.revisionId, review.items),
     },
   };
 }

@@ -56,10 +56,10 @@ export function reachedLayer(binding: Binding | undefined, layout: Pick<Layout, 
  * The key a layer is reached from, on the first layer: where its light change starts (D-265). A held key first, since holding is how
  * a layer is usually used, then any other. Null when nothing on the first layer reaches it.
  */
-export function reachKey(layout: Pick<Layout, "layers" | "tapDances">, layerId: string, thumbs: ReadonlySet<number>): number | null {
+export function reachKey(layout: Pick<Layout, "layers" | "tapDances">, layerId: string, thumbs: ReadonlySet<number>, exclude?: number): number | null {
   const base = layout.layers[0];
   if (base === undefined) return null;
-  const reaching = base.bindings.flatMap((binding, position) => (reachedLayer(binding, layout) === layerId ? [position] : []));
+  const reaching = base.bindings.flatMap((binding, position) => (position !== exclude && reachedLayer(binding, layout) === layerId ? [position] : []));
   const held = (position: number) => {
     const binding = base.bindings[position];
     return binding?.kind === "holdTap" || (binding?.kind === "layer" && binding.action === "momentary");

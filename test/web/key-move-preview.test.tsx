@@ -1,5 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import { validate } from "../../src/validation/validate.ts";
+import { moveCap } from "../../src/web/chat/MoveKeys.tsx";
 import { KeyMovePreview } from "../../src/web/chat/KeyMovePreview.tsx";
 import { moveBetween } from "../../src/web/chat/key-move.ts";
 import { copyOps } from "../../src/web/editor/move-ops.ts";
@@ -189,4 +190,16 @@ test("a swap keeps both actions and asks for no extra check", async () => {
   } finally {
     edit.restore();
   }
+});
+
+test("the current layer uses staged light, another layer shows its saved colour and an unlit layer stays dark", async () => {
+  const doc = tiny();
+  doc.layers[1]!.lighting = { keys: { "0": [0, 255, 255] } };
+  await mount(<KeySamples board={{ ...tinyBoard, lighting: { ledPositions: [0] } }} tone={null} keys={[]} layerId="base" lights={new Map([[0, "#4477ff"]])}>
+    {moveCap(doc, 0, 0, 40)}
+    {moveCap(doc, 1, 0, 40)}
+    {moveCap(doc, 2, 0, 40)}
+  </KeySamples>);
+  const lights = [...document.querySelectorAll<HTMLElement>(".cap")].map((face) => face.style.getPropertyValue("--led"));
+  expect(lights).toEqual(["#4477ff", "#ff0000", ""]);
 });

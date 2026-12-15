@@ -1,6 +1,6 @@
 // Open combo from the delete-layer dialog never throws away a combo card's edits (#290 review).
 import { expect, test } from "bun:test";
-import { comboDraftWaits, draftFromCombo, openComboFromElsewhere } from "../../src/web/combos/ComboPane.tsx";
+import { comboDraftWaits, draftFromCombo, keepComboDraft, openComboFromElsewhere } from "../../src/web/combos/ComboPane.tsx";
 import type { Combo } from "../../src/layout/schema.ts";
 import { key } from "../helpers/tiny.ts";
 
@@ -19,6 +19,16 @@ test("a changed card shows itself for the same combo and blocks another one", ()
   const edited = { ...draftFromCombo(combos[0]!), name: "Go now" };
   expect(openComboFromElsewhere(edited, combos, "c1")).toBe("show_draft");
   expect(openComboFromElsewhere(edited, combos, "c2")).toBe("blocked");
+});
+
+test("opening a key can release an unchanged combo but keeps its unfinished name, positions, output and timing", () => {
+  const initial = draftFromCombo(combos[0]!);
+  expect(keepComboDraft(null, combos)).toBeNull();
+  expect(keepComboDraft(initial, combos)).toBeNull();
+  for (const draft of [
+    { ...initial, isNew: true }, { ...initial, output: null }, { ...initial, name: "Unfinished" },
+    { ...initial, positions: [1, 2] }, { ...initial, timeoutMs: 90 }, { ...initial, layerIds: ["nav"] },
+  ]) expect(keepComboDraft(draft, combos)).toBe(draft);
 });
 
 test("a combo still being made counts as changed", () => {

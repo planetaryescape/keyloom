@@ -1,5 +1,3 @@
-// `keyloom review` (D-340, 10#command-tree): what keyloom found in a config's head revision. Without --run it shows the review the
-// server made (or the last one); with --run it makes the head's review now, agent part included, and waits for it.
 import type { Command } from "commander";
 import {
   type BoardReview, EmulateFailedError, PROVIDERS, type ProviderId, type ReviewItem, type ReviewView, type WorkloadDeps, ReviewEngine, UsageError, defaultAgentModel, dismissReviewItem, fixableFindings, listLayouts, restoreReviewItem, reviewWords, showReview,
@@ -24,9 +22,17 @@ const reviewJson = (r: BoardReview) => ({
   items: r.items.map(itemJson), fixed: r.fixed.map((f) => ({ ...itemJson(f), fixed_since: f.fixedSince })),
 });
 
-export const viewJson = (v: ReviewView) => ({ layout_id: v.layoutId, head_revision_id: v.headRevisionId, stale: v.review !== null && !isReviewCurrent(v.review, v.headRevisionId), review: v.review && reviewJson(v.review), ...(v.workloadActivities ? { workload_activities: v.workloadActivities } : {}) });
+export const viewJson = (v: ReviewView) => ({
+  layout_id: v.layoutId, head_revision_id: v.headRevisionId,
+  stale: v.review !== null && !isReviewCurrent(v.review, v.headRevisionId),
+  review: v.review && reviewJson(v.review),
+  ...(v.local ? { local: { revision_id: v.local.revisionId, summary: v.local.summary, items: v.local.items.map(itemJson) } } : {}),
+  ...(v.workloadActivities ? { workload_activities: v.workloadActivities } : {}),
+});
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+const runCommand = (view: ReviewView, name: string) => `keyloom review ${/^[a-z0-9][\w.-]*$/i.test(name) ? name : view.layoutId} --run`;
 
 const sentence = (text: string): string => text.trim().replace(/([^.!?])$/, "$1.");
 
@@ -38,7 +44,22 @@ const AI_WORDS: Record<BoardReview["ai"]["status"], string> = {
 /** The review in plain words: problems first, then suggestions, then hints; hidden items are counted, not listed. */
 export function reviewText(app: Parameters<typeof reviewWords>[0], v: ReviewView, name: string): string {
   const r = v.review;
-  if (r === null) return `No review of ${name} yet. Make one with: keyloom review ${name} --run`;
+  if (v.local) {
+    const { revisionId, items, summary } = v.local;
+    const shown = items.filter((item) => item.dismissedAt === null);
+    const words = (text: string) => reviewWords(app, { layoutId: v.layoutId, revisionId }, text);
+    const hidden = items.length - shown.length;
+    return [
+      `Local checks of ${name} covered ${count(summary.keys, "key")} across ${count(summary.layers, "layer")}.`,
+      ...shown.flatMap((item) => [`${item.kind === "problem" ? "Problem" : "Hint"} · ${words(item.title)}`, `  ${words(item.body)}`]),
+      ...(!items.length ? ["No layout issues found."] : []),
+      ...(hidden ? [count(hidden, "hidden finding")] : []),
+      "",
+      r ? `The full review is out of date. ${r.freshness.reason ?? ""}`.trimEnd() : "No full review yet.",
+      `Run a full review with ${runCommand(v, name)}`,
+    ].join("\n");
+  }
+  if (r === null) return `No review of ${name} yet. Run ${runCommand(v, name)}`;
   const words = (t: string) => reviewWords(app, r, t);
   const shown = r.items.filter((i) => i.dismissedAt === null);
   const hidden = r.items.length - shown.length;
@@ -117,7 +138,7 @@ export function registerReviewCommand(program: Command, ctx: CliContext, deps: C
         }
         const view = engine.show(ref);
         const name = listLayouts(app).find((l) => l.id === view.layoutId)?.name ?? ref;
-        print(ctx.io, format, { json: viewJson(view), table: reviewText(app, view, name), ids: view.review?.items.map((i) => i.id) ?? [] });
+        print(ctx.io, format, { json: viewJson(view), table: reviewText(app, view, name), ids: (view.local ?? view.review)?.items.map((i) => i.id) ?? [] });
       });
     });
 
@@ -137,7 +158,7 @@ export function registerReviewCommand(program: Command, ctx: CliContext, deps: C
         const ref = resolveLayoutArg(app, layoutArg);
         const view = showReview(app, ref);
         const name = listLayouts(app).find((l) => l.id === view.layoutId)?.name ?? ref;
-        if (view.review === null) throw new UsageError(`no review of ${name} yet; make one with: keyloom review ${name} --run`);
+        if (view.review === null) throw new UsageError(`no full review of ${name} yet. Run ${runCommand(view, name)}`);
         if (opts.finding !== undefined) {
           if (view.headRevisionId !== view.review.revisionId || !isReviewCurrent(view.review, view.headRevisionId)) throw new UsageError(`the review of ${name} is out of date; make a fresh review before choosing a finding`);
           const item = selectableFinding(view.review.items, opts.finding);
@@ -158,7 +179,7 @@ export function registerReviewCommand(program: Command, ctx: CliContext, deps: C
           await followAgentRun(ctx, app, run, format);
           return;
         }
-        if (fixableFindings(view.review.items).length === 0) throw new UsageError(`${name} has nothing to fix: no problems or hints that you have not hidden`);
+        if (fixableFindings((view.local ?? view.review).items).length === 0) throw new UsageError(`${name} has nothing to fix: no problems or hints that you have not hidden`);
         // The same run and the same fixed request the review panel's Fix issues sends (D-461); the findings are read by the get_review tool.
         const run = await startAgentRun(app, { version: 1, requestId: crypto.randomUUID(), layoutRef: view.layoutId, input: { message: REVIEW_FIX_REQUEST } }, { ...(deps.model ? { model: deps.model } : {}), ...(provider ? { provider } : {}) });
         await followAgentRun(ctx, app, run, format);

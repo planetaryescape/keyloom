@@ -1,10 +1,12 @@
 import type { ChatSelection } from "../../api/http.ts";
 import { keyWords } from "../../layout/describe.ts";
 import { kanataName, keyCodeInfo, type KeyCode } from "../../layout/keycodes.ts";
-import type { Binding, Layout } from "../../layout/schema.ts";
+import type { Binding, Layer, Layout, Mod } from "../../layout/schema.ts";
 import { keyPressTitle, modWords, physicalKeyName } from "../card/card-words.ts";
-import { bindingSummary, sameBinding } from "../editor/draft.ts";
+import { readChord } from "../editor/chord.ts";
+import { bindingSummary, sameBinding, sortMods } from "../editor/draft.ts";
 import { matchingKeys, namedOutputs, singleKeyCode } from "../editor/move-targets.ts";
+import type { Demonstration } from "../keyboard/demonstration.ts";
 import { modOfKey } from "../panel/slots.ts";
 import { keyLabel, layerName } from "./proposal-facts.ts";
 
@@ -52,7 +54,8 @@ function resolveKey<T extends KeyEdit | OutputChoice>(layerId: string, question:
 }
 
 export type PickKey = (position: number) => boolean;
-export type MovePath = Pick<KeyMove, "kind" | "from" | "to" | "copy" | "layerId"> | Pick<Remap, "kind" | "from" | "layerId"> | Pick<KeyChoice, "kind" | "layerId" | "positions">;
+type Highlight = Pick<KeyChoice, "kind" | "layerId" | "positions"> & { reveal?: number; demo?: Demonstration; instruction?: string };
+export type MovePath = Pick<KeyMove, "kind" | "from" | "to" | "copy" | "layerId"> | Pick<Remap, "kind" | "from" | "layerId"> | Highlight;
 
 export function movePath(move: { command: KeyMove; revision: string } | null, current: KeyEdit | null, revision: string, layerId: string | undefined): KeyEdit | null {
   if (move && move.revision !== revision) return null;
@@ -64,18 +67,33 @@ const SWAP = /^(?:please )?(?:swap|exchange) ([^?？\r\n]{1,32}) (?:and|with) ([
 const COPY = /^(?:please )?copy ([^?？\r\n]{1,32}) (?:to|onto) ([^?？\r\n]{1,32}?)[.!]?$/i;
 const SELECTED = /^(?:please )?(swap|exchange|copy)(?: (?:these|the selected)(?: keys)?| them)?[.!]?$/i;
 
-const REMAP = /^(?:please )?(?:change|map|remap|set) ([^?？\r\n]{1,32}) to ([^?？\r\n]{1,32}?)[.!]?$/i;
-const MAKE = /^(?:please )?make ([^?？\r\n]{1,64}?[^ ?？\r\n])[.!]?$/i;
+const REMAP = /^(?:please )?(?:change|map|remap|set) ([^?？\r\n]{1,32}) to ([^?？\r\n]{1,56})$/i;
+const MAKE = /^(?:please )?make ([^?？\r\n]{1,64}[^ ?？\r\n])$/i;
+
+export function tapOutput(name: string): { codes: readonly KeyCode[]; mods: Mod[] } | null {
+  const plain = namedOutputs(name);
+  if (plain.length) return { codes: plain, mods: [] };
+  const { mods, rest } = readChord(name);
+  if (!mods.length || !rest || rest === "+" || new Set(mods).size !== mods.length) return null;
+  const codes = namedOutputs(rest);
+  if (codes.length !== 1 || !codes[0] || modOfKey(codes[0])) return null;
+  return { codes, mods: sortMods(mods) };
+}
+
+function outputName(name: string) {
+  return /[.!]$/.test(name) && !tapOutput(name) ? name.slice(0, -1).trimEnd() : name;
+}
 
 function remapPairs(phrase: string): [string, string][] {
   const match = REMAP.exec(phrase);
-  if (match?.[1] && match[2]) return [[match[1], match[2]]];
+  if (match?.[1] && match[2]) return [[match[1], outputName(match[2])]];
   const make = MAKE.exec(phrase)?.[1];
   if (!make) return [];
   const words = make.split(" ");
   const pairs: [string, string][] = [];
   for (let i = 1; i < words.length; i++) {
-    pairs.push([words.slice(0, i).join(" "), words.slice(i).join(" ").replace(/^(?:send|act as) /i, "")]);
+    if (i === 1 && words.length > 2 && /^(?:left|right) /i.test(make) && namedOutputs(words.slice(0, 2).join(" ")).length) continue;
+    pairs.push([words.slice(0, i).join(" "), outputName(words.slice(i).join(" ").replace(/^(?:send|act as) /i, ""))]);
   }
   return pairs;
 }
@@ -88,23 +106,53 @@ export function namedKeys(text: string) {
   if (move?.[1] && move[2] && known(move[1], move[2])) {
     return { action: copy ? "copy" : "swap", names: [move[1], move[2]], output: null };
   }
-  const options = remapPairs(phrase).filter(([a, b]) => known(a, b));
+  const options = remapPairs(phrase).filter(([a, b]) => a.toLowerCase() !== b.toLowerCase() && namedOutputs(a).length && tapOutput(b));
   const pair = options[0];
   return options.length === 1 && pair ? { action: "remap", names: [pair[0]], output: pair[1] } : null;
 }
 
-function changedTap(original: Binding, code: KeyCode, firmware: Layout["firmware"]): Binding | null {
+function changedTap(original: Binding, code: KeyCode, mods: Mod[], firmware: Layout["firmware"]): Binding | null {
   if (firmware === "kanata" && !kanataName(code)) return null;
   const mod = modOfKey(code);
+  const tap = mods.length ? { code, mods } : { code };
   if (original.kind === "holdTap") {
-    if (mod || original.tap.macroId || original.tap.mods?.length || original.tap.code === code) return null;
-    if (firmware === "qmk" && !keyCodeInfo(code).qmkBasic) return null;
-    return { ...original, tap: { code } };
+    if (mod || original.tap.macroId || original.tap.mods?.length || (!mods.length && original.tap.code === code)) return null;
+    if (firmware === "qmk" && (mods.length || !keyCodeInfo(code).qmkBasic)) return null;
+    return { ...original, tap };
   }
   if (original.kind === "modifier") {
     if (original.mods.length !== 1 || original.mods[0] === mod) return null;
-  } else if (original.kind !== "key" || original.mods?.length || original.code === code) return null;
-  return mod ? { kind: "modifier", mods: [mod] } : { kind: "key", code };
+  } else if (original.kind === "key") {
+    if (original.mods?.length || (!mods.length && original.code === code)) return null;
+  } else if (original.kind !== "none") return null;
+  return mod ? { kind: "modifier", mods: [mod] } : { kind: "key", ...tap };
+}
+
+function remapAt(layout: Layout, layer: Layer, position: number, code: KeyCode, mods: Mod[]): Remap | null {
+  const original = layer.bindings[position];
+  const binding = original && changedTap(original, code, mods, layout.firmware);
+  if (!binding) return null;
+  const layerId = layer.id;
+  const before = keyLabel(layout, { layerId, position });
+  return { kind: "remap", layerId, from: position, binding, label: "Edit key", detail: `${before} → ${moveAction(binding, layout)} · ${layerName(layout, layerId)}` };
+}
+
+export function placeOutput(layout: Layout, layerId: string, label: string, code: KeyCode, mods: Mod[]): KeyChoice | null {
+  const layer = layout.layers.find((candidate) => candidate.id === layerId);
+  if (!layer) return null;
+  const free: number[] = [];
+  const used: number[] = [];
+  layer.bindings.forEach((binding, index) => {
+    if (!changedTap(binding, code, mods, layout.firmware)) return;
+    if (binding.kind === "none") free.push(index);
+    else used.push(index);
+  });
+  const positions = [...free, ...used];
+  if (!positions.length) return null;
+  return {
+    kind: "choose-key", layerId, positions, question: `Pick a key for ${label} on ${layerName(layout, layerId)}`,
+    choose: (position) => positions.includes(position) ? remapAt(layout, layer, position, code, mods) : null,
+  };
 }
 
 function remapRequest(text: string, layout: Layout, layerId: string, selection: ChatSelection | null, lookup = matchingKeys): Remap | KeyQuestion | null {
@@ -114,22 +162,17 @@ function remapRequest(text: string, layout: Layout, layerId: string, selection: 
   if (!layer || (selection && (selection.layerId !== layerId || selection.positions.length !== 1))) return null;
   const matches = lookup(layout, layerId);
   const resolve = (name: string, output: string): Remap | KeyQuestion | null => {
-    const codes = namedOutputs(output);
-    if (!codes.length) return null;
+    const target = tapOutput(output);
+    if (!target) return null;
+    const { codes, mods } = target;
     const positions = selection && /^(this key|this|it)$/i.test(name) ? selection.positions : matches(name);
     if (selection && !positions.includes(selection.positions[0] ?? -1)) return null;
     return resolveKey<Remap | OutputChoice>(layerId, `Which ${name} should send ${output}?`, selection?.positions ?? positions, (position) => {
-      const original = layer.bindings[position];
-      if (!original) return null;
-      const before = keyLabel(layout, { layerId, position });
-      const remap = (code: KeyCode): Remap | null => {
-        const binding = changedTap(original, code, layout.firmware);
-        if (!binding) return null;
-        return { kind: "remap", layerId, from: position, binding, label: "Edit key", detail: `${before} → ${moveAction(binding, layout)} · ${layerName(layout, layerId)}` };
-      };
+      const remap = (code: KeyCode) => remapAt(layout, layer, position, code, mods);
       if (codes.length === 1 && codes[0]) return remap(codes[0]);
       const options = codes.map((code) => ({ code, edit: remap(code) }));
       if (!options.some(({ edit }) => edit)) return null;
+      const before = keyLabel(layout, { layerId, position });
       return { kind: "choose-output", layerId, question: `Which ${output} should ${before} send?`, from: position, options };
     });
   };
@@ -190,7 +233,7 @@ export function moveAction(binding: Binding, layout: Layout): string {
     const hold = "mods" in binding.hold ? modWords(binding.hold.mods) : layerName(layout, binding.hold.layerId);
     return `Tap ${keyWords(binding.tap.code)}, hold ${hold}`;
   }
-  if (binding.kind === "tapDance" || binding.kind === "holdTap") return keyPressTitle(binding, layout);
+  if (binding.kind === "tapDance" || binding.kind === "holdTap" || binding.kind === "key" || binding.kind === "modifier") return keyPressTitle(binding, layout);
   return bindingSummary(binding, layout);
 }
 

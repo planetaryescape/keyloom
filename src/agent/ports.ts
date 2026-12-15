@@ -122,6 +122,7 @@ export type ReviewFinding = {
 /** The newest board review of a config, with the findings BK has not hidden. Read-only. */
 export type ReviewFindings = {
   layoutId: string;
+  local?: { revisionId: string; items: ReviewFinding[]; hidden: number };
   /** The config's head now. */
   headRevisionId: string;
   /** Null when this config has never been reviewed. */

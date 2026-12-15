@@ -17,6 +17,28 @@ import { EMPTY_KEYS_ID, finished, fillKey, noModel, proposeStep, reviewWorld, sa
 const getLayoutStep = { blocks: [{ tool: "get_layout", input: { layers: ["layer-0"] } }] };
 
 describe("the checks", () => {
+  test("local findings share hide and restore with full reviews until the affected keys change", async () => {
+    const w = await reviewWorld();
+    const hidden = dismissReviewItem(w.app, w.layoutId, EMPTY_KEYS_ID, () => 12);
+    expect(hidden.review).toBeNull();
+    expect(hidden.local?.items[0]?.dismissedAt).toBe(12);
+    const { review } = createReview(w.app, w.layoutId, "manual");
+    expect(review.items[0]?.dismissedAt).toBe(12);
+    expect(showReview(w.app, w.layoutId).local).toBeUndefined();
+    const next = touch(w.app, w.layoutId);
+    const stale = showReview(w.app, w.layoutId);
+    expect(stale.local?.revisionId).toBe(next);
+    expect(stale.local?.items[0]?.dismissedAt).toBe(12);
+    expect(restoreReviewItem(w.app, w.layoutId, EMPTY_KEYS_ID).local?.items[0]?.dismissedAt).toBeNull();
+    dismissReviewItem(w.app, w.layoutId, EMPTY_KEYS_ID);
+    fillKey(w.app, w.layoutId, 33);
+    const current = showReview(w.app, w.layoutId);
+    expect(current.local?.items[0]?.id).not.toBe(EMPTY_KEYS_ID);
+    expect(current.local?.items[0]?.dismissedAt).toBeNull();
+    fillKey(w.app, w.layoutId, 36);
+    expect(showReview(w.app, w.layoutId).local?.items).toEqual([]);
+  });
+
   test("they are stored at once, and a revision is reviewed once", async () => {
     const w = await reviewWorld();
     const first = createReview(w.app, w.layoutId, "connect", { emit: w.emit });

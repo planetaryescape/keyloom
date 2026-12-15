@@ -4,12 +4,13 @@ import { describe, expect, test } from "bun:test";
 import type { ModelTool } from "../../src/agent/model.ts";
 import { assembleSystemPrompt } from "../../src/agent/prompt.ts";
 import { createTools } from "../../src/agent/tools/index.ts";
+import { reviewFindingsText } from "../../src/agent/tools/get-review.ts";
 import { createAgentPorts } from "../../src/app/agent-ports.ts";
 import { applyChange, getLayout, rejectChange } from "../../src/app/index.ts";
 import { createReview, dismissReviewItem, runReviewAi } from "../../src/app/review.ts";
 import { findChangeSet } from "../../src/persistence/change-sets.ts";
 import { invalidateReview } from "../../src/persistence/reviews.ts";
-import { EMPTY_KEYS_ID, finished, proposeStep, reviewWorld, savedId, scriptedModel, submit, touch } from "../helpers/review-world.ts";
+import { EMPTY_KEYS_ID, fillKey, finished, proposeStep, reviewWorld, savedId, scriptedModel, submit, touch } from "../helpers/review-world.ts";
 
 const getLayoutStep = { blocks: [{ tool: "get_layout", input: { layers: ["layer-0"] } }] };
 
@@ -45,6 +46,12 @@ describe("get_review", () => {
     const tools = createTools(createAgentPorts(w.app, w.layoutId, null), { validation() {} } as never, { onProposal() {}, onPriority() {} });
     const text = String(await (tools.find((t) => t.name === "get_review") as ModelTool).run({}));
     expect(text).toContain("has no board review yet");
+    expect(text).toContain("Local checks of the saved layout");
+    expect(text).toContain("layer-0/33");
+    dismissReviewItem(w.app, w.layoutId, EMPTY_KEYS_ID);
+    const hidden = String(await (tools.find((t) => t.name === "get_review") as ModelTool).run({}));
+    expect(hidden).toContain("1 hidden finding");
+    expect(hidden).not.toContain("layer-0/33");
     expect(createAgentPorts(w.app, w.layoutId, null).reviewFindings()).toMatchObject({ layoutId: w.layoutId, review: null });
   });
 
@@ -87,6 +94,22 @@ describe("get_review", () => {
     // Deterministic checks remain as historical pointers; old recommendations are no longer actionable.
     expect(findings.review?.items.map((i) => i.id)).toEqual(before.review?.items.filter((i) => i.source === "check").map((i) => i.id));
     expect(await w.tool()).toContain("It is the review of an earlier version");
+  });
+
+  test("after a key changes the tool gives only the positions that still need attention", async () => {
+    const w = await reviewed();
+    const next = fillKey(w.app, w.layoutId, 33);
+    const text = await w.tool();
+    expect(text).toContain(next);
+    expect(text).toContain("layer-0/36");
+    expect(text).not.toContain("layer-0/33");
+    expect(text).not.toContain("Already a checked proposal");
+    const findings = createAgentPorts(w.app, w.layoutId, null).reviewFindings();
+    if (!findings.local) throw new Error("Missing checks for the new revision");
+    findings.local.revisionId = w.review.revisionId;
+    const mismatch = reviewFindingsText(findings);
+    expect(mismatch).toContain("no local checks");
+    expect(mismatch).not.toContain("layer-0/");
   });
 
   test("a rejected suggestion keeps its id without ops; applying it hides the old recommendation", async () => {
@@ -145,7 +168,7 @@ describe("the system prompt", () => {
     expect(prompt).toContain("Call `get_review` before you say anything about the findings");
     expect(prompt).toContain("For a broad review-fix request, make one change, not one per finding");
     expect(prompt).toContain("This does not widen a request explicitly scoped to one finding.");
-    expect(prompt).toContain("A review of an earlier version is a pointer, not a refusal");
-    expect(prompt).toContain("- `get_review`: what the newest board review of this config found");
+    expect(prompt).toContain("use the local checks for the current saved layout");
+    expect(prompt).toContain("- `get_review` gives current findings for this config");
   });
 });

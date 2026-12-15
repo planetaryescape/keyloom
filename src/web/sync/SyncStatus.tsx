@@ -67,6 +67,7 @@ function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRe
     else if (id === "open_history") onOpenHistory();
     else void sync.syncNow(selected ? layoutId : board.layoutId);
   };
+  const requesting = sync.requestingLayout === target.id;
   const remapperDown = board.remapper === true && board.state.kind === "not_connected";
   return (
     <div className="sync-pill-group" data-selected={selected}>
@@ -102,9 +103,9 @@ function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRe
                 </details>
               )}
             </div>
-            {line.action === null ? null : <ActionItem action={line.action} primary onPress={(a) => press(a, close)} />}
-            {line.second === undefined ? null : <ActionItem action={line.second} primary={false} onPress={(a) => press(a, close)} />}
-            {line.third === undefined ? null : <ActionItem action={line.third} primary={false} onPress={(a) => press(a, close)} />}
+            {line.action === null ? null : <ActionItem action={line.action} requesting={requesting} primary onPress={(a) => press(a, close)} />}
+            {line.second === undefined ? null : <ActionItem action={line.second} requesting={requesting} primary={false} onPress={(a) => press(a, close)} />}
+            {line.third === undefined ? null : <ActionItem action={line.third} requesting={requesting} primary={false} onPress={(a) => press(a, close)} />}
             {paneProblem === null ? null : <p className="sync-note sync-note-problem" role="alert">{paneProblem}</p>}
             {board.remapper === true && board.needsMac !== true ? <RemapperSetup sync={sync} boardId={board.boardId} mode={remapperDown ? "setup" : "attention"} /> : null}
             {/* Off a Mac the MacBook can't sync at all, so it has no auto-apply to show or explain (D-673). */}
@@ -161,12 +162,13 @@ function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRe
   );
 }
 
-function ActionItem({ action, primary, onPress }: { action: SyncAction; primary: boolean; onPress: (action: SyncAction) => void }) {
+function ActionItem({ action, requesting, primary, onPress }: { action: SyncAction; requesting: boolean; primary: boolean; onPress: (action: SyncAction) => void }) {
+  const waiting = requesting && action.id === "sync_now";
   const Icon = action.id === "open_release" ? Hammer : action.id === "open_settings" ? Settings : action.id === "undo_change" ? Undo2 : action.id === "open_history" ? History : RefreshCw;
   return (
-    <button type="button" data-menu-item className={primary ? "menu-item sync-primary" : "menu-item"} onClick={() => onPress(action)}>
+    <button type="button" disabled={waiting} data-menu-item className={primary ? "menu-item sync-primary" : "menu-item"} onClick={() => onPress(action)}>
       <Icon size={14} aria-hidden="true" />
-      <span className="menu-item-label">{action.label}</span>
+      <span className="menu-item-label">{waiting ? "Requesting…" : action.label}</span>
     </button>
   );
 }
@@ -219,12 +221,9 @@ export function openKeyboardStatus(): void {
 export function SyncStatus({ sync, layoutId, layoutName, boardId, revisionId, onOpenRelease, onPutOn, onUndo, onOpenHistory }: Props) {
   const board = sync.boards.find((candidate) => candidate.boardId === boardId);
   if (board === undefined) return null;
-  const previous = board.layoutId === layoutId && revisionId !== undefined && board.headRevisionId !== revisionId;
   const line: SyncLine = sync.live === false
     ? { tone: "busy", label: "Reconnecting to keyloom", short: "Reconnecting", detail: "Waiting for the keyboard status.", action: null }
-    : previous && board.state.kind === "in_sync"
-      ? { tone: "busy", label: "Checking the latest change", short: "Checking", detail: "The keyboard has not confirmed this version yet.", action: null }
-      : syncLine(board, layoutId);
+    : syncLine(board, layoutId, revisionId);
   return (
     <div className="sync-status">
       {/* The pill is a button, so the change of state is announced from here. */}
