@@ -107,8 +107,8 @@ export function KeyMovePreview({ move, board, geometry, layout, token, layoutRef
         {copy && layer?.bindings[from] ? <div className="move-origin">
           <span aria-hidden="true">{moveCap(layout, index, from, 40)}</span>
           <div>
-            <strong>Keep {moveAction(layer.bindings[from], layout)}</strong>
-            <small>{movePlace(board, geometry, from)}</small>
+            <strong>{moveAction(layer.bindings[from], layout)}</strong>
+            <small>{movePlace(board, geometry, from)} · Unchanged</small>
           </div>
           {geometry && <Silhouette keys={geometry.keys} display={board.display} pointAt={from} width={82} height={40} />}
         </div> : change(from, to)}

@@ -3,6 +3,7 @@ import type { BoardDefinition, GeometryKey } from "../../boards/schema.ts";
 import { useRoom } from "../shell/theme.ts";
 import { Cap } from "./Cap.tsx";
 import type { Tones } from "./colourway.ts";
+import { fittedFrontMode } from "./front-words.ts";
 import { materialStyle } from "./materials.ts";
 import { Silhouette } from "./Silhouette.tsx";
 import { wellSlopes } from "./well-slope.ts";
@@ -50,6 +51,7 @@ export function KeySample({ position, unit, tone, legend }: Pick<ComponentProps<
   const profile = display?.keyShapes?.[String(position)];
   return <Cap
     as="span" width={1} unit={unit} legend={legend} tone={tone}
+    frontMode={legend.hold ? fittedFrontMode(unit, 0) : "both"}
     style={{ ...materialStyle(display?.materials), ...style, width: unit, height: unit }}
     sample={{
       "data-caps-room": room,

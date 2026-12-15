@@ -17,8 +17,7 @@ import { COARSE, PHONE, useMediaQuery } from "../shell/useMediaQuery.ts";
 import { fingerWords } from "../light/reach-words.ts";
 import { GAP, canvasAround } from "./canvas.ts";
 import { caseParts } from "./case-shape.ts";
-import { frontMode, WIDEST_WITH_SYMBOL, WIDEST_WORD } from "./front-words.ts";
-import { measureText } from "./measure.ts";
+import { fittedFrontMode } from "./front-words.ts";
 import { keyRect, type Bounds, type KeyRect } from "./geometry.ts";
 import { neighbour, type Direction } from "./navigate.ts";
 import { cardUnit, useFitUnit } from "./useFitUnit.ts";
@@ -261,12 +260,7 @@ export function Keyboard({
   }, []);
   // A key under a fingertip's 44 px (a short window with a mouse) allows the phone's 10 px legend floor, so words aren't cut.
   const legendFloor = unit < 44 ? PHONE_FLOOR_PX : floorPx;
-  const symbols = useMemo(() => {
-    const font = `560 condensed ${Math.max(legendFloor, unit * 0.15)}px "Instrument Sans"`;
-    const both = fontsReady ? measureText(WIDEST_WITH_SYMBOL, font) : null;
-    const word = fontsReady ? measureText(WIDEST_WORD, font) : null;
-    return frontMode(unit, both === null || word === null ? null : { both, word }, GAP, legendFloor);
-  }, [unit, legendFloor, fontsReady]);
+  const symbols = useMemo(() => fittedFrontMode(unit, GAP, legendFloor, fontsReady), [unit, legendFloor, fontsReady]);
   // A legend is never cut by its cap (18#legends-stay-readable): when one override's tap doesn't fit, every key takes its short form.
   const shortTaps = keys.flatMap((key, index) => {
     const override = legendOverrides?.[index];

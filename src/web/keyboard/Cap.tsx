@@ -4,7 +4,7 @@ import type { Legend } from "../../layout/legend.ts";
 import type { KeycapColour } from "../../boards/schema.ts";
 import { defaultShortLabel } from "../../layout/legend.ts";
 import { CAP_INSET, fitLegend, HOLD_SIZE, isCondensed, planPrint, tapRange, type MeasureLegend, type PrintSurface } from "./fit.ts";
-import { FRONT_INSET, frontWords, type FrontMode } from "./front-words.ts";
+import { FRONT_INSET, frontWords, measureFront, type FrontMode } from "./front-words.ts";
 import { measureText } from "./measure.ts";
 import { roundedPath } from "./case-shape.ts";
 
@@ -81,8 +81,7 @@ const withSpaceMark = (text: string): ReactNode[] =>
 // Whether a front word fits the cap at the smallest size it would be drawn: measured in the loaded font where there is a canvas, since
 // fit.ts's estimate runs wide for condensed text and would shorten words that fit (D-274 measures the same way).
 function frontFits(text: string, width: number, px: { unit: number; floor?: number }): boolean {
-  const sizePx = Math.max(HOLD_SIZE.min * px.unit, px.floor ?? 0);
-  const measured = measureText(text, `560 condensed ${sizePx}px "Instrument Sans"`);
+  const measured = measureFront(text, px.unit, px.floor);
   if (measured === null) return fitLegend(text, width, HOLD_SIZE, px, true).fits;
   return measured <= (width - FRONT_INSET) * px.unit;
 }

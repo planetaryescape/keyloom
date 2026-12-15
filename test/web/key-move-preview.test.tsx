@@ -130,8 +130,8 @@ test("a copy that leaves another way to type the key can go ahead without droppi
   try {
     await mount(edit.render());
     await edit.complete();
-    expect(document.querySelector(".move-origin strong")?.textContent).toBe("Keep A");
-    expect(document.querySelector(".move-origin small")?.textContent).toBeTruthy();
+    expect(document.querySelector(".move-origin strong")?.textContent).toBe("A");
+    expect(document.querySelector(".move-origin small")?.textContent).toMatch(/.+ · Unchanged$/);
     expect(document.querySelector(".move-origin .cap-tap")?.textContent).toBe("A");
     expect([...document.querySelectorAll(".move-preview-row .cap-tap")].map((key) => key.textContent)).toEqual(["B", "A"]);
     expect(submit()?.textContent).toBe("Copy key");
