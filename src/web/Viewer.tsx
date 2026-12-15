@@ -69,7 +69,7 @@ import { EditingStatus } from "./configs/EditingStatus.tsx";
 import { useConfigs } from "./configs/useConfigs.ts";
 import { autoOpenTarget } from "./configs/agent-made-configs.ts";
 import { useMadeConfigRefresh } from "./configs/useMadeConfigRefresh.ts";
-import { ComboEditor, ComboList, comboDraftWaits, draftFromCombo, openComboFromElsewhere, type ComboDraft } from "./combos/ComboPane.tsx";
+import { ComboEditor, ComboList, comboDraftWaits, draftFromCombo, keepComboDraft, openComboFromElsewhere, type ComboDraft } from "./combos/ComboPane.tsx";
 import { combosOn, newComboId } from "./combos/combo-ops.ts";
 import { bindingSummary, draftFromBinding, withBinding, type Draft } from "./editor/draft.ts";
 import { draftsForChat, draftsOn, park, slotKey, stillApplying, unpark, type PanelSnapshot, type ParkedDrafts } from "./editor/parked-drafts.ts";
@@ -371,8 +371,11 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const [showCombos, setShowCombos] = useState(() => readStored(SHOW_COMBOS_KEY) === "1");
   const combosOpen = sidebar === "combos";
   const setCombosOpen = sidebarSetter("combos");
-  const [comboDraft, setComboDraft] = useState<ComboDraft | null>(null);
-  const [comboPicking, setComboPicking] = useState(false);
+  const [storedCombo, setComboDraft] = useState<ComboDraft | null>(null);
+  const comboDraft = combosOpen ? storedCombo : null;
+  const pendingCombo = useMemo(() => keepComboDraft(storedCombo, layout.combos), [storedCombo, layout.combos]);
+  const [pickingCombo, setComboPicking] = useState(false);
+  const comboPicking = combosOpen && pickingCombo;
   const [hoverCombo, setHoverCombo] = useState<string | null>(null);
   // Moving keys (16#moving-and-copying-keys): the key waiting for a swap partner, the copied key, taps selecting instead of opening,
   // the keys typed so far in a quick-assign run, and a change that needs the person to agree to drop a function.
@@ -1027,6 +1030,10 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   // Combos: "Make a combo" takes the selected keys to the combo panel, which opens on the output picker.
   function makeCombo() {
     if (chatSelection === null || chatSelection.positions.length < 2 || draftBlocks()) return;
+    if (pendingCombo) {
+      toasts.show({ kind: "info", message: comboDraftWaits(pendingCombo), action: resumeCombo });
+      return;
+    }
     if (editing !== null) closeEditor(false);
     setChatOpen(false);
     setSelectMode(false);
@@ -1043,34 +1050,34 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     setChatOpen(false);
     setSelectMode(false);
     setComboDraft({ id: newComboId(layout), isNew: true, name: "", positions: [], layerIds: "all", output: null, timeoutMs: undefined });
-    setComboPicking(true);
     setCombosOpen(true);
+    setComboPicking(true);
     setChatSelection(null);
   }
 
+  function showComboDraft() {
+    setCombosOpen(true);
+    setComboPicking(!!pendingCombo && pendingCombo.positions.length < 2);
+  }
+  const resumeCombo = { label: "Show the combo you're editing", run: showComboDraft };
+
   function visitCombo(id: string, layerId?: string) {
-    const action = openComboFromElsewhere(comboDraft, layout.combos, id);
-    const showDraft = () => {
-      if (editing !== null) closeEditor(false);
-      setChatOpen(false);
-      setCombosOpen(true);
-    };
-    if (action === "blocked" && comboDraft !== null) return { text: comboDraftWaits(comboDraft), action: { label: "Show the combo you're editing", run: showDraft } };
+    const action = openComboFromElsewhere(storedCombo, layout.combos, id);
+    if (action === "blocked" && pendingCombo) return { text: comboDraftWaits(pendingCombo), action: resumeCombo };
     if (action === "open") {
+      const combo = layout.combos.find((candidate) => candidate.id === id);
+      if (combo === undefined || draftBlocks()) return null;
       if (layerId !== undefined) setLayerId(layerId);
-      openCombo(id);
-    } else showDraft();
+      setComboDraft(draftFromCombo(combo));
+      setCombosOpen(true);
+    } else showComboDraft();
     return null;
   }
 
-  function openCombo(id: string) {
-    const combo = layout.combos.find((candidate) => candidate.id === id);
-    if (combo === undefined || draftBlocks()) return;
-    if (editing !== null) closeEditor(false);
-    setChatOpen(false);
-    setComboDraft(draftFromCombo(combo));
-    setComboPicking(false);
-    setCombosOpen(true);
+  function openCombo(id: string, layerId?: string) {
+    if (changing || draftBlocks() || preview !== null) return;
+    const blocked = visitCombo(id, layerId);
+    if (blocked) toasts.show({ kind: "info", message: blocked.text, action: blocked.action });
   }
 
   // Combos on the board: the lines and each output in a chip, remembered per browser (D-311). Clicking one opens its card.
@@ -1078,10 +1085,6 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     const on = !showCombos;
     setShowCombos(on);
     writeStored(SHOW_COMBOS_KEY, on ? "1" : "0");
-    if (!on) {
-      setComboDraft(null);
-      setComboPicking(false);
-    }
   }
 
   function toggleHistory() {
@@ -1159,7 +1162,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   function toggleComboList() {
     if (combosOpen) {
       setCombosOpen(false);
-      setComboDraft(null);
+      setComboDraft(pendingCombo);
       return;
     }
     if (draftBlocks()) return;
@@ -1167,7 +1170,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     setHistoryOpen(false);
     setLibraryOpen(false);
     setSettingsOpen(false);
-    setCombosOpen(true);
+    showComboDraft();
   }
 
   // The keys a paste reaches: the selected keys, or the open key.
@@ -1447,8 +1450,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     if (newBoardPanel) newBoard.close();
     setSelected(position);
     setBlocked(false);
-    // A key opens over the combo being made; the combo is not kept.
-    setComboDraft(null);
+    setComboDraft(pendingCombo);
     setComboPicking(false);
     if (editing?.position === position && editing.layerId === (onLayer ?? layer.id)) return;
     if (editing?.position !== position) captureKey(position);
@@ -1744,7 +1746,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   // opens with the chat carried (D-317) and its proposals one click away (D-336); a reply loaded from history, found again after a
   // reload or carried in from another page never gets here, because the chat only announces replies it sent.
   const openedForAgent = useRef(new Set<string>());
-  const busyHere = editing !== null || draft.dirty || comboDraft !== null || comboPicking || placing !== null || swapping !== null || quick !== null
+  const busyHere = editing !== null || draft.dirty || pendingCombo !== null || comboDraft !== null || comboPicking || placing !== null || swapping !== null || quick !== null
     || pendingDrop !== null || parked.size > 0 || changing || renamingId !== null || configDialog !== null || lightingDraft.size > 0 || newBoardPanel;
   function onReplyCompleted(presentation: ChatPresentation, turns: readonly Turn[]) {
     const id = autoOpenTarget(presentation, { currentId: layoutRef, opened: openedForAgent.current, busy: busyHere });
@@ -2125,11 +2127,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 selection={chatSelection}
                 onRemoveKey={removeChatKey}
                 onOpenKey={openKeyFromChip}
-                onOpenCombo={(id, layerId) => {
-                  if (changing || draftBlocks() || preview !== null) return;
-                  const blocked = visitCombo(id, layerId);
-                  if (blocked) toasts.show({ kind: "info", message: blocked.text, action: blocked.action });
-                }}
+                onOpenCombo={openCombo}
                 onClearSelection={() => setChatSelection(null)}
                 onRestoreSelection={(restored) => setChatSelection((current) => current ?? restored)}
                 pinnedId={pinnedProposal?.changeSetId ?? null}
