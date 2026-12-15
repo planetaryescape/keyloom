@@ -14,8 +14,8 @@ interface Options {
 }
 
 const MOUSE_SLOP_PX = 5;
-const TOUCH_SLOP_PX = 10;
-const LONG_PRESS_MS = 380;
+export const TOUCH_SLOP_PX = 10;
+export const LONG_PRESS_MS = 380;
 
 export function useKeyDrag({ enabled, scope, onDrop }: Options) {
   const [drag, setDrag] = useState<KeyDrag | null>(null);

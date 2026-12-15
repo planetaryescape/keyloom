@@ -38,6 +38,7 @@ import { capMods } from "../../layout/cap-words.ts";
 import { tapSlotAction } from "./dance.ts";
 import { HeroCap, type HeroSlot } from "../card/HeroCap.tsx";
 import { CardMods } from "../card/CardMods.tsx";
+import { SwapButton } from "../card/SwapButton.tsx";
 import type { Slot } from "../../layout/change.ts";
 import { distinguishingWords, profileWords } from "../../layout/option-words.ts";
 import { keyChange, macroUsers } from "./change-ops.ts";
@@ -138,6 +139,7 @@ interface Props {
   /** Points at another key with the same function ("Also on Colemak"), so the board can light it; null stops. */
   onPointAt?: (slot: KeyHint | null) => void;
   previewSwap?: boolean;
+  touch?: boolean;
   handle?: Ref<KeyPanelHandle>;
 }
 
@@ -233,8 +235,7 @@ export function KeyPanel(props: Props) {
   const check = useOpsCheck({ token, layoutRef, revisionId, ops });
   const match = useMemo(() => matchingSwap(layout, ops), [layout, ops]);
   const swap = match && !props.hasDraft?.(match.to) && picker === null ? match : null;
-  const swapName = swap ? `Swap ${swap.fromLabel} and ${swap.toLabel}` : "";
-  const swapResult = swap && `${swap.fromLabel} sends ${swap.toLabel}. ${swap.toLabel} sends ${swap.fromLabel}.`;
+  const preview = props.previewSwap ? swap : null;
   useLayoutEffect(() => () => onPointAt?.(null), [onPointAt, swap?.to.layerId, swap?.to.position]);
   // The last answer's lost functions stay on screen while the next check runs, so the buttons don't flicker away.
   const [lostNow, setLostNow] = useState<LostRow[]>([]);
@@ -424,12 +425,22 @@ export function KeyPanel(props: Props) {
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+    if (event.nativeEvent.isComposing) return;
     const target = event.target instanceof HTMLElement ? event.target : null;
+    const swapButton = target?.closest(".card-swap-offer");
+    if (preview && !swapButton) {
+      onPointAt?.(null);
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        return;
+      }
+    }
+    if (event.key !== "Enter" || event.shiftKey) return;
     if (event.repeat) {
       if (!target?.closest("textarea")) event.preventDefault();
       return;
     }
+    if (swapButton) return;
     // Enter on a button presses that button; in the tuner it belongs to the tuner's own form.
     if ((target?.closest("button, select, textarea, a, summary, .tuner") ?? null) !== null && !(event.metaKey || event.ctrlKey)) return;
     event.preventDefault();
@@ -638,13 +649,15 @@ export function KeyPanel(props: Props) {
   const pressTitle = keyPressTitle(shownBinding ?? original, drawn);
   const title = isEncoder ? aplus ? `${position === 6 ? "Left" : "Right"} knob` : `${props.board?.hands.left.includes(position) ? "Left" : "Right"} encoder` : pressTitle;
   const previousTitle = dirty && binding !== null ? keyPressTitle(original, layout) : props.savedBeforeTitle;
+  const Direction = preview ? ArrowLeftRight : ArrowRight;
   const transition = previousTitle !== undefined && previousTitle !== pressTitle
-    ? <span className="card-previous">{previousTitle}<ArrowRight size={16} aria-hidden="true" /><span className="sr-only"> changes to </span></span>
+    ? <span className="card-previous">{previousTitle}<Direction size={16} aria-hidden="true" /><span className="sr-only">{preview ? " swaps with " : " changes to "}</span></span>
     : null;
   const where2 = [fingerWords(finger), layerDisplayName(layer.name)].filter(Boolean).join(" · ");
   const toolsNote = !swap ? actionsNote
-    : props.previewSwap && swapResult && swapResult.length <= 34 ? swapResult
-      : lostExplains ? "Swap to keep both keys." : `${swap.toLabel} is already on this layer.`;
+    : preview ? "Swap preview"
+      : props.touch ? "Hold to preview. Tap to swap."
+        : lostExplains ? "Swap to keep both keys." : `${swap.toLabel} is already on this layer.`;
   const showNoteInHeading = toolsNote !== null && !isEncoder && (dirty || toolsNote.length <= 35);
   const showFoot = dirty || blocked || applyError !== null || confirmingNative || applying;
   const applyText = applying ? (checking ? "Checking…" : "Saving…") : confirmingNative ? "Replace and apply" : turnsOnly ? "Apply encoder turns" : binding === null ? "Apply" : applyWords(original, binding, drawn);
@@ -694,11 +707,6 @@ export function KeyPanel(props: Props) {
       <header className="card-head">
         <div className="card-heading">
           <h2>{isEncoder ? null : transition}{title}</h2>
-          {props.previewSwap && swap && <span className="card-exchange" aria-hidden="true">
-            <KeySample position={position} unit={38} legend={shownLegend} tone={shownTone} />
-            <ArrowLeftRight size={16} />
-            <KeySample position={swap.to.position} unit={38} legend={originalLegend} tone={originalLegend.kind} />
-          </span>}
           <p>
             {isEncoder && transition ? <>Press {transition}{pressTitle} · </> : null}
             <span className={showNoteInHeading ? "sr-only" : undefined}>{where2}{advanced ? ` · key ${position + 1}` : ""}</span>
@@ -707,26 +715,21 @@ export function KeyPanel(props: Props) {
         </div>
         <div className="card-tools">
           {swap ? (
-            <button
-              className="card-swap-offer"
-              type="button"
+            <SwapButton
+              key={swap.to.position}
+              from={swap.fromLabel}
+              to={swap.toLabel}
               disabled={applying}
-              title={swapName}
-              aria-description={swapResult ?? undefined}
-              onPointerEnter={(event) => { if (event.pointerType !== "touch") onPointAt?.({ ...swap.to, swapWith: position }); }}
-              onPointerLeave={() => onPointAt?.(null)}
-              onFocus={() => onPointAt?.({ ...swap.to, swapWith: position })}
-              onBlur={() => onPointAt?.(null)}
-              onClick={() => void apply(swap)}
-            >
-              <ArrowLeftRight size={14} aria-hidden="true" />{swapName.length > 15 ? "Swap instead" : swapName}
-            </button>
+              onPreview={(show) => onPointAt?.(show ? { ...swap.to, swapWith: position } : null)}
+              onSwap={() => void apply(swap)}
+            />
           ) : actions}
           <button type="button" className="card-icon" aria-label="Close the key card" title="Close (Esc)" onClick={onClose}>
             <X size={16} aria-hidden="true" />
           </button>
         </div>
       </header>
+      <div className="card-edit">
       <div className="card-scroll">
       {showNoteInHeading || toolsNote === null ? null : <p className="card-tools-note">{toolsNote}</p>}
       <fieldset className="card-body" disabled={applying}>
@@ -953,6 +956,16 @@ export function KeyPanel(props: Props) {
           {whyNot === null ? null : <span id="apply-why" className={whyShort === null ? "card-foot-why" : "sr-only"}>{whyNot}</span>}
         </footer>
       ) : null}
+      {preview && <div className="card-exchange" aria-hidden="true" onPointerMove={() => onPointAt?.(null)}>
+        <div className="card-exchange-pair">
+          <KeySample position={position} unit={96} legend={shownLegend} tone={shownTone} />
+          <ArrowLeftRight size={22} />
+          <KeySample position={preview.to.position} unit={96} legend={originalLegend} tone={originalLegend.kind} />
+          <span>{preview.fromLabel} sends <strong>{preview.toLabel}</strong></span>
+          <span>{preview.toLabel} sends <strong>{preview.fromLabel}</strong></span>
+        </div>
+      </div>}
+      </div>
     </section>
   );
 }

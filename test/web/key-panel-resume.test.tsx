@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { createRef } from "react";
 import { draftFromBinding } from "../../src/web/editor/draft.ts";
 import type { PanelSnapshot } from "../../src/web/editor/parked-drafts.ts";
@@ -12,10 +12,10 @@ async function editKey() {
   const { document: layout, board } = await loadFixture();
   layout.holdTapProfiles.push({ id: "deliberate", name: "Deliberate", firmware: "qmk", options: { tapping_term: 230 } });
   const handle = createRef<KeyPanelHandle>();
-  const render = (resume: PanelSnapshot) => <KeyPanel
+  const render = (resume: PanelSnapshot, previewSwap = false) => <KeyPanel
     token="test" layoutRef="sample" revisionId="one" board={board} layout={layout}
     layerId="base" position={16} finger={undefined} homeRow={false} advanced={false} autoFocus={true}
-    blocked={false} onDraft={() => {}} resume={resume} handle={handle} placements={[]} placing={null}
+    blocked={false} onDraft={() => {}} resume={resume} handle={handle} placements={[]} placing={null} previewSwap={previewSwap}
     onPlace={() => {}} onUnplace={() => {}} onClose={() => {}} onApplied={async () => {}}
     onTuned={async () => {}} onStale={() => {}} onShowLayer={() => {}}
   />;
@@ -38,6 +38,32 @@ test("reopening an edit restores its reason and discarding it clears the next ed
   await act(() => button("Discard")?.click());
   expect(handle.current?.snapshot()?.reason).toBe("");
   expect(document.querySelector(input)).toBeNull();
+});
+
+test("a swap preview during validation keeps the draft and never submits the edit underneath it", async () => {
+  const pending = Promise.withResolvers<Response>();
+  const fetch = spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
+  try {
+    const { handle, panel, render, root } = await editKey();
+    const original = handle.current?.snapshot();
+    await root.render(render({ panel }, true));
+    const faces = document.querySelectorAll(".card-exchange .cap-tap");
+    expect([...faces].map((el) => el.textContent)).toEqual(["R", "Q"]);
+    expect(document.querySelector(".card-swap-offer")?.getAttribute("aria-description")).toBe("Q sends R. R sends Q.");
+    const enter = () => new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    await act(async () => {
+      expect(document.querySelector(".key-card")?.dispatchEvent(enter())).toBe(false);
+      expect(document.querySelector(".card-swap-offer")?.dispatchEvent(enter())).toBe(true);
+    });
+    await root.render(render({ panel }));
+    expect(document.querySelector(".card-exchange")).toBeNull();
+    expect(handle.current?.snapshot()).toEqual(original);
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/apply"))).toBe(false);
+    await root.render(null);
+  } finally {
+    fetch.mockRestore();
+    pending.resolve(new Response(null, { status: 409 }));
+  }
 });
 
 test("choosing another hold after returning from Ask respects the timing the person chose", async () => {

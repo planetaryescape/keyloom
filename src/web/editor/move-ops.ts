@@ -5,7 +5,7 @@ import type { Binding, Layout } from "../../layout/schema.ts";
 import { keyWords } from "../../layout/describe.ts";
 import { isKeyCode } from "../../layout/keycodes.ts";
 import { bindingSummary, sameBinding } from "./draft.ts";
-import { moveTargets } from "./move-targets.ts";
+import { keysOnLayer } from "./move-targets.ts";
 import { keyIn, layerName } from "../../validation/words.ts";
 
 export const sameSlot = (a: Slot, b: Slot) => a.layerId === b.layerId && a.position === b.position;
@@ -36,9 +36,8 @@ export function matchingSwap(layout: Layout, ops: readonly ChangeOp[] | null) {
   if (before.code === binding.code || !isKeyCode(before.code) || !isKeyCode(binding.code)) return null;
   const fromLabel = keyWords(before.code);
   const toLabel = keyWords(binding.code);
-  const pair = moveTargets(layout, layer.id, fromLabel, toLabel);
-  if (!pair || pair[0] !== at.position) return null;
-  const position = pair[1];
+  const position = keysOnLayer(layout, layer.id)(toLabel);
+  if (position === null || position === at.position) return null;
   const target = layer.bindings[position];
   if (!target || !sameBinding(binding, target)) return null;
   const to = { layerId: at.layerId, position };

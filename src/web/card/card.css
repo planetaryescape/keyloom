@@ -1209,6 +1209,8 @@
 }
 
 .card-swap-offer {
+  user-select: none;
+  -webkit-touch-callout: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1229,47 +1231,111 @@
   color: var(--ink-2);
 }
 
-.card-heading:has(.card-exchange) h2 {
-  opacity: 0;
+.card-edit {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.card-edit > .card-scroll {
+  isolation: isolate;
 }
 
 .card-exchange {
-  grid-area: 1 / 1;
-  display: flex;
-  align-self: center;
-  align-items: center;
-  gap: var(--space-2);
-  height: 0;
-  color: var(--pending-ink);
-  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  container-type: size;
+  place-items: center;
+  overflow: clip;
+  background: var(--surface);
 }
 
-.card-exchange .cap {
-  width: var(--u);
-  height: var(--u);
-  flex: none;
+.card-exchange-pair {
+  --pair-scale: 1;
+  --orbit: 80px;
+  display: grid;
+  grid-template-columns: 128px 32px 128px;
+  grid-template-rows: auto 0;
+  place-items: center;
+  color: var(--ink-2);
+  zoom: var(--pair-scale);
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.card-exchange-pair > svg {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--pending-ink);
+}
+
+.card-exchange-pair > :nth-child(3),
+.card-exchange-pair > :last-child {
+  grid-column: 3;
+}
+
+.card-exchange-pair > span:not(.cap) {
+  align-self: start;
+  margin-top: var(--space-4);
+  font-size: calc(var(--text-md) / var(--pair-scale));
+}
+
+.card-exchange-pair strong {
+  color: var(--ink);
+}
+
+@container (height < 248px) or (width < 300px) {
+  .card-exchange-pair {
+    --pair-scale: 0.86;
+  }
+}
+
+@container (height < 212px) {
+  .card-exchange-pair {
+    --pair-scale: 0.72;
+  }
+}
+
+@container (height < 178px) {
+  .card-exchange-pair {
+    --pair-scale: 0.56;
+  }
+}
+
+@container (height < 140px) {
+  .card-exchange-pair {
+    --pair-scale: 0.44;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .card-exchange .cap {
-    animation: exchange-keys 260ms var(--ease-out) both;
+  .card-exchange-pair > .cap {
+    animation: exchange-keys 340ms cubic-bezier(0.36, 0, 0.2, 1) both;
   }
 
-  .card-exchange .cap:first-child {
-    --from-x: 70px;
-    --via-y: 6px;
+  .card-exchange-pair > .cap:nth-child(3) {
+    --orbit: -80px;
   }
 
-  .card-exchange .cap:last-child {
-    --from-x: -70px;
-    --via-y: -6px;
+  .card-exchange-pair > :not(.cap) {
+    animation: show-exchange 120ms 200ms ease-out both;
   }
 }
 
+@keyframes show-exchange {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @keyframes exchange-keys {
-  0% { translate: var(--from-x) 0; }
-  50% { translate: calc(var(--from-x) / 2) var(--via-y); }
-  100% { translate: 0 0; }
+  from { transform: translateX(var(--orbit)) scaleY(0.8) rotate(0deg) translateX(var(--orbit)) rotate(0deg) scaleY(1.25); }
+  to { transform: translateX(var(--orbit)) scaleY(0.8) rotate(180deg) translateX(var(--orbit)) rotate(-180deg) scaleY(1.25); }
 }
 
 @media (max-width: 900px) {
@@ -1280,6 +1346,10 @@
 
 .card-swap-offer:is(:hover, :focus-visible) {
   background: var(--surface-3);
+}
+
+.card-swap-offer:focus-visible {
+  outline-offset: -2px;
 }
 
 .card-swap-offer:active {

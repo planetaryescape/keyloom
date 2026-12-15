@@ -46,7 +46,21 @@ describe("swapping", () => {
     }
   });
 
-  test("a matching tap alone cannot swap away a hold or choose between duplicates", () => {
+  test("a selected Escape can swap with Backspace even when another key also taps Escape", () => {
+    const layout = tiny();
+    const keys = layout.layers[0]!.bindings;
+    keys[0] = key("ESCAPE");
+    keys[1] = key("BACKSPACE");
+    keys[3] = { kind: "holdTap", tap: { code: "ESCAPE" }, hold: { mods: ["LCTL"] }, profileId: "home" };
+    const change = { op: "setBinding", at: at("base", 0), binding: key("BACKSPACE") } as const;
+    const match = matchingSwap(layout, [change]);
+    const out = applyOps(layout, match?.ops ?? []);
+    expect(out.ok && out.layout.layers[0]?.bindings).toEqual([key("BACKSPACE"), key("ESCAPE"), ...keys.slice(2)]);
+    expect(matchingSwap(layout, [{ ...change, at: at("base", 3) }])).toBeNull();
+    expect(matchingSwap(layout, [{ ...change, at: at("base", 1), binding: key("ESCAPE") }])).toBeNull();
+  });
+
+  test("a matching tap alone cannot swap away a hold or choose between duplicate destinations", () => {
     const edit = { op: "setBinding", at: at("base", 0), binding: key("B") } as const;
     for (const position of [1, 3]) {
       const layout = tiny();

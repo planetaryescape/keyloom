@@ -2219,6 +2219,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 reach={editing.layerId === layer.id ? reach.get(editing.position) : undefined}
                 onPointAt={setPointAt}
                 previewSwap={exchange !== null}
+                touch={touch}
                 actionsNote={draft.dirty ? KEY_MOVES_BLOCKED : clipboard === null ? null : `Copied · ${bindingSummary(clipboard.binding, layout)}`}
                 notice={detail.upgrade?.tapDances !== true || !/^TD\(/.test(editedNativeSource(layout, editing)) ? null : offer}
                 actions={
