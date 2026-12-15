@@ -5,13 +5,13 @@ import { describeKey } from "../../layout/describe.ts";
 import { bindingLegend } from "../../layout/legend.ts";
 import type { Binding, Layout } from "../../layout/schema.ts";
 import { physicalKeyName } from "../card/card-words.ts";
-import { Cap } from "../keyboard/Cap.tsx";
+import { KeySample } from "../keyboard/KeySample.tsx";
 import { moveAction, type KeyEdit } from "./key-move.ts";
 import { layerName } from "./proposal-facts.ts";
 
 export function moveCap(layout: Layout, index: number, position: number, unit: number, replacement?: Binding) {
   const legend = replacement ? bindingLegend(replacement, layout) : describeKey(layout, index, position)?.legend;
-  return legend && <Cap as="span" unit={unit} width={1} tone={legend.kind} legend={legend} style={{ width: unit, height: unit }} />;
+  return legend && <KeySample position={position} unit={unit} tone={legend.kind} legend={legend} />;
 }
 
 export function MoveKeys({ board, geometry, layout, move, compact }: {

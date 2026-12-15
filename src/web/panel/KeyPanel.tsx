@@ -28,7 +28,7 @@ import type { PanelSnapshot } from "../editor/parked-drafts.ts";
 import { useOpsCheck } from "../editor/useCheck.ts";
 import { Validation } from "../editor/Validation.tsx";
 import { advancedLegend } from "../keyboard/advanced-legend.ts";
-import { Cap } from "../keyboard/Cap.tsx";
+import { KeySample } from "../keyboard/KeySample.tsx";
 import type { BoardDefinition, KeycapColour } from "../../boards/schema.ts";
 import { EncoderTurns } from "./EncoderTurns.tsx";
 import { layerDisplayName } from "../../layout/cap-words.ts";
@@ -700,9 +700,9 @@ export function KeyPanel(props: Props) {
         <div className="card-heading">
           <h2>{isEncoder ? null : transition}{title}</h2>
           {props.previewSwap && swap && <span className="card-exchange" aria-hidden="true">
-            <Cap as="span" width={1} unit={38} legend={shownLegend} tone={shownTone} />
+            <KeySample position={position} unit={38} legend={shownLegend} tone={shownTone} />
             <ArrowLeftRight size={16} />
-            <Cap as="span" width={1} unit={38} legend={originalLegend} tone={originalLegend.kind} />
+            <KeySample position={swap.to.position} unit={38} legend={originalLegend} tone={originalLegend.kind} />
           </span>}
           <p>
             {isEncoder && transition ? <>Press {transition}{pressTitle} · </> : null}

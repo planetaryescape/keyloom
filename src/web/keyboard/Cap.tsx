@@ -24,6 +24,13 @@ interface CapProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style"
   width: number;
   /** Which kind of element to draw: a real button on the board, a plain swatch elsewhere. */
   as?: "button" | "span";
+  sample?: {
+    "data-caps-room": "light" | "dark" | undefined;
+    "data-surface": "slab" | "wells" | "deck" | "choc";
+    "data-profile": "flat" | "homing" | undefined;
+    "data-rotary": true | undefined;
+    "data-hand": "left" | "right" | undefined;
+  };
   /** Degrees to turn the legend back by, so a steeply rotated key still reads upright. */
   legendTurn?: number;
   /** With legendTurn: the upright box, in key units, the print is centred in, where the cap's own box would poke out of the cap. */
@@ -37,7 +44,7 @@ interface CapProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style"
   /** Physical contours already include their gaps. */
   gap?: number;
   /** The key's LED colour on this layer as a hex: it bleeds onto the plate under the cap and tints the skirt (D-263). */
-  led?: string;
+  led?: string | undefined;
   previousLed?: string | undefined;
   /** The physical keycap's colour (the Moonlander's red thumb keys). */
   keycap?: KeycapColour | undefined;
@@ -187,7 +194,7 @@ function Print({ legend, compactTap, unit, width, height, surface, short, floorP
 // draft and remembered marks are each their own element so they can show together.
 export function Cap({
   tone, legend, compactTap, unit, floorPx, width, height = 1, surface = "sculpted", as = "button", legendTurn, printBox, printArea, gap = 0.09, keycap, led, reach, outgoing = null,
-  previousLed, rippleMs = 0, frontMode = "both", pending = false, remembered = false, breakable = false, shape, style, ...rest
+  previousLed, rippleMs = 0, frontMode = "both", pending = false, remembered = false, breakable = false, shape, style, sample, ...rest
 }: CapProps) {
   const turn = legendTurn === undefined ? undefined : ({ "--turn": `${legendTurn}deg`, ...(printBox === undefined ? {} : { "--print-w": `${printBox.w * unit}px`, "--print-h": `${printBox.h * unit}px` }) } as CSSProperties);
   const print = (value: CapLegend, className: string) => (
@@ -240,7 +247,7 @@ export function Cap({
   if (as === "span") {
     return (
       // A swatch only illustrates; whatever it sits beside carries the words.
-      <span className="cap" data-tone={tone} data-led={led !== undefined} data-keycap={keycap} data-shaped={shape !== undefined} style={capStyle} aria-hidden="true">
+      <span className="cap" data-tone={tone} data-led={led !== undefined} data-keycap={keycap} data-shaped={shape !== undefined} style={capStyle} aria-hidden="true" {...sample}>
         {children}
       </span>
     );

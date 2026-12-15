@@ -574,30 +574,33 @@ button.cap[data-shaped="true"][data-current="true"] .cap-outline {
 }
 
 .keyboard[data-surface="deck"] .cap-body,
-.hero-cap[data-surface="deck"] .cap-body {
+.cap[data-surface="deck"] .cap-body {
   border-radius: calc(var(--u) * 0.1);
   background: var(--mac-key);
   box-shadow: 0 1px 1px rgb(0 0 0 / 0.5);
 }
 
 .keyboard[data-surface="deck"] .cap-top,
-.hero-cap[data-surface="deck"] .cap-top {
+.cap[data-surface="deck"] .cap-top {
   inset: calc(var(--u) * 0.02) calc(var(--u) * 0.02) calc(var(--u) * 0.045);
   border-radius: calc(var(--u) * 0.09);
   background: linear-gradient(180deg, var(--mac-top), var(--mac-key));
   box-shadow: inset 0 0.75px 0.5px #ffffff30, inset 0 -1px 0.5px #0007, 0 1px 1px #0009;
 }
 
-.keyboard[data-surface="deck"] .cap-face {
+.keyboard[data-surface="deck"] .cap-face,
+span.cap[data-surface="deck"] .cap-face {
   inset: calc(var(--u) * 0.02) calc(var(--u) * 0.02) calc(var(--u) * 0.045);
 }
 
-.keyboard[data-surface="deck"] .cap-tap {
+.keyboard[data-surface="deck"] .cap-tap,
+span.cap[data-surface="deck"] .cap-tap {
   color: var(--mac-legend);
   font-weight: 500;
 }
 
-.keyboard[data-surface="deck"] .cap-front {
+.keyboard[data-surface="deck"] .cap-front,
+span.cap[data-surface="deck"] .cap-front {
   bottom: calc(var(--u) * 0.06);
   color: #a7abb2;
 }
@@ -1321,29 +1324,34 @@ button.cap[data-review="hint"]::before {
   stroke-linejoin: round;
 }
 
-.keyboard[data-surface="choc"] .cap {
+.keyboard[data-surface="choc"] .cap,
+span.cap[data-surface="choc"] {
   --well: rgb(0 0 0 / 0.63);
   --cap-drop: rgb(0 0 0 / 0.48);
   --bleed: 0.48;
   --led-wash: 14%;
 }
 
-.keyboard[data-surface="choc"] .cap[data-hand="left"] {
+.keyboard[data-surface="choc"] .cap[data-hand="left"],
+span.cap[data-surface="choc"][data-hand="left"] {
   --key-light: clamp(0%, 22% - var(--column) * 3.4%, 18%);
 }
 
-.keyboard[data-surface="choc"] .cap:not([data-rotary]) {
+.keyboard[data-surface="choc"] .cap:not([data-rotary]),
+span.cap[data-surface="choc"]:not([data-rotary]) {
   --seat-inset: calc(var(--u) * -0.04) calc(var(--u) * -0.06);
 }
 
-.keyboard[data-surface="choc"] .cap:not([data-rotary]) .cap-body {
+.keyboard[data-surface="choc"] .cap:not([data-rotary]) .cap-body,
+span.cap[data-surface="choc"]:not([data-rotary]) .cap-body {
   border-radius: calc(var(--u) * 0.115);
   background:
     conic-gradient(from 46deg, #0007, #0009 24%, #0002 26%, #0005 49%, #fff2 51%, #fff1 74%, #0001 76%, #0007),
     linear-gradient(180deg, var(--skirt-hi), color-mix(in srgb, var(--led, var(--skirt-lo)) var(--led-wash), var(--skirt-lo)));
 }
 
-.keyboard[data-surface="choc"] .cap:not([data-rotary]) .cap-top {
+.keyboard[data-surface="choc"] .cap:not([data-rotary]) .cap-top,
+span.cap[data-surface="choc"]:not([data-rotary]) .cap-top {
   inset: calc(var(--u) * 0.025) calc(var(--u) * 0.085) calc(var(--u) * 0.115) calc(var(--u) * 0.035);
   border-radius: calc(var(--u) * 0.11);
   background:
@@ -1355,17 +1363,20 @@ button.cap[data-review="hint"]::before {
     1px 2px 2px rgb(0 0 0 / 0.42);
 }
 
-.keyboard[data-surface="choc"] .cap[data-hand="left"]:not([data-rotary]) .cap-top {
+.keyboard[data-surface="choc"] .cap[data-hand="left"]:not([data-rotary]) .cap-top,
+span.cap[data-surface="choc"][data-hand="left"]:not([data-rotary]) .cap-top {
   background:
     linear-gradient(100deg, #fff5, #fff1 20%, transparent 53%, #0003),
     radial-gradient(90% 130% at 32% 8%, color-mix(in srgb, var(--top-hi) calc(100% - var(--key-light)), #fff4e7), var(--top-hi));
 }
 
-.keyboard[data-surface="choc"] .cap:not([data-rotary]) .cap-face {
+.keyboard[data-surface="choc"] .cap:not([data-rotary]) .cap-face,
+span.cap[data-surface="choc"]:not([data-rotary]) .cap-face {
   top: calc(var(--u) * 0.055);
 }
 
-.keyboard[data-surface="choc"] .cap:not([data-rotary]):has(.cap-front) .cap-top {
+.keyboard[data-surface="choc"] .cap:not([data-rotary]):has(.cap-front) .cap-top,
+span.cap[data-surface="choc"]:not([data-rotary]):has(.cap-front) .cap-top {
   bottom: calc(var(--u) * 0.2);
 }
 
@@ -1390,30 +1401,35 @@ button.cap[data-review="hint"]::before {
   pointer-events: none;
 }
 
-.keyboard[data-surface="choc"] .cap[data-rotary] .cap-body {
+.keyboard[data-surface="choc"] .cap[data-rotary] .cap-body,
+span.cap[data-surface="choc"][data-rotary] .cap-body {
   overflow: visible;
   background:
     linear-gradient(170deg, transparent 35%, #030303 87%),
     repeating-conic-gradient(#111 0deg 3deg, #686868 4deg, #17171a 6deg 9deg);
 }
 
-.keyboard[data-surface="choc"] .cap[data-rotary] .cap-front {
+.keyboard[data-surface="choc"] .cap[data-rotary] .cap-front,
+span.cap[data-surface="choc"][data-rotary] .cap-front {
   bottom: calc(100% + var(--u) * 0.115);
   left: -10%;
   right: -10%;
   color: var(--ink);
 }
 
-.keyboard[data-surface="choc"] .cap-bleed {
+.keyboard[data-surface="choc"] .cap-bleed,
+span.cap[data-surface="choc"] .cap-bleed {
   inset: 56% 3% -4%;
   filter: blur(calc(var(--u) * 0.045));
 }
 
-.keyboard[data-surface="choc"] .cap[data-rotary] {
+.keyboard[data-surface="choc"] .cap[data-rotary],
+span.cap[data-surface="choc"][data-rotary] {
   --seat-radius: 50%;
 }
 
-.keyboard[data-surface="choc"] .cap[data-rotary] .cap-bleed {
+.keyboard[data-surface="choc"] .cap[data-rotary] .cap-bleed,
+span.cap[data-surface="choc"][data-rotary] .cap-bleed {
   border-radius: 50%;
 }
 

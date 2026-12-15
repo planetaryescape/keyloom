@@ -3,6 +3,7 @@ import { validate } from "../../src/validation/validate.ts";
 import { KeyMovePreview } from "../../src/web/chat/KeyMovePreview.tsx";
 import { moveBetween } from "../../src/web/chat/key-move.ts";
 import { copyOps } from "../../src/web/editor/move-ops.ts";
+import { KeySamples } from "../../src/web/keyboard/KeySample.tsx";
 import { act, mount, setUpDom } from "../helpers/dom.tsx";
 import { tiny, tinyBoard } from "../helpers/tiny.ts";
 
@@ -147,6 +148,23 @@ test("a late copy check can never approve a different revision", async () => {
     expect(submit()).toBeNull();
     expect(document.body.textContent).toContain("The layout changed");
     expect(edit.changes).toEqual([]);
+  } finally {
+    edit.restore();
+  }
+});
+
+test("the swap changes the legends and leaves the red keycap and the light on their own switches", async () => {
+  const edit = preview("base", 1, false);
+  const board = { ...tinyBoard, display: { ...tinyBoard.display, keycaps: { 0: "red" as const } } };
+  try {
+    await mount(<KeySamples board={board} tone={null} keys={[]} lights={new Map([[1, "#4477ff"]])}>
+      {edit.render()}
+    </KeySamples>);
+    const faces = [...document.querySelectorAll<HTMLElement>(".move-preview-row .cap")];
+    expect(faces.map((face) => face.querySelector(".cap-tap")?.textContent)).toEqual(["A", "B", "B", "A"]);
+    expect(faces.map((face) => face.dataset.keycap)).toEqual(["red", "red", undefined, undefined]);
+    expect(faces.map((face) => face.style.getPropertyValue("--led"))).toEqual(["", "", "#4477ff", "#4477ff"]);
+    expect(edit.requests).toEqual([]);
   } finally {
     edit.restore();
   }

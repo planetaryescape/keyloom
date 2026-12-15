@@ -7,14 +7,14 @@
     var(--lift-shadow, 0 0 transparent);
 }
 
-:is(.keyboard:is([data-surface="slab"], [data-surface="wells"]):not([data-materials]), .transfer-pair, .card-hero) .cap:not([data-surface="deck"], [data-profile="flat"], [data-rotary], [data-shaped="true"], [data-keycap="red"], [data-led="true"]) .cap-body {
+:is(.keyboard:is([data-surface="slab"], [data-surface="wells"]):not([data-materials]), .transfer-pair, .card-hero, .card-exchange, .move-match, .combo-hero) .cap:not([data-surface="deck"], [data-surface="choc"], [data-profile="flat"], [data-rotary], [data-shaped="true"], [data-keycap="red"], [data-led="true"]) .cap-body {
   background:
     linear-gradient(90deg, #ffffff0f, transparent 10%, transparent 91%, #0b0c191c),
     conic-gradient(from 42deg at 50% 42%, #0405130a, #08091d17 24%, transparent 26%, transparent 47%, #ffffff26 48.5%, #ffffff09 73%, #ffffff41 75%, transparent 78%, #ffffff1f 99%, transparent),
     linear-gradient(180deg, var(--skirt-hi), var(--skirt-lo) 94%, color-mix(in srgb, var(--skirt-lo), black 17%));
 }
 
-:is(.keyboard:is([data-surface="slab"], [data-surface="wells"]):not([data-materials]), .transfer-pair, .card-hero) .cap:not([data-surface="deck"], [data-profile="flat"], [data-rotary], [data-shaped="true"]) .cap-top {
+:is(.keyboard:is([data-surface="slab"], [data-surface="wells"]):not([data-materials]), .transfer-pair, .card-hero, .card-exchange, .move-match, .combo-hero) .cap:not([data-surface="deck"], [data-surface="choc"], [data-profile="flat"], [data-rotary], [data-shaped="true"]) .cap-top {
   box-shadow:
     inset 0 0 0 0.9px var(--top-rim),
     inset 0 calc(var(--u) * 0.03) calc(var(--u) * 0.11) #090b1817,
@@ -22,14 +22,15 @@
     0 1.5px 1px #0002;
 }
 
-:where(.keyboard[data-inspect="false"]:is([data-surface="slab"], [data-surface="wells"]):not([data-materials]), .card-hero, .transfer-pair) .cap:where(:not([data-surface="deck"], [data-profile="flat"], [data-rotary], [data-shaped="true"], [data-keycap="red"], [data-lab-heat="true"])) .cap-top {
+:where(.keyboard[data-inspect="false"]:is([data-surface="slab"], [data-surface="wells"]):not([data-materials]), .card-hero, .transfer-pair, .card-exchange, .move-match, .combo-hero) .cap:where(:not([data-surface="deck"], [data-surface="choc"], [data-profile="flat"], [data-rotary], [data-shaped="true"], [data-keycap="red"], [data-lab-heat="true"])) .cap-top {
   background: radial-gradient(84% 107% at 43% var(--pitch, 81%),
     color-mix(in srgb, var(--top-hi), white var(--reflection, 4%)) 6%,
     color-mix(in srgb, var(--top-lo), #161928 4%) 72%,
     var(--top-hi));
 }
 
-.keyboard[data-surface="wells"] .cap {
+.keyboard[data-surface="wells"] .cap,
+span.cap[data-surface="wells"] {
   --seat-radius: calc(var(--u) * 0.1);
   --rear: max(0, -1 * var(--slope));
   --near: max(0, var(--slope));
@@ -37,18 +38,21 @@
   --reflection: calc(3% + (var(--rear) + var(--near)) * 4%);
 }
 
-.keyboard[data-surface="wells"] .cap-body {
+.keyboard[data-surface="wells"] .cap-body,
+span.cap[data-surface="wells"] .cap-body {
   border-radius: calc(var(--u) * 0.09);
 }
 
-.keyboard[data-surface="wells"] .cap[data-shaped="false"] .cap-top {
+.keyboard[data-surface="wells"] .cap[data-shaped="false"] .cap-top,
+span.cap[data-surface="wells"][data-shaped="false"] .cap-top {
   top: calc(var(--u) * (0.022 + var(--rear) * 0.103));
   bottom: calc(var(--u) * (0.202 + var(--near) * 0.074));
   inset-inline: calc(var(--u) * 0.055);
   border-radius: calc(var(--u) * 0.08);
 }
 
-.keyboard[data-surface="wells"][data-inspect="false"] .cap:not([data-lab-heat="true"]) .cap-top::before {
+.keyboard[data-surface="wells"][data-inspect="false"] .cap:not([data-lab-heat="true"]) .cap-top::before,
+span.cap[data-surface="wells"] .cap-top::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -59,7 +63,8 @@
   pointer-events: none;
 }
 
-.keyboard:not([data-materials]) button.cap[data-keycap="red"] .cap-top {
+.keyboard:not([data-materials]) button.cap[data-keycap="red"] .cap-top,
+span.cap[data-keycap="red"] .cap-top {
   background: radial-gradient(ellipse 110% 140% at 35% 64%, var(--red-top-hi), var(--red-top-lo) 57%, color-mix(in srgb, var(--red-top-lo), #561913 16%));
   box-shadow: inset 0 calc(var(--u) * 0.03) calc(var(--u) * 0.11) #3e121426, inset 0 2px 1px #fff4, inset 1px 0 2px #ffdebf62;
 }

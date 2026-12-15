@@ -81,6 +81,7 @@ import type { LastChange } from "./editor/repeat-plan.ts";
 import { advancedLegend } from "./keyboard/advanced-legend.ts";
 import type { ComboLine } from "./keyboard/ComboLines.tsx";
 import { Keyboard, type KeyboardHandle } from "./keyboard/Keyboard.tsx";
+import { KeySamples } from "./keyboard/KeySample.tsx";
 import type { KeyTravel } from "./keyboard/useKeyTravel.ts";
 import { tonesOf, useColourway } from "./keyboard/colourway.ts";
 import { LayerTabs, type LayerActions } from "./keyboard/LayerTabs.tsx";
@@ -2236,6 +2237,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   return (
     <AfterApplyContext.Provider value={afterApplyKeyboard}>
     <OtherLayoutsContext.Provider value={chrome.onHome ?? null}>
+    <KeySamples board={board} keys={keys} tone={tones.caps} lights={ledColors}>
     <div className="workspace">
       <TopBar
         onHome={chrome.onHome}
@@ -2866,6 +2868,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
         />
       )}
     </div>
+    </KeySamples>
     </OtherLayoutsContext.Provider>
     </AfterApplyContext.Provider>
   );

@@ -87,7 +87,7 @@ export function KeyMovePreview({ move, board, geometry, layout, token, layoutRef
     const place = physical ? `${physical} key` : keyPlace(board, before, geometry);
     return (
       <div className="move-preview-row">
-        <div className="transfer-pair" aria-hidden="true">{moveCap(layout, index, before, 46)}<ArrowRight size={15} />{moveCap(layout, index, after, 46)}</div>
+        <div className="transfer-pair" aria-hidden="true">{moveCap(layout, index, before, 46)}<ArrowRight size={15} />{moveCap(layout, index, before, 46, b)}</div>
         <div>
           <strong>{place}</strong>
           <p>{moveAction(a, layout)} <span aria-hidden="true">→</span><span className="sr-only"> changes to </span> {moveAction(b, layout)}</p>

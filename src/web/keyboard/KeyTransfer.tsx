@@ -3,7 +3,7 @@ import { motion } from "motion/react";
 import { useImperativeHandle, type Ref } from "react";
 import { createPortal } from "react-dom";
 import type { KeyDescription } from "../../layout/describe.ts";
-import { Cap } from "./Cap.tsx";
+import { KeySample } from "./KeySample.tsx";
 import { useKeyDrag } from "./useKeyDrag.ts";
 
 export type TransferHandle = Pick<ReturnType<typeof useKeyDrag>, "onPointerDown" | "wasDrag">;
@@ -15,10 +15,6 @@ interface Props {
   enabled: boolean;
   face: (position: number) => Face | null;
   onDrop: (from: number, to: number, copy: boolean) => void;
-}
-
-function Sample({ face }: { face: Face }) {
-  return <Cap as="span" unit={44} width={1} tone={face.kind} legend={face.legend} style={{ width: 44, height: 44 }} />;
 }
 
 export function KeyTransfer({ ref, scope, enabled, face, onDrop }: Props) {
@@ -35,12 +31,12 @@ export function KeyTransfer({ ref, scope, enabled, face, onDrop }: Props) {
     <motion.div className="key-ghost" role="status" aria-atomic="true" style={{ x, y }}>
       <span className="sr-only">{label}</span>
       <div aria-hidden="true" className="transfer-pair">
-        <Sample face={source} />
+        <KeySample position={drag.from} unit={44} tone={source.kind} legend={source.legend} />
         <span className="transfer-verb">
           <Direction size={17} />
           {verb}
         </span>
-        {target === null ? <span className="transfer-slot" /> : <Sample face={target} />}
+        {target === null || drag.over === null ? <span className="transfer-slot" /> : <KeySample position={drag.over} unit={44} tone={target.kind} legend={target.legend} />}
       </div>
     </motion.div>,
     document.body,
