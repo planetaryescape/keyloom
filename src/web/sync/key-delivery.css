@@ -97,6 +97,35 @@
   display: none;
 }
 
+.saved-combo {
+  max-width: 96px;
+  min-height: 44px;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: var(--space-1);
+  background: none;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: 1.3;
+}
+
+button.saved-combo {
+  color: var(--ink);
+  cursor: pointer;
+}
+
+button.saved-combo:hover {
+  background: var(--line);
+}
+
+.saved-combo span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
 .saved-key,
 .saved-was {
   display: inline-flex;

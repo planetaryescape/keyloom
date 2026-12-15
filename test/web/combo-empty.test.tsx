@@ -13,6 +13,16 @@ test("with a way to start one, the empty list has a New combo button", () => {
   expect(html).toContain("click its keys on the board");
 });
 
+test("saved combos have a path to add another and show the labels on a layer where the combo works", () => {
+  const combo = { ...tiny().combos[0]!, positions: [0, 3], output: key("ESCAPE"), layerIds: ["num"] };
+  const html = renderToStaticMarkup(<ComboList layout={tiny({ combos: [combo] })} layerId="base" onOpen={noop} onHover={noop}
+    onClose={noop} onNew={noop} recent={{ combo, note: <span>Saved here</span> }} />);
+  expect(html).toContain("New combo");
+  expect(html).toContain("1 and 4 together send Esc · Numbers");
+  expect(html.match(/Saved here/g)).toHaveLength(1);
+  expect(html).toContain('role="status"');
+});
+
 test("without one, it keeps the shift-click steps and no button that does nothing", () => {
   const html = renderToStaticMarkup(<ComboList layout={empty} onOpen={noop} onHover={noop} onClose={noop} />);
   expect(html).not.toContain("New combo");

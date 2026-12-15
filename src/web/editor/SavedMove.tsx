@@ -7,6 +7,7 @@ import { describeKey } from "../../layout/describe.ts";
 import { bindingLegend } from "../../layout/legend.ts";
 import type { Layout } from "../../layout/schema.ts";
 import { keyPressTitle, modifierName } from "../card/card-words.ts";
+import { comboAction } from "../combos/combo-ops.ts";
 import { KeySample } from "../keyboard/KeySample.tsx";
 import { sameBinding } from "./draft.ts";
 import { bindingAt } from "./move-ops.ts";
@@ -46,7 +47,16 @@ export function SavedKey({ layout, slot, open, point, showLayer }: Props & { slo
   );
 }
 
-export function SavedMove({ keys, ...props }: Props & { keys: SavedKeys }) {
+export function SavedMove({ keys, openCombo, ...props }: Props & { keys: SavedKeys; openCombo?: (id: string) => void }) {
+  if (keys.op === "combo") {
+    const combo = props.layout.combos.find((item) => item.id === keys.combo.id);
+    const action = comboAction(props.layout, combo ?? keys.combo);
+    if (!combo) return <span className="saved-move saved-combo" title={action}>Combo removed</span>;
+    return openCombo ? (
+      <button type="button" className="saved-move saved-combo" aria-label={`Open combo ${action}`} title={action}
+        onClick={() => openCombo(combo.id)}><span>{action}</span></button>
+    ) : <span className="saved-move saved-combo">{action}</span>;
+  }
   if (keys.op === "swapBindings") {
     const across = keys.a.layerId !== keys.b.layerId;
     return (

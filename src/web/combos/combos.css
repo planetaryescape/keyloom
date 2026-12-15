@@ -266,15 +266,153 @@
   font-weight: var(--weight-regular);
 }
 
-/* The combos sheet (P4): a row is the keys as small caps, an arrow, and what they send. */
-.combo-pane .sheet-row .mini-caps {
-  gap: 6px;
+.combo-pane .sheet-action,
+.combo-pane .sheet-close {
+  min-height: 40px;
+  flex-shrink: 0;
 }
 
-.combo-arrow {
+.combo-pane .sheet-close {
+  width: 40px;
+}
+
+.combo-pane .sheet-head {
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-3) var(--space-2) var(--space-5);
+}
+
+.combo-pane .sheet-row {
+  align-items: center;
+  flex-direction: row;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.combo-pane .sheet-row-meta {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.combo-options {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.combo-options .sheet-row {
+  min-height: 44px;
+  border: 1px solid var(--line-2);
+  overflow-wrap: anywhere;
+}
+
+.combo-label,
+.combo-label-key,
+.combo-result {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.combo-label {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.combo-label-key {
+  flex: none;
+}
+
+.combo-label svg {
+  flex-shrink: 0;
   color: var(--ink-3);
 }
 
-.combo-sends {
-  flex: 0 1 auto;
+.combo-result {
+  min-width: 0;
+  gap: var(--space-2);
+  padding-left: var(--space-1);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.combo-pane li:has(.combo-delivery),
+.combo-pane .sheet-body > .combo-delivery {
+  margin-bottom: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.combo-pane .sheet-body > .combo-delivery {
+  border-top: 0;
+}
+
+.combo-delivery {
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  padding: var(--space-3);
+}
+
+.combo-delivery:has(.button) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.combo-delivery .key-delivery {
+  flex-basis: 144px;
+}
+
+.combo-delivery .delivery-undo {
+  padding-inline: var(--space-1);
+}
+
+.combo-delivery > .button {
+  max-width: 140px;
+  padding-inline: var(--space-2);
+  white-space: normal;
+  line-height: 1.25;
+}
+
+.combo-removed {
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+  font-size: var(--text-sm);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 370px), (max-height: 560px) {
+  .combo-pane .sheet-head {
+    padding-block: var(--space-1);
+  }
+
+  .combo-pane .sheet-row,
+  .combo-delivery {
+    padding-block: var(--space-2);
+  }
+
+  .combo-delivery > .button {
+    max-width: 112px;
+    padding-inline: 6px;
+  }
+
+  .combo-delivery > .button svg {
+    display: none;
+  }
+
+  .combo-delivery .delivery-undo {
+    margin-left: var(--space-1);
+    padding: 0;
+  }
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .combo-pane .sheet-action,
+  .combo-pane .sheet-close {
+    min-height: 44px;
+  }
+
+  .combo-pane .sheet-close {
+    width: 44px;
+  }
 }

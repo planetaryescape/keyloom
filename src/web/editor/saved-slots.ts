@@ -1,11 +1,12 @@
 import type { BoardSync } from "../../api/http.ts";
+import { applyOps } from "../../layout/apply-ops.ts";
 import type { ChangeOp, Slot } from "../../layout/change.ts";
-import type { Binding, Layout } from "../../layout/schema.ts";
+import type { Binding, Combo, Layout } from "../../layout/schema.ts";
 import { bindingAt, sameSlot } from "./move-ops.ts";
 
 type Swap = Extract<ChangeOp, { op: "swapBindings" }>;
 
-export type SavedKeys = Swap | { op: "setBinding"; at: Slot; before: Binding };
+export type SavedKeys = Swap | { op: "setBinding"; at: Slot; before: Binding } | { op: "combo"; combo: Combo };
 
 export interface SavedEdit {
   revisionId: string;
@@ -24,7 +25,34 @@ export function confirmedPositions(edit: SavedEdit, layerId: string) {
   return positions;
 }
 
+function comboSlots(layout: Layout, ids: Set<string>) {
+  const layers = layout.layers.map((l) => l.id);
+  return layout.combos.filter((combo) => ids.has(combo.id)).flatMap((combo) => {
+    const active = combo.layerIds === "all" ? layers : combo.layerIds;
+    return active.flatMap((layerId) => combo.positions.map((position) => ({ layerId, position })));
+  });
+}
+
+export function affectedSlots(layout: Layout, changed: readonly Slot[], ops: readonly ChangeOp[] = []): Slot[] {
+  const ids = new Set(ops.flatMap((op) => op.op === "upsertCombo" ? [op.combo.id] : op.op === "removeCombo" ? [op.comboId] : []));
+  if (!ids.size) return [...changed];
+  const after = applyOps(layout, ops);
+  if (!after.ok) return [...changed];
+  const active = new Set(after.layout.layers.map((layer) => layer.id));
+  const slots = [...changed, ...comboSlots(after.layout, ids), ...comboSlots(layout, ids)].filter((slot) => active.has(slot.layerId));
+  return [...new Map(slots.map((slot) => [`${slot.layerId}:${slot.position}`, slot])).values()];
+}
+
 export function savedKeys(layout: Layout, slots: readonly Slot[], ops: readonly ChangeOp[] = []): SavedKeys | undefined {
+  const changes = ops.filter((op) => op.op !== "dropFunction");
+  if (changes.length === 1) {
+    const change = changes[0];
+    if (change?.op === "upsertCombo") return { op: "combo", combo: change.combo };
+    if (change?.op === "removeCombo") {
+      const combo = layout.combos.find((c) => c.id === change.comboId);
+      return combo && { op: "combo", combo };
+    }
+  }
   const swap = ops[0];
   if (ops.length === 1 && swap?.op === "swapBindings" && slots.length === 2
       && slots.some((s) => sameSlot(s, swap.a)) && slots.some((s) => sameSlot(s, swap.b))) return swap;

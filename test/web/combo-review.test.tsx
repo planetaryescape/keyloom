@@ -41,7 +41,7 @@ function editor({ original = undo, pause = false, stale = false } = {}) {
   const fetch = spyOn(globalThis, "fetch").mockImplementation(Object.assign(answer, { preconnect: real.preconnect }));
   restore = () => fetch.mockRestore();
   const render = (combo: Combo) => <ComboEditor token="test" layoutRef="daily" revisionId="one" layout={layout}
-    layerId="base" draft={draftFromCombo(combo)} onDraft={noop} picking={false} onPicking={noop} onBack={noop}
+    layerId="base" draft={{ ...draftFromCombo(combo), source: layout.combos.find((c) => c.id === combo.id)! }} onDraft={noop} picking={false} onPicking={noop} onBack={noop}
     onApplied={async () => { completed.push("applied"); }} onStale={() => completed.push("stale")} />;
   return { checks, writes, completed, replied: replied.promise, resume: () => ready.resolve(), render, start: () => mount(render(original)) };
 }

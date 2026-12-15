@@ -40,7 +40,7 @@ import { OpenProposals } from "./keyboards/OpenProposals.tsx";
 import { useReview } from "./review/useReview.ts";
 import { ReviewMarker, ReviewPanel, reviewTextWords } from "./review/ReviewPanel.tsx";
 import { APPLIED_NOT_SHOWN, markerWords } from "./review/review-words.ts";
-import { confirmedPositions, localReversal, reconcileSavedSlots, savedKeys, swapPartner, type SavedEdit, type SavedSlots } from "./editor/saved-slots.ts";
+import { affectedSlots, confirmedPositions, localReversal, reconcileSavedSlots, savedKeys, swapPartner, type SavedEdit, type SavedSlots } from "./editor/saved-slots.ts";
 import { SavedKey, SavedMove } from "./editor/SavedMove.tsx";
 import { readAfterApply, readIfChanged } from "./editor/read-after-apply.ts";
 import { NOT_SHOWN_LINE, notShownLine } from "./editor/not-shown.ts";
@@ -70,7 +70,7 @@ import { useConfigs } from "./configs/useConfigs.ts";
 import { autoOpenTarget } from "./configs/agent-made-configs.ts";
 import { useMadeConfigRefresh } from "./configs/useMadeConfigRefresh.ts";
 import { ComboEditor, ComboList, comboDraftWaits, draftFromCombo, keepComboDraft, openComboFromElsewhere, type ComboDraft } from "./combos/ComboPane.tsx";
-import { combosOn, newComboId } from "./combos/combo-ops.ts";
+import { comboLayer, combosOn, newComboId } from "./combos/combo-ops.ts";
 import { bindingSummary, draftFromBinding, withBinding, type Draft } from "./editor/draft.ts";
 import { draftsForChat, draftsOn, park, slotKey, stillApplying, unpark, type PanelSnapshot, type ParkedDrafts } from "./editor/parked-drafts.ts";
 import { DropConfirm } from "./editor/DropConfirm.tsx";
@@ -372,10 +372,11 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const combosOpen = sidebar === "combos";
   const setCombosOpen = sidebarSetter("combos");
   const [storedCombo, setComboDraft] = useState<ComboDraft | null>(null);
+  const [savingCombo, setSavingCombo] = useState(false);
   const comboDraft = combosOpen ? storedCombo : null;
   const pendingCombo = useMemo(() => keepComboDraft(storedCombo, layout.combos), [storedCombo, layout.combos]);
   const [pickingCombo, setComboPicking] = useState(false);
-  const comboPicking = combosOpen && pickingCombo;
+  const comboPicking = combosOpen && pickingCombo && !savingCombo;
   const [hoverCombo, setHoverCombo] = useState<string | null>(null);
   // Moving keys (16#moving-and-copying-keys): the key waiting for a swap partner, the copied key, taps selecting instead of opening,
   // the keys typed so far in a quick-assign run, and a change that needs the person to agree to drop a function.
@@ -884,6 +885,11 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     else if (phoneHands.right.includes(editing.position)) setHalf("right");
   }, [editing?.position, editing?.layerId, phoneHands]);
 
+  useEffect(() => {
+    if (!phoneHands || !comboDraft?.positions.length) return;
+    setHalf((side) => comboDraft.positions.some((pos) => phoneHands[side].includes(pos)) ? side : side === "left" ? "right" : "left");
+  }, [comboDraft?.id, phoneHands]);
+
   // The key being edited stays above the sheet that opens over the lower part of the screen.
   useEffect(() => {
     if (editing === null || !narrow || mode !== "key") return;
@@ -1045,7 +1051,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
 
   // New combo from the empty combo list (R3-23): the card opens with no keys yet, and clicks on the board pick them.
   function newCombo() {
-    if (draftBlocks()) return;
+    if (savingCombo || draftBlocks()) return;
     if (editing !== null) closeEditor(false);
     setChatOpen(false);
     setSelectMode(false);
@@ -1062,12 +1068,14 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const resumeCombo = { label: "Show the combo you're editing", run: showComboDraft };
 
   function visitCombo(id: string, layerId?: string) {
+    if (savingCombo) return null;
     const action = openComboFromElsewhere(storedCombo, layout.combos, id);
     if (action === "blocked" && pendingCombo) return { text: comboDraftWaits(pendingCombo), action: resumeCombo };
     if (action === "open") {
       const combo = layout.combos.find((candidate) => candidate.id === id);
       if (combo === undefined || draftBlocks()) return null;
-      if (layerId !== undefined) setLayerId(layerId);
+      const target = layout.layers[comboLayer(layout, combo, layerId ?? layer?.id)];
+      if (target) setLayerId(target.id);
       setComboDraft(draftFromCombo(combo));
       setCombosOpen(true);
     } else showComboDraft();
@@ -1393,6 +1401,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   }
 
   function press(index: number, via: "pointer" | "keyboard", extend = false) {
+    if (comboDraft && savingCombo) return;
     if (placing !== null) {
       placeOn(index);
       return;
@@ -1551,6 +1560,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
         }
       }
       if (event.key === "Escape") {
+        if (comboDraft && savingCombo) return;
         if (panel.current?.closePicker() === true) return;
         if (labOpen && (lab.phase.kind === "start" || lab.phase.kind === "readout")) toggleLab();
         else if (swapping !== null) cancelSwap();
@@ -1638,22 +1648,27 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     setProposalsOpen(false);
     setSelectMode(false);
     setChatSelection(null);
-    const here = changed.find((slot) => slot.layerId === layout.layers[headIndex]?.id) ?? changed[0];
-    if (here !== undefined) {
-      setLayerId(here.layerId);
-      if (phoneHands) setHalf(phoneHands.left.includes(here.position) ? "left" : "right");
-      setAppliedKeys({ layerId: here.layerId, positions: changed.filter((slot) => slot.layerId === here.layerId).map((slot) => slot.position) });
-    }
+    lightChanged(changed, layout.layers[headIndex]?.id);
     return true;
   }
 
   function rememberSavedSlots(result: ApplyResponse, ops?: readonly ChangeOp[], proposal?: string) {
-    const slots = [...result.validation.diff.changed, ...result.validation.diff.retuned];
+    const { changed, retuned } = result.validation.diff;
+    const slots = affectedSlots(layout, [...changed, ...retuned], ops);
     const awaiting = { from: revision.id, revisionId: result.revisionId, slots };
     const edit = { slots, revisionId: result.revisionId, prior: unsynced, keys: savedKeys(layout, slots, ops) };
     setRecentSave(proposal !== undefined ? { ...edit, proposal } : slots.length > 0 ? edit : null);
     setSavedSlots(({ visible }) => ({ visible, awaiting }));
     return slots;
+  }
+
+  function lightChanged(slots: readonly Slot[], preferred = layer?.id) {
+    const here = slots.find((slot) => slot.layerId === preferred) ?? slots[0];
+    if (!here) return;
+    const positions = slots.filter((slot) => slot.layerId === here.layerId).map((slot) => slot.position);
+    setLayerId(here.layerId);
+    if (phoneHands && !positions.some((pos) => phoneHands[half].includes(pos))) setHalf(half === "left" ? "right" : "left");
+    setAppliedKeys({ layerId: here.layerId, positions });
   }
 
   // The panel stays on the key after an apply, so the next slot can be filled straight away (16#the-key-panel).
@@ -1915,7 +1930,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
         const resume = localReversal(boardSync, sync.live, summary.id, revision.id);
         const awaiting = { from: revision.id, revisionId, slots: previous.slots, ...(resume ? { restore: previous.prior } : {}) };
         setSavedSlots(({ visible }) => ({ visible, awaiting }));
-        const keys = previous.keys?.op === "swapBindings" ? previous.keys : savedKeys(layout, previous.slots);
+        const keys = previous.keys?.op === "swapBindings" || previous.keys?.op === "combo" ? previous.keys : savedKeys(layout, previous.slots);
         setRecentSave({ revisionId, slots: previous.slots, prior: unsynced, completed: step.direction, keys });
       } else {
         setSavedSlots({ visible: [] });
@@ -1935,6 +1950,10 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
         const { a, b } = previous.keys;
         setAppliedKeys(layer?.id === a.layerId ? keyTransfer(b, a, false) : keyTransfer(a, b, false));
       } else if (previous?.keys?.op === "setBinding") setApplied(previous.keys.at);
+      else if (previous?.keys?.op === "combo") {
+        lightChanged(previous.slots);
+        if (combosOpen && !comboDraft) return true;
+      }
       if (previous && (editing ? previous.slots.some((slot) => sameSlot(slot, editing)) : deliveryVisible && !busyHere)) return true;
       toasts.show(
         target === undefined
@@ -2173,24 +2192,27 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 layerId={layer.id}
                 draft={comboDraft}
                 onDraft={setComboDraft}
+                busy={savingCombo}
+                onSaving={setSavingCombo}
                 picking={comboPicking}
                 onPicking={setComboPicking}
                 onBack={() => {
                   setComboDraft(null);
                   setComboPicking(false);
                 }}
-                onApplied={async (summaryText) => {
+                onApplied={async (result, changes) => {
+                  const slots = rememberSavedSlots(result, changes);
                   const shown = await readAfterApply(onChanged, showAppliedNotShown);
                   setComboDraft(null);
                   setComboPicking(false);
-                  if (shown) toasts.show({ kind: "success", message: "Applied", detail: summaryText });
+                  if (shown) lightChanged(slots);
                 }}
                 onStale={onStale}
               />
   );
   // One key card: floating beside its key on a wide screen, the bottom sheet on a narrow one (23#the-key-card).
   const savedKey = editing !== null && lastChange?.revisionId === revision.id && lastChange.layerId === editing.layerId && lastChange.position === editing.position;
-  const savedInCard = savedKey || (editing !== null && currentSave?.slots.some((s) => sameSlot(s, editing)) === true);
+  const savedInCard = savedKey || (editing !== null && currentSave?.keys?.op !== "combo" && currentSave?.slots.some((s) => sameSlot(s, editing)) === true);
   const savedPartner = editing && currentSave?.keys?.op === "swapBindings" ? swapPartner(currentSave.keys, editing) : null;
   function openSavedKey(slot: Slot) {
     setPointAt(null);
@@ -2247,7 +2269,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   ) : showDelivery ? (
     <div className="saved-strip" role="status" aria-atomic="true">
       <span className="sr-only">{latestSave.proposal ?? revision.summary}</span>
-      {latestSave.keys && <SavedMove keys={latestSave.keys} layout={layout} point={setPointAt} open={openSavedKey} />}
+      {latestSave.keys && <SavedMove keys={latestSave.keys} layout={layout} point={setPointAt} open={openSavedKey} openCombo={openCombo} />}
       {savedNote}
     </div>
   ) : null;
@@ -2518,7 +2540,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             onPress={press}
             half={shownHalf}
             // A phone fits the half, or a one-piece board, whole: keys go under a fingertip's 44 px as far as that needs (D-675).
-            {...(narrow || mode === "chat" ? { fitMin: MIN_UNIT.phoneEdit } : {})}
+            {...(narrow || mode === "chat" || mode === "combo" ? { fitMin: MIN_UNIT.phoneEdit } : {})}
             {...(narrow ? { onStage: setStage } : {})}
             onSwipe={(direction) => setHalf(direction === "left" ? "right" : "left")}
             comboLines={comboLines}
@@ -2742,7 +2764,9 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
           }
           combo={
             comboDraft !== null ? comboCard : combosOpen ? (
-              <ComboList layout={layout} onOpen={(combo) => openCombo(combo.id)} onHover={setHoverCombo} onClose={() => { setCombosOpen(false); setHoverCombo(null); }} onNew={newCombo} />
+              <ComboList layout={layout} layerId={layer.id}
+                recent={currentSave?.keys?.op === "combo" ? { combo: currentSave.keys.combo, note: latestSave && mode === "combo" ? savedNote : null } : undefined}
+                onOpen={(combo) => openCombo(combo.id)} onHover={setHoverCombo} onClose={() => { setCombosOpen(false); setHoverCombo(null); }} onNew={newCombo} />
             ) : null
           }
           summary={null}
