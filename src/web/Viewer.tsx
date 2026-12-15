@@ -351,7 +351,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const [carriedThread, setCarriedThread] = useState<CarriedThread | null>(() => chrome.arrival?.thread ?? null);
   const turnsNow = useRef<readonly Turn[]>([]);
   // Where the open conversation reads (D-310): the bar at the stage's foot, or the panel beside the board.
-  const [chatPresentation, setChatPresentation] = useState<"bar" | "panel">("bar");
+  const [chatPresentation, setChatPresentation] = useState<"bar" | "panel">("panel");
   // The keys in the chips, on one layer, and the proposal being previewed (hovered or pinned).
   const [chatSelection, setChatSelection] = useState<ChatSelection | null>(null);
   const [hoveredProposal, setHoveredProposal] = useState<ProposalCard | null>(null);
