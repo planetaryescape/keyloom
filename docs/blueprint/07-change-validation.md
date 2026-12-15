@@ -1,5 +1,7 @@
 # 07: Change validation
 
+Source update, 2026-12-15. The same-hand roll check recognises Kanata’s `tap-hold-tap-keys` protection (D-726).
+
 Status: validator built. The audit closeout adds combo-conflict and ZMK identifier-clash checks, with table and integration regressions. Rules below describe code behavior, not new hardware evidence.
 
 Every change set passes through one validator before BK sees it, and again before it's applied (D-014). The agent's output is a proposal, not a fact. Without the validator, the first sign of a broken layer would be a keyboard BK can't type on. The validator is a pure function in `src/validation/`:
