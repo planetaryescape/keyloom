@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.88.0](https://github.com/planetaryescape/keyloom/compare/v0.87.0...v0.88.0) (2026-12-15)
+
+
+### Features
+
+* control running Keyloom sessions from the CLI ([1c96723](https://github.com/planetaryescape/keyloom/commit/1c96723b9e4616fb4ea26cabb4143c256f979b89))
+* control the running Keyloom server and editor windows from the CLI ([e852790](https://github.com/planetaryescape/keyloom/commit/e852790c58d03c20fb4df36ce857b2d60b034416))
+
+
+### Bug Fixes
+
+* discard expired window actions before dispatch ([8d6a785](https://github.com/planetaryescape/keyloom/commit/8d6a78513d1784f5656b30ab7be9a560dffab361))
+
 ## [0.87.0](https://github.com/planetaryescape/keyloom/compare/v0.86.0...v0.87.0) (2026-12-15)
 
 
