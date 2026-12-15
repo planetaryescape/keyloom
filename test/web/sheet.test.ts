@@ -20,15 +20,16 @@ describe("sheet heights", () => {
     expect(sheetHeight("full", 844)).toBe(844 - 54 - 44);
   });
 
-  test("a short key sheet fits the modifiers and leaves the selected row in view", () => {
-    for (const h of [568, 658, 690]) {
-      const card = sheetHeight("half", h, "key");
-      expect(card).toBe(348);
-      expect(h - card).toBeGreaterThanOrEqual(220);
-      expect(nearestSize(card, h, "key")).toBe("half");
+  test("the saved key, modifiers and sync action fit under the selected row", () => {
+    for (const height of [568, 640, 667, 690, 844, 932]) {
+      const card = sheetHeight("half", height, "key");
+      expect(card).toBeGreaterThanOrEqual(392);
+      expect(height - card - 88).toBeGreaterThanOrEqual(88);
+      expect(nearestSize(card, height, "key")).toBe("half");
+      expect(card).toBeLessThan(sheetHeight("full", height));
     }
-    expect(sheetHeight("half", 500, "key")).toBe(280);
-    expect(sheetHeight("half", 844, "key")).toBe(sheetHeight("half", 844));
+    expect(sheetHeight("half", 844, "key")).toBeLessThan(844 / 2);
+    expect(sheetHeight("half", 932, "key")).toBe(sheetHeight("half", 932));
     expect(nearestSize(390, 568, "key")).toBe("half");
     expect(nearestSize(390, 568)).toBe("full");
   });

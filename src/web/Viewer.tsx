@@ -452,7 +452,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const [sheet, setSheet] = useState<SheetSize>("half");
   const [half, setHalf] = useState<Half>("left");
   const viewportHeight = useViewportHeight();
-  const compactBoard = phone || (narrow && viewportHeight <= 500 && (editing !== null || chatOpen));
+  const compactBoard = phone || (narrow && viewportHeight <= 500);
   // A split board shows one hand at a time on a phone; a one-piece board stays whole only while its smallest key keeps 24 px, else it
   // shows its two halves cut at the centre column (D-681).
   const [stage, setStage] = useState({ width: 0, height: 0 });
@@ -2454,7 +2454,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             onPress={press}
             half={shownHalf}
             // A phone fits the half, or a one-piece board, whole: keys go under a fingertip's 44 px as far as that needs (D-675).
-            {...(compactBoard || mode === "chat" ? { fitMin: MIN_UNIT.phoneEdit } : {})}
+            {...(narrow || mode === "chat" ? { fitMin: MIN_UNIT.phoneEdit } : {})}
             {...(narrow ? { onStage: setStage } : {})}
             onSwipe={(direction) => setHalf(direction === "left" ? "right" : "left")}
             comboLines={comboLines}
