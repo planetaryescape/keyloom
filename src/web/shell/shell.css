@@ -1820,7 +1820,7 @@ a.menu-item {
         }
 
         > .stage-floor {
-          gap: 2px;
+          gap: calc(var(--space-1) / 2);
         }
       }
     }
