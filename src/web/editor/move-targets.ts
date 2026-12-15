@@ -13,7 +13,9 @@ function keyNames(code: KeyCode): string[] {
   const aliases = [key.name, ...key.zmk, ...key.qmk, ...key.kanata];
   const names = [key.label, plain, ...aliases, ...aliases.filter((a) => a.includes("_")).map((a) => a.replaceAll("_", " "))];
   if (key.category === "modifier") {
-    names.push(physicalKeyName(code) ?? plain, key.label.replace(/^(Left|Right) /, ""));
+    const short = key.name.replace(/^(LEFT|RIGHT)_/, "");
+    names.push(physicalKeyName(code) ?? plain, key.label.replace(/^(Left|Right) /, ""), short);
+    if (short === "GUI") names.push("Cmd", "Win", "Meta");
   }
   return names;
 }
@@ -32,47 +34,54 @@ function names(binding: Binding, layout: Layout): string[] {
   return [legend, ...keyNames(tap.code)];
 }
 
-const outputs = new Map<string, KeyCode | null>();
+const outputs = new Map<string, KeyCode[]>();
 
-export function namedOutput(name: string): KeyCode | null {
+export function namedOutputs(name: string): readonly KeyCode[] {
   const canonical = name.toUpperCase().replaceAll(" ", "_");
-  if (isKeyCode(canonical)) return canonical;
+  if (isKeyCode(canonical)) return [canonical];
   const typed = keyForChar(name);
-  if (typed) return typed.name;
+  if (typed) return [typed.name];
   if (outputs.size === 0) {
     for (const { name: code } of KEYCODES) {
       const legend = bindingLegend({ kind: "key", code }, { layers: [], macros: [] }).tap;
       for (const alias of [legend, ...keyNames(code)]) {
         const word = alias.toLowerCase();
         const seen = outputs.get(word);
-        outputs.set(word, seen === undefined || seen === code ? code : null);
+        if (!seen) outputs.set(word, [code]);
+        else if (!seen.includes(code)) seen.push(code);
       }
     }
   }
-  return outputs.get(name.toLowerCase()) ?? null;
+  const matches = outputs.get(name.toLowerCase()) ?? [];
+  return matches.length === 1 || matches.every((code) => keyCodeInfo(code).category === "modifier") ? matches : [];
 }
 
-export function keysOnLayer(layout: Layout, layerId: string) {
+export function matchingKeys(layout: Layout, layerId: string) {
   const index = layout.layers.findIndex((layer) => layer.id === layerId);
   const layer = layout.layers[index];
-  if (!layer) return () => null;
+  if (!layer) return () => [];
   const choices = layer.bindings.map((binding, position) => {
     const visible = binding.kind === "transparent" ? throughBinding(layout, index, position) : binding;
     return visible ? names(visible, layout).map((name) => name.toLowerCase()) : [];
   });
-  return (name: string) => {
+  return (name: string): number[] => {
     const word = name.toLowerCase();
-    if (!word || word === "empty") return null;
-    const matches = (labels: string[]) => labels.includes(word);
-    const first = choices.findIndex(matches);
-    if (first < 0 || first !== choices.findLastIndex(matches) || layer.bindings[first]?.kind === "transparent" || layer.bindings[first]?.kind === "none") return null;
-    return first;
+    if (!word || word === "empty") return [];
+    const positions: number[] = [];
+    for (const [position, labels] of choices.entries()) {
+      if (!labels.includes(word)) continue;
+      const binding = layer.bindings[position];
+      if (!binding || binding.kind === "transparent" || binding.kind === "none") return [];
+      positions.push(position);
+    }
+    return positions;
   };
 }
 
-export function moveTargets(layout: Layout, layerId: string, from: string, to: string): [number, number] | null {
-  const unique = keysOnLayer(layout, layerId);
-  const a = unique(from);
-  const b = unique(to);
-  return a === null || b === null || a === b ? null : [a, b];
+export function keysOnLayer(layout: Layout, layerId: string) {
+  const matches = matchingKeys(layout, layerId);
+  return (name: string) => {
+    const positions = matches(name);
+    return positions.length === 1 ? positions[0] ?? null : null;
+  };
 }

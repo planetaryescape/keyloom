@@ -1,7 +1,7 @@
 import { RetryOrRestart } from "../shell/UnexpectedWayOut.tsx";
 import { Activity, ArrowRight, ArrowRightLeft, ClipboardCheck, Cpu, Ellipsis, History, Library, SlidersHorizontal, Spline, Keyboard, MessageSquare, MessagesSquare, Plus, ScrollText, SquarePen, X } from "lucide-react";
 import { Menu } from "../shell/Menu.tsx";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { ApplyResponse, ChatPresentation, ChatSelection, ProposalCard } from "../../api/http.ts";
 import type { Slot } from "../../layout/change.ts";
@@ -13,7 +13,8 @@ import { fetchOpenProposals } from "../keyboards/api-keyboards.ts";
 import { DecisionsView } from "../decisions/DecisionsView.tsx";
 import { OutcomeQuestions } from "../decisions/OutcomeQuestions.tsx";
 import { useDecisions, useOutcomeQuestions } from "../decisions/useDecisions.ts";
-import { keyMove, keyRemap, moveBetween, movePath, type KeyMove, type MovePath } from "./key-move.ts";
+import { keyRequest, moveBetween, movePath, type KeyMove, type MovePath, type PickKey } from "./key-move.ts";
+import { focusChoice, KeyChoices } from "./KeyChoices.tsx";
 import { DraftKeys, KeyShortcuts } from "./KeyShortcuts.tsx";
 import { KeyMovePreview } from "./KeyMovePreview.tsx";
 import { MoveKeys } from "./MoveKeys.tsx";
@@ -125,7 +126,7 @@ interface Props {
   /** Key changes kept on the board and not applied (D-317); sent with each message so the agent knows them. */
   drafts?: ChatDrafts;
   /** ⌘K commands (D-315): what the typed text can just do, offered above "Ask keyloom". */
-  commands?: { find: (text: string) => Command[]; run: (command: Command, drops?: readonly string[]) => boolean | void; showMove?: (move: MovePath | null) => void; reviewDetail?: string | undefined; layerId?: string | undefined; geometry?: Geometry; draftSlots?: readonly Slot[] };
+  commands?: { find: (text: string) => Command[]; run: (command: Command, drops?: readonly string[]) => boolean | void; showMove?: (move: MovePath | null) => void; pickKey?: RefObject<PickKey | null>; reviewDetail?: string | undefined; layerId?: string | undefined; geometry?: Geometry; draftSlots?: readonly Slot[] };
 }
 
 // A page that hands in no config names still reads a marker as words: the id it carries.
@@ -226,15 +227,17 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   const [move, setMove] = useState<{ command: KeyMove; revision: string } | null>(null);
   const draftSlots = commands?.draftSlots ?? drafts;
   const moveLayer = draftSlots.length === 0 && !repairDraft && !streaming && pinnedId === null ? commands?.layerId : undefined;
+  const request = useMemo(() => moveLayer ? keyRequest(draft, layout, moveLayer, selection) : null, [draft, layout, moveLayer, selection]);
+  const choice = variant === "bar" && (request?.kind === "choose-key" || request?.kind === "choose-output") ? request : null;
+  const choiceList = useRef<HTMLDivElement>(null);
   const commandRows = useMemo((): Command[] => {
     if (streaming || findCommands === undefined) return [];
-    if (isWatchTypingRequest(draft)) {
+    if (isWatchTypingRequest(draft) || /^(?:open (?:the )?)?typing lab[.!]?$/i.test(draft.trim())) {
       return labSupported ? findCommands(draft) : [{ ...TYPING_LAB, label: "Typing lab unavailable", detail: "Recording needs a supported keyboard" }];
     }
-    const move = moveLayer && (keyMove(draft, layout, moveLayer, selection) ?? keyRemap(draft, layout, moveLayer, selection));
-    if (move) return [move];
+    if (request) return request.kind === "choose-key" || request.kind === "choose-output" ? [] : [request];
     return selection === null ? findCommands(draft) : [];
-  }, [streaming, findCommands, draft, selection, labSupported, moveLayer, layout]);
+  }, [streaming, findCommands, draft, selection, labSupported, request]);
   const [commandAt, setCommandAt] = useState(0);
   const commandList = useRef<HTMLUListElement>(null);
   const [watchNotice, setWatchNotice] = useState(false);
@@ -268,6 +271,10 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
     if (commands && commands.run(command) !== false) setDraft("");
   };
   const onCommandKey = (key: string): boolean => {
+    if (choice) {
+      focusChoice(choiceList.current, key === "ArrowUp");
+      return true;
+    }
     if (commandRows.length === 0) return false;
     if (key === "ArrowDown") setCommandAt((i) => Math.min(commandRows.length, i + 1));
     else if (key === "ArrowUp") setCommandAt((i) => Math.max(0, i - 1));
@@ -762,7 +769,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
           <p className="sr-only" role="status">{announcement}</p>
           {folded || editingRequest ? null : <OutcomeQuestions token={token} questions={outcomes.questions} onAnswer={outcomes.answer} />}
           <div
-            hidden={folded || editingRequest}
+            hidden={folded || editingRequest || (!!choice && empty && !carried && !chat.problem)}
             ref={log}
             className="chat-log"
             role="log"
@@ -798,7 +805,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             )}
             {needsModel && chat.problem === null && variant === "bar" ? (
               <>
-              {draft.trim() && !commandRows.length ? <p className="chat-draft-hint">{
+              {draft.trim() && !commandRows.length && !choice ? <p className="chat-draft-hint">{
                 draftSlots.length ? (draftSlots.length === 1 ? "Save or discard your unfinished edit first." : "Save or discard your unfinished edits first.")
                   : !moveLayer ? "Finish your current edit before changing another key. You can still open History."
                   : selection?.positions.length === 1 ? "Try “Make this key Escape” or select a second key to swap or copy."
@@ -909,6 +916,13 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             {chat.problem === null ? null : <ProblemNotice problem={chat.problem} setup={setup} retry={retry} onStop={streaming ? chat.stop : undefined} onDismiss={chat.dismissProblem} />}
             {switchFailure === null ? null : <SwitchFailed token={token} to={switchFailure.id} failure={switchFailure.failure} onRetry={switchFailure.again} onDismiss={() => setSwitchFailure(null)} />}
           </div>
+          {choice && <KeyChoices
+            key={JSON.stringify([draft, choice.layerId, selection?.positions, revisionId])}
+            choice={choice} list={choiceList} layout={layout} board={board} geometry={commands?.geometry}
+            pickKey={move || collapsed ? undefined : commands?.pickKey}
+            onPreview={move || collapsed ? undefined : showMove} onChoose={runCommand}
+            onEditText={() => input.current?.focus()} onAsk={needsModel ? undefined : () => send(draft)}
+          />}
           {commandRows.length === 0 ? null : (
             <ul ref={commandList} className="bar-commands" aria-label="Commands" data-pair={commandRows.length === 1 && (commandRows[0]?.kind === "key-move" || commandRows[0]?.kind === "remap")}>
               {commandRows.map((command, i) => (
@@ -966,7 +980,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             onClearSelection={onClearSelection}
             inputRef={input}
             blockedReason={needsModel ? "Set up a model to send a message." : null}
-            {...(variant === "bar" ? { quiet: { model: modelButton, command: commandRows[commandAt]?.label, menu: barMenu, placeholder: empty ? (needsModel ? "Change a key or find a command" : "Ask about this keyboard or change a key") : "Reply, or ask for something else" } } : {})}
+            {...(variant === "bar" ? { quiet: { model: modelButton, command: choice ? "Choose a key" : commandRows[commandAt]?.label, menu: barMenu, placeholder: empty ? (needsModel ? "Change a key or find a command" : "Ask about this keyboard or change a key") : "Reply, or ask for something else" } } : {})}
           />}
         </>
       )}

@@ -25,7 +25,7 @@ import { usePracticeKeys } from "./lab/usePracticeKeys.ts";
 import { applyChangeSet } from "./api-write.ts";
 import { LabPanel, LabStage } from "./lab/LabScreens.tsx";
 import { matchCommands, type Command } from "./chat/commands.ts";
-import type { MovePath } from "./chat/key-move.ts";
+import type { MovePath, PickKey } from "./chat/key-move.ts";
 import { ChatPanel } from "./chat/ChatPanel.tsx";
 import { ChatStopButton } from "./chat/Composer.tsx";
 import { sidebarAfterUpdate, type Sidebar } from "./shell/sidebars.ts";
@@ -393,6 +393,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   // A key another key's card points at ("Also on Colemak"), lit on the board while pointed at.
   const [pointAt, setPointAt] = useState<KeyHint | null>(null);
   const [movePath, setMovePath] = useState<MovePath | null>(null);
+  const pickChatKey = useRef<PickKey>(null);
   // With no card open the halves come back together, however the card was closed.
   useEffect(() => {
     if (editing === null && comboDraft === null) setBoardLayout((now) => (now.shift === 0 && now.part === null && now.scale === 1 ? now : { shift: 0, part: null, scale: 1 }));
@@ -823,14 +824,16 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const mode: PanelMode = chatOpen && !keyOverChat ? "chat" : editing !== null ? "key" : combosOpen ? "combo" : repeating ? "repeat" : historyOpen ? "history" : libraryOpen ? "library" : settingsOpen ? "settings" : "summary";
   const path = mode === "chat" && preview === null && movePath?.layerId === layer?.id ? movePath : null;
   useEffect(() => {
-    if (!path || !phoneHands) return;
+    if (!path || !phoneHands || path.kind === "choose-key") return;
     const hand = phoneHands.left.includes(path.kind === "key-move" ? path.to : path.from) ? "left" : "right";
     if (path.kind === "remap" || path.copy || phoneHands[hand].includes(path.from)) setHalf(hand);
   }, [path, phoneHands]);
   const libraryHighlight = useMemo(() => {
     const keys = new Set(mode === "library" && libraryKeys !== null ? libraryKeys : []);
     if (pointAt !== null && pointAt.layerId === layer?.id) keys.add(pointAt.position);
-    if (path) {
+    if (path?.kind === "choose-key") {
+      for (const position of path.positions) keys.add(position);
+    } else if (path) {
       keys.add(path.from);
       if (path.kind === "key-move") keys.add(path.to);
     }
@@ -1356,6 +1359,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       return;
     }
     if (chatOpen) {
+      if (path && pickChatKey.current?.(index)) return;
       toggleChatKey(index);
       return;
     }
@@ -1721,6 +1725,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     find: findCommands,
     draftSlots,
     showMove: setMovePath,
+    pickKey: pickChatKey,
     geometry,
     reviewDetail: reviewMarks.detail,
     layerId: preview === null && !editing && !changing ? layer?.id : undefined,

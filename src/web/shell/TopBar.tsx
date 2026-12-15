@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { PHONE, useMediaQuery } from "./useMediaQuery.ts";
 import type { BoardChoice } from "../../api/http.ts";
 import type { GeometryKey } from "../../boards/schema.ts";
-import { applyDisplayRotation, boardBounds } from "../keyboard/geometry.ts";
+import { applyDisplayRotation, boardBounds, keyCenter } from "../keyboard/geometry.ts";
 import type { ReleaseStatus } from "../release/status.ts";
 import pkg from "../../../package.json" with { type: "json" };
 import { GithubMark } from "./GithubMark.tsx";
@@ -66,7 +66,7 @@ interface TopBarProps {
 }
 
 // A board's keys as a small solid shape: enough to tell a Moonlander from a Glove80 at a glance (D-269).
-export function Silhouette({ keys, display, width = 30, height = 14 }: { keys: readonly GeometryKey[]; display?: BoardChoice["display"]; width?: number; height?: number }) {
+export function Silhouette({ keys, display, width = 30, height = 14, pointAt }: { keys: readonly GeometryKey[]; display?: BoardChoice["display"]; width?: number; height?: number; pointAt?: number }) {
   const rotated = useMemo(() => {
     try {
       return applyDisplayRotation(keys, display);
@@ -76,12 +76,15 @@ export function Silhouette({ keys, display, width = 30, height = 14 }: { keys: r
   }, [keys, display]);
   if (rotated.length === 0) return <KeyboardIcon size={16} aria-hidden="true" />;
   const b = boardBounds(rotated);
-  const pad = 0.15;
+  const target = pointAt === undefined ? undefined : rotated[pointAt];
+  const point = target && keyCenter(target, b);
+  const pad = point ? 0.65 : 0.15;
   return (
     <svg className="silhouette" viewBox={`${b.minX - pad} ${b.minY - pad} ${b.width + 2 * pad} ${b.height + 2 * pad}`} width={width} height={height} aria-hidden="true" preserveAspectRatio="xMidYMid meet">
       {rotated.map((key, i) => (
         <rect key={i} x={key.x + 0.1} y={key.y + 0.1} width={key.w - 0.2} height={key.h - 0.2} rx={0.2} transform={key.r === 0 ? undefined : `rotate(${key.r} ${key.rx} ${key.ry})`} />
       ))}
+      {point && <circle cx={b.minX + point.x} cy={b.minY + point.y} r={0.83} />}
     </svg>
   );
 }

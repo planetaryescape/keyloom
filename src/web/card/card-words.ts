@@ -70,8 +70,16 @@ export function keyPressTitle(binding: Binding, layout: Parameters<typeof cardTi
 /** The card's title: what the key is, said plainly ("S, or hold for Option", "Go to Navigation"). */
 export function cardTitle(binding: Binding, layout: Pick<Layout, "layers" | "macros" | "tapDances" | "passthrough">): string {
   switch (binding.kind) {
-    case "key": return keyPhrase(binding.code, binding.mods);
-    case "modifier": return modWords(binding.mods);
+    case "key":
+      if (!binding.mods?.length && isKeyCode(binding.code) && keyCodeInfo(binding.code).category === "modifier") {
+        return physicalKeyName(binding.code) ?? keyPhrase(binding.code);
+      }
+      return keyPhrase(binding.code, binding.mods);
+    case "modifier": {
+      const [only] = binding.mods;
+      const label = modWords(binding.mods);
+      return only && binding.mods.length === 1 ? `${only.startsWith("L") ? "Left" : "Right"} ${label}` : label;
+    }
     case "holdTap": {
       const hold = "mods" in binding.hold ? modWords(binding.hold.mods) : layerName(layout, binding.hold.layerId);
       const tap = binding.tap.macroId ? (layout.macros.find((m) => m.id === binding.tap.macroId)?.name ?? binding.tap.macroId) : keyPhrase(binding.tap.code, binding.tap.mods);

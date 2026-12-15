@@ -9,6 +9,11 @@ import { KeySample } from "../keyboard/KeySample.tsx";
 import { moveAction, type KeyEdit } from "./key-move.ts";
 import { layerName } from "./proposal-facts.ts";
 
+export function movePlace(board: BoardDefinition, geometry: Geometry | undefined, position: number) {
+  const physical = physicalKeyName(board.physicalKeys?.[position]);
+  return physical ? `${physical} key` : keyPlace(board, position, geometry);
+}
+
 export function moveCap(layout: Layout, index: number, position: number, unit: number, replacement?: Binding) {
   const legend = replacement ? bindingLegend(replacement, layout) : describeKey(layout, index, position)?.legend;
   return legend && <KeySample position={position} unit={unit} tone={legend.kind} legend={legend} />;
@@ -29,8 +34,7 @@ export function MoveKeys({ board, geometry, layout, move, compact }: {
   const key = (position: number, replacement?: Binding) => {
     const binding = replacement ?? layer?.bindings[position];
     if (!binding) return null;
-    const physical = physicalKeyName(board.physicalKeys?.[position]);
-    const place = physical ? `${physical} key` : keyPlace(board, position, geometry);
+    const place = movePlace(board, geometry, position);
     return <div className="move-match-key">
       <span aria-hidden="true">{moveCap(layout, index, position, compact ? 46 : 84, replacement)}</span>
       <strong>{moveAction(binding, layout)}</strong>

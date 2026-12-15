@@ -13,6 +13,15 @@ const layout = {
 const ht = (hold: Binding extends never ? never : { mods: ("LCTL" | "RALT")[] } | { layerId: string }): Binding => ({ kind: "holdTap", tap: { code: "I" }, hold, profileId: "p" });
 
 describe("the key card's words", () => {
+  test("a single modifier names the hand in the draft and on the save button", () => {
+    const left: Binding = { kind: "modifier", mods: ["LCTL"] };
+    const right: Binding = { kind: "modifier", mods: ["RCTL"] };
+    expect(keyPressTitle(left, layout)).toBe("Left Control");
+    expect(keyPressTitle(right, layout)).toBe("Right Control");
+    expect(cardTitle({ kind: "key", code: "RIGHT_GUI" }, layout)).toBe("Right Command");
+    expect(applyWords(left, right, layout)).toBe("Make it Right Control");
+  });
+
   test("the same dance ID can change its hold, double tap and tap then hold", () => {
     const binding = { kind: "tapDance", tapDanceId: "d" } as const;
     const dance = { id: "d", name: "x", tap: { kind: "key", code: "A" }, doubleTap: { kind: "key", code: "B" } } as const;

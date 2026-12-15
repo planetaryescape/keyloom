@@ -321,7 +321,7 @@ export function Keyboard({
     if (event.key === "Enter") {
       // Stops the button's own click, so Enter presses the key once.
       event.preventDefault();
-      onPress(index, "keyboard");
+      if (!event.repeat && !event.nativeEvent.isComposing) onPress(index, "keyboard");
       return;
     }
     const direction = ARROWS[event.key];

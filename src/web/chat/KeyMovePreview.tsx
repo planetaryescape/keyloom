@@ -1,16 +1,15 @@
 import { ArrowRight, TriangleAlert } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { keyPlace } from "../../boards/key-names.ts";
 import type { BoardDefinition, Geometry } from "../../boards/schema.ts";
 import { keyWords } from "../../layout/describe.ts";
 import type { Layout } from "../../layout/schema.ts";
 import { ConfirmDialog } from "../configs/ConfigDialogs.tsx";
-import { physicalKeyName } from "../card/card-words.ts";
+import { Silhouette } from "../shell/TopBar.tsx";
 import { functionName } from "../editor/function-label.ts";
 import { dropsToAllow } from "../editor/lost-functions.ts";
 import { copyOps } from "../editor/move-ops.ts";
 import { type CheckState, useOpsCheck } from "../editor/useCheck.ts";
-import { moveCap } from "./MoveKeys.tsx";
+import { moveCap, movePlace } from "./MoveKeys.tsx";
 import { RetryOrRestart } from "../shell/UnexpectedWayOut.tsx";
 import { moveAction, type KeyMove } from "./key-move.ts";
 import { layerName } from "./proposal-facts.ts";
@@ -83,8 +82,7 @@ export function KeyMovePreview({ move, board, geometry, layout, token, layoutRef
     const a = layer?.bindings[before];
     const b = layer?.bindings[after];
     if (!a || !b) return null;
-    const physical = physicalKeyName(board.physicalKeys?.[before]);
-    const place = physical ? `${physical} key` : keyPlace(board, before, geometry);
+    const place = movePlace(board, geometry, before);
     return (
       <div className="move-preview-row">
         <div className="transfer-pair" aria-hidden="true">{moveCap(layout, index, before, 46)}<ArrowRight size={15} />{moveCap(layout, index, before, 46, b)}</div>
@@ -98,9 +96,7 @@ export function KeyMovePreview({ move, board, geometry, layout, token, layoutRef
   return (
     <ConfirmDialog
       title={blocked ? "Check the keys again" : `${copy ? "Copy" : "Swap"} on ${layerName(layout, layerId)}?`}
-      lines={blocked ? ["The layout changed. Close this preview and check the keys again."] : [
-        copy ? "The second key gets a copy of every action on the first." : "The keys trade all their actions, including holds.",
-      ]}
+      lines={blocked ? ["The layout changed. Close this preview and check the keys again."] : copy ? [] : ["The keys trade all their actions, including holds."]}
       blocked={blocked || !drops}
       cancelRef={cancel}
       danger={names.length > 0}
@@ -108,7 +104,14 @@ export function KeyMovePreview({ move, board, geometry, layout, token, layoutRef
         {copy && <div className="move-check" role="status">
           <CopyCheck state={state} token={token} recheck={retry} names={names} onPreviewSwap={onPreviewSwap} />
         </div>}
-        {copy ? null : change(from, to)}
+        {copy && layer?.bindings[from] ? <div className="move-origin">
+          <span aria-hidden="true">{moveCap(layout, index, from, 40)}</span>
+          <div>
+            <strong>Keep {moveAction(layer.bindings[from], layout)}</strong>
+            <small>{movePlace(board, geometry, from)}</small>
+          </div>
+          {geometry && <Silhouette keys={geometry.keys} display={board.display} pointAt={from} width={82} height={40} />}
+        </div> : change(from, to)}
         {change(to, from)}
       </div>}
       confirmLabel={confirmWords(copy, names)}

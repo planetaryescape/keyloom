@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Binding } from "../../src/layout/schema.ts";
-import { keyMove, keyRemap, moveAction, moveBetween, movePath } from "../../src/web/chat/key-move.ts";
+import { keyMove, keyRemap, keyRequest, moveAction, moveBetween, movePath } from "../../src/web/chat/key-move.ts";
 import { physicalKeyName } from "../../src/web/card/card-words.ts";
 import { defaultCommandIndex } from "../../src/web/chat/commands.ts";
 import { key, none, tinyLayout } from "../helpers/workload.ts";
@@ -52,10 +52,26 @@ test("only the selected key can answer 'this key' and a name cannot override sel
   const edit = keyRemap("Make this key Escape", layout, "base", selected);
   expect(edit).toMatchObject({ from: 3, binding: key("ESCAPE") });
   expect(keyRemap("change it to Escape", layout, "base", selected)).toEqual(edit);
+  expect(keyRemap("change A to Escape", layout, "base", selected)).toEqual(edit);
   expect(keyRemap("make this key Escape", layout, "base", null)).toBeNull();
   expect(keyRemap("change Q to Escape", layout, "base", selected)).toBeNull();
   expect(keyRemap("change this to Escape", layout, "symbols", selected)).toBeNull();
   expect(keyRemap("change it to Escape", layout, "base", { ...selected, positions: [1, 2] })).toBeNull();
+});
+
+test("an unsided modifier asks for a hand, even when the source also needs a choice", () => {
+  for (const [text, left, right] of [["Control", "LCTL", "RCTL"], ["Ctrl", "LCTL", "RCTL"], ["Cmd", "LGUI", "RGUI"], ["⇧", "LSFT", "RSFT"], ["Option", "LALT", "RALT"]] as const) {
+    const result = keyRequest(`Change Q to ${text}`, layout, "base", null);
+    if (result?.kind !== "choose-output") throw new Error(text);
+    expect(result.options.map((option) => option.edit?.binding)).toEqual([{ kind: "modifier", mods: [left] }, { kind: "modifier", mods: [right] }]);
+  }
+  const choice = keyRequest("Make A Control", layout, "base", null);
+  if (choice?.kind !== "choose-key") throw new Error("Expected both A keys");
+  const side = choice.choose(3);
+  if (side?.kind !== "choose-output") throw new Error("Expected both Control keys");
+  expect(side.options[1]?.edit).toEqual(keyRemap("Change it to Right Control", layout, "base", { layerId: "base", positions: [3] }));
+  const held = tinyLayout([{ kind: "holdTap", tap: { code: "Q" }, hold: { mods: ["RALT"] }, profileId: "home" }]);
+  expect(keyRequest("Change Q to Control", held, "base", null)).toBeNull();
 });
 
 test("questions, ambiguous keys, compound requests and unsupported outputs stay out of the editor", () => {
@@ -89,6 +105,53 @@ test("the two selected positions disambiguate only a deliberate request to swap 
   expect(keyMove("swap", layout, "base", { ...pair, positions: [1, 2, 3] })).toBeNull();
   expect(moveBetween(layout, "base", 2, 3, true)).toBeNull();
   expect(moveBetween(layout, "base", 1, 8, false)).toBeNull();
+});
+
+test("a request to copy two selected keys asks for direction before showing a preview", () => {
+  const pair = { layerId: "base", positions: [0, 3] };
+  for (const text of ["Copy", "copy these keys", "Please copy the selected keys."]) {
+    const result = keyRequest(text, layout, "base", pair);
+    if (result?.kind !== "choose-key") throw new Error(text);
+    expect(result.positions).toEqual([0, 3]);
+    expect(result.choose(3)).toMatchObject({ kind: "key-move", copy: true, from: 3, to: 0 });
+    expect(result.choose(0)).toMatchObject({ kind: "key-move", copy: true, from: 0, to: 3 });
+    expect(result.choose(1)).toBeNull();
+  }
+  for (const text of ["Copy?", "Please copy Q to A", "copy these keys then save"]) expect(keyRequest(text, layout, "base", pair)).toBeNull();
+  expect(keyRequest("copy", layout, "symbols", pair)).toBeNull();
+});
+
+test("Ask resolves each repeated name independently, including keys with the same printed symbol", () => {
+  const keys = tinyLayout([key("TAB"), key("TAB"), key("ESCAPE"), key("ESCAPE")]);
+  for (const [text, copy] of [["Copy Tab to Esc", true], ["swap ⇥ and Escape", false]] as const) {
+    const tabs = keyRequest(text, keys, "base", null);
+    if (tabs?.kind !== "choose-key") throw new Error(text);
+    expect(tabs.positions).toEqual([0, 1]);
+    expect(tabs.choose(2)).toBeNull();
+    for (const from of tabs.positions) {
+      const escapes = tabs.choose(from);
+      if (escapes?.kind !== "choose-key") throw new Error(text);
+      expect(escapes.positions).toEqual([2, 3]);
+      for (const to of escapes.positions) expect(escapes.choose(to)).toEqual(moveBetween(keys, "base", from, to, copy));
+    }
+  }
+  for (const text of ["Swap Tab and Q", "Swap Tab and Esc?", "Copy Tab to Esc then save"]) expect(keyRequest(text, keys, "base", null)).toBeNull();
+});
+
+test("a repeated tap name never changes a hold or selects an inherited action", () => {
+  const held: Binding = { kind: "holdTap", tap: { code: "ESCAPE" }, hold: { mods: ["LCTL"] }, profileId: "thumb" };
+  const keys = tinyLayout([key("ESCAPE"), held, key("R")], [key("ESCAPE"), { kind: "transparent" }, key("R")]);
+  for (const text of ["Make Escape send Q", "Remap Esc to Q"]) {
+    const choice = keyRequest(text, keys, "base", null);
+    if (choice?.kind !== "choose-key") throw new Error(text);
+    expect(choice.positions).toEqual([0, 1]);
+    expect(choice.choose(0)).toMatchObject({ kind: "remap", from: 0, binding: key("Q") });
+    expect(choice.choose(1)).toMatchObject({ kind: "remap", from: 1, binding: { ...held, tap: { code: "Q" } } });
+    expect(keyRequest(text, keys, "symbols", null)).toBeNull();
+    expect(keyRequest(text, keys, "base", { layerId: "base", positions: [2] })).toBeNull();
+  }
+  expect(keyRequest("copy R to Escape", keys, "symbols", null)).toBeNull();
+  expect(keyRequest("Change Esc to a random key", keys, "base", null)).toBeNull();
 });
 
 test("printed symbols and full names find the same key, including a key with a hold", () => {

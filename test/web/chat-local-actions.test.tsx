@@ -3,6 +3,7 @@ import type { Slot } from "../../src/layout/change.ts";
 import { ChatPanel } from "../../src/web/chat/ChatPanel.tsx";
 import type { ChatDrafts } from "../../src/web/chat/useChat.ts";
 import { matchCommands, type Command } from "../../src/web/chat/commands.ts";
+import type { PickKey } from "../../src/web/chat/key-move.ts";
 import { act, mount, setUpDom, type } from "../helpers/dom.tsx";
 import { loadFixture } from "../server/fixture.ts";
 
@@ -25,6 +26,9 @@ async function modelOff({ blocked = false, kanata = false, selected = false, dra
 } = {}) {
   const paths: string[] = [];
   const calls: string[] = [];
+  const highlights: (number | readonly number[] | null)[] = [];
+  const pickKey: { current: PickKey | null } = { current: null };
+  const edits: number[] = [];
   const realFetch = globalThis.fetch;
   const route = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const path = String(input);
@@ -64,7 +68,13 @@ async function modelOff({ blocked = false, kanata = false, selected = false, dra
           draftSlots,
           layerId: fixture.document.layers[0]?.id,
           find: (text) => matchCommands(text, { configs: [], currentId: "daily", boardName: fixture.board.name }).filter((command) => !kanata || command.kind !== "lab"),
-          run: (command: Command) => { calls.push(command.kind); return !blocked; },
+          run: (command: Command) => {
+            calls.push(command.kind);
+            if (command.kind === "remap") edits.push(command.from);
+            return !blocked;
+          },
+          pickKey,
+          showMove: (move) => highlights.push(move?.kind === "choose-key" ? move.positions : move?.from ?? null),
           reviewDetail: "1 problem",
         }}
       />,
@@ -73,8 +83,121 @@ async function modelOff({ blocked = false, kanata = false, selected = false, dra
     fetch.mockRestore();
     throw error;
   }
-  return { calls, paths, restore: () => fetch.mockRestore() };
+  return { calls, paths, highlights, edits, pickKey, restore: () => fetch.mockRestore() };
 }
+
+async function choiceKey(key: string, repeat = false) {
+  const event = new window.KeyboardEvent("keydown", { key, repeat, bubbles: true, cancelable: true });
+  await act(async () => document.activeElement?.dispatchEvent(event));
+  expect(event.defaultPrevented).toBe(true);
+}
+
+test("choosing between two Esc keys focuses each on the board and waits for a separate decision", async () => {
+  const chat = await modelOff();
+  try {
+    await type(draftInput, "Make Escape send Q");
+    expect(document.querySelector(".choice-heading")?.textContent).toContain("Which Escape should send Q?");
+    expect(document.querySelectorAll(".key-choices .local-pair")).toHaveLength(2);
+    expect(document.querySelector(".composer-submit")?.getAttribute("aria-label")).toBe("Choose a key");
+    expect(chat.highlights).toEqual([[3, 63]]);
+    await enter();
+    expect(chat.highlights.at(-1)).toBe(3);
+    await choiceKey("Enter", true);
+    await choiceKey("ArrowDown");
+    expect(chat.highlights.at(-1)).toBe(63);
+    expect(chat.calls).toEqual([]);
+    await act(() => document.querySelector<HTMLButtonElement>(".local-pair:focus")?.click());
+    expect(chat.edits).toEqual([63]);
+    expect(chat.highlights.at(-1)).toBeNull();
+    expect(document.querySelector<HTMLTextAreaElement>(draftInput)?.value).toBe("");
+    expect(chat.paths).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
+
+test("only marked keys answer the current question and the board stops accepting answers after the draft opens", async () => {
+  const chat = await modelOff();
+  try {
+    expect(chat.pickKey.current).toBeNull();
+    await type(draftInput, "Change Escape to R");
+    expect(chat.pickKey.current?.(16)).toBe(false);
+    expect(chat.edits).toEqual([]);
+    await act(() => { expect(chat.pickKey.current?.(63)).toBe(true); });
+    expect(chat.edits).toEqual([63]);
+    expect(chat.pickKey.current).toBeNull();
+    expect(chat.paths).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
+
+test("a source picked on the board lights every matching destination without picking a side", async () => {
+  const chat = await modelOff();
+  try {
+    await type(draftInput, "Copy Escape to Enter");
+    await act(() => { expect(chat.pickKey.current?.(63)).toBe(true); });
+    expect(document.activeElement).toBe(document.querySelector(".key-choices"));
+    expect(chat.highlights.at(-1)).toEqual([41, 61]);
+    expect(chat.pickKey.current?.(3)).toBe(false);
+    await choiceKey("Escape");
+    expect(chat.highlights.at(-1)).toBe(63);
+    expect(chat.calls).toEqual([]);
+    expect(chat.paths).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
+
+test("an unsided output lights the chosen source and waits for a modifier before opening the editor", async () => {
+  const chat = await modelOff();
+  try {
+    await type(draftInput, "Change Escape to Control");
+    await act(() => { expect(chat.pickKey.current?.(63)).toBe(true); });
+    expect(chat.pickKey.current).toBeNull();
+    expect(chat.highlights.at(-1)).toBe(63);
+    const choices = document.querySelectorAll<HTMLButtonElement>(".key-choices .local-pair");
+    expect(choices[0]?.textContent).toContain("Left Control");
+    expect(choices[1]?.textContent).toContain("Right Control");
+    await enter();
+    await choiceKey("ArrowDown");
+    await choiceKey("Enter", true);
+    expect(chat.edits).toEqual([]);
+    expect(document.activeElement).toBe(choices[1]);
+    await act(() => choices[1]?.click());
+    expect(chat.edits).toEqual([63]);
+    expect(chat.paths).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
+
+test("Back returns to the chosen source, Escape preserves the request and a fresh request forgets the source", async () => {
+  const chat = await modelOff();
+  try {
+    await type(draftInput, "Copy Escape to Enter");
+    await enter();
+    await choiceKey("ArrowDown");
+    const source = document.activeElement;
+    await act(() => document.querySelector<HTMLButtonElement>(".local-pair:focus")?.click());
+    expect(document.querySelector(".key-choices")?.getAttribute("aria-label")).toBe("Copy to which Enter?");
+    expect(chat.highlights.at(-1)).toBe(41);
+    await choiceKey("Escape");
+    expect(document.activeElement?.getAttribute("data-position")).toBe(source?.getAttribute("data-position"));
+    expect(chat.highlights.at(-1)).toBe(63);
+    await choiceKey("Escape");
+    expect(document.activeElement).toBe(document.querySelector(draftInput));
+    expect(document.querySelector<HTMLTextAreaElement>(draftInput)?.value).toBe("Copy Escape to Enter");
+    await enter();
+    await act(() => document.querySelector<HTMLButtonElement>(".local-pair:focus")?.click());
+    await type(draftInput, "Swap Escape and Enter");
+    expect(document.querySelector(".key-choices")?.getAttribute("aria-label")).toBe("Which Escape?");
+    expect(chat.calls).toEqual([]);
+    expect(chat.paths).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
 
 test("the words on Review and Sync open their local screens without sending a message", async () => {
   const chat = await modelOff();
@@ -210,6 +333,10 @@ test("the MacBook explains that it cannot record and keeps the explicit watch re
     await enter();
     expect(document.body.textContent).toContain("cannot record typing from this keyboard");
     expect(document.querySelector<HTMLTextAreaElement>(draftInput)?.value).toBe(explicitWatch);
+    await type(draftInput, "Typing lab");
+    expect(document.querySelector(".bar-command-label")?.textContent).toBe("Typing lab unavailable");
+    await enter();
+    expect(document.body.textContent).toContain("cannot record typing from this keyboard");
     expect(chat.calls).toEqual([]);
     expect(chat.paths).toEqual([]);
   } finally {
