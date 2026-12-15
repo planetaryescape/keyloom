@@ -2,6 +2,8 @@
 // tested without a browser. A combo is stored by key position, which is what both firmwares need.
 import type { ChangeOp } from "../../layout/change.ts";
 import type { Binding, Combo, Layout } from "../../layout/schema.ts";
+import { describeKey } from "../../layout/describe.ts";
+import { cardTitle } from "../card/card-words.ts";
 import { bindingSummary } from "../editor/draft.ts";
 
 /** Two keys at least make a combo; the firmware has no ceiling of its own that keyloom knows (16#positions). */
@@ -59,10 +61,17 @@ export function comboProblem(layout: Layout, combo: Combo, isNew: boolean): stri
   return null;
 }
 
-/** The history line for a combo change. */
+export function comboAction(layout: Layout, combo: Combo): string {
+  const ids = combo.layerIds;
+  const layer = ids === "all" ? 0 : Math.max(0, layout.layers.findIndex((candidate) => ids.includes(candidate.id)));
+  const names = combo.positions.map((position) => describeKey(layout, layer, position)?.legend.tap || "blank key");
+  return `${names.join(" + ")} → ${cardTitle(combo.output, layout)}`;
+}
+
 export function comboSummary(layout: Layout, combo: Combo, verb: "Added" | "Changed" | "Removed"): string {
-  const keys = combo.positions.map((position) => position + 1).join(" + ");
-  return `${verb} combo ${combo.name} (keys ${keys})`;
+  const name = comboNameFor(layout, combo.output, combo.id) === combo.name ? "" : ` “${combo.name}”`;
+  const words = `${verb} combo${name} ${comboAction(layout, combo)}`;
+  return words.length > 200 ? `${verb} combo ${combo.name}`.slice(0, 200) : words;
 }
 
 /** Combos that apply on a layer, for the lines drawn over the board. */

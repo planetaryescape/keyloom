@@ -1,11 +1,15 @@
 import { ArrowRight, LoaderCircle, MousePointerClick, Plus, Trash2, X } from "lucide-react";
 import { MiniCap, SheetHead } from "../shell/Sheet.tsx";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { ChangeOp } from "../../layout/change.ts";
+import { deepEqual } from "../../layout/equal.ts";
 import type { Binding, Combo, Layout } from "../../layout/schema.ts";
 import { ApiError } from "../api.ts";
 import { applyChange } from "../api-write.ts";
 import { bindingFromDraft, bindingSummary, draftFromBinding, type Draft } from "../editor/draft.ts";
 import { CardMods } from "../card/CardMods.tsx";
+import { functionName } from "../editor/function-label.ts";
+import { dropsToAllow } from "../editor/lost-functions.ts";
 import { useOpsCheck } from "../editor/useCheck.ts";
 import { ApplyProblem, applyProblem, applyStopped } from "../editor/ApplyProblem.tsx";
 import { Validation } from "../editor/Validation.tsx";
@@ -14,6 +18,7 @@ import type { PickerTab } from "../panel/picker-items.ts";
 import { SlotPicker } from "../panel/SlotPicker.tsx";
 import { canToggleTapMods, pickTap, tapMods, toggleTapMod, type TapPick } from "../panel/slots.ts";
 import { comboNameFor, comboProblem, comboSummary, layersFromChoice, MIN_COMBO_KEYS, removeComboOps, upsertComboOps } from "./combo-ops.ts";
+import { ComboReview } from "./ComboReview.tsx";
 import "./combos.css";
 import "../card/card.css";
 import { bindingLegend } from "../../layout/legend.ts";
@@ -40,7 +45,7 @@ export function draftFromCombo(combo: Combo): ComboDraft {
 export function keepComboDraft(draft: ComboDraft | null, combos: readonly Combo[]): ComboDraft | null {
   if (!draft || draft.isNew) return draft;
   const saved = combos.find((combo) => combo.id === draft.id);
-  return saved && JSON.stringify(draftFromCombo(saved)) === JSON.stringify(draft) ? null : draft;
+  return saved && deepEqual(draftFromCombo(saved), draft) ? null : draft;
 }
 
 /**
@@ -169,7 +174,8 @@ export function ComboEditor({ token, layoutRef, revisionId, layout, layerId, dra
   const [applying, setApplying] = useState(false);
   // A failed Apply keeps its code, so the pane offers Restart keyloom and turns Apply off where pressing it fails the same way (R10-07).
   const [error, setError] = useState<PageFailure | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [review, setReview] = useState<"delete" | "replace" | null>(null);
+  const writing = useRef(false);
   const root = useRef<HTMLElement>(null);
   const nameId = useId();
   const timeoutId = useId();
@@ -226,21 +232,42 @@ export function ComboEditor({ token, layoutRef, revisionId, layout, layerId, dra
     };
   }, [draft, layout]);
 
-  const problem = combo === null ? null : comboProblem(layout, combo, draft.isNew);
-  const ops = combo !== null && problem === null ? upsertComboOps(combo) : null;
+  const original = layout.combos.find((candidate) => candidate.id === draft.id);
+  const deleting = review === "delete";
+  const same = !draft.isNew && !!original && deepEqual(original, combo);
+  const conflict = draft.isNew ? original !== undefined : original === undefined;
+  const problem = conflict ? "This combo changed. Close it and open the latest layout."
+    : combo === null ? null : comboProblem(layout, combo, draft.isNew);
+  const ops = deleting && original && !conflict ? removeComboOps(original.id)
+    : combo && !problem && !same ? upsertComboOps(combo) : null;
   const check = useOpsCheck({ token, layoutRef, revisionId, ops });
+  const { checkNow } = check;
+  useEffect(() => {
+    if (deleting) void checkNow();
+  }, [deleting, checkNow]);
   const result = check.state.status === "done" ? check.state.result : null;
-  const same = combo !== null && !draft.isNew && JSON.stringify(layout.combos.find((candidate) => candidate.id === draft.id)) === JSON.stringify(combo);
-  const canApply = combo !== null && problem === null && result !== null && result.ok && !applying && !same && !applyStopped(error);
-  const why =
-    draft.output === null ? "Pick what the keys send." : problem ?? (same ? "Nothing has changed." : check.state.status === "checking" ? "Checking the change." : result !== null && !result.ok ? "Fix the errors above first." : null);
+  const lost = result && !result.ok && original ? dropsToAllow(result) ?? [] : [];
+  const losses = lost.map((fn) => functionName(fn, layout));
+  const canApply = !!ops && (!!result?.ok || lost.length > 0) && !applying && !applyStopped(error);
+  const why = problem ?? (check.state.status === "checking" ? "Checking the change."
+    : lost.length ? `This removes the last copy of ${losses.join(", ")}.`
+    : result && !result.ok ? result.errors[0]?.plain ?? "Check the problems above." : null);
 
-  async function save(change: { ops: ReturnType<typeof upsertComboOps>; summary: string }) {
+  async function save() {
+    const target = deleting ? original : combo;
+    if (writing.current || !target || !ops || !canApply) return;
+    if (lost.length && !review) {
+      setReview("replace");
+      return;
+    }
+    const summary = comboSummary(layout, target, deleting ? "Removed" : draft.isNew ? "Added" : "Changed");
+    const changes = [...ops, ...lost.map((fn): ChangeOp => ({ op: "dropFunction", function: fn, reason: summary }))];
+    writing.current = true;
     setApplying(true);
     setError(null);
     try {
-      await applyChange(token, layoutRef, { baseRevisionId: revisionId, ops: change.ops, summary: change.summary });
-      await onApplied(change.summary);
+      await applyChange(token, layoutRef, { baseRevisionId: revisionId, ops: changes, summary });
+      await onApplied(summary);
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 409 && caught.code?.startsWith("stale")) onStale();
       else {
@@ -248,6 +275,7 @@ export function ComboEditor({ token, layoutRef, revisionId, layout, layerId, dra
         setError(applyProblem(caught, "This change has problems, listed above. Nothing was saved."));
       }
     } finally {
+      writing.current = false;
       setApplying(false);
     }
   }
@@ -284,7 +312,12 @@ export function ComboEditor({ token, layoutRef, revisionId, layout, layerId, dra
   const title = draft.positions.length === 0 ? (draft.isNew ? "New combo" : draft.name || "Edit combo") : keyLegends.map((legend, i) => legend.tap || "a blank key").join(" + ");
   const where = draft.layerIds === "all" ? "every layer" : draft.layerIds.map((id) => layerDisplayName(layout.layers.find((candidate) => candidate.id === id)?.name ?? id)).join(", ");
   const offer = !missing && draft.output === null;
-  const applyText = applying ? "Saving" : missing || draft.output === null ? (draft.isNew ? "Add combo" : "Save combo") : `Send ${cardTitle(draft.output, layout)} from ${title}`;
+  const applyText = applying ? "Saving" : lost.length ? "Review change" : missing || draft.output === null ? (draft.isNew ? "Add combo" : "Save combo") : `Send ${cardTitle(draft.output, layout)} from ${title}`;
+
+  const issues = check.state.status === "error" || (result && (!result.ok || result.warnings.length > 0))
+    ? <Validation token={token} layout={layout} idleNote="" state={check.state} onRecheck={check.recheck} hideLost={lost.length > 0} />
+    : null;
+  const failure = error && <ApplyProblem token={token} failure={error} className="apply-problem" />;
 
   return (
     <section ref={root} className="combo-pane combo-editor key-card" aria-label={draft.isNew ? "New combo" : `Combo ${draft.name}`}>
@@ -294,16 +327,12 @@ export function ComboEditor({ token, layoutRef, revisionId, layout, layerId, dra
           <p>{draft.positions.length === 0 ? "Works on" : draft.isNew ? "New combo ·" : "Combo ·"} {where}</p>
         </div>
         <div className="card-tools">
-          {draft.isNew ? null : confirmDelete ? (
-            <button type="button" className="card-chip card-chip-danger" disabled={applying} onClick={() => void save({ ops: removeComboOps(draft.id), summary: comboSummary(layout, layout.combos.find((c) => c.id === draft.id) ?? (combo as Combo), "Removed") })}>
-              Delete for good
-            </button>
-          ) : (
-            <button type="button" className="card-icon" aria-label="Delete this combo" title="Delete this combo" disabled={applying} onClick={() => setConfirmDelete(true)}>
+          {!draft.isNew && original && (
+            <button type="button" className="card-icon" aria-label="Delete this combo" title="Delete this combo" disabled={applying} onClick={() => { setError(null); setReview("delete"); }}>
               <Trash2 size={15} aria-hidden="true" />
             </button>
           )}
-          <button type="button" className="card-icon" aria-label="Close the combo" title="Close (Esc)" onClick={onBack}>
+          <button type="button" className="card-icon" aria-label="Close the combo" title="Close (Esc)" disabled={applying} onClick={onBack}>
             <X size={16} aria-hidden="true" />
           </button>
         </div>
@@ -428,22 +457,25 @@ export function ComboEditor({ token, layoutRef, revisionId, layout, layerId, dra
           </div>
         </details>
 
-        {combo === null || !(check.state.status === "error" || (check.state.status === "done" && (!check.state.result.ok || check.state.result.warnings.length > 0))) ? null : (
-          <Validation token={token} layout={layout} idleNote="" state={check.state} onRecheck={check.recheck} hideLost />
-        )}
+        {!review && issues}
       </fieldset>
       </div>
 
+      {review && original && <ComboReview
+        layout={layout} before={original} after={deleting ? null : combo} discard={deleting && !same} losses={losses}
+        checking={check.state.status === "checking"} applying={applying} canApply={canApply}
+        onCancel={() => { setReview(null); setError(null); }} onConfirm={() => void save()}>
+        {issues}
+        {failure}
+      </ComboReview>}
       {same && error === null ? null : (
         <footer className="card-foot">
-          {error !== null ? <ApplyProblem token={token} failure={error} className="apply-problem" /> : why !== null && draft.output !== null && !missing ? (
-            <p className="card-foot-note">{why}</p>
-          ) : null}
+          {!review && (failure ?? (why !== null && !missing && <p className="card-foot-note" role="status">{why}</p>))}
           <div className="card-foot-row">
             <button type="button" className="card-discard" disabled={applying} onClick={onBack}>
               Discard
             </button>
-            <button type="button" className="card-apply" disabled={!canApply} onClick={() => combo !== null && void save({ ops: upsertComboOps(combo), summary: comboSummary(layout, combo, draft.isNew ? "Added" : "Changed") })}>
+            <button type="button" className="card-apply" disabled={!canApply || !!review} onClick={() => void save()}>
               {applying ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : null}
               {applyText}
             </button>
