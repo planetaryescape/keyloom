@@ -2,9 +2,66 @@
 
 Source update, 2026-12-13. QMK now gets the same 100 ms before the first key in `keyloom emulate` and Typing lab. Report times still start at the first keypress (D-708).
 
-Status: CLI built, including layout export, layout settings, board geometry, provider selection, review-finding controls and deterministic workload evaluation/comparison (D-470). The [audit closeout](../research/blueprint-audit-closeout.md) records earlier verification, and [workload evidence](../research/workload-evaluator.md) covers the new evaluator. Use the installed version's `--help` to check availability. Round 3 (D-512): failures name the command that gets past them, and `doctor --restart-docker` also restarts a Colima that won't start (D-511). The page's Fix Colima's files has no command of its own: `doctor` prints Colima's command, as `remap setup` does for kanata, or, while a file in `~/.colima` has a second name, says why it holds the command back (D-533, D-493). Round 8 (D-543): in that held case `doctor` names where Fix Colima's files is (Build and flash in `keyloom serve` or the desktop app) and prints Colima's stop on its own; a full Docker disk's build error still names `docker builder prune`, which the page runs for you.
+Status: `keyloom live` controls the running server and its open windows (D-722). The existing offline commands still work without a server. For the original checks, see the [audit closeout](../research/blueprint-audit-closeout.md) and [workload evidence](../research/workload-evaluator.md).
 
 The CLI is the canonical surface (D-030, taken from spotuify). Everything the web app can do, a `keyloom` subcommand can do, and both call the same core modules ([01](01-architecture.md)). The CLI is how coding agents check their own work while building keyloom, and how BK or an agent scripts it. A feature that exists only in the web app is incomplete.
+
+## Control a running Keyloom session
+
+If the desktop app is open, use its data directory. Otherwise, run `keyloom serve --no-open` in a separate terminal. Use the same `--data-dir` on both commands. A server can sync an edit to a keyboard automatically. Use a scratch directory for experiments.
+
+```sh
+keyloom live --help
+keyloom live actions
+keyloom live layouts
+keyloom live configs --archived 1
+```
+
+`actions` lists the server commands as JSON. Read each path parameter in order as a positional argument. Pass query fields as options. For example, `configs/:config/compare?to` takes `keyloom live compare "$config" --to "$revision"`.
+
+For commands with JSON input, use `--schema` to see the fields without sending a request. Use `--input file.json` or pipe JSON to `--input -`. Keep credentials out of shell arguments and history.
+
+```sh
+keyloom live parse-binding synchronized --schema
+printf '%s\n' '{"expression":"KC_A"}' | keyloom live parse-binding synchronized --input -
+```
+
+On the synchronized Moonlander example, the result contains `{"kind":"key","code":"A"}`. Replace `synchronized` with the layout name or ID from `live layouts`. To validate edits before saving, compare `live check "$layout" --schema` and `live apply "$layout" --schema`. Send the proposed edits to `check` first. Apply only after you review the result.
+
+Live commands return the server's JSON. A failed request writes the error to stderr and exits with a nonzero code. A lost reply leaves the outcome unknown. Check the state before you retry a write. The commands `events`, `agent-events` and `chat` stream server-sent events. Stop watching with Ctrl-C. To cancel a job, use its cancel command.
+
+| Task | Command |
+|---|---|
+| Watch sync and layout changes | `keyloom live events` |
+| Check a build | `keyloom live build-status "$build"` |
+| Stop a build | `keyloom live build-cancel "$build"` |
+| Save firmware to a new file | `keyloom live artifact "$build" --out firmware.bin` |
+| Check a flash | `keyloom live flash-check "$flash"` |
+| Stop waiting for a bootloader | `keyloom live flash-cancel "$flash"` |
+| Check Docker | `keyloom live docker` |
+| Read the restart log | `keyloom live docker-log` |
+| Find the Keyloom log | `keyloom live log` |
+
+`live import` accepts the original file with `--input` and requires `--board`. For stdin, also pass `--filename`. Use `live keyboard-contribute --input board.json --out contribution.zip` to save a board archive. Both download commands refuse to overwrite files.
+
+### Control a specific window
+
+Open the updated app or a page served by the updated server. Run `keyloom live windows` and set `window` to one of the returned IDs. An empty list means that no page is connected. The other server commands work without a page.
+
+```sh
+keyloom live window "$window" --schema
+printf '%s\n' '{"action":"inspect"}' | keyloom live window "$window" --input -
+```
+
+Inspection returns visible text and numbered controls. It can include private layout and conversation data. Use a target from the latest inspection of that window. For example, if target 3 opens the keyboard, run the following command.
+
+```sh
+printf '%s\n' '{"action":"click","target":3}' | keyloom live window "$window" --input -
+```
+
+Inspect again to check the result. `dispatched` means the page received the event. The action can still fail or need confirmation. Each inspection replaces the previous targets. Reloading the page changes the window ID.
+
+Use `fill` with `value`, `key` with `key` and optional `code`, or `drag` with a destination target in `to`. The other actions are `hover`, `leave`, `focus`, `blur` and `contextmenu`. Use the file commands for uploads and downloads. Browser permission prompts, operating system authorisation and physical keyboard steps still require a person.
 
 ## Command tree
 

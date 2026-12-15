@@ -3857,3 +3857,9 @@ While Ask is open the browser can draw each key separately. Finishing “Right O
 Use the editor’s current mode to place the board and sheet. Searching the whole workbench for the active panel forced the browser to check styles across the keyboard on each input. Let the browser grow the message box to fit. Keep the measured height for browsers that need it.
 
 The [before and after checks](../research/ui-audit/key-workshop/README.md) cover D-699 through D-721.
+
+### D-722. The CLI can control work in the running app (2026-12-15)
+
+A second process cannot cancel an in-memory build or select a key in an open editor by reading SQLite. Keep the standalone commands. Add `keyloom live` for the session that owns the work. It reads the selected directory's server record and uses the existing authenticated loopback routes. It never starts a second sync engine. The [CLI guide](10-cli.md#control-a-running-keyloom-session) covers discovery, input and results.
+
+The server assigns a separate ID to each connected page. A window accepts a fixed set of actions on numbered controls. The CLI cannot send scripts. Each inspection invalidates the old targets. A disconnect or timeout ends the request without replaying it. The caller checks the result before retrying. These controls belong to the local CLI. They add no tools to the chat agent.
