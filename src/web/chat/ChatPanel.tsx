@@ -13,7 +13,8 @@ import { fetchOpenProposals } from "../keyboards/api-keyboards.ts";
 import { DecisionsView } from "../decisions/DecisionsView.tsx";
 import { OutcomeQuestions } from "../decisions/OutcomeQuestions.tsx";
 import { useDecisions, useOutcomeQuestions } from "../decisions/useDecisions.ts";
-import { keyRequest, moveBetween, movePath, type KeyMove, type MovePath, type PickKey } from "./key-move.ts";
+import { moveBetween, movePath, type KeyMove, type MovePath, type PickKey } from "./key-move.ts";
+import { keySearch } from "./key-search.ts";
 import { focusChoice, KeyChoices } from "./KeyChoices.tsx";
 import { DraftKeys, KeyShortcuts } from "./KeyShortcuts.tsx";
 import { KeyMovePreview } from "./KeyMovePreview.tsx";
@@ -227,15 +228,17 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   const [move, setMove] = useState<{ command: KeyMove; revision: string } | null>(null);
   const draftSlots = commands?.draftSlots ?? drafts;
   const moveLayer = draftSlots.length === 0 && !repairDraft && !streaming && pinnedId === null ? commands?.layerId : undefined;
-  const request = useMemo(() => moveLayer ? keyRequest(draft, layout, moveLayer, selection) : null, [draft, layout, moveLayer, selection]);
-  const choice = variant === "bar" && (request?.kind === "choose-key" || request?.kind === "choose-output") ? request : null;
+  const search = useMemo(() => keySearch(layout), [layout]);
+  const canSwitch = variant === "bar" && onShowLayer !== undefined;
+  const request = useMemo(() => moveLayer ? search(draft, moveLayer, selection, canSwitch) : null, [draft, moveLayer, selection, canSwitch, search]);
+  const choice = variant === "bar" && (request?.kind === "choose-key" || request?.kind === "choose-output" || request?.kind === "choose-layer") ? request : null;
   const choiceList = useRef<HTMLDivElement>(null);
   const commandRows = useMemo((): Command[] => {
     if (streaming || findCommands === undefined) return [];
     if (isWatchTypingRequest(draft) || /^(?:open (?:the )?)?typing lab[.!]?$/i.test(draft.trim())) {
       return labSupported ? findCommands(draft) : [{ ...TYPING_LAB, label: "Typing lab unavailable", detail: "Recording needs a supported keyboard" }];
     }
-    if (request) return request.kind === "choose-key" || request.kind === "choose-output" ? [] : [request];
+    if (request) return request.kind === "key-move" || request.kind === "remap" ? [request] : [];
     return selection === null ? findCommands(draft) : [];
   }, [streaming, findCommands, draft, selection, labSupported, request]);
   const [commandAt, setCommandAt] = useState(0);
@@ -803,9 +806,10 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
                 ))}
               </nav>
             )}
+            {request?.kind === "no-match" && !chat.problem && <p role="status" className="chat-draft-hint">{request.message}</p>}
             {needsModel && chat.problem === null && variant === "bar" ? (
               <>
-              {draft.trim() && !commandRows.length && !choice ? <p className="chat-draft-hint">{
+              {draft.trim() && !commandRows.length && !request ? <p className="chat-draft-hint">{
                 draftSlots.length ? (draftSlots.length === 1 ? "Save or discard your unfinished edit first." : "Save or discard your unfinished edits first.")
                   : !moveLayer ? "Finish your current edit before changing another key. You can still open History."
                   : selection?.positions.length === 1 ? "Try “Make this key Escape” or select a second key to swap or copy."
@@ -919,6 +923,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
           {choice && <KeyChoices
             key={JSON.stringify([draft, choice.layerId, selection?.positions, revisionId])}
             choice={choice} list={choiceList} layout={layout} board={board} geometry={commands?.geometry}
+            onShowLayer={(id) => { onShowLayer?.(id); input.current?.focus(); }}
             pickKey={move || collapsed ? undefined : commands?.pickKey}
             onPreview={move || collapsed ? undefined : showMove} onChoose={runCommand}
             onEditText={() => input.current?.focus()} onAsk={needsModel ? undefined : () => send(draft)}
@@ -980,7 +985,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             onClearSelection={onClearSelection}
             inputRef={input}
             blockedReason={needsModel ? "Set up a model to send a message." : null}
-            {...(variant === "bar" ? { quiet: { model: modelButton, command: choice ? "Choose a key" : commandRows[commandAt]?.label, menu: barMenu, placeholder: empty ? (needsModel ? "Change a key or find a command" : "Ask about this keyboard or change a key") : "Reply, or ask for something else" } } : {})}
+            {...(variant === "bar" ? { quiet: { model: modelButton, command: choice?.kind === "choose-layer" ? "Choose a layer" : choice ? "Choose a key" : commandRows[commandAt]?.label, menu: barMenu, placeholder: empty ? (needsModel ? "Change a key or find a command" : "Ask about this keyboard or change a key") : "Reply, or ask for something else" } } : {})}
           />}
         </>
       )}

@@ -1,12 +1,13 @@
-import { ArrowLeft, ArrowRight, MessageSquare } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ArrowRight, Layers, MessageSquare } from "lucide-react";
 import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import type { BoardDefinition, Geometry } from "../../boards/schema.ts";
 import type { Layout } from "../../layout/schema.ts";
 import { physicalKeyName } from "../card/card-words.ts";
 import { Silhouette } from "../keyboard/Silhouette.tsx";
 import { moveAction, type KeyChoice, type KeyEdit, type KeyQuestion, type MovePath, type OutputChoice, type PickKey } from "./key-move.ts";
+import type { LayerChoice } from "./key-search.ts";
 import { moveCap, movePlace } from "./MoveKeys.tsx";
-import { keyLabel } from "./proposal-facts.ts";
+import { keyLabel, layerName } from "./proposal-facts.ts";
 
 function options(list: HTMLElement) {
   return Array.from(list.querySelectorAll<HTMLButtonElement>("button.local-pair")).filter((button) => !button.disabled);
@@ -19,7 +20,7 @@ export function focusChoice(list: HTMLElement | null, last = false) {
 }
 
 type Props = {
-  choice: KeyQuestion;
+  choice: KeyQuestion | LayerChoice;
   list: RefObject<HTMLDivElement | null>;
   pickKey: RefObject<PickKey | null> | undefined;
   layout: Layout;
@@ -27,9 +28,36 @@ type Props = {
   geometry: Geometry | undefined;
   onPreview: ((path: MovePath | null) => void) | undefined;
   onChoose: (edit: KeyEdit) => void;
+  onShowLayer: (layerId: string) => void;
   onEditText: () => void;
   onAsk: (() => void) | undefined;
 };
+
+function LayerRows({ choice, layout, onShowLayer }: Pick<Props, "layout" | "onShowLayer"> & { choice: LayerChoice }) {
+  const labels = choice.options.map(({ layerId }) => layerName(layout, layerId));
+  return choice.options.map((option, i) => {
+    const index = layout.layers.findIndex((layer) => layer.id === option.layerId);
+    const label = labels[i];
+    const repeated = label && labels.indexOf(label) !== labels.lastIndexOf(label);
+    const edit = option.kind === "key-move" || option.kind === "remap" ? option : null;
+    const Arrow = edit?.kind === "key-move" && !edit.copy ? ArrowLeftRight : ArrowRight;
+    return (
+      <button type="button" className="local-pair" key={option.layerId} data-layer={option.layerId} onClick={() => onShowLayer(option.layerId)}>
+        <span className="transfer-pair" aria-hidden="true">
+          {edit ? <>
+            {moveCap(layout, index, edit.from, 40)}
+            <Arrow size={14} />
+            {edit.kind === "remap" ? moveCap(layout, index, edit.from, 40, edit.binding) : moveCap(layout, index, edit.to, 40)}
+          </> : <Layers size={20} />}
+        </span>
+        <span className="choice-name">Show {label}{repeated && ` · Layer ${index + 1}`}
+          <small>{"question" in option ? option.question : option.label}</small>
+        </span>
+        <ArrowRight size={15} aria-hidden="true" />
+      </button>
+    );
+  });
+}
 
 function OutputRows({ choice, layout, onPreview, onChoose }: Pick<Props, "layout" | "onPreview" | "onChoose"> & { choice: OutputChoice }) {
   const { layerId, from } = choice;
@@ -99,7 +127,7 @@ function PositionRows({ choice, pickKey, layout, board, geometry, onPreview, onC
   });
 }
 
-export function KeyChoices({ choice, list, pickKey, layout, board, geometry, onPreview, onChoose, onEditText, onAsk }: Props) {
+export function KeyChoices({ choice, list, pickKey, layout, board, geometry, onPreview, onChoose, onShowLayer, onEditText, onAsk }: Props) {
   const [first, setFirst] = useState<{ position: number; boardPress: boolean } | null>(null);
   const previous = useRef<number | null>(null);
   const next = useMemo(() => first && choice.kind === "choose-key" ? choice.choose(first.position) : null, [choice, first]);
@@ -141,7 +169,9 @@ export function KeyChoices({ choice, list, pickKey, layout, board, geometry, onP
         </button>}
         <h3 aria-live="polite">{step.question}</h3>
       </div>
-      {step.kind === "choose-output"
+      {step.kind === "choose-layer"
+        ? <LayerRows choice={step} layout={layout} onShowLayer={onShowLayer} />
+        : step.kind === "choose-output"
         ? <OutputRows choice={step} layout={layout} onPreview={onPreview} onChoose={onChoose} />
         : <PositionRows key={first ? "second" : "first"} choice={step} pickKey={pickKey} layout={layout} board={board} geometry={geometry}
             onPreview={onPreview} onChoose={onChoose} onAdvance={(position, boardPress) => setFirst({ position, boardPress })} />}

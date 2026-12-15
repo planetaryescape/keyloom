@@ -47,6 +47,7 @@ export type KeyQuestion = KeyChoice | OutputChoice;
 function resolveKey<T extends KeyEdit | OutputChoice>(layerId: string, question: string, positions: readonly number[], resolve: (position: number) => T | KeyChoice | null): T | KeyChoice | null {
   if (positions.length === 0) return null;
   if (positions.length === 1 && positions[0] !== undefined) return resolve(positions[0]);
+  if (!positions.some((position) => resolve(position) !== null)) return null;
   return { kind: "choose-key", layerId, question, positions, choose: (position) => positions.includes(position) ? resolve(position) : null };
 }
 
@@ -64,7 +65,33 @@ const COPY = /^(?:please )?copy ([^?？\r\n]{1,32}) (?:to|onto) ([^?？\r\n]{1,3
 const SELECTED = /^(?:please )?(swap|exchange|copy)(?: (?:these|the selected)(?: keys)?| them)?[.!]?$/i;
 
 const REMAP = /^(?:please )?(?:change|map|remap|set) ([^?？\r\n]{1,32}) to ([^?？\r\n]{1,32}?)[.!]?$/i;
-const MAKE = /^(?:please )?make ([^?？\r\n]{1,65}?)[.!]?$/i;
+const MAKE = /^(?:please )?make ([^?？\r\n]{1,64}?[^ ?？\r\n])[.!]?$/i;
+
+function remapPairs(phrase: string): [string, string][] {
+  const match = REMAP.exec(phrase);
+  if (match?.[1] && match[2]) return [[match[1], match[2]]];
+  const make = MAKE.exec(phrase)?.[1];
+  if (!make) return [];
+  const words = make.split(" ");
+  const pairs: [string, string][] = [];
+  for (let i = 1; i < words.length; i++) {
+    pairs.push([words.slice(0, i).join(" "), words.slice(i).join(" ").replace(/^(?:send|act as) /i, "")]);
+  }
+  return pairs;
+}
+
+export function namedKeys(text: string) {
+  const phrase = text.trim().replace(/[ \t]+/g, " ");
+  const copy = COPY.exec(phrase);
+  const move = copy ?? SWAP.exec(phrase);
+  const known = (a: string, b: string) => a.toLowerCase() !== b.toLowerCase() && namedOutputs(a).length > 0 && namedOutputs(b).length > 0;
+  if (move?.[1] && move[2] && known(move[1], move[2])) {
+    return { action: copy ? "copy" : "swap", names: [move[1], move[2]], output: null };
+  }
+  const options = remapPairs(phrase).filter(([a, b]) => known(a, b));
+  const pair = options[0];
+  return options.length === 1 && pair ? { action: "remap", names: [pair[0]], output: pair[1] } : null;
+}
 
 function changedTap(original: Binding, code: KeyCode, firmware: Layout["firmware"]): Binding | null {
   if (firmware === "kanata" && !kanataName(code)) return null;
@@ -80,14 +107,12 @@ function changedTap(original: Binding, code: KeyCode, firmware: Layout["firmware
   return mod ? { kind: "modifier", mods: [mod] } : { kind: "key", code };
 }
 
-function remapRequest(text: string, layout: Layout, layerId: string, selection: ChatSelection | null): Remap | KeyQuestion | null {
-  const phrase = text.trim().replace(/[ \t]+/g, " ");
-  const request = REMAP.exec(phrase);
-  const make = MAKE.exec(phrase)?.[1];
-  if (!request && !make) return null;
+function remapRequest(text: string, layout: Layout, layerId: string, selection: ChatSelection | null, lookup = matchingKeys): Remap | KeyQuestion | null {
+  const pairs = remapPairs(text.trim().replace(/[ \t]+/g, " "));
+  if (!pairs.length) return null;
   const layer = layout.layers.find((candidate) => candidate.id === layerId);
   if (!layer || (selection && (selection.layerId !== layerId || selection.positions.length !== 1))) return null;
-  const matches = matchingKeys(layout, layerId);
+  const matches = lookup(layout, layerId);
   const resolve = (name: string, output: string): Remap | KeyQuestion | null => {
     const codes = namedOutputs(output);
     if (!codes.length) return null;
@@ -108,12 +133,9 @@ function remapRequest(text: string, layout: Layout, layerId: string, selection: 
       return { kind: "choose-output", layerId, question: `Which ${output} should ${before} send?`, from: position, options };
     });
   };
-  if (request?.[1] && request[2]) return resolve(request[1], request[2]);
-  if (!make) return null;
-  const words = make.split(" ");
   let found: Remap | KeyQuestion | null = null;
-  for (let i = 1; i < words.length; i++) {
-    const result = resolve(words.slice(0, i).join(" "), words.slice(i).join(" ").replace(/^(?:send|act as) /i, ""));
+  for (const [name, output] of pairs) {
+    const result = resolve(name, output);
     if (!result) continue;
     if (found) return null;
     found = result;
@@ -121,7 +143,7 @@ function remapRequest(text: string, layout: Layout, layerId: string, selection: 
   return found;
 }
 
-function moveRequest(text: string, layout: Layout, layerId: string, selection: ChatSelection | null): KeyMove | KeyChoice | null {
+function moveRequest(text: string, layout: Layout, layerId: string, selection: ChatSelection | null, lookup = matchingKeys): KeyMove | KeyChoice | null {
   const request = text.trim().replace(/[ \t]+/g, " ");
   if (selection) {
     const action = SELECTED.exec(request)?.[1]?.toLowerCase();
@@ -137,7 +159,7 @@ function moveRequest(text: string, layout: Layout, layerId: string, selection: C
   const copying = COPY.exec(request);
   const match = copying ?? SWAP.exec(request);
   if (!match?.[1] || !match[2]) return null;
-  const matches = matchingKeys(layout, layerId);
+  const matches = lookup(layout, layerId);
   const sources = matches(match[1]);
   const targets = matches(match[2]);
   if (!targets.length) return null;
@@ -147,8 +169,8 @@ function moveRequest(text: string, layout: Layout, layerId: string, selection: C
     resolveKey(layerId, target, targets, (to) => moveBetween(layout, layerId, from, to, !!copying)));
 }
 
-export function keyRequest(text: string, layout: Layout, layerId: string, selection: ChatSelection | null): KeyEdit | KeyQuestion | null {
-  return moveRequest(text, layout, layerId, selection) ?? remapRequest(text, layout, layerId, selection);
+export function keyRequest(text: string, layout: Layout, layerId: string, selection: ChatSelection | null, lookup = matchingKeys): KeyEdit | KeyQuestion | null {
+  return moveRequest(text, layout, layerId, selection, lookup) ?? remapRequest(text, layout, layerId, selection, lookup);
 }
 
 export function keyRemap(text: string, layout: Layout, layerId: string, selection: ChatSelection | null): Remap | null {

@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
+import { createRef } from "react";
 import type { Slot } from "../../src/layout/change.ts";
 import { ChatPanel } from "../../src/web/chat/ChatPanel.tsx";
 import type { ChatDrafts } from "../../src/web/chat/useChat.ts";
@@ -27,7 +28,7 @@ async function modelOff({ blocked = false, kanata = false, selected = false, dra
   const paths: string[] = [];
   const calls: string[] = [];
   const highlights: (number | readonly number[] | null)[] = [];
-  const pickKey: { current: PickKey | null } = { current: null };
+  const pickKey = createRef<PickKey>();
   const edits: number[] = [];
   const realFetch = globalThis.fetch;
   const route = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -56,6 +57,7 @@ async function modelOff({ blocked = false, kanata = false, selected = false, dra
         selection={selected ? { layerId: "base", positions: [0] } : null}
         onRemoveKey={() => {}}
         onOpenKey={(position, layerId) => calls.push(`open ${layerId} ${position}`)}
+        onShowLayer={(id) => calls.push(`layer ${id}`)}
         onClearSelection={() => calls.push("clear selection")}
         onRestoreSelection={() => {}}
         pinnedId={null}
@@ -91,6 +93,46 @@ async function choiceKey(key: string, repeat = false) {
   await act(async () => document.activeElement?.dispatchEvent(event));
   expect(event.defaultPrevented).toBe(true);
 }
+
+test("a pair on another layer offers a visit before a preview and keeps the request", async () => {
+  const chat = await modelOff();
+  try {
+    const phrase = "Swap Left and Right";
+    await type(draftInput, phrase);
+    const button = document.querySelector<HTMLButtonElement>('.key-choices [data-layer="nav"]');
+    expect(button?.textContent).toContain("Nav");
+    expect(document.querySelector(".composer-submit")?.getAttribute("aria-label")).toBe("Choose a layer");
+    await enter();
+    expect(document.activeElement).toBe(button);
+    await choiceKey("Enter", true);
+    expect(chat.calls).toEqual([]);
+    await act(() => button?.click());
+    expect(chat.calls).toEqual(["layer nav"]);
+    expect(document.activeElement).toBe(document.querySelector(draftInput));
+    expect(document.querySelector<HTMLTextAreaElement>(draftInput)?.value).toBe(phrase);
+    expect(chat.paths).toEqual([]);
+    expect(chat.highlights).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
+
+test("a missing match names the key and gives a way to select it without guessing", async () => {
+  const chat = await modelOff();
+  try {
+    await type(draftInput, "Swap Left and F23");
+    const hint = document.querySelector(".chat-draft-hint")?.textContent;
+    expect(hint).toContain("F23");
+    expect(hint).toContain("Pick two keys");
+    await type(draftInput, "Swap Left and Right?");
+    expect(document.querySelector(".key-choices")).toBeNull();
+    expect(document.querySelector(".chat-draft-hint")?.textContent).not.toContain("Left");
+    expect(chat.paths).toEqual([]);
+    expect(chat.calls).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
 
 test("choosing between two Esc keys focuses each on the board and waits for a separate decision", async () => {
   const chat = await modelOff();

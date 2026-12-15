@@ -2,10 +2,41 @@ import { expect, test } from "bun:test";
 import type { Binding } from "../../src/layout/schema.ts";
 import { keyMove, keyRemap, keyRequest, moveAction, moveBetween, movePath } from "../../src/web/chat/key-move.ts";
 import { physicalKeyName } from "../../src/web/card/card-words.ts";
+import { keySearch } from "../../src/web/chat/key-search.ts";
 import { defaultCommandIndex } from "../../src/web/chat/commands.ts";
 import { key, none, tinyLayout } from "../helpers/workload.ts";
 
 const layout = tinyLayout([key("Q"), key("W"), key("A"), key("A")], [key("R"), key("X"), key("Z"), none]);
+
+test("a request stays on this layer until the person visits another one", () => {
+  const search = keySearch(layout);
+  expect(search("Swap R and X", "base", null, true)).toMatchObject({
+    kind: "choose-layer", layerId: "base", options: [{ layerId: "symbols", kind: "key-move", from: 0, to: 1 }],
+  });
+  expect(search("Swap R and X", "symbols", null, true)).toEqual(keyMove("Swap R and X", layout, "symbols", null));
+  expect(search("copy R to X", "base", null, true)).toMatchObject({ kind: "choose-layer", options: [{ copy: true }] });
+  expect(search("Make R send Escape", "base", null, true)).toMatchObject({ kind: "choose-layer", options: [{ kind: "remap", from: 0 }] });
+  expect(search("Make R Control", "base", null, true)).toMatchObject({ kind: "choose-layer", options: [{ kind: "choose-output", from: 0 }] });
+  expect(search("swap A and Q", "base", null, true)?.kind).toBe("choose-key");
+  expect(search("swap R and X", "base", null, false)).toBeNull();
+  expect(search("swap R and X", "base", { layerId: "base", positions: [0] }, true)).toBeNull();
+  expect(search("Make Q Tab", "symbols", { layerId: "symbols", positions: [0] }, true)).toBeNull();
+});
+
+test("layers that inherit either key, repeat an action or have no usable choice cannot take the edit", () => {
+  const keys = tinyLayout([key("Q"), key("W"), key("A"), key("B")], [key("R"), { kind: "transparent" }, none, none]);
+  const shift: Binding = { kind: "holdTap", tap: { code: "R" }, hold: { mods: ["LSFT"] }, profileId: "home" };
+  keys.layers.push({ id: "shift", name: "Shift", bindings: [shift, shift, none, none] });
+  const search = keySearch(keys);
+  expect(search("Swap R and W", "base", null, true)?.kind).toBe("no-match");
+  expect(search("Make R Right Option", "base", null, true)).toMatchObject({ kind: "choose-layer", options: [{ layerId: "symbols" }] });
+  expect(search("Change R to Escape", "base", null, true)).toMatchObject({ kind: "choose-layer", options: [
+    { layerId: "symbols", kind: "remap" }, { layerId: "shift", kind: "choose-key" },
+  ] });
+  for (const text of ["Swap R and W?", "Do not copy R to W", "Copy R to W then sync", "Make R better", "Make R R", "Change R to Escape and save", "Swap R and R", "Where is X?"]) {
+    expect(search(text, "base", null, true)).toBeNull();
+  }
+});
 
 test("a named remap opens a draft for the active layer and understands the same symbols as the key card", () => {
   const board = tinyLayout([key("CAPS_LOCK"), key("Q"), key("LEFT"), key("TAB")]);
@@ -18,6 +49,9 @@ test("a named remap opens a draft for the active layer and understands the same 
   expect(request("Set Tab to ⌫")).toMatchObject({ from: 3, binding: key("BACKSPACE") });
   expect(request("map Q to /")).toMatchObject({ from: 1, binding: key("SLASH") });
   expect(request("map Q to .")).toMatchObject({ from: 1, binding: key("DOT") });
+  for (const phrase of ["Make Q .", "Make Q send .", "Make Q act as .", "Make Q .."]) {
+    expect(request(phrase)).toEqual(request("map Q to ."));
+  }
   expect(request("map Q to 1")).toMatchObject({ from: 1, binding: key("N1") });
   expect(request("map Q to Numpad1")).toMatchObject({ from: 1, binding: key("KP_1") });
   const long = "Please change Left Arrow to Left Command";
@@ -119,6 +153,18 @@ test("a request to copy two selected keys asks for direction before showing a pr
   }
   for (const text of ["Copy?", "Please copy Q to A", "copy these keys then save"]) expect(keyRequest(text, layout, "base", pair)).toBeNull();
   expect(keyRequest("copy", layout, "symbols", pair)).toBeNull();
+});
+
+test("Ask never leads to a choice with every key disabled", () => {
+  const repeated = tinyLayout([key("TAB"), key("TAB"), key("RIGHT_SHIFT"), key("LEFT_SHIFT")]);
+  const input = keySearch(repeated);
+  for (const text of ["Make Tab Tab", "Swap Tab and Tab", "Copy Tab to Tab", "Change Tab to ⇥", "Copy ⇥ onto Tab"]) {
+    expect(input(text, "base", null, true)).toBeNull();
+  }
+  const partial = input("Copy Shift to Right Shift", "base", null, true);
+  if (partial?.kind !== "choose-key") throw new Error("Expected both Shift keys");
+  expect(partial.choose(2)).toBeNull();
+  expect(partial.choose(3)).toMatchObject({ from: 3, to: 2 });
 });
 
 test("Ask resolves each repeated name independently, including keys with the same printed symbol", () => {
