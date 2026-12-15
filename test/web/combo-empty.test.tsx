@@ -1,8 +1,8 @@
 // An empty combo list offers New combo where the page can start one, instead of only describing the shift-click (R3-23).
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ComboList } from "../../src/web/combos/ComboPane.tsx";
-import { tiny } from "../helpers/tiny.ts";
+import { ComboEditor, ComboList } from "../../src/web/combos/ComboPane.tsx";
+import { key, tiny } from "../helpers/tiny.ts";
 
 const empty = tiny({ combos: [] });
 const noop = () => {};
@@ -19,13 +19,28 @@ test("without one, it keeps the shift-click steps and no button that does nothin
   expect(html).toContain("Shift-click two or more keys");
 });
 
-test("while choosing keys for a two-key combo, why its keys can't be removed is said beside them, not only on hover (R4-17)", async () => {
-  const { ComboEditor } = await import("../../src/web/combos/ComboPane.tsx");
-  const layout = tiny({ combos: [] });
-  const draft = { id: "c1", isNew: true, name: "", positions: [0, 1], layerIds: "all" as const, output: null, timeoutMs: undefined };
-  const html = renderToStaticMarkup(
-    <ComboEditor token="t" layoutRef="lay" revisionId="rev" layout={layout} layerId="base" draft={draft} onDraft={noop} picking onPicking={noop} onBack={noop} onApplied={async () => {}} onStale={noop} />,
+function choosing(positions: number[]) {
+  const draft = { id: "c1", isNew: true, name: "", positions, layerIds: "all" as const, output: key("ESCAPE"), timeoutMs: undefined };
+  return renderToStaticMarkup(
+    <ComboEditor token="t" layoutRef="lay" revisionId="rev" layout={empty} layerId="base" draft={draft} onDraft={noop} picking onPicking={noop} onBack={noop} onApplied={async () => {}} onStale={noop} />,
   );
-  expect(html).toContain("A combo needs at least two keys.");
-  expect(html).toContain('aria-describedby="combo-too-few"');
+}
+
+test("each key can be removed by name while editing a two-key combo", () => {
+  const html = choosing([0, 1]);
+  expect(html).toContain('aria-label="Remove A"');
+  expect(html).toContain('aria-label="Remove B"');
+  expect(html).toContain("Done choosing keys");
+  expect(html).not.toContain('class="combo-space"');
+  expect(html).toContain('aria-label="Change what the keys send, now Esc"');
+});
+
+test("an unfinished pair shows every empty space and cannot be saved", () => {
+  for (const positions of [[], [1]]) {
+    const html = choosing(positions);
+    expect(html.match(/class="combo-space"/g)).toHaveLength(2 - positions.length);
+    expect(html).toContain(positions.length ? "Choose one more key on the board." : "Choose two keys on the board.");
+    expect(html).not.toContain("Done choosing keys");
+    expect(html).toMatch(/class="card-apply"[^>]*disabled/);
+  }
 });

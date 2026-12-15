@@ -49,6 +49,7 @@ interface Props {
   onOpen: (slot: HeroSlot) => void;
   /** Words under the cap for a screen reader: what the key does now. */
   label: string;
+  tapLabel?: string;
   size?: number;
   shape?: NonNullable<NonNullable<BoardDefinition["display"]>["keyShapes"]>[string] | undefined;
   materials?: NonNullable<BoardDefinition["display"]>["materials"] | undefined;
@@ -60,7 +61,7 @@ const withSpaceMark = (text: string): ReactNode[] =>
 // The card's hero (23#the-key-card): the key drawn large, in the same five layers as on the board. Its parts are its slots: the top face
 // is what a tap sends, the front skirt what a hold does, the top corners a double tap and a tap-then-hold. An empty slot is a faint word
 // on the cap, never a row of dashed boxes. Each part is a button that opens that slot's picker under the cap.
-export function HeroCap({ position, capTone, deck, legend, compactTap, tone, keycap, led, reach, hold, staticFront = null, doubleTap, tapThenHold, open, draft, changed, signal, onOpen, label, size = 112, shape, materials }: Props) {
+export function HeroCap({ position, capTone, deck, legend, compactTap, tone, keycap, led, reach, hold, staticFront = null, doubleTap, tapThenHold, open, draft, changed, signal, onOpen, label, tapLabel, size = 112, shape, materials }: Props) {
   const room = useRoom();
   const finish = useKeyFinish(position);
   const face = useRef<HTMLSpanElement>(null);
@@ -140,8 +141,8 @@ export function HeroCap({ position, capTone, deck, legend, compactTap, tone, key
         data-open={open === slot}
         data-changed={changed?.has(slot) === true}
         data-empty={value.text === null}
-        title={`${value.name}: ${value.text ?? "nothing yet"}`}
-        aria-label={`${value.name}: ${value.text ?? "nothing yet"}. ${value.text === null ? "Add" : "Change"}`}
+        title={slot === "tap" && tapLabel ? tapLabel : `${value.name}: ${value.text ?? "nothing yet"}`}
+        aria-label={slot === "tap" && tapLabel ? tapLabel : `${value.name}: ${value.text ?? "nothing yet"}. ${value.text === null ? "Add" : "Change"}`}
         aria-expanded={open === slot}
         onClick={() => onOpen(slot)}
       >

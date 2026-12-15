@@ -1399,10 +1399,6 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     }
     if (comboPicking && comboDraft !== null) {
       const has = comboDraft.positions.includes(index);
-      if (has && comboDraft.positions.length <= 2) {
-        toasts.show({ kind: "info", message: "A combo needs at least two keys" });
-        return;
-      }
       setComboDraft({ ...comboDraft, positions: (has ? comboDraft.positions.filter((candidate) => candidate !== index) : [...comboDraft.positions, index]).sort((a, b) => a - b) });
       return;
     }
@@ -2617,7 +2613,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 onStop={pinnedProposal !== null && hoveredProposal === null ? () => setPinnedProposal(null) : undefined}
               />
             ) : null}
-            {comboPicking ? (
+            {comboPicking && !narrow ? (
               <p className="place-banner" role="status">
                 <MousePointerClick size={16} aria-hidden="true" />
                 <span>Click keys to add or remove them from the combo. Escape stops.</span>
