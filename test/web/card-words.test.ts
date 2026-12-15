@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { applyWords, cardTitle, keyPressTitle, modWords } from "../../src/web/card/card-words.ts";
+import { applyWords, beforeTitle, cardTitle, keyPressTitle, modWords } from "../../src/web/card/card-words.ts";
 import { seatCard } from "../../src/web/card/card-seat.ts";
 import { cardUnit } from "../../src/web/keyboard/useFitUnit.ts";
 import type { Binding } from "../../src/layout/schema.ts";
@@ -13,6 +13,18 @@ const layout = {
 const ht = (hold: Binding extends never ? never : { mods: ("LCTL" | "RALT")[] } | { layerId: string }): Binding => ({ kind: "holdTap", tap: { code: "I" }, hold, profileId: "p" });
 
 describe("the key card's words", () => {
+  test("a changed tap names its existing hold once, while a changed hold shows both actions", () => {
+    const original: Binding = { kind: "holdTap", tap: { code: "ESCAPE" }, hold: { mods: ["LCTL"] }, profileId: "p" };
+    const tap: Binding = { ...original, tap: { code: "R" } };
+    const both: Binding = { ...tap, hold: { mods: ["LALT"] } };
+    expect(beforeTitle(original, tap, layout)).toBe("Esc");
+    expect(keyPressTitle(tap, layout)).toBe("R, or hold for Control");
+    expect(applyWords(original, tap, layout)).toBe("Change tap to R");
+    expect(beforeTitle(original, both, layout)).toBe("Esc, or hold for Control");
+    expect(applyWords(original, both, layout)).toBe("Tap for R, hold for Option");
+    expect(beforeTitle(original, { ...tap, profileId: "tuned" }, layout)).toBe("Esc, or hold for Control");
+  });
+
   test("a single modifier names the hand in the draft and on the save button", () => {
     const left: Binding = { kind: "modifier", mods: ["LCTL"] };
     const right: Binding = { kind: "modifier", mods: ["RCTL"] };

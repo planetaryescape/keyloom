@@ -32,7 +32,7 @@ import { KeySample } from "../keyboard/KeySample.tsx";
 import type { BoardDefinition, KeycapColour } from "../../boards/schema.ts";
 import { EncoderTurns } from "./EncoderTurns.tsx";
 import { layerDisplayName } from "../../layout/cap-words.ts";
-import { applyWords, keyPressTitle, keyPhrase, macMeaning, modWords, slotPhrase } from "../card/card-words.ts";
+import { applyWords, beforeTitle, keyPressTitle, keyPhrase, macMeaning, modWords, slotPhrase } from "../card/card-words.ts";
 import { layerLight } from "../light/layer-light.ts";
 import { capMods } from "../../layout/cap-words.ts";
 import { tapSlotAction } from "./dance.ts";
@@ -648,7 +648,7 @@ export function KeyPanel(props: Props) {
   const aplus = build?.kind === "qmk-docker" && build.wheelAdapter === "ploopy-aplus";
   const pressTitle = keyPressTitle(shownBinding ?? original, drawn);
   const title = isEncoder ? aplus ? `${position === 6 ? "Left" : "Right"} knob` : `${props.board?.hands.left.includes(position) ? "Left" : "Right"} encoder` : pressTitle;
-  const previousTitle = dirty && binding !== null ? keyPressTitle(original, layout) : props.savedBeforeTitle;
+  const previousTitle = dirty && binding !== null ? beforeTitle(original, binding, layout) : props.savedBeforeTitle;
   const Direction = preview ? ArrowLeftRight : ArrowRight;
   const transition = previousTitle !== undefined && previousTitle !== pressTitle
     ? <span className="card-previous">{previousTitle}<Direction size={16} aria-hidden="true" /><span className="sr-only">{preview ? " swaps with " : " changes to "}</span></span>

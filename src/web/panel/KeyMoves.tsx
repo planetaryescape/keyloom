@@ -9,7 +9,7 @@ interface Props {
   blockedReason: string | null;
 }
 
-export const KEY_MOVES_BLOCKED = "Save or discard to use key tools and Undo.";
+export const KEY_MOVES_BLOCKED = "Save or discard to swap, copy, paste or undo.";
 
 export function KeyMoves({ onSwap, onCopy, copied, pasteTargets, onPaste, blockedReason }: Props) {
   const disabled = blockedReason !== null;

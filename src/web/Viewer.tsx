@@ -76,7 +76,7 @@ import { useChange, type ChangeOutcome } from "./editor/useChange.ts";
 import { functionName } from "./editor/function-label.ts";
 import type { Placement } from "./editor/lost-functions.ts";
 import { RepeatPanel } from "./editor/RepeatPanel.tsx";
-import { keyPressTitle } from "./card/card-words.ts";
+import { beforeTitle } from "./card/card-words.ts";
 import type { LastChange } from "./editor/repeat-plan.ts";
 import { advancedLegend } from "./keyboard/advanced-legend.ts";
 import type { ComboLine } from "./keyboard/ComboLines.tsx";
@@ -1606,7 +1606,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     if (editing === null) return;
     const { layerId: appliedLayer, position } = editing;
     rememberSavedSlots(result);
-    setLastChange({ layerId: appliedLayer, position, ...change, beforeTitle: keyPressTitle(change.before, layout), revisionId: result.revisionId });
+    setLastChange({ layerId: appliedLayer, position, ...change, beforeTitle: beforeTitle(change.before, change.after, layout), revisionId: result.revisionId });
     const shown = await readAfterApply(onChanged, showAppliedNotShown);
     if (!shown) {
       closeUnshownCard();

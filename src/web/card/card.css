@@ -753,10 +753,10 @@
 .card-apply {
   display: inline-flex;
   min-width: 0;
-  height: 38px;
+  min-height: 38px;
   align-items: center;
   gap: var(--space-2);
-  padding: 0 var(--space-3) 0 var(--space-4);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
   border: 0;
   border-radius: var(--radius-md);
   background: var(--primary);
@@ -764,6 +764,9 @@
   font: inherit;
   font-size: var(--text-md);
   font-weight: var(--weight-semibold);
+  line-height: 1.25;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
@@ -1071,6 +1074,11 @@
   gap: 2px;
   padding-right: var(--space-1);
   border-right: 1px solid var(--line);
+}
+
+.card-head:has(.card-tools-note) .card-moves:has(:disabled),
+.card-head:has(.card-tools-note) .key-colour:has(fieldset:disabled) {
+  display: none;
 }
 
 .card-moves .card-icon {
@@ -1667,6 +1675,25 @@
 
 .card-head .card-heading p {
   margin-top: calc(-1 * var(--space-2));
+}
+
+@media (max-height: 440px) and (max-width: 900px) {
+  .key-card > .card-head {
+    padding-bottom: var(--space-1);
+  }
+
+  .key-card .card-foot {
+    gap: var(--space-1);
+    padding-block: var(--space-1);
+  }
+
+  .key-card .card-scroll .card-body {
+    padding-top: var(--space-1);
+  }
+
+  .key-card .card-hero {
+    padding-block: 0;
+  }
 }
 
 @media (max-height: 740px) {

@@ -2,6 +2,7 @@
 // Pure, so the card and its tests agree.
 import { isKeyCode, keyCodeInfo, keyCodeLabel } from "../../layout/keycodes.ts";
 import { keyWords } from "../../layout/describe.ts";
+import { deepEqual } from "../../layout/equal.ts";
 import { capMods, layerDisplayName } from "../../layout/cap-words.ts";
 import { nativeLegend } from "../../layout/native-legend.ts";
 import type { Binding, Layout, Macro, Mod, SlotAction } from "../../layout/schema.ts";
@@ -67,6 +68,16 @@ export function keyPressTitle(binding: Binding, layout: Parameters<typeof cardTi
   return `${title}${hold}${tapThenHold}`;
 }
 
+function onlyTapChanges(before: Binding, after: Binding): boolean {
+  return before.kind === "holdTap" && after.kind === "holdTap" && !before.tap.macroId && !after.tap.macroId
+    && !deepEqual(before.tap, after.tap) && deepEqual({ ...before, tap: after.tap }, after);
+}
+
+export function beforeTitle(before: Binding, after: Binding, layout: Parameters<typeof cardTitle>[1]): string {
+  if (before.kind === "holdTap" && onlyTapChanges(before, after)) return keyPhrase(before.tap.code, before.tap.mods);
+  return keyPressTitle(before, layout);
+}
+
 /** The card's title: what the key is, said plainly ("S, or hold for Option", "Go to Navigation"). */
 export function cardTitle(binding: Binding, layout: Pick<Layout, "layers" | "macros" | "tapDances" | "passthrough">): string {
   switch (binding.kind) {
@@ -117,6 +128,7 @@ export function applyWords(before: Binding, after: Binding, layout: Pick<Layout,
   switch (after.kind) {
     case "holdTap": {
       const tap = keyPhrase(after.tap.code, after.tap.mods);
+      if (onlyTapChanges(before, after)) return `Change tap to ${tap}`;
       const hold = "mods" in after.hold ? modWords(after.hold.mods) : layerName(layout, after.hold.layerId);
       const sameTap = before.kind === "holdTap" && JSON.stringify(before.tap) === JSON.stringify(after.tap);
       return sameTap || before.kind !== "holdTap" ? `Hold ${tap} for ${hold}` : `Tap for ${tap}, hold for ${hold}`;

@@ -163,8 +163,9 @@ test("an unsided output lights the chosen source and waits for a modifier before
     await choiceKey("ArrowDown");
     await choiceKey("Enter", true);
     expect(chat.edits).toEqual([]);
-    expect(document.activeElement).toBe(choices[1]);
-    await act(() => choices[1]?.click());
+    const right = choices.item(1);
+    expect(document.activeElement).toBe(right);
+    await act(() => right.click());
     expect(chat.edits).toEqual([63]);
     expect(chat.paths).toEqual([]);
   } finally {
