@@ -29,6 +29,8 @@ export function keyPhrase(code: string, mods?: readonly Mod[]): string {
   return mods === undefined || mods.length === 0 ? key : `${modWords(mods)} + ${key}`;
 }
 
+export function physicalKeyName(code: string): string;
+export function physicalKeyName(code: string | undefined): string | undefined;
 export function physicalKeyName(code: string | undefined): string | undefined {
   if (!code || !isKeyCode(code)) return code === "FN" ? "Fn" : code;
   if (keyCodeInfo(code).category === "modifier") return `${code.startsWith("LEFT_") ? "Left" : "Right"} ${keyPhrase(code)}`;
@@ -78,19 +80,20 @@ export function beforeTitle(before: Binding, after: Binding, layout: Parameters<
   return keyPressTitle(before, layout);
 }
 
+export function modifierName(binding: Extract<Binding, { kind: "key" | "modifier" }>): string | undefined {
+  if (binding.kind === "key") {
+    if (binding.mods?.length || !isKeyCode(binding.code) || keyCodeInfo(binding.code).category !== "modifier") return undefined;
+    return physicalKeyName(binding.code);
+  }
+  const [only] = binding.mods;
+  return only && binding.mods.length === 1 ? `${only.startsWith("L") ? "Left" : "Right"} ${modWords(binding.mods)}` : undefined;
+}
+
 /** The card's title: what the key is, said plainly ("S, or hold for Option", "Go to Navigation"). */
 export function cardTitle(binding: Binding, layout: Pick<Layout, "layers" | "macros" | "tapDances" | "passthrough">): string {
   switch (binding.kind) {
-    case "key":
-      if (!binding.mods?.length && isKeyCode(binding.code) && keyCodeInfo(binding.code).category === "modifier") {
-        return physicalKeyName(binding.code) ?? keyPhrase(binding.code);
-      }
-      return keyPhrase(binding.code, binding.mods);
-    case "modifier": {
-      const [only] = binding.mods;
-      const label = modWords(binding.mods);
-      return only && binding.mods.length === 1 ? `${only.startsWith("L") ? "Left" : "Right"} ${label}` : label;
-    }
+    case "key": return modifierName(binding) ?? keyPhrase(binding.code, binding.mods);
+    case "modifier": return modifierName(binding) ?? modWords(binding.mods);
     case "holdTap": {
       const hold = "mods" in binding.hold ? modWords(binding.hold.mods) : layerName(layout, binding.hold.layerId);
       const tap = binding.tap.macroId ? (layout.macros.find((m) => m.id === binding.tap.macroId)?.name ?? binding.tap.macroId) : keyPhrase(binding.tap.code, binding.tap.mods);

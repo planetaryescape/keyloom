@@ -190,7 +190,7 @@ test("the named hand distinguishes modifiers with the same printed legend", () =
   ]);
   for (const name of ["Option", "Alt", "⌥"]) expect(keyMove(`swap ${name} and W`, layout, "base", null)).toBeNull();
   expect(keyMove("swap Left Option and Right Option", layout, "base", null)).toMatchObject({
-    from: 0, to: 1, detail: "Left Alt ⇄ Right Alt · Base",
+    from: 0, to: 1, detail: "Left Option ⇄ Right Option · Base",
   });
   expect(keyMove("copy Right Alt to Escape", layout, "base", null)).toMatchObject({ from: 1, to: 2, copy: true });
   expect(keyMove("swap Left Option and Right Option", { ...layout, firmware: "kanata" }, "base", null)?.detail).toBe("Left Option ⇄ Right Option · Base");

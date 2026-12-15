@@ -76,7 +76,7 @@ import { useChange, type ChangeOutcome } from "./editor/useChange.ts";
 import { functionName } from "./editor/function-label.ts";
 import type { Placement } from "./editor/lost-functions.ts";
 import { RepeatPanel } from "./editor/RepeatPanel.tsx";
-import { beforeTitle } from "./card/card-words.ts";
+import { beforeTitle, modifierName } from "./card/card-words.ts";
 import type { LastChange } from "./editor/repeat-plan.ts";
 import { advancedLegend } from "./keyboard/advanced-legend.ts";
 import type { ComboLine } from "./keyboard/ComboLines.tsx";
@@ -647,8 +647,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     view.layers.findIndex((candidate) => candidate.id === layer?.id),
   );
   const descriptions = useMemo(
-    () => keys.map((_, index) => describeKey(view, layerIndex, index)),
-    [view, layerIndex, keys],
+    () => keys.map((_, index) => describeKey(view, layerIndex, index, advanced ? undefined : modifierName)),
+    [view, layerIndex, keys, advanced],
   );
   // Firmware names, in the Advanced view only (D-101).
   const legendOverrides = useMemo(

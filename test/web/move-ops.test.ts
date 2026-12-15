@@ -36,6 +36,8 @@ describe("swapping", () => {
       ["TAB", "BACKSPACE", "Tab", "Backspace"],
       ["N1", "N2", "1", "2"],
       ["SEMICOLON", "SLASH", "Semicolon", "Slash"],
+      ["LEFT_GUI", "RIGHT_ALT", "Left Command", "Right Option"],
+      ["LEFT_ALT", "RIGHT_GUI", "Left Option", "Right Command"],
     ] as const) {
       const layout = tiny();
       layout.layers[0]!.bindings[0] = key(source);
@@ -44,6 +46,24 @@ describe("swapping", () => {
       expect(match).toMatchObject({ fromLabel: first, toLabel: second, to: at("base", 1) });
       expect(match?.ops).toEqual([{ op: "swapBindings", a: at("base", 0), b: at("base", 1) }]);
     }
+  });
+
+  test("a single modifier swaps by side and keeps its original binding", () => {
+    const layout = tiny();
+    const keys = layout.layers[0]!.bindings;
+    keys[1] = { kind: "modifier", mods: ["RALT"] };
+    keys[3] = key("LEFT_ALT");
+    const edit = { op: "setBinding", at: at("base", 0), binding: key("RIGHT_ALT") } as const;
+    const match = matchingSwap(layout, [edit]);
+    expect(match).toMatchObject({ to: at("base", 1), fromLabel: "A", toLabel: "Right Option" });
+    const result = applyOps(layout, match?.ops ?? []);
+    expect(result.ok && result.layout.layers[0]?.bindings).toEqual([{ kind: "modifier", mods: ["RALT"] }, key("A"), ...keys.slice(2)]);
+    expect(matchingSwap(layout, [{ op: "setBinding", at: at("base", 1), binding: { kind: "modifier", mods: ["LALT"] } }]))
+      .toMatchObject({ to: at("base", 3), fromLabel: "Right Option", toLabel: "Left Option" });
+    keys[3] = key("RIGHT_ALT");
+    expect(matchingSwap(layout, [edit])).toBeNull();
+    keys[1] = { kind: "modifier", mods: ["LCTL", "RALT"] };
+    expect(matchingSwap(layout, [{ ...edit, at: at("base", 1) }])).toBeNull();
   });
 
   test("a selected Escape can swap with Backspace even when another key also taps Escape", () => {

@@ -23,6 +23,13 @@ describe("History rows in people's words (D-312)", () => {
     expect(historyWords("Renamed layer-3 to Numbers", layout).text).toBe("Renamed a layer to Numbers");
   });
 
+  test("a single modifier keeps its side after a remap or a swap", () => {
+    expect(historyWords("The Q key on Base: Right Ctrl", layout).text).toBe("Right Control");
+    expect(historyWords("Undo: Swapped Left GUI on Base and Right Alt on Base", layout)).toMatchObject({
+      how: "Undone", swap: ["Left Command", "Right Option"],
+    });
+  });
+
   test("a new legend-named summary splits into cap, layer and change", () => {
     expect(historyWords("Back to: The F key on Base: F17", layout)).toEqual({ how: "Went back", cap: "F", layer: "Base", text: "F17" });
   });

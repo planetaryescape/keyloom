@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { applyWords, beforeTitle, cardTitle, keyPressTitle, modWords } from "../../src/web/card/card-words.ts";
+import { applyWords, beforeTitle, cardTitle, keyPressTitle, modifierName, modWords } from "../../src/web/card/card-words.ts";
+import { describeKey } from "../../src/layout/describe.ts";
+import { tiny } from "../helpers/tiny.ts";
 import { seatCard } from "../../src/web/card/card-seat.ts";
 import { cardUnit } from "../../src/web/keyboard/useFitUnit.ts";
 import type { Binding } from "../../src/layout/schema.ts";
@@ -32,6 +34,17 @@ describe("the key card's words", () => {
     expect(keyPressTitle(right, layout)).toBe("Right Control");
     expect(cardTitle({ kind: "key", code: "RIGHT_GUI" }, layout)).toBe("Right Command");
     expect(applyWords(left, right, layout)).toBe("Make it Right Control");
+  });
+
+  test("spoken labels follow the card, including through a transparent key, without rewriting shortcuts", () => {
+    const board = tiny();
+    board.layers[0]!.bindings[0] = { kind: "modifier", mods: ["RALT"] };
+    board.layers[0]!.bindings[1] = { kind: "key", code: "S", mods: ["LCTL"] };
+    board.layers[0]!.bindings[2] = { kind: "key", code: "LEFT_GUI" };
+    expect(describeKey(board, 0, 0, modifierName)?.headline).toBe("Holds Right Option while pressed");
+    expect(describeKey(board, 0, 1, modifierName)).toEqual(describeKey(board, 0, 1));
+    expect(describeKey(board, 1, 2, modifierName)?.headline).toEndWith("Sends Left Command");
+    expect(describeKey(board, 1, 2)?.headline).toEndWith("Sends Left GUI");
   });
 
   test("the same dance ID can change its hold, double tap and tap then hold", () => {

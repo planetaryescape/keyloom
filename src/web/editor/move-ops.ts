@@ -2,10 +2,9 @@
 // one change set, so a swap, a drag, a paste and a quick-assign run each undo in one step.
 import type { ChangeOp, Slot } from "../../layout/change.ts";
 import type { Binding, Layout } from "../../layout/schema.ts";
-import { keyWords } from "../../layout/describe.ts";
-import { isKeyCode } from "../../layout/keycodes.ts";
+import { physicalKeyName } from "../card/card-words.ts";
 import { bindingSummary, sameBinding } from "./draft.ts";
-import { keysOnLayer } from "./move-targets.ts";
+import { keysOnLayer, singleKeyCode } from "./move-targets.ts";
 import { keyIn, layerName } from "../../validation/words.ts";
 
 export const sameSlot = (a: Slot, b: Slot) => a.layerId === b.layerId && a.position === b.position;
@@ -31,15 +30,14 @@ export function matchingSwap(layout: Layout, ops: readonly ChangeOp[] | null) {
   if (!ops || ops.length !== 1 || change?.op !== "setBinding") return null;
   const { at, binding } = change;
   const layer = layout.layers.find((item) => item.id === at.layerId);
-  const before = layer?.bindings[at.position];
-  if (!layer || before?.kind !== "key" || binding.kind !== "key" || before.mods?.length || binding.mods?.length) return null;
-  if (before.code === binding.code || !isKeyCode(before.code) || !isKeyCode(binding.code)) return null;
-  const fromLabel = keyWords(before.code);
-  const toLabel = keyWords(binding.code);
+  const before = singleKeyCode(layer?.bindings[at.position]);
+  const after = singleKeyCode(binding);
+  if (!layer || !before || !after || before === after) return null;
+  const fromLabel = physicalKeyName(before);
+  const toLabel = physicalKeyName(after);
   const position = keysOnLayer(layout, layer.id)(toLabel);
   if (position === null || position === at.position) return null;
-  const target = layer.bindings[position];
-  if (!target || !sameBinding(binding, target)) return null;
+  if (singleKeyCode(layer.bindings[position]) !== after) return null;
   const to = { layerId: at.layerId, position };
   const swap = swapOps(layout, at, to);
   return swap && { to, ops: swap, summary: swapSummary(layout, at, to), fromLabel, toLabel };

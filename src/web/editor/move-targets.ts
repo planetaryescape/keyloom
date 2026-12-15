@@ -7,6 +7,11 @@ import { keyPhrase, modWords, physicalKeyName } from "../card/card-words.ts";
 import { keyForChar } from "../panel/slots.ts";
 import { MODIFIER_KEY } from "./draft.ts";
 
+export function singleKeyCode(binding: Binding | undefined): KeyCode | null {
+  if (binding?.kind === "modifier" && binding.mods.length === 1 && binding.mods[0]) return MODIFIER_KEY[binding.mods[0]];
+  return binding?.kind === "key" && !binding.mods?.length && isKeyCode(binding.code) ? binding.code : null;
+}
+
 function keyNames(code: KeyCode): string[] {
   const key = keyCodeInfo(code);
   const plain = keyPhrase(code);
@@ -14,7 +19,7 @@ function keyNames(code: KeyCode): string[] {
   const names = [key.label, plain, ...aliases, ...aliases.filter((a) => a.includes("_")).map((a) => a.replaceAll("_", " "))];
   if (key.category === "modifier") {
     const short = key.name.replace(/^(LEFT|RIGHT)_/, "");
-    names.push(physicalKeyName(code) ?? plain, key.label.replace(/^(Left|Right) /, ""), short);
+    names.push(physicalKeyName(code), key.label.replace(/^(Left|Right) /, ""), short);
     if (short === "GUI") names.push("Cmd", "Win", "Meta");
   }
   return names;

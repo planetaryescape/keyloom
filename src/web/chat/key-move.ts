@@ -3,8 +3,8 @@ import { keyWords } from "../../layout/describe.ts";
 import { kanataName, keyCodeInfo, type KeyCode } from "../../layout/keycodes.ts";
 import type { Binding, Layout } from "../../layout/schema.ts";
 import { keyPressTitle, modWords, physicalKeyName } from "../card/card-words.ts";
-import { bindingSummary, MODIFIER_KEY, sameBinding } from "../editor/draft.ts";
-import { matchingKeys, namedOutputs } from "../editor/move-targets.ts";
+import { bindingSummary, sameBinding } from "../editor/draft.ts";
+import { matchingKeys, namedOutputs, singleKeyCode } from "../editor/move-targets.ts";
 import { modOfKey } from "../panel/slots.ts";
 import { keyLabel, layerName } from "./proposal-facts.ts";
 
@@ -162,14 +162,8 @@ export function keyMove(text: string, layout: Layout, layerId: string, selection
 }
 
 export function moveAction(binding: Binding, layout: Layout): string {
-  if (layout.firmware === "kanata") {
-    if (binding.kind === "key" && !binding.mods?.length) return physicalKeyName(binding.code) ?? binding.code;
-    if (binding.kind === "modifier" && binding.mods.length === 1 && binding.mods[0]) {
-      const code = MODIFIER_KEY[binding.mods[0]];
-      return physicalKeyName(code) ?? code;
-    }
-  }
-  if (binding.kind === "key" && !binding.mods?.length) return keyWords(binding.code);
+  const code = singleKeyCode(binding);
+  if (code) return physicalKeyName(code);
   if (binding.kind === "holdTap" && !binding.tap.macroId && !binding.tap.mods?.length) {
     const hold = "mods" in binding.hold ? modWords(binding.hold.mods) : layerName(layout, binding.hold.layerId);
     return `Tap ${keyWords(binding.tap.code)}, hold ${hold}`;
