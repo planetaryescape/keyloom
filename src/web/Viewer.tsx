@@ -69,7 +69,7 @@ import { useMadeConfigRefresh } from "./configs/useMadeConfigRefresh.ts";
 import { ComboEditor, ComboList, comboDraftWaits, draftFromCombo, openComboFromElsewhere, type ComboDraft } from "./combos/ComboPane.tsx";
 import { combosOn, newComboId } from "./combos/combo-ops.ts";
 import { bindingSummary, draftFromBinding, withBinding, type Draft } from "./editor/draft.ts";
-import { draftsForChat, draftsOn, park, slotKey, stillApplying, unpark, type ParkedDrafts } from "./editor/parked-drafts.ts";
+import { draftsForChat, draftsOn, park, slotKey, stillApplying, unpark, type PanelSnapshot, type ParkedDrafts } from "./editor/parked-drafts.ts";
 import { DropConfirm } from "./editor/DropConfirm.tsx";
 import { bindingAt, copyOps, copySummary, pasteOps, pasteSummary, quickAssignOps, quickAssignSummary, sameSlot, swapOps, swapSummary } from "./editor/move-ops.ts";
 import { useChange, type ChangeOutcome } from "./editor/useChange.ts";
@@ -176,7 +176,7 @@ export type Arrival = { layerName: string | null; chatOpen: boolean; thread: Car
 // `resume` is a draft kept from an earlier visit to this key (D-317); the card opens on it.
 type AppliedKeys = KeyTravel & { layerId: string };
 type ChangeFeedback = { quiet?: boolean; transfer?: AppliedKeys; onSuccess?: () => void };
-type Editing = { layerId: string; position: number; focus: boolean; resume?: Draft };
+type Editing = { layerId: string; position: number; focus: boolean; resume?: PanelSnapshot };
 const CLEAN: DraftState = { binding: null, dirty: false, after: null };
 const NONE: ReadonlySet<number> = new Set();
 const INSPECT_KEY = "keyloom.inspect";
@@ -1303,15 +1303,15 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     const kept = panel.current?.snapshot() ?? null;
     const original = layout.layers.find((candidate) => candidate.id === editing.layerId)?.bindings[editing.position];
     if (kept === null || original === undefined) return;
-    setParked((now) => park(now, { slot: { layerId: editing.layerId, position: editing.position }, panel: kept, binding: draft.binding, original }));
+    setParked((now) => park(now, { slot: { layerId: editing.layerId, position: editing.position }, ...kept, binding: draft.binding, original }));
   }
 
   /** The kept draft for a key, taken off the board while its card is open, as Editing's `resume`. */
-  function resumeFor(layerId: string, position: number): { resume?: Draft } {
+  function resumeFor(layerId: string, position: number): { resume?: PanelSnapshot } {
     const entry = parked.get(slotKey({ layerId, position }));
     if (entry === undefined) return {};
     setParked((now) => unpark(now, entry.slot));
-    return { resume: entry.panel };
+    return { resume: entry };
   }
 
   function select(index: number | null) {
@@ -1397,7 +1397,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     setPlacements([]);
     setRepeating(false);
     setSwapping(null);
-    const start = suggestion ? { resume: suggestion } : resumeFor(onLayer ?? layer.id, position);
+    const start = suggestion ? { resume: { panel: suggestion } } : resumeFor(onLayer ?? layer.id, position);
     setEditing({ layerId: onLayer ?? layer.id, position, focus: true, ...start });
   }
 
@@ -1447,8 +1447,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   }
 
   // A chip is the one way from the chat to a key's panel (D-099).
-  function openKeyFromChip(position: number) {
-    const chipLayer = chatSelection?.layerId ?? layer?.id;
+  function openKeyFromChip(position: number, draftLayer?: string) {
+    const chipLayer = draftLayer ?? chatSelection?.layerId ?? layer?.id;
     if (chipLayer === undefined) return;
     // The key replaces the conversation; its request/history stay mounted, not layered underneath (D-410).
     setChatOpen(false);
@@ -1641,6 +1641,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   }
 
   const chatDrafts = useMemo(() => draftsForChat(parked), [parked]);
+  const draftSlots = useMemo(() => Array.from(parked.values(), (entry) => entry.slot), [parked]);
   // The config names a reply's `{config:…}` marker can draw (D-468): the list the page already switches between.
   const configNames = useMemo(() => new Map(chrome.layouts.map((candidate) => [candidate.id, candidate.name])), [chrome.layouts]);
 
@@ -1717,6 +1718,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   );
   const chatCommands = {
     find: findCommands,
+    draftSlots,
     showMove: setMovePath,
     geometry,
     reviewDetail: reviewMarks.detail,

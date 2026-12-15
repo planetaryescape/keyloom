@@ -1,5 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
+import type { Slot } from "../../src/layout/change.ts";
 import { ChatPanel } from "../../src/web/chat/ChatPanel.tsx";
+import type { ChatDrafts } from "../../src/web/chat/useChat.ts";
 import { matchCommands, type Command } from "../../src/web/chat/commands.ts";
 import { act, mount, setUpDom, type } from "../helpers/dom.tsx";
 import { loadFixture } from "../server/fixture.ts";
@@ -14,7 +16,13 @@ async function enter() {
   await act(async () => document.querySelector(draftInput)?.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
 }
 
-async function modelOff({ blocked = false, kanata = false, selected = false } = {}) {
+async function modelOff({ blocked = false, kanata = false, selected = false, drafts = [], draftSlots = drafts }: {
+  blocked?: boolean;
+  kanata?: boolean;
+  selected?: boolean;
+  drafts?: ChatDrafts;
+  draftSlots?: Slot[];
+} = {}) {
   const paths: string[] = [];
   const calls: string[] = [];
   const realFetch = globalThis.fetch;
@@ -43,6 +51,7 @@ async function modelOff({ blocked = false, kanata = false, selected = false } = 
         onHighlightDecision={() => {}}
         selection={selected ? { layerId: "base", positions: [0] } : null}
         onRemoveKey={() => {}}
+        onOpenKey={(position, layerId) => calls.push(`open ${layerId} ${position}`)}
         onClearSelection={() => calls.push("clear selection")}
         onRestoreSelection={() => {}}
         pinnedId={null}
@@ -50,7 +59,9 @@ async function modelOff({ blocked = false, kanata = false, selected = false } = 
         onPin={() => {}}
         onApplied={async () => {}}
         onOpenRelease={() => {}}
+        drafts={drafts}
         commands={{
+          draftSlots,
           layerId: fixture.document.layers[0]?.id,
           find: (text) => matchCommands(text, { configs: [], currentId: "daily", boardName: fixture.board.name }).filter((command) => !kanata || command.kind !== "lab"),
           run: (command: Command) => { calls.push(command.kind); return !blocked; },
@@ -77,6 +88,38 @@ test("a named edit shows both caps and opens the editor without a provider, a sa
     await enter();
     expect(chat.calls).toEqual(["remap"]);
     expect(document.querySelector<HTMLTextAreaElement>(draftInput)?.value).toBe("");
+    expect(chat.paths).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
+
+test("a parked edit shows the before and after keys and returns to its own layer without sending the message", async () => {
+  const chat = await modelOff({ drafts: [{ layerId: "base", position: 16, binding: { kind: "key", code: "R" } }] });
+  try {
+    await type(draftInput, "Swap Q and W");
+    expect(document.querySelector(".move-match")).toBeNull();
+    const resume = document.querySelector<HTMLButtonElement>(".composer-drafts button");
+    expect(resume?.textContent).toContain("Resume Q → R");
+    expect(resume?.textContent).toContain("Base");
+    await act(() => resume?.click());
+    expect(chat.calls).toEqual(["open base 16"]);
+    expect(document.querySelector<HTMLTextAreaElement>(draftInput)?.value).toBe("Swap Q and W");
+    expect(chat.paths).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
+
+test("an unfinished hold can be reopened even though it has no binding to send", async () => {
+  const chat = await modelOff({ draftSlots: [{ layerId: "numbers", position: 10 }] });
+  try {
+    await type(draftInput, "Change Q to R");
+    expect(document.querySelector(".move-match")).toBeNull();
+    const resume = document.querySelector<HTMLButtonElement>(".composer-drafts button");
+    expect(resume?.textContent).toContain("Numbers · Incomplete");
+    await act(() => resume?.click());
+    expect(chat.calls).toEqual(["open numbers 10"]);
     expect(chat.paths).toEqual([]);
   } finally {
     chat.restore();

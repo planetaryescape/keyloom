@@ -32,8 +32,10 @@ describe("kept drafts", () => {
     expect(after.kept.size).toBe(0);
   });
 
-  test("only complete drafts go to the chat", () => {
-    const drafts = park(park(new Map(), entry(30, { kind: "key", code: "Q" })), entry(31, null));
+  test("the reason stays with the key and only complete bindings go to the chat", () => {
+    const kept = { ...entry(30, { kind: "key", code: "Q" }), reason: "Keep the hold" };
+    const drafts = park(park(new Map(), kept), entry(31, null));
+    expect(stillApplying(drafts, layout(S)).kept.get(slotKey(kept.slot))?.reason).toBe("Keep the hold");
     expect(draftsForChat(drafts)).toEqual([{ layerId: "base", position: 30, binding: { kind: "key", code: "Q" } }]);
   });
 

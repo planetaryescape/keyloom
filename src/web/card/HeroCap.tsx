@@ -69,7 +69,7 @@ export function HeroCap({ capTone, deck, legend, compactTap, tone, keycap, led, 
       { translate: "0 -0.6px", offset: 0.73 },
       { translate: "0 0" },
     ], { duration: 164, easing: "ease-out" }));
-    return () => press.forEach((movement) => movement.cancel());
+    return () => press.forEach((movement) => movement.finish());
   }, [draft, legend.tap, legend.hold, legend.double, legend.tapHold]);
   const probe = useRef<HTMLSpanElement>(null);
   const compactProbe = useRef<HTMLSpanElement>(null);

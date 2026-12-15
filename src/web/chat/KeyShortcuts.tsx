@@ -3,10 +3,13 @@ import { useMemo } from "react";
 import type { ChatSelection } from "../../api/http.ts";
 import { keyPlace } from "../../boards/key-names.ts";
 import type { BoardDefinition, Geometry } from "../../boards/schema.ts";
+import type { Slot } from "../../layout/change.ts";
+import { bindingLegend } from "../../layout/legend.ts";
 import type { Layout } from "../../layout/schema.ts";
 import { physicalKeyName } from "../card/card-words.ts";
 import { moveCap } from "./MoveKeys.tsx";
-import { keyLabel, layerName } from "./proposal-facts.ts";
+import { keyLabel, layerName, slotKey } from "./proposal-facts.ts";
+import type { ChatDrafts } from "./useChat.ts";
 import { keyMove, moveAction, moveBetween, type KeyMove } from "./key-move.ts";
 
 function example(layout: Layout, layerId: string) {
@@ -19,6 +22,33 @@ function example(layout: Layout, layerId: string) {
   const text = `Swap ${first} and ${second}`;
   const move = keyMove(text, layout, layerId, null);
   return move && { text, move, change: `Change ${first} to Escape` };
+}
+
+export function DraftKeys({ layout, slots, drafts, canSend, onEdit }: {
+  layout: Layout;
+  slots: readonly Slot[];
+  drafts: ChatDrafts;
+  canSend: boolean;
+  onEdit: ((position: number, layerId: string) => void) | undefined;
+}) {
+  const complete = new Map(drafts.map((draft) => [slotKey(draft), draft.binding]));
+  return <div className="composer-drafts">
+    <div role="group" aria-label="Unfinished key edits">
+      {slots.map((slot) => {
+        const id = slotKey(slot);
+        const before = keyLabel(layout, slot);
+        const binding = complete.get(id);
+        const after = binding && bindingLegend(binding, layout).tap;
+        const name = layerName(layout, slot.layerId);
+        return <button key={id} type="button" disabled={!onEdit} onClick={() => onEdit?.(slot.position, slot.layerId)}>
+          <Pencil size={14} aria-hidden="true" />
+          <strong>Resume {before}{after && after !== before ? ` → ${after}` : ""}</strong>
+          <span>{name}{binding ? "" : " · Incomplete"}</span>
+        </button>;
+      })}
+    </div>
+    {canSend && drafts.length > 0 && <span>{drafts.length !== slots.length ? "Your message includes only complete drafts." : drafts.length === 1 ? "Your message includes this draft." : "Your message includes these drafts."}</span>}
+  </div>;
 }
 
 export function KeyShortcuts({ layout, board, geometry, layerId, selection, compact, onEdit, onPreview, onExample }: {

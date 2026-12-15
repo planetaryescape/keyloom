@@ -14,7 +14,7 @@ import { DecisionsView } from "../decisions/DecisionsView.tsx";
 import { OutcomeQuestions } from "../decisions/OutcomeQuestions.tsx";
 import { useDecisions, useOutcomeQuestions } from "../decisions/useDecisions.ts";
 import { keyMove, keyRemap, moveBetween, movePath, type KeyMove, type MovePath } from "./key-move.ts";
-import { KeyShortcuts } from "./KeyShortcuts.tsx";
+import { DraftKeys, KeyShortcuts } from "./KeyShortcuts.tsx";
 import { KeyMovePreview } from "./KeyMovePreview.tsx";
 import { MoveKeys } from "./MoveKeys.tsx";
 import { defaultCommandIndex, isWatchTypingRequest, TYPING_LAB, type Command } from "./commands.ts";
@@ -81,7 +81,7 @@ interface Props {
   selection: ChatSelection | null;
   onRemoveKey: (position: number) => void;
   /** Opens a chip's key in the key panel. */
-  onOpenKey?: (position: number) => void;
+  onOpenKey?: (position: number, layerId?: string) => void;
   onClearSelection: () => void;
   /** Puts a selection back after a message was refused, so pointing at keys isn't lost with it. */
   onRestoreSelection: (selection: ChatSelection) => void;
@@ -125,7 +125,7 @@ interface Props {
   /** Key changes kept on the board and not applied (D-317); sent with each message so the agent knows them. */
   drafts?: ChatDrafts;
   /** ⌘K commands (D-315): what the typed text can just do, offered above "Ask keyloom". */
-  commands?: { find: (text: string) => Command[]; run: (command: Command, drops?: readonly string[]) => boolean | void; showMove?: (move: MovePath | null) => void; reviewDetail?: string | undefined; layerId?: string | undefined; geometry?: Geometry };
+  commands?: { find: (text: string) => Command[]; run: (command: Command, drops?: readonly string[]) => boolean | void; showMove?: (move: MovePath | null) => void; reviewDetail?: string | undefined; layerId?: string | undefined; geometry?: Geometry; draftSlots?: readonly Slot[] };
 }
 
 // A page that hands in no config names still reads a marker as words: the id it carries.
@@ -224,7 +224,8 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   const findCommands = commands?.find;
   const labSupported = board.firmware !== "kanata";
   const [move, setMove] = useState<{ command: KeyMove; revision: string } | null>(null);
-  const moveLayer = drafts.length === 0 && !repairDraft && !streaming && pinnedId === null ? commands?.layerId : undefined;
+  const draftSlots = commands?.draftSlots ?? drafts;
+  const moveLayer = draftSlots.length === 0 && !repairDraft && !streaming && pinnedId === null ? commands?.layerId : undefined;
   const commandRows = useMemo((): Command[] => {
     if (streaming || findCommands === undefined) return [];
     if (isWatchTypingRequest(draft)) {
@@ -798,7 +799,8 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             {needsModel && chat.problem === null && variant === "bar" ? (
               <>
               {draft.trim() && !commandRows.length ? <p className="chat-draft-hint">{
-                !moveLayer ? "Finish your current edit before changing another key. You can still open History."
+                draftSlots.length ? (draftSlots.length === 1 ? "Save or discard your unfinished edit first." : "Save or discard your unfinished edits first.")
+                  : !moveLayer ? "Finish your current edit before changing another key. You can still open History."
                   : selection?.positions.length === 1 ? "Try “Make this key Escape” or select a second key to swap or copy."
                     : selection ? "Select two keys and type “swap” to preview the change."
                       : "Name a key and what it should send, or pick two keys to swap or copy. You can also open Review or History."
@@ -945,13 +947,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             onClose={() => setMove(null)}
           />, document.body)}
           {watchNotice && commandRows[0]?.kind === "lab" ? <p className="chat-local-notice" role="status">{TYPING_UNAVAILABLE}</p> : null}
-          {drafts.length === 0 ? null : (
-            // Said, so BK knows what the agent is told besides his words (D-317).
-            <p className="composer-drafts">
-              {drafts.length === 1 ? "Your draft on " : "Your drafts on "}
-              {drafts.map((d) => keyLabel(layout, { layerId: d.layerId, position: d.position })).join(", ")} {drafts.length === 1 ? "goes" : "go"} with your message, not applied yet.
-            </p>
-          )}
+          {draftSlots.length > 0 && <DraftKeys layout={layout} slots={draftSlots} drafts={drafts} onEdit={onOpenKey} canSend={!needsModel} />}
           {editingRequest ? (
             <div className="repair-provider">
               {modelButton}

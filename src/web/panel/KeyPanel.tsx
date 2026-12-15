@@ -24,6 +24,7 @@ import {
   type LostFunction, type Placement, canDrop, dropReason, keyName, lostFunctionsIn, placeableBinding, splitLost,
 } from "../editor/lost-functions.ts";
 import { matchingSwap } from "../editor/move-ops.ts";
+import type { PanelSnapshot } from "../editor/parked-drafts.ts";
 import { useOpsCheck } from "../editor/useCheck.ts";
 import { Validation } from "../editor/Validation.tsx";
 import { advancedLegend } from "../keyboard/advanced-legend.ts";
@@ -76,7 +77,7 @@ export interface KeyPanelHandle {
   /** Closes an open picker and says whether there was one, so Escape closes the picker before the panel. */
   closePicker: () => boolean;
   /** The draft as the panel holds it, so the page can keep it when the card closes and give it back when the key opens (D-317). */
-  snapshot: () => Draft | null;
+  snapshot: () => PanelSnapshot | null;
 }
 
 export type KeyHint = Slot & { swapWith?: number };
@@ -101,7 +102,7 @@ interface Props {
   blocked: boolean;
   onDraft: (state: DraftState) => void;
   /** A draft kept from an earlier visit to this key (D-317); the panel opens on it instead of the key as applied. */
-  resume?: Draft | null | undefined;
+  resume?: PanelSnapshot | null | undefined;
   /** Keys the person chose to keep a lost function on, and the function waiting for a click on the board. */
   placements: readonly Placement[];
   placing: PlaceRequest | null;
@@ -169,7 +170,7 @@ export function KeyPanel(props: Props) {
     [],
   );
   // A kept draft opens where it was left; `initial` stays the key as applied, so the panel still knows it is a change.
-  const [draft, setDraft] = useState<Draft | null>(() => resume ?? initial);
+  const [draft, setDraft] = useState<Draft | null>(() => resume?.panel ?? initial);
   // An empty key opens its tap picker at once, so "click the key, pick A" is two clicks.
   const [picker, setPicker] = useState<OpenPicker>(() => (original?.kind === "transparent" || original?.kind === "none" ? { slot: "tap", tab: "letters" } : null));
   const [focusPicker, setFocusPicker] = useState(autoFocus);
@@ -180,7 +181,7 @@ export function KeyPanel(props: Props) {
   const [applyError, setApplyError] = useState<string | null>(null);
   // The failed Apply's code, so a failure no screen planned for gets Restart keyloom beside it; Apply itself is the Try again (R7-01).
   const [applyCode, setApplyCode] = useState<string | undefined>(undefined);
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(resume?.reason ?? "");
   const reasonId = useId();
   const root = useRef<HTMLElement>(null);
   // Replacing a native binding drops behaviour keyloom cannot rebuild, so it takes a second press.
@@ -201,7 +202,7 @@ export function KeyPanel(props: Props) {
   }, []);
   // The handle outlives renders, so it calls through a ref to the latest apply and closePicker.
   const explanation = useRef<HTMLDivElement>(null);
-  const latest = useRef({ apply: () => {}, closePicker: (): boolean => false, snapshot: (): Draft | null => null });
+  const latest = useRef<KeyPanelHandle>({ apply: () => {}, closePicker: () => false, snapshot: () => null });
   useImperativeHandle(handle, () => ({ apply: () => latest.current.apply(), closePicker: () => latest.current.closePicker(), snapshot: () => latest.current.snapshot() }), []);
 
   const draftBinding = draft === null ? null : bindingFromDraft(draft, layout);
@@ -419,7 +420,7 @@ export function KeyPanel(props: Props) {
     }
   }
 
-  latest.current = { apply: () => void apply(), closePicker, snapshot: () => draft };
+  latest.current = { apply: () => void apply(), closePicker, snapshot: () => draft === null ? null : { panel: draft, reason } };
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -925,6 +926,8 @@ export function KeyPanel(props: Props) {
               disabled={applying}
               onClick={() => {
                 setDraft(initial);
+                setReason("");
+                setReasonOpen(false);
                 setApplyError(null);
                 setConfirmingNative(false);
                 setPicker(null);

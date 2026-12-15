@@ -1829,10 +1829,51 @@ ul.proposal-chips,
 }
 
 .composer-drafts {
-  margin: 0 0 var(--space-2);
-  padding: 0 var(--space-3);
+  flex: none;
+  min-width: 0;
+  margin: 0 0 var(--space-1);
   color: var(--pending-ink);
   font-size: var(--text-xs);
+}
+
+.composer-drafts > div {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.composer-drafts button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  max-width: 100%;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.composer-drafts button:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.composer-drafts button strong {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.composer-drafts button span,
+.composer-drafts button strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Approved agent hierarchy: the request is inset and trailing; the answer stays on the page. */
