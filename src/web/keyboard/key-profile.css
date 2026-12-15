@@ -69,6 +69,10 @@ span.cap[data-keycap="red"] .cap-top {
   box-shadow: inset 0 calc(var(--u) * 0.03) calc(var(--u) * 0.11) #3e121426, inset 0 2px 1px #fff4, inset 1px 0 2px #ffdebf62;
 }
 
+.workbench[data-tool="chat"] .keyboard button.cap {
+  will-change: transform;
+}
+
 button.cap[data-verified="true"] .cap-seat {
   outline: 1.5px solid var(--ok);
   outline-offset: 1px;

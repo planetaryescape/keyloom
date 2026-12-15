@@ -25,7 +25,7 @@ interface Props {
   quiet?: { model?: ReactNode; menu: ReactNode; placeholder: string; command?: string | undefined };
 }
 
-const MAX_HEIGHT = 160;
+const fitsContent = globalThis.CSS?.supports?.("field-sizing: content");
 
 export function Composer({ value, onChange, onSend, onStop, streaming, selection, onRemoveKey, onOpenKey, onClearSelection, inputRef, blockedReason = null, onCommandKey, quiet }: Props) {
   const canSend = value.trim() !== "" && !streaming && blockedReason === null;
@@ -35,7 +35,7 @@ export function Composer({ value, onChange, onSend, onStop, streaming, selection
   const fit = (element: HTMLTextAreaElement | null) => {
     if (element === null) return;
     element.style.height = "auto";
-    element.style.height = `${Math.min(element.scrollHeight, MAX_HEIGHT)}px`;
+    element.style.height = `${element.scrollHeight}px`;
   };
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -88,7 +88,7 @@ export function Composer({ value, onChange, onSend, onStop, streaming, selection
       <div className="composer-row">
         {streaming && quiet === undefined ? <span className="composer-running-label">Working…</span> : null}
         <textarea
-          ref={(element) => {
+          ref={fitsContent ? inputRef : (element) => {
             fit(element);
             if (typeof inputRef === "function") inputRef(element);
             else if (inputRef !== null) inputRef.current = element;
