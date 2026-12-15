@@ -1,23 +1,14 @@
 // The key panel's slots on top of the editor's Draft (16#the-key-panel). The person fills slots
 // ("When tapped", "When held") and the kind follows from which are filled (D-086), so nothing
 // here asks for a kind. Pure, so the rules are tested without a browser.
-import { KEYCODES, type KeyCodeInfo } from "../../layout/keycodes.ts";
+import { KEYCODES, keyCodeInfo, type KeyCode, type KeyCodeInfo } from "../../layout/keycodes.ts";
 import type { HoldTapProfile, Layout, Mod } from "../../layout/schema.ts";
-import { isDance, sortMods, switchKind, toggleMod, type Draft, type LayerAction } from "../editor/draft.ts";
+import { isDance, MODIFIER_KEY, MOD_ORDER, sortMods, switchKind, toggleMod, type Draft, type LayerAction } from "../editor/draft.ts";
 
-const MOD_OF_KEY: Readonly<Record<string, Mod>> = {
-  LEFT_CTRL: "LCTL",
-  LEFT_SHIFT: "LSFT",
-  LEFT_ALT: "LALT",
-  LEFT_GUI: "LGUI",
-  RIGHT_CTRL: "RCTL",
-  RIGHT_SHIFT: "RSFT",
-  RIGHT_ALT: "RALT",
-  RIGHT_GUI: "RGUI",
-};
+const MOD_OF_KEY = new Map<string, Mod>(MOD_ORDER.map((mod) => [MODIFIER_KEY[mod], mod]));
 
 /** The modifier a modifier key (Left Control) stands for; undefined for any other key. */
-export const modOfKey = (code: string): Mod | undefined => (Object.hasOwn(MOD_OF_KEY, code) ? MOD_OF_KEY[code] : undefined);
+export const modOfKey = (code: string): Mod | undefined => MOD_OF_KEY.get(code);
 
 /** What a person can put in the tap slot. */
 export type TapPick =
@@ -120,24 +111,14 @@ export const canAddHold = (draft: Draft): boolean =>
   (draft.kind === "modifier" && draft.modifier.length === 1 && draft.oneShot !== true) ||
   (draft.kind === "macro" && draft.macroId !== null);
 
-const MODIFIER_KEY_OF: Readonly<Record<Mod, string>> = {
-  LCTL: "LEFT_CTRL",
-  LSFT: "LEFT_SHIFT",
-  LALT: "LEFT_ALT",
-  LGUI: "LEFT_GUI",
-  RCTL: "RIGHT_CTRL",
-  RSFT: "RIGHT_SHIFT",
-  RALT: "RIGHT_ALT",
-  RGUI: "RIGHT_GUI",
-};
-
 /** Opens the hold slot: the tap stays as it is and the hold waits to be picked (16: adding a hold to A keeps A). */
 export function addHold(draft: Draft, profileId: string | null): Draft {
   if (!canAddHold(draft)) return draft;
   if (draft.kind === "macro") {
     return { ...switchKind(draft, "holdTap"), tap: { code: null, mods: [] }, holdType: "mods", holdMods: [], profileId };
   }
-  const tap = draft.kind === "modifier" ? { code: MODIFIER_KEY_OF[draft.modifier[0] as Mod], mods: [] } : { ...draft.key };
+  const modifier = draft.kind === "modifier" ? draft.modifier[0] : undefined;
+  const tap = modifier ? { code: MODIFIER_KEY[modifier], mods: [] } : { ...draft.key };
   return { ...switchKind({ ...draft, key: tap }, "holdTap"), tap, holdType: "mods", holdMods: [], profileId };
 }
 
@@ -182,4 +163,14 @@ export function keyForChar(char: string): KeyCodeInfo | undefined {
   if (char.length !== 1) return undefined;
   const wanted = char.toLowerCase();
   return CHAR_KEYS.find((key) => key.label.toLowerCase() === wanted);
+}
+
+const CARD_KEYS = new Map<string, KeyCode>([
+  ["Backspace", "BACKSPACE"], ["Delete", "DELETE"],
+  ["ArrowUp", "UP"], ["ArrowDown", "DOWN"], ["ArrowLeft", "LEFT"], ["ArrowRight", "RIGHT"],
+]);
+
+export function keyForCard(key: string, cardFocused: boolean): KeyCodeInfo | undefined {
+  const named = cardFocused && CARD_KEYS.get(key);
+  return named ? keyCodeInfo(named) : keyForChar(key);
 }

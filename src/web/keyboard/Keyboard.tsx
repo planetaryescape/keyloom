@@ -14,13 +14,14 @@ import { touchGroups } from "./touch-groups.ts";
 import { LEGEND_FLOOR_PX, tapsFit } from "./fit.ts";
 import { KeyTransfer, type TransferHandle } from "./KeyTransfer.tsx";
 import { COARSE, PHONE, useMediaQuery } from "../shell/useMediaQuery.ts";
+import { fingerWords } from "../light/reach-words.ts";
 import { GAP, canvasAround } from "./canvas.ts";
 import { caseParts } from "./case-shape.ts";
 import { frontMode, WIDEST_WITH_SYMBOL, WIDEST_WORD } from "./front-words.ts";
 import { measureText } from "./measure.ts";
 import { keyRect, type Bounds, type KeyRect } from "./geometry.ts";
 import { neighbour, type Direction } from "./navigate.ts";
-import { minUnit, useFitUnit } from "./useFitUnit.ts";
+import { cardUnit, useFitUnit } from "./useFitUnit.ts";
 import { colourwayAttributes, type Tones } from "./colourway.ts";
 import { useRoom } from "../shell/theme.ts";
 import "./keyboard.css";
@@ -146,7 +147,8 @@ function ariaLabel(index: number, description: KeyDescription, finger: string | 
   // The headline carries the meaning in words; the printed legend can be a symbol a screen
   // reader says badly.
   const parts = [`Key ${index + 1}`, description.headline];
-  if (finger !== undefined) parts.push(`${finger.replace("-", " ")} finger`);
+  const where = fingerWords(finger);
+  if (where) parts.push(where);
   const combos = description.combos.filter((combo) => combo.activeHere).map((combo) => combo.name);
   if (combos.length > 0) parts.push(`In ${combos.join(", ")}`);
   if (pending) parts.push("Draft change, not applied yet");
@@ -237,7 +239,7 @@ export function Keyboard({
   // the size it is drawn, so the 11 px floor still holds (P2 review).
   // Never below a fingertip's 44 px for a parting (or below the unit the window already gave): smaller keys take the 10 px floor, and
   // the card shouldn't be what shrinks the legends.
-  const unit = scale === 1 ? fitUnit : Math.max(Math.min(fitUnit, Math.max(44, minUnit())), Math.floor(fitUnit * scale));
+  const unit = cardUnit(fitUnit, scale);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   useKeyTravel(buttons, travel);
   const slopes = useMemo(() => display?.surface === "wells" ? wellSlopes(keys) : null, [keys, display?.surface]);
@@ -289,9 +291,13 @@ export function Keyboard({
     handle,
     () => ({
       focusKey: (index) => buttons.current[index]?.focus(),
-      scrollKeyIntoView: (index) => buttons.current[index]?.scrollIntoView({ block: "nearest", inline: "nearest" }),
+      scrollKeyIntoView: (index) => {
+        const well = ref.current;
+        if (well) well.style.setProperty("--below-board", `${Math.max(0, window.innerHeight - well.getBoundingClientRect().bottom)}px`);
+        buttons.current[index]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      },
     }),
-    [],
+    [ref],
   );
 
   // One tab stop for the whole board; arrow keys move within it. A key on the hand that isn't showing can't be the stop.
@@ -325,10 +331,20 @@ export function Keyboard({
     if (next !== null) buttons.current[next]?.focus();
   }
 
+  const boardStyle: CSSProperties & Record<`--${string}`, string> = {
+    ...materialStyle(display?.materials),
+    width: canvas.width * unit,
+    height: canvas.height * unit,
+    transform: shiftPx === 0 ? undefined : `translateX(${shiftPx}px)`,
+    "--part": `${part?.px ?? 0}px`,
+    "--part-units": `${(part?.px ?? 0) / unit}`,
+  };
   return (
     <div ref={ref} className="keyboard-well" data-overflowing={overflowing} data-half={half ?? undefined} onPointerDown={swipeStart} onPointerUp={swipeEnd} onPointerCancel={() => { swipe.current = null; }}>
       <div
         className="keyboard"
+        data-fit-unit={fitUnit}
+        data-unit={unit}
         data-inspect={inspect}
         data-previewing={previewing}
         data-surface={display?.surface ?? "slab"}
@@ -337,7 +353,7 @@ export function Keyboard({
         role="group"
         aria-label={`Keyboard, ${layerName}. Arrow keys move between keys.`}
         data-part={part === null || part.px === 0 ? undefined : part.hand}
-        style={{ ...materialStyle(display?.materials), width: canvas.width * unit, height: canvas.height * unit, transform: shiftPx === 0 ? undefined : `translateX(${shiftPx}px)`, "--part": `${part?.px ?? 0}px`, "--part-units": `${(part?.px ?? 0) / unit}` } as CSSProperties}
+        style={boardStyle}
       >
         <span className="keyboard-contact" aria-hidden="true" />
         <Underglow light={light} viewBox={viewBox} unit={unit} parts={parts} />
@@ -459,6 +475,8 @@ export function Keyboard({
           const rect = keyRect(geometryKey, canvas);
           const gap = shapes?.[String(index)]?.profile === "flat" ? 0 : GAP;
           const style = keyStyle(rect, unit, gap);
+          const heat = lab?.heat?.get(index);
+          if (heat !== undefined) Object.assign(style, { "--heat": String(heat) });
           if (display?.surface === "choc") Object.assign(style, { "--column": geometryKey.x });
           if (slopes) Object.assign(style, { "--slope": slopes[index] });
           return (
@@ -472,7 +490,7 @@ export function Keyboard({
               printArea={shapes?.[String(index)]?.printArea}
               gap={gap}
               tone={description.kind}
-              {...(keycaps?.[String(index)] === undefined ? {} : { keycap: keycaps[String(index)] as KeycapColour })}
+              keycap={keycaps?.[String(index)]}
               legend={overrideLegend(legendOverrides?.[index], short) ?? description.legend}
               breakable={legendOverrides?.[index] !== undefined}
               compactTap={description.legend.tap}
@@ -508,7 +526,7 @@ export function Keyboard({
               data-verified={verified?.has(index) && pendingIndex !== index && !marks?.has(index) && !previewing || undefined}
               data-found={found === index}
               data-lab-finding={lab?.findings?.has(index) ?? false}
-              {...(lab?.heat?.has(index) ? { "data-lab-heat": "true", style: { ...style, "--heat": String(lab.heat.get(index)) } as CSSProperties } : {})}
+              data-lab-heat={heat === undefined ? undefined : "true"}
               {...(then?.has(index) ? { "data-then": `then: ${then.get(index) || "nothing"}` } : {})}
               data-review={review?.problems.has(index) ? "problem" : review?.hints.has(index) ? "hint" : undefined}
               data-key-index={index}
@@ -541,7 +559,7 @@ export function Keyboard({
             />
           );
         })}
-        <MoveArrows keys={keys} canvas={canvas} unit={unit} arrows={arrows} />
+        <MoveArrows keys={keys} canvas={canvas} unit={unit} arrows={visible === null ? arrows : arrows.filter(({ from, to }) => visible.has(from) && visible.has(to))} />
         {groups.length === 0 ? null : (
           <TouchChooser
             groups={groups}

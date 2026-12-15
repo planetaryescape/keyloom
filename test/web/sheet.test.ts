@@ -19,6 +19,26 @@ describe("sheet heights", () => {
   test("full stops at the header, leaving it and the chat bar", () => {
     expect(sheetHeight("full", 844)).toBe(844 - 54 - 44);
   });
+
+  test("a short key sheet fits the modifiers and leaves the selected row in view", () => {
+    for (const h of [568, 658, 690]) {
+      const card = sheetHeight("half", h, "key");
+      expect(card).toBe(348);
+      expect(h - card).toBeGreaterThanOrEqual(220);
+      expect(nearestSize(card, h, "key")).toBe("half");
+    }
+    expect(sheetHeight("half", 500, "key")).toBe(280);
+    expect(sheetHeight("half", 844, "key")).toBe(sheetHeight("half", 844));
+    expect(nearestSize(390, 568, "key")).toBe("half");
+    expect(nearestSize(390, 568)).toBe("full");
+  });
+
+  test("asking about a pair on a short phone leaves both the thumb keys and the composer visible", () => {
+    expect(sheetHeight("half", 568, "chat")).toBe(292);
+    expect(sheetHeight("half", 667, "chat")).toBe(348);
+    expect(sheetHeight("half", 844, "chat")).toBe(sheetHeight("half", 844));
+    expect(nearestSize(292, 568, "chat")).toBe("half");
+  });
 });
 
 describe("dragging", () => {

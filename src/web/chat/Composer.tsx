@@ -40,6 +40,10 @@ export function Composer({ value, onChange, onSend, onStop, streaming, selection
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.nativeEvent.isComposing || event.shiftKey) return;
+    if (event.key === "Enter" && event.repeat) {
+      event.preventDefault();
+      return;
+    }
     if ((event.key === "Enter" || event.key === "ArrowDown" || event.key === "ArrowUp") && onCommandKey?.(event.key) === true) {
       event.preventDefault();
       return;

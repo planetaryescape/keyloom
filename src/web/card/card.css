@@ -956,6 +956,11 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .card-thread .exchange-thread {
+    stroke-dasharray: 1;
+    animation: draw-move 190ms var(--ease-out);
+  }
+
   .workbench[data-key-light] .card-thread .thread-pulse {
     stroke-width: 3;
     stroke-linecap: round;
@@ -1195,45 +1200,80 @@
 }
 
 .card-swap-offer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-}
-
-.card-swap-offer button {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 6px;
   min-height: 36px;
   padding: 0 var(--space-3);
   border: 0;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   font: inherit;
+  font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
+  white-space: nowrap;
   color: var(--ink);
   cursor: pointer;
 }
 
-@media (max-width: 600px) {
-  .key-card .card-body:has(.card-swap-offer) {
-    gap: var(--space-1);
+.card-head:has(.card-swap-offer) .card-tools-note {
+  color: var(--ink-2);
+}
+
+.card-heading:has(.card-exchange) h2 {
+  opacity: 0;
+}
+
+.card-exchange {
+  grid-area: 1 / 1;
+  display: flex;
+  align-self: center;
+  align-items: center;
+  gap: var(--space-2);
+  height: 0;
+  color: var(--pending-ink);
+  pointer-events: none;
+}
+
+.card-exchange .cap {
+  width: var(--u);
+  height: var(--u);
+  flex: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card-exchange .cap {
+    animation: exchange-keys 260ms var(--ease-out) both;
   }
 
-  .card-swap-offer button {
+  .card-exchange .cap:first-child {
+    --from-x: 70px;
+    --via-y: 6px;
+  }
+
+  .card-exchange .cap:last-child {
+    --from-x: -70px;
+    --via-y: -6px;
+  }
+}
+
+@keyframes exchange-keys {
+  0% { translate: var(--from-x) 0; }
+  50% { translate: calc(var(--from-x) / 2) var(--via-y); }
+  100% { translate: 0 0; }
+}
+
+@media (max-width: 900px) {
+  .card-swap-offer {
     min-height: 44px;
   }
 }
 
-.card-swap-offer button:is(:hover, :focus-visible) {
+.card-swap-offer:is(:hover, :focus-visible) {
   background: var(--surface-3);
 }
 
-.card-swap-offer button:active {
+.card-swap-offer:active {
   box-shadow: inset 0 1px 2px #0003;
 }
 

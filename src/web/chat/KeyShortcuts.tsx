@@ -3,12 +3,11 @@ import { useMemo } from "react";
 import type { ChatSelection } from "../../api/http.ts";
 import { keyPlace } from "../../boards/key-names.ts";
 import type { BoardDefinition, Geometry } from "../../boards/schema.ts";
-import { describeKey } from "../../layout/describe.ts";
 import type { Layout } from "../../layout/schema.ts";
-import { bindingSummary } from "../editor/draft.ts";
-import { Cap } from "../keyboard/Cap.tsx";
+import { physicalKeyName } from "../card/card-words.ts";
+import { moveCap } from "./MoveKeys.tsx";
 import { keyLabel, layerName } from "./proposal-facts.ts";
-import { keyMove, moveBetween, type KeyMove } from "./key-move.ts";
+import { keyMove, moveAction, moveBetween, type KeyMove } from "./key-move.ts";
 
 function example(layout: Layout, layerId: string) {
   const layer = layout.layers.find((candidate) => candidate.id === layerId);
@@ -19,7 +18,7 @@ function example(layout: Layout, layerId: string) {
   if (!first || !second) return null;
   const text = `Swap ${first} and ${second}`;
   const move = keyMove(text, layout, layerId, null);
-  return move && { text, move };
+  return move && { text, move, change: `Change ${first} to Escape` };
 }
 
 export function KeyShortcuts({ layout, board, geometry, layerId, selection, compact, onEdit, onPreview, onExample }: {
@@ -38,16 +37,13 @@ export function KeyShortcuts({ layout, board, geometry, layerId, selection, comp
   const layer = layout.layers[index];
   if (!layer || (selection && selection.layerId !== layerId)) return null;
   const unit = compact ? 34 : 40;
-  const cap = (position: number) => {
-    const face = describeKey(layout, index, position);
-    return face && <Cap as="span" unit={unit} width={1} tone={face.kind} legend={face.legend} style={{ width: unit, height: unit }} />;
-  };
+  const cap = (position: number) => moveCap(layout, index, position, unit);
   if (!selection) {
     return (
       <div className="chat-empty chat-intro">
-        {compact ? <h3>Pick two keys to swap or copy</h3> : <>
+        {compact ? <h3>Remap, swap or copy keys</h3> : <>
           <h3>What would you like to change?</h3>
-          <p>Pick a key on {layerName(layout, layerId)} to see its actions. Pick two to swap or copy them.</p>
+          <p>Pick a key on {layerName(layout, layerId)}{sample && ` or type “${sample.change}”`}. Pick two to swap or copy.</p>
         </>}
         {sample && <button className="local-pair" type="button" onClick={() => onExample(sample.text)}>
           <span className="transfer-pair" aria-hidden="true">{cap(sample.move.from)}<ArrowLeftRight size={16} />{cap(sample.move.to)}</span>
@@ -63,7 +59,7 @@ export function KeyShortcuts({ layout, board, geometry, layerId, selection, comp
   if (b === undefined) {
     return (
       <div className="chat-empty chat-intro">
-        <h3>{bindingSummary(binding, layout)}</h3>
+        <h3>{moveAction(binding, layout)}</h3>
         <p>Choose another key to swap or copy.</p>
         {onEdit && <button type="button" className="local-pair" onClick={() => onEdit(a)}>
           {cap(a)}<span>Edit {keyLabel(layout, { layerId, position: a })}</span><Pencil size={15} aria-hidden="true" />
@@ -73,7 +69,7 @@ export function KeyShortcuts({ layout, board, geometry, layerId, selection, comp
   }
   const swap = moveBetween(layout, layerId, a, b, false);
   if (!swap) return <p className="chat-draft-hint">These keys already do the same thing.</p>;
-  const place = (position: number) => board.physicalKeys?.[position] ?? keyPlace(board, position, geometry);
+  const place = (position: number) => physicalKeyName(board.physicalKeys?.[position]) ?? keyPlace(board, position, geometry);
   const sameTap = keyLabel(layout, { layerId, position: a }) === keyLabel(layout, { layerId, position: b });
   const name = (position: number) => place(a) === place(b) ? (position === a ? "first key" : "second key") : place(position);
   return (

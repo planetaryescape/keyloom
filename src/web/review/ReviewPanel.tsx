@@ -5,6 +5,7 @@ import type { BoardReview } from "../../api/review.ts";
 import type { Layout } from "../../layout/schema.ts";
 import type { BoardDefinition, Geometry } from "../../boards/schema.ts";
 import { keyName } from "../../boards/key-names.ts";
+import { physicalKeyName } from "../card/card-words.ts";
 import { applyOps } from "../../layout/apply-ops.ts";
 import { validate } from "../../validation/validate.ts";
 import { proposalChanges } from "../../validation/proposal-changes.ts";
@@ -66,7 +67,7 @@ function ProposalChangeDetails({ changes, before, board, ops }: { changes: Propo
   const extra = profileRows.slice(6);
   const keyName = (layerId: string, position: number) => {
     if (position >= board.keyCount) return `Unknown position ${position + 1}`;
-    const physicalKey = board.physicalKeys?.[position];
+    const physicalKey = physicalKeyName(board.physicalKeys?.[position]);
     if (physicalKey !== undefined) return physicalKey;
     const index = before.layers.findIndex((layer) => layer.id === layerId);
     return index < 0 ? `Key ${position + 1}` : describeKey(before, index, position)?.legend.tap || `Key ${position + 1}`;

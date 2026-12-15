@@ -1,9 +1,9 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { SHEET_SIZES, clampSheet, nearestSize, shorter, taller, type SheetSize } from "./sheet.ts";
+import { SHEET_SIZES, clampSheet, nearestSize, shorter, taller, type PanelMode, type SheetSize } from "./sheet.ts";
 import { useFocusOnOpen } from "./useFocusOnOpen.ts";
 
-export type PanelMode = "summary" | "key" | "chat" | "repeat" | "history" | "combo" | "library" | "settings";
+export type { PanelMode } from "./sheet.ts";
 
 interface Props {
   mode: PanelMode;
@@ -54,7 +54,7 @@ export function SidePanel({ mode, summary, key_, chat, repeat, history, combo, l
     setDragHeight(null);
     // A tap on the grabber, with no drag, steps to the next height and wraps from full to half.
     if (Math.abs(event.clientY - d.startY) < 4) onSize(size === "full" ? "half" : taller(size));
-    else onSize(nearestSize(height, viewportHeight));
+    else onSize(nearestSize(height, viewportHeight, mode));
   }
   function onKey(event: KeyboardEvent<HTMLDivElement>) {
     const next = event.key === "ArrowUp" ? taller(size) : event.key === "ArrowDown" ? shorter(size) : event.key === "Home" ? "full" : event.key === "End" ? "peek" : null;

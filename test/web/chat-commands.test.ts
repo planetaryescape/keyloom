@@ -101,6 +101,9 @@ describe("Enter in the command bar", () => {
       "Can you watch me type and suggest improvements?",
       "Please watch me type for a bit and suggest fixes.",
       "Watch my typing and suggest changes",
+      "Can you watch how I type and give me suggestions?",
+      "Watch me type and suggest improvements to my keyboard layout",
+      "Please watch me typing and tell me how to improve.",
     ]) expect(enter(request)).toBe("lab");
 
     for (const question of [
@@ -108,6 +111,8 @@ describe("Enter in the command bar", () => {
       "Why does Keyloom need to watch me type?",
       "Watch me type and then move my Escape key",
       "Can you explain what watch me type means?",
+      "Could you watch how I type and send the results to someone else?",
+      "Can you watch me type and give me suggestions without recording?",
     ]) expect(enter(question)).toBe("ask");
   });
 

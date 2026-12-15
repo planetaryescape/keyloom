@@ -546,6 +546,11 @@ a.menu-item {
   box-shadow: var(--card-shadow);
 }
 
+.panel-dock {
+  display: contents;
+  max-height: inherit;
+}
+
 .side-pane {
   display: flex;
   min-height: 0;
@@ -590,13 +595,13 @@ a.menu-item {
 }
 
 /* The chat fills its pane; its own card styling gives way to the panel's edge. */
-.side-pane > .chat {
+.side-pane .chat {
   flex: 1;
   border: 0;
   border-radius: 0;
 }
 
-.side-pane > .remembered-card {
+.side-pane .remembered-card {
   flex: none;
   border-width: 0 0 1px;
   border-radius: 0;
@@ -963,6 +968,21 @@ a.menu-item {
     scroll-padding-bottom: var(--sheet-h);
   }
 
+  .workbench[data-sheet]:has(.side[data-mode="key"]) .keyboard-well {
+    --covered: max(0px, calc(var(--sheet-h) - var(--below-board, 0px)));
+    flex-direction: column;
+    scroll-padding-block: var(--space-3) calc(var(--covered) + var(--space-3));
+  }
+
+  .workbench[data-sheet]:has(.side[data-mode="key"]) .keyboard-well::after {
+    content: "";
+    flex: 0 0 var(--covered);
+  }
+
+  .workbench[data-sheet]:has(.side[data-mode="key"]) .keyboard {
+    margin-block: auto;
+  }
+
   .keyboard {
     margin: 0 auto auto;
   }
@@ -1039,8 +1059,7 @@ a.menu-item {
   }
 }
 
-/* Phones: a split board shows one hand at a time, picked here or by a swipe. Caps stay at least 44px (useFitUnit). */
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-width: 900px) and (max-height: 500px) {
   .half-switcher {
     display: flex;
     flex: none;
@@ -1553,7 +1572,9 @@ a.menu-item {
   .stage-notes {
     bottom: var(--floor-room);
   }
+}
 
+@media (max-width: 600px), (max-width: 900px) and (max-height: 500px) {
   .caption-aside {
     padding-top: var(--space-2);
   }
@@ -1696,7 +1717,41 @@ a.menu-item {
   }
 }
 
-@media (max-width: 900px) and (min-height: 620px) {
+@media (min-width: 540px) and (max-width: 900px) and (max-height: 500px) {
+  .workbench:has(.side:is([data-mode="key"], [data-mode="chat"])) {
+    grid-template-columns: minmax(0, 1fr) clamp(304px, 44vw, 360px);
+  }
+
+  .workbench .side:is([data-mode="key"], [data-mode="chat"]) {
+    position: relative;
+    grid-column: 2;
+    grid-row: 1;
+    height: auto;
+    border-radius: var(--radius-lg) 0 0 0;
+  }
+
+  .side:is([data-mode="key"], [data-mode="chat"]) .sheet-bar,
+  .workbench:has(.side:is([data-mode="key"], [data-mode="chat"])) :is(.film-mini, .view-controls) {
+    display: none;
+  }
+
+  .workbench[data-sheet]:has(.side:is([data-mode="key"], [data-mode="chat"])) .keyboard-well {
+    --covered: 0px;
+    padding: var(--space-1) var(--space-3);
+  }
+
+  .workbench:has(.side:is([data-mode="key"], [data-mode="chat"])) .stage-floor {
+    padding-bottom: 0;
+  }
+
+  .workbench:has(.side:is([data-mode="key"], [data-mode="chat"])) .layer-tabs .layer-tab {
+    min-width: 80px;
+    min-height: 40px;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 900px) and (min-height: 501px) {
   .workbench[data-sheet="half"]:has(.side[data-mode="chat"]) .stage {
     grid-template-rows: auto minmax(0, 1fr) var(--sheet-h);
   }
@@ -1734,6 +1789,26 @@ a.menu-item {
 @media (max-width: 600px) and (max-height: 760px) {
   .workbench[data-sheet="half"]:has(.side[data-mode="chat"]) .caption-reach {
     display: none;
+  }
+}
+
+@media (max-width: 900px) and (max-height: 650px) {
+  .workbench[data-sheet="half"]:has(.side[data-mode="chat"]) :is(.caption, .caption-aside) {
+    padding-top: 0;
+  }
+
+  .workbench[data-sheet="half"]:has(.side[data-mode="chat"]) .caption-aside .half-switcher {
+    padding: 2px;
+  }
+
+  .workbench[data-sheet="half"]:has(.side[data-mode="chat"]) :is(.caption-layout, .caption-reach) {
+    display: none;
+  }
+}
+
+@media (max-width: 539px) and (max-height: 500px) {
+  .side[data-mode="chat"]:not([data-size="peek"]):not([data-dragging="true"]) {
+    height: calc(100dvh - 52px);
   }
 }
 

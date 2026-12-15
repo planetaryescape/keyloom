@@ -1,10 +1,10 @@
 // ⌘K commands (24#how-it-fits, D-315): when what's typed names something keyloom can just do, the bar offers it as a row above
 // "Ask keyloom", and Enter runs it. Matching is plain words, not a model, so it works with no model set up and never guesses wide.
 
-import type { KeyMove } from "./key-move.ts";
+import type { KeyEdit } from "./key-move.ts";
 
 export type Command =
-  | KeyMove
+  | KeyEdit
   | { kind: "review"; label: string; detail: string }
   | { kind: "proposals"; label: string; detail: string }
   | { kind: "settings"; label: string; detail: string }
@@ -26,8 +26,13 @@ export type CommandContext = {
 
 const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
 const has = (text: string, ...any: string[]) => any.some((w) => new RegExp(`(^| )${w}( |$)`).test(text));
-const WATCH_TYPING = /^(?:(?:please|(?:can|could|would|will) you(?: please)?) )?watch (?:me type|my typing)(?: for (?:a bit|a minute|a few minutes))?(?: and (?:suggest|recommend) (?:improvements|changes|fixes)(?: to my (?:layout|typing))?)?(?: please)?$/;
-export const isWatchTypingRequest = (text: string): boolean => WATCH_TYPING.test(words(text));
+const WATCH_TYPING = /^(?:(?:please|(?:can|could|would|will) you(?: please)?) )?watch (?:me type|me typing|my typing|how i type)(?: for (?:a bit|a minute|a few minutes))?(?: and (.+?))?(?: please)?$/;
+const TYPING_GOAL = /^(?:(?:suggest|recommend) (?:some )?(?:improvements|changes|fixes)(?: to my (?:(?:keyboard )?layout|typing))?|give me (?:some )?(?:feedback|suggestions)|tell me how to improve(?: my typing)?)$/;
+function wantsPractice(phrase: string): boolean {
+  const request = WATCH_TYPING.exec(phrase);
+  return request !== null && (!request[1] || TYPING_GOAL.test(request[1]));
+}
+export const isWatchTypingRequest = (text: string): boolean => wantsPractice(words(text));
 export const TYPING_LAB = { kind: "lab", label: "Typing lab", detail: "Choose a passage and try timing fixes" } satisfies Command;
 
 // Chapter 24's ways in: "typing lab", "test my home row mods", "how fast are my fingers".
@@ -40,7 +45,7 @@ const SWITCH = (t: string) => has(t, "switch", "open", "edit", "go to", "show", 
 export function matchCommands(text: string, ctx: CommandContext): Command[] {
   const t = words(text);
   if (t.length < 2) return [];
-  if (WATCH_TYPING.test(t)) return [TYPING_LAB];
+  if (wantsPractice(t)) return [TYPING_LAB];
   const out: Command[] = [];
   const request = t.replace(/^(open|show|go to) (my |the )?/, "");
   const destination = ctx.configs.some((c) => c.id !== ctx.currentId && words(c.name) === request) ? "" : request;
@@ -86,6 +91,7 @@ export function matchCommands(text: string, ctx: CommandContext): Command[] {
 export function defaultCommandIndex(text: string, rows: readonly Command[]): number {
   const draft = text.trim();
   if (rows.length === 0) return 0;
+  if (rows[0]?.kind === "key-move" || rows[0]?.kind === "remap") return 0;
   if (rows[0]?.kind === "lab" && isWatchTypingRequest(draft)) return 0;
   if (/[?？]/.test(draft) || draft.split(/\s+/).length > 6) return rows.length;
   if (rows[0]?.kind === "lab" && /^how fast\b.*\bfingers?[.!]*$/i.test(draft)) return 0;

@@ -41,7 +41,7 @@
   margin: 0 var(--space-3) var(--space-3) 0;
 }
 
-.workbench > .command-bar[data-presentation="panel"] > * {
+.workbench > .command-bar[data-presentation="panel"] .panel-dock > * {
   flex: 1;
 }
 
@@ -567,7 +567,7 @@
   display: none !important;
 }
 
-.workbench > .command-bar[data-presentation="bar"] > * {
+.workbench > .command-bar[data-presentation="bar"] .panel-dock > * {
   flex: 0 1 760px;
 }
 
@@ -1455,7 +1455,7 @@ ul.proposal-chips,
 }
 
 /* ---------- the phone (P5): the conversation panel's design inside the bottom sheet ---------- */
-.side-pane > .chat[data-variant="bar"] {
+.side-pane .chat[data-variant="bar"] {
   width: 100%;
   max-height: none;
   border-radius: 0;
@@ -1464,21 +1464,21 @@ ul.proposal-chips,
   animation: none;
 }
 
-.side-pane > .chat[data-variant="bar"] .chat-log {
+.side-pane .chat[data-variant="bar"] .chat-log {
   padding: var(--space-2) var(--space-4) var(--space-3);
 }
 
-.side-pane > .chat[data-variant="bar"] .composer {
+.side-pane .chat[data-variant="bar"] .composer {
   margin-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
 }
 
 /* The menu and the model picker open upward inside the sheet too, kept on screen. */
-.side-pane > .chat[data-variant="bar"] > .provider-bar {
+.side-pane .chat[data-variant="bar"] > .provider-bar {
   left: var(--space-3);
   right: var(--space-3);
 }
 
-.side-pane > .chat[data-variant="bar"] > .provider-bar .provider-picker {
+.side-pane .chat[data-variant="bar"] > .provider-bar .provider-picker {
   width: auto;
 }
 
@@ -1501,7 +1501,7 @@ ul.proposal-chips,
 }
 
 /* In the sheet the option can be taller than the half-height sheet, so Not this and Apply stay pinned at its foot. */
-.side-pane > .chat[data-variant="bar"][data-presentation="panel"] .proposal-bar-foot {
+.side-pane .chat[data-variant="bar"][data-presentation="panel"] .proposal-bar-foot {
   position: sticky;
   z-index: 1;
   bottom: calc(-1 * var(--space-4));
@@ -1543,6 +1543,12 @@ ul.proposal-chips,
   color: var(--ink);
 }
 
+.bar-command:disabled,
+.bar-command:disabled .bar-command-label {
+  color: var(--ink-3);
+  cursor: default;
+}
+
 .bar-command-label {
   color: var(--ink);
   font-weight: var(--weight-medium);
@@ -1557,14 +1563,149 @@ ul.proposal-chips,
   white-space: nowrap;
 }
 
-.move-preview {
+.move-match {
+  margin: auto 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.move-match h3:not(.sr-only) {
+  margin: 0 0 var(--space-6);
+  font-size: 22px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.035em;
+}
+
+.move-match-keys {
   display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: var(--space-2);
+  max-width: 364px;
+  margin: 0 auto;
+}
+
+.move-match-keys > svg {
+  margin-top: 30px;
+  color: var(--pending-ink);
+}
+
+.move-match-key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.move-match-key > span {
+  display: flex;
+  margin-bottom: var(--space-3);
+}
+
+.move-match-key strong {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.move-match-key small {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.move-match-key small::first-letter {
+  text-transform: uppercase;
+}
+
+.move-match[data-compact="true"] .move-match-keys > svg {
+  margin-top: 14px;
+}
+
+.move-match[data-compact="true"] .move-match-key > span {
+  margin-bottom: var(--space-1);
+}
+
+.move-match[data-compact="true"] .move-match-key strong {
+  font-size: var(--text-sm);
+}
+
+@media (max-height: 760px) and (max-width: 900px) {
+  .side[data-mode="chat"] .chat[data-variant="bar"] .chat-log:has(.move-match) {
+    padding-block: var(--space-1);
+  }
+
+  .side[data-mode="chat"] .bar-commands {
+    flex: none;
+    max-height: 110px;
+    overflow-y: auto;
+  }
+
+  .side[data-mode="chat"] .move-match-key strong {
+    line-height: 1.22;
+  }
+
+  .side[data-mode="chat"] .move-match-key > span {
+    margin-bottom: 0;
+  }
+}
+
+@media (max-height: 500px) and (max-width: 900px) {
+  .side[data-mode="chat"] .chat .chat-context {
+    min-height: 36px;
+    padding-block: 0;
+  }
+
+  .side[data-mode="chat"] .chat[data-variant="bar"] .composer {
+    margin-bottom: var(--space-1);
+  }
+
+  .side[data-mode="chat"][data-size] .chat[data-variant="bar"] .composer textarea {
+    min-height: 28px;
+    max-height: 48px;
+  }
+
+  .side[data-mode="chat"] .bar-commands {
+    margin-bottom: var(--space-1);
+    padding-block: 0;
+    max-height: 76px;
+  }
+}
+
+@media (max-height: 650px) and (max-width: 900px) {
+  .side[data-mode="chat"] .chat:has(.bar-commands[data-pair="true"]) .composer {
+    padding-block: var(--space-1);
+    margin-bottom: calc(var(--space-1) + env(safe-area-inset-bottom));
+  }
+
+  .side[data-mode="chat"] .bar-commands[data-pair="true"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-block: 0;
+    margin-bottom: var(--space-1);
+  }
+
+  .side[data-mode="chat"] .bar-commands[data-pair="true"] .bar-command {
+    grid-template-columns: 16px minmax(0, max-content);
+    min-height: 44px;
+    padding-inline: var(--space-2);
+    justify-content: center;
+  }
+
+  .side[data-mode="chat"] .bar-commands[data-pair="true"] :is(.bar-command-detail, .bar-command-key) {
+    display: none;
+  }
+}
+
+.move-preview {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
   gap: var(--space-3);
+  padding-top: var(--space-3);
   padding-bottom: var(--space-1);
 }
 
 .move-preview-row {
   display: flex;
+  flex: none;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-4);
@@ -1584,6 +1725,11 @@ ul.proposal-chips,
   font-weight: var(--weight-semibold);
 }
 
+.move-preview-row p {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-2);
+}
+
 .move-preview-row strong::first-letter {
   text-transform: uppercase;
 }
@@ -1595,6 +1741,85 @@ ul.proposal-chips,
   padding: 0;
   box-shadow: none;
   background: none;
+}
+
+.move-check {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.move-check:empty {
+  display: none;
+}
+
+.move-check p {
+  margin: 0;
+}
+
+.move-check summary {
+  padding-block: var(--space-2);
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.move-check details p + p {
+  margin-top: var(--space-2);
+}
+
+.move-check .move-loss {
+  display: flex;
+  gap: var(--space-2);
+  color: var(--bad-ink);
+}
+
+.move-loss svg {
+  margin-top: 2px;
+  flex: none;
+}
+
+.move-loss .link-button {
+  font: inherit;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-align: left;
+}
+
+.config-dialog:has(.move-preview) form {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 72px - var(--space-5) * 2 - var(--space-4));
+}
+
+.config-dialog:has(.move-preview) .config-dialog-foot {
+  flex-wrap: wrap;
+}
+
+@media (max-height: 560px) {
+  .config-dialog:has(.move-preview) {
+    max-height: calc(100dvh - var(--space-4));
+    margin: auto;
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .config-dialog:has(.move-preview) form {
+    max-height: calc(100dvh - var(--space-4) - var(--space-3) * 2);
+  }
+
+  .config-dialog:has(.move-preview) :is(.config-dialog-lead, .config-dialog-foot) {
+    margin-top: var(--space-1);
+  }
+
+  .move-preview {
+    gap: var(--space-2);
+    padding-top: var(--space-2);
+  }
+
+  .move-preview-row {
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
 }
 
 .bar-command-key {

@@ -25,6 +25,7 @@ import { usePracticeKeys } from "./lab/usePracticeKeys.ts";
 import { applyChangeSet } from "./api-write.ts";
 import { LabPanel, LabStage } from "./lab/LabScreens.tsx";
 import { matchCommands, type Command } from "./chat/commands.ts";
+import type { MovePath } from "./chat/key-move.ts";
 import { ChatPanel } from "./chat/ChatPanel.tsx";
 import { ChatStopButton } from "./chat/Composer.tsx";
 import { sidebarAfterUpdate, type Sidebar } from "./shell/sidebars.ts";
@@ -67,7 +68,7 @@ import { autoOpenTarget } from "./configs/agent-made-configs.ts";
 import { useMadeConfigRefresh } from "./configs/useMadeConfigRefresh.ts";
 import { ComboEditor, ComboList, comboDraftWaits, draftFromCombo, openComboFromElsewhere, type ComboDraft } from "./combos/ComboPane.tsx";
 import { combosOn, newComboId } from "./combos/combo-ops.ts";
-import { bindingSummary, withBinding, type Draft } from "./editor/draft.ts";
+import { bindingSummary, draftFromBinding, withBinding, type Draft } from "./editor/draft.ts";
 import { draftsForChat, draftsOn, park, slotKey, stillApplying, unpark, type ParkedDrafts } from "./editor/parked-drafts.ts";
 import { DropConfirm } from "./editor/DropConfirm.tsx";
 import { bindingAt, copyOps, copySummary, pasteOps, pasteSummary, quickAssignOps, quickAssignSummary, sameSlot, swapOps, swapSummary } from "./editor/move-ops.ts";
@@ -96,9 +97,10 @@ import { SettingsPane } from "./settings/SettingsPane.tsx";
 import { type LightingDraft, withKeyColour, withLighting } from "./settings/lighting-ops.ts";
 import { colourAt, hsvToHex, isDark } from "../layout/colour.ts";
 import type { LayerLighting } from "../layout/schema.ts";
-import { KeyPanel, type DraftState, type KeyPanelHandle, type PlaceRequest } from "./panel/KeyPanel.tsx";
+import { KeyPanel, type DraftState, type KeyHint, type KeyPanelHandle, type PlaceRequest } from "./panel/KeyPanel.tsx";
 import { useKeyLift } from "./card/useKeyLift.ts";
 import { FloatingCard, type BoardLayout } from "./card/FloatingCard.tsx";
+import { createPanelDock } from "./shell/panel-dock.tsx";
 import { keyForChar } from "./panel/slots.ts";
 import { Caption } from "./shell/Caption.tsx";
 import { boardDisplayName, boardEntries } from "./shell/Header.tsx";
@@ -388,12 +390,15 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   // How the board moves for the key card: its halves part when the card would cover a key, and it slides only if that can't fit (P2).
   const [boardLayout, setBoardLayout] = useState<BoardLayout>({ shift: 0, part: null, scale: 1 });
   // A key another key's card points at ("Also on Colemak"), lit on the board while pointed at.
-  const [pointAt, setPointAt] = useState<Slot | null>(null);
+  const [pointAt, setPointAt] = useState<KeyHint | null>(null);
+  const [movePath, setMovePath] = useState<MovePath | null>(null);
   // With no card open the halves come back together, however the card was closed.
   useEffect(() => {
     if (editing === null && comboDraft === null) setBoardLayout((now) => (now.shift === 0 && now.part === null && now.scale === 1 ? now : { shift: 0, part: null, scale: 1 }));
   }, [editing, comboDraft]);
   const panel = useRef<KeyPanelHandle>(null);
+  const [cardDock] = useState(createPanelDock);
+  const [chatDock] = useState(createPanelDock);
   // History is a panel of its own; it stays chosen while a key or the chat is looked at, and comes back when they close.
   const historyOpen = sidebar === "history";
   const setHistoryOpen = sidebarSetter("history");
@@ -441,10 +446,11 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const [sheet, setSheet] = useState<SheetSize>("half");
   const [half, setHalf] = useState<Half>("left");
   const viewportHeight = useViewportHeight();
+  const compactBoard = phone || (narrow && viewportHeight <= 500 && (editing !== null || chatOpen));
   // A split board shows one hand at a time on a phone; a one-piece board stays whole only while its smallest key keeps 24 px, else it
   // shows its two halves cut at the centre column (D-681).
   const [stage, setStage] = useState({ width: 0, height: 0 });
-  const phoneHands = useMemo(() => (phone ? phoneHalves(board, keys, stage) : null), [phone, board, keys, stage]);
+  const phoneHands = useMemo(() => (compactBoard ? phoneHalves(board, keys, stage) : null), [compactBoard, board, keys, stage]);
   const shownHalf = phoneHands === null ? null : half;
 
   const headIndex = Math.max(
@@ -589,6 +595,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   }, [lab.phase, labHeat, board.fingers]);
   const unsyncedHere = useMemo(() => new Set(unsynced.filter((slot) => slot.layerId === layer?.id).map((slot) => slot.position)), [unsynced, layer?.id]);
 
+  const exchange = editing && pointAt?.swapWith === editing.position && pointAt.layerId === editing.layerId && editing.layerId === layer?.id && draft.binding && preview === null ? pointAt : null;
+
   // While a draft is complete the board shows it, so the key reads as it will once applied.
   const shown = useMemo(() => {
     const base = preview?.layout ?? layout;
@@ -603,10 +611,11 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       );
     })();
     // Kept drafts draw on their keys over that, so the board reads as it will once they are applied (D-317).
-    let drawn = open;
+    const original = exchange && editing && bindingAt(layout, editing);
+    let drawn = exchange && original ? withBinding(open, exchange.layerId, exchange.position, original) : open;
     for (const entry of parked.values()) if (entry.binding !== null) drawn = withBinding(drawn, entry.slot.layerId, entry.slot.position, entry.binding);
     return drawn;
-  }, [layout, preview, editing, draft.binding, draft.after, placements, parked]);
+  }, [layout, preview, editing, draft.binding, draft.after, placements, parked, exchange]);
   // A kept draft is a change to the key as it was; once the key changes under it (an undo, the chat, a paste), it is dropped, and said.
   useEffect(() => {
     const { kept, dropped } = stillApplying(parked, layout);
@@ -691,6 +700,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   }, [comparing, layer]);
   const marks = useMemo(() => {
     const own = new Map(marksOn(preview, layer?.id ?? ""));
+    if (exchange) own.set(exchange.position, "changed");
     // A kept draft is dashed amber: changed on screen, not applied (D-317). The open key's own draft keeps the solid mark.
     for (const position of draftsOn(parked, layer?.id ?? "")) if (!own.has(position)) own.set(position, "draft");
     if (compareThen !== null) {
@@ -706,7 +716,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       if (at !== undefined && at.layerId === layer?.id) withPlaced.set(at.position, "changed");
     });
     return withPlaced;
-  }, [preview, layer, placements, quick, quickTargets, compareThen, parked]);
+  }, [preview, layer, placements, quick, quickTargets, compareThen, parked, exchange]);
   const markedLayers = useMemo(() => otherMarkedLayers(preview, layer?.id ?? ""), [preview, layer]);
   const remembered = useMemo(() => rememberedOn(preview, decisionFocus, layer?.id ?? ""), [preview, decisionFocus, layer]);
   const reminders = preview !== null && proposal !== null ? proposal.validation.diff.reminders : [];
@@ -810,14 +820,24 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const undoBlockNow = useRef(undoBlock);
   useLayoutEffect(() => { undoBlockNow.current = undoBlock; }, [undoBlock]);
   const mode: PanelMode = chatOpen && !keyOverChat ? "chat" : editing !== null ? "key" : combosOpen ? "combo" : repeating ? "repeat" : historyOpen ? "history" : libraryOpen ? "library" : settingsOpen ? "settings" : "summary";
+  const path = mode === "chat" && preview === null && movePath?.layerId === layer?.id ? movePath : null;
+  useEffect(() => {
+    if (!path || !phoneHands) return;
+    const hand = phoneHands.left.includes(path.kind === "key-move" ? path.to : path.from) ? "left" : "right";
+    if (path.kind === "remap" || path.copy || phoneHands[hand].includes(path.from)) setHalf(hand);
+  }, [path, phoneHands]);
   const libraryHighlight = useMemo(() => {
     const keys = new Set(mode === "library" && libraryKeys !== null ? libraryKeys : []);
     if (pointAt !== null && pointAt.layerId === layer?.id) keys.add(pointAt.position);
+    if (path) {
+      keys.add(path.from);
+      if (path.kind === "key-move") keys.add(path.to);
+    }
     if (reviewFocus?.revision === revision.id && mode === "summary") {
       for (const key of reviewFocus.keys) if (key.layerId === layer?.id) keys.add(key.position);
     }
     return keys.size === 0 ? NONE : keys;
-  }, [mode, libraryKeys, pointAt, layer, reviewFocus, revision.id]);
+  }, [mode, libraryKeys, pointAt, path, layer, reviewFocus, revision.id]);
 
   // Opening the chat puts the cursor in its box, so Cmd-K then typing is one gesture.
   useEffect(() => {
@@ -847,7 +867,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     if (editing === null || !narrow || mode !== "key") return;
     const frame = window.requestAnimationFrame(() => keyboard.current?.scrollKeyIntoView(editing.position));
     return () => window.cancelAnimationFrame(frame);
-  }, [editing?.position, editing?.layerId, narrow, mode, sheet, shownHalf]);
+  }, [editing, narrow, mode, sheet, shownHalf, stage, viewportHeight]);
 
   const editingHere = editing !== null && layer !== undefined && editing.layerId === layer.id;
 
@@ -1204,7 +1224,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   }
 
   // A drag from one key onto another swaps them; with Option held it copies instead. Both are on the layer showing.
-  async function dropKey(from: number, to: number, copy: boolean) {
+  async function dropKey(from: number, to: number, copy: boolean, drops: readonly string[] = []) {
     if (layer === undefined || draftBlocks()) return;
     const a = { layerId: layer.id, position: from };
     const b = { layerId: layer.id, position: to };
@@ -1215,7 +1235,9 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       return;
     }
     const what = bindingSummary(bindingAt(layout, a) ?? { kind: "none" }, layout);
-    await perform(ops, copy ? copySummary(layout, a, b) : swapSummary(layout, a, b), { dropReason: `Replaced by a copy of ${what}`, transfer: keyTransfer(a, b, copy) });
+    const dropReason = `Replaced by a copy of ${what}`;
+    const changes = copy && drops.length ? [...ops, ...dropOps(drops, dropReason)] : ops;
+    await perform(changes, copy ? copySummary(layout, a, b) : swapSummary(layout, a, b), { dropReason, transfer: keyTransfer(a, b, copy) });
   }
 
   // Quick assign: typed keys go to the selected keys in order and are applied together when the run ends.
@@ -1251,7 +1273,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
         setQuick(null);
       } else if (event.key === "Enter") {
         handled();
-        void applyQuick();
+        if (!event.repeat && !event.isComposing) void applyQuick();
       } else if (event.key === "Backspace") {
         handled();
         setQuick((codes) => (codes === null ? codes : codes.slice(0, -1)));
@@ -1359,7 +1381,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     }
   }
 
-  function openEditor(position: number, onLayer?: string) {
+  function openEditor(position: number, onLayer?: string, suggestion?: Draft) {
     if (layer === undefined) return;
     setSidebar(null);
     if (newBoardPanel) newBoard.close();
@@ -1375,7 +1397,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     setPlacements([]);
     setRepeating(false);
     setSwapping(null);
-    setEditing({ layerId: onLayer ?? layer.id, position, focus: true, ...resumeFor(onLayer ?? layer.id, position) });
+    const start = suggestion ? { resume: suggestion } : resumeFor(onLayer ?? layer.id, position);
+    setEditing({ layerId: onLayer ?? layer.id, position, focus: true, ...start });
   }
 
   // `keepDraft` false drops the card's draft instead of parking it on the board: after a write, the draft is no longer unapplied.
@@ -1694,16 +1717,19 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   );
   const chatCommands = {
     find: findCommands,
+    showMove: setMovePath,
     geometry,
     reviewDetail: reviewMarks.detail,
     layerId: preview === null && !editing && !changing ? layer?.id : undefined,
-    run: (command: Command) => {
-      if (command.kind === "key-move") {
+    run: (command: Command, drops?: readonly string[]) => {
+      if (command.kind === "key-move" || command.kind === "remap") {
         if (command.layerId !== layer?.id || changing || draftBlocks() || preview !== null) return false;
+        if (command.kind === "remap" && parkedKeyBlocks([{ layerId: command.layerId, position: command.from }])) return false;
         setChatOpen(false);
         setChatSelection(null);
         setSelectMode(false);
-        void dropKey(command.from, command.to, command.copy);
+        if (command.kind === "remap") openEditor(command.from, command.layerId, draftFromBinding(command.binding, layout, command.layerId));
+        else void dropKey(command.from, command.to, command.copy, drops);
         return true;
       }
       if (command.kind === "lab") {
@@ -1896,8 +1922,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   }
 
   // The sheet's height is also the room the board keeps below it, so a key opened under it can be scrolled up (18#phones).
-  const workbenchStyle = { "--sheet-h": `${sheetHeight(sheet, viewportHeight)}px` } as CSSProperties;
   const sidePanelMode: PanelMode = keyOverChat ? "key" : !narrow && (mode === "key" || mode === "chat") ? "summary" : mode;
+  const workbenchStyle: CSSProperties & { "--sheet-h": string } = { "--sheet-h": `${sheetHeight(sheet, viewportHeight, sidePanelMode)}px` };
   // The agent's work, while it runs and the chat is closed. On a phone a fixed corner pill would sit on the open sheet's Apply (R11-11), so
   // while a bottom sheet is open it rides in the sheet's bar, beside the grabber, and the sheet's own controls stay clear.
   const agentInSheet = narrow && sidePanelMode !== "summary";
@@ -2173,6 +2199,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 led={editing.layerId === layer.id ? ledColors?.get(editing.position) : undefined}
                 reach={editing.layerId === layer.id ? reach.get(editing.position) : undefined}
                 onPointAt={setPointAt}
+                previewSwap={exchange !== null}
                 actionsNote={draft.dirty ? KEY_MOVES_BLOCKED : clipboard === null ? null : `Copied · ${bindingSummary(clipboard.binding, layout)}`}
                 notice={detail.upgrade?.tapDances !== true || !/^TD\(/.test(editedNativeSource(layout, editing)) ? null : offer}
                 actions={
@@ -2371,6 +2398,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             scale={!narrow && editing !== null && !keyOverChat ? boardLayout.scale : 1}
             chatSelected={chatSelected}
             highlighted={libraryHighlight}
+            arrows={path?.kind === "key-move" ? path.copy ? [path] : [path, { from: path.to, to: path.from }] : []}
             marks={marks}
             remembered={remembered}
             legendOverrides={legendOverrides}
@@ -2380,7 +2408,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             onPress={press}
             half={shownHalf}
             // A phone fits the half, or a one-piece board, whole: keys go under a fingertip's 44 px as far as that needs (D-675).
-            {...(phone ? { fitMin: MIN_UNIT.phoneEdit, onStage: setStage } : {})}
+            {...(compactBoard || mode === "chat" ? { fitMin: MIN_UNIT.phoneEdit } : {})}
+            {...(narrow ? { onStage: setStage } : {})}
             onSwipe={(direction) => setHalf(direction === "left" ? "right" : "left")}
             comboLines={comboLines}
             comboHovered={hoverCombo}
@@ -2491,8 +2520,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
           </div>
           {/* A combo's card opens in the side panel, like the list it comes from (D-311). */}
           {!narrow && editing !== null && keyCard !== null && !keyOverChat ? (
-            <FloatingCard light={keyLight} stage={stageRef} position={editing.position} placeKey={`${editing.layerId}:${editing.position}:${layer.id}`} layout={boardLayout} onLayout={setBoardLayout}>
-              {keyCard}
+            <FloatingCard light={keyLight} stage={stageRef} position={editing.position} exchange={exchange?.position} placeKey={`${editing.layerId}:${editing.position}:${layer.id}`} layout={boardLayout} onLayout={setBoardLayout}>
+              {cardDock.outlet}
             </FloatingCard>
           ) : null}
         </section>
@@ -2607,10 +2636,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             ) : null
           }
           summary={null}
-          key_={
-            narrow || keyOverChat ? keyCard : null
-          }
-          chat={narrow ? chatContent : null}
+          key_={keyCard && (narrow || keyOverChat) ? cardDock.outlet : null}
+          chat={narrow ? chatDock.outlet : null}
           repeat={
             repeating && chatSelection !== null && lastChange !== null ? (
               <div className="repeat-pane">
@@ -2634,6 +2661,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             ) : null
           }
         />
+        {keyCard && cardDock.render(keyCard)}
         {/* One chat, mounted once: the bar over the stage's foot, or the panel beside the board for a conversation (D-310). A key opened
             from the panel takes its place and the conversation waits, still mounted. */}
         {newBoardPanel && !narrow ? (
@@ -2734,10 +2762,11 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             data-presentation={chatPresentation}
             style={{ "--bar-room": `${barFit.room}px` } as CSSProperties}
           >
-            {chatContent}
+            {chatDock.outlet}
           </div>
         )}
       </div>
+      {chatDock.render(chatContent)}
       {repairNotice === null ? null : <p role="status">{repairNotice}</p>}
       <Shortcuts open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       {agentInSheet ? null : agentWork}

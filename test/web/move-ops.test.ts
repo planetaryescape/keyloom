@@ -31,6 +31,21 @@ describe("swapping", () => {
     expect(matchingSwap(tiny(), [{ ...edit, at: at("base", 2) }])).toBeNull();
   });
 
+  test("a direct edit offers a swap for a single matching symbol, number or control", () => {
+    for (const [source, target, first, second] of [
+      ["TAB", "BACKSPACE", "Tab", "Backspace"],
+      ["N1", "N2", "1", "2"],
+      ["SEMICOLON", "SLASH", "Semicolon", "Slash"],
+    ] as const) {
+      const layout = tiny();
+      layout.layers[0]!.bindings[0] = key(source);
+      layout.layers[0]!.bindings[1] = key(target);
+      const match = matchingSwap(layout, [{ op: "setBinding", at: at("base", 0), binding: key(target) }]);
+      expect(match).toMatchObject({ fromLabel: first, toLabel: second, to: at("base", 1) });
+      expect(match?.ops).toEqual([{ op: "swapBindings", a: at("base", 0), b: at("base", 1) }]);
+    }
+  });
+
   test("a matching tap alone cannot swap away a hold or choose between duplicates", () => {
     const edit = { op: "setBinding", at: at("base", 0), binding: key("B") } as const;
     for (const position of [1, 3]) {

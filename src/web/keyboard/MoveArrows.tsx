@@ -1,3 +1,4 @@
+import { ArrowLeftRight, ArrowRight } from "lucide-react";
 import { useId } from "react";
 import type { GeometryKey } from "../../boards/schema.ts";
 import { type Bounds, keyCenter } from "./geometry.ts";
@@ -39,6 +40,23 @@ export function MoveArrows({ keys, canvas, unit, arrows }: Props) {
         const start = keyCenter(a, canvas);
         const end = keyCenter(b, canvas);
         const length = Math.hypot(end.x - start.x, end.y - start.y);
+        if (!length) return null;
+        if (length < 1.55) {
+          const swap = arrows.some((other) => other.from === to && other.to === from);
+          if (swap && from > to) return null;
+          const Icon = swap ? ArrowLeftRight : ArrowRight;
+          const radius = Math.min(12, Math.max(7, unit * 0.22));
+          const vertical = Math.abs(end.x - start.x) < 0.4;
+          const x = ((start.x + end.x) / 2 + (vertical ? 0.38 : 0)) * unit;
+          const y = (start.y + end.y) * unit / 2;
+          const angle = Math.atan2(end.y - start.y, end.x - start.x) * 180 / Math.PI;
+          return (
+            <g key={`${from}>${to}`} className="move-neighbours" transform={`translate(${x} ${y}) rotate(${angle})`}>
+              <circle r={radius} fill="currentColor" stroke="var(--room)" strokeWidth={1.5} />
+              <Icon size={radius * 1.45} x={-radius * 0.725} y={-radius * 0.725} strokeWidth={2.5} color="var(--primary-ink)" />
+            </g>
+          );
+        }
         const shorten = Math.min(INSET, length * INSET_SHARE) / length;
         const x1 = (start.x + (end.x - start.x) * shorten) * unit;
         const y1 = (start.y + (end.y - start.y) * shorten) * unit;
@@ -51,7 +69,7 @@ export function MoveArrows({ keys, canvas, unit, arrows }: Props) {
         return (
           <g key={`${from}>${to}`}>
             <path d={d} className="move-arrow-halo" />
-            <path d={d} className="move-arrow" markerEnd={`url(#${marker})`} />
+            <path d={d} className="move-arrow" markerEnd={`url(#${marker})`} pathLength={1} />
           </g>
         );
       })}

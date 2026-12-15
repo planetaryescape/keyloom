@@ -1,6 +1,7 @@
 // The key card's words (23#key-moments): what the key is, in a title a person would say, and what Apply will do, in one sentence.
 // Pure, so the card and its tests agree.
-import { keyCodeLabel } from "../../layout/keycodes.ts";
+import { isKeyCode, keyCodeInfo, keyCodeLabel } from "../../layout/keycodes.ts";
+import { keyWords } from "../../layout/describe.ts";
 import { capMods, layerDisplayName } from "../../layout/cap-words.ts";
 import { nativeLegend } from "../../layout/native-legend.ts";
 import type { Binding, Layout, Macro, Mod, SlotAction } from "../../layout/schema.ts";
@@ -25,6 +26,12 @@ const PLAIN: Readonly<Record<string, string>> = {
 export function keyPhrase(code: string, mods?: readonly Mod[]): string {
   const key = PLAIN[code] ?? keyCodeLabel(code);
   return mods === undefined || mods.length === 0 ? key : `${modWords(mods)} + ${key}`;
+}
+
+export function physicalKeyName(code: string | undefined): string | undefined {
+  if (!code || !isKeyCode(code)) return code === "FN" ? "Fn" : code;
+  if (keyCodeInfo(code).category === "modifier") return `${code.startsWith("LEFT_") ? "Left" : "Right"} ${keyPhrase(code)}`;
+  return code === "SPACE" ? "Space" : keyWords(code);
 }
 
 const layerName = (layout: Pick<Layout, "layers">, id: string): string => layerDisplayName(layout.layers.find((layer) => layer.id === id)?.name ?? id);

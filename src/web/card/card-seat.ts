@@ -6,6 +6,8 @@
 //    the whole board moves back by half the parting so it stays centred.
 // 3. Only when the stage can't hold the parted halves does the whole board slide further, keeping the key's half and the card in view.
 
+import { cardUnit } from "../keyboard/useFitUnit.ts";
+
 export interface Box { x: number; y: number; w: number; h: number }
 
 export interface Seat {
@@ -35,7 +37,7 @@ const MIN_SCALE = 0.8;
 // The board keeps at least this much room at the stage's sides when it parts (P2 review).
 const SIDE = 32;
 
-export function seatCard({ area, key, keyHand, left, right, card, board: boardBox, gap = 20, margin = 16, avoid = [] }: {
+export function seatCard({ area, key, keyHand, left, right, card, board: boardBox, fitUnit, gap = 20, margin = 16, avoid = [] }: {
   /** Where the card may go: the board's row, between the caption and the strip. */
   area: Box;
   key: Box;
@@ -46,6 +48,7 @@ export function seatCard({ area, key, keyHand, left, right, card, board: boardBo
   card: { w: number; h: number };
   /** The board element's box, unmoved: what a scale is centred on. */
   board?: Box;
+  fitUnit?: number;
   /** Other things the card must not cover where it sits beside the board, such as the layer's title. */
   avoid?: readonly Box[];
   gap?: number;
@@ -69,41 +72,38 @@ export function seatCard({ area, key, keyHand, left, right, card, board: boardBo
   const board = span([...left, ...right]);
   const lo = area.x + SIDE;
   const hi = area.x + area.w - SIDE;
+  const centre = boardBox === undefined ? { x: (board.minX + board.maxX) / 2, y: key.y } : { x: boardBox.x + boardBox.w / 2, y: boardBox.y + boardBox.h / 2 };
+  const width = board.maxX - board.minX;
+  const split = left.length > 0 && right.length > 0 && keyHand !== null;
+  const l = span(left);
+  const r = span(right);
+  const between = split ? r.minX - l.maxX : 0;
+  const room = hi - lo - card.w - (split ? 2 * gap : gap);
+  const fit = clamp(room / Math.max(1, width - between), MIN_SCALE, 1);
+  const scale = fitUnit ? cardUnit(fitUnit, fit) / fitUnit : fit;
+  const at = (x: number) => centre.x + (x - centre.x) * scale;
+  const keyY = centre.y + (key.y + key.h / 2 - centre.y) * scale;
+  const yScaled = clamp(keyY - Math.min(h, 260) / 2, area.y + margin, area.y + area.h - margin - h);
 
   // 2 and 3. Part a split board, scaled down if the parted halves wouldn't fit, and slid only if even that isn't enough.
-  if (left.length > 0 && right.length > 0 && keyHand !== null) {
-    const l = span(left);
-    const r = span(right);
-    const centre = boardBox === undefined ? { x: (board.minX + board.maxX) / 2, y: key.y } : { x: boardBox.x + boardBox.w / 2, y: boardBox.y + boardBox.h / 2 };
-    const width = board.maxX - board.minX;
-    const between = r.minX - l.maxX;
-    const room = hi - lo;
-    // The scale at which width·s + (card + 2·gap − between·s) fills the stage exactly.
-    const fit = (room - card.w - 2 * gap) / Math.max(1, width - between);
-    const scale = Math.min(1, Math.max(MIN_SCALE, fit));
-    const at = (x: number) => centre.x + (x - centre.x) * scale;
+  if (split) {
     const need = Math.max(0, card.w + 2 * gap - between * scale);
-    const keyY = centre.y + (key.y + key.h / 2 - centre.y) * scale;
-    const yScaled = clamp(keyY - Math.min(h, 260) / 2, area.y + margin, area.y + area.h - margin - h);
     if (keyHand === "left") {
       const cardX = at(l.maxX) + gap;
       const shift = clamp(-need / 2, lo - at(l.minX), hi - (cardX + card.w));
-      return { x: cardX + shift, y: yScaled, part: { hand: "right", px: need / scale }, shift, scale, clear: true };
+      return { x: cardX + shift, y: yScaled, part: { hand: "right", px: need }, shift, scale, clear: true };
     }
     const cardX = at(r.minX) - gap - card.w;
     const shift = clamp(need / 2, lo - cardX, hi - at(r.maxX));
-    return { x: cardX + shift, y: yScaled, part: { hand: "left", px: -need / scale }, shift, scale, clear: true };
+    return { x: cardX + shift, y: yScaled, part: { hand: "left", px: -need }, shift, scale, clear: true };
   }
 
-  // A one-piece board slides away from the card, which takes the roomier edge.
-  const rightRoom = hi - board.maxX;
-  const leftRoom = board.minX - lo;
-  if (rightRoom >= leftRoom) {
+  if (cx >= (board.minX + board.maxX) / 2) {
     const x = hi - card.w;
-    const shift = Math.min(0, x - gap - board.maxX);
-    return { x, y, part: null, shift, scale: 1, clear: board.minX + shift >= lo };
+    const shift = Math.min(0, x - gap - at(board.maxX));
+    return { x, y: yScaled, part: null, shift, scale, clear: at(board.minX) + shift >= lo };
   }
   const x = lo;
-  const shift = Math.max(0, x + card.w + gap - board.minX);
-  return { x, y, part: null, shift, scale: 1, clear: board.maxX + shift <= hi };
+  const shift = Math.max(0, x + card.w + gap - at(board.minX));
+  return { x, y: yScaled, part: null, shift, scale, clear: at(board.maxX) + shift <= hi };
 }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { applyWords, cardTitle, keyPressTitle, modWords } from "../../src/web/card/card-words.ts";
 import { seatCard } from "../../src/web/card/card-seat.ts";
+import { cardUnit } from "../../src/web/keyboard/useFitUnit.ts";
 import type { Binding } from "../../src/layout/schema.ts";
 
 const layout = {
@@ -64,12 +65,41 @@ describe("where the card sits (BK: the halves part only when needed)", () => {
     const left = row(60, 7);
     const right = row(460, 7);
     const key = left[6]!;
-    const seat = seatCard({ area: narrowArea, key, keyHand: "left", left, right, card });
+    const seat = seatCard({ area: narrowArea, key, keyHand: "left", left, right, card, fitUnit: 50 });
     expect(seat.part?.hand).toBe("right");
-    const moved = (b: (typeof right)[number], dx: number) => ({ ...b, x: b.x + dx });
+    const centre = (left[0]!.x + right[6]!.x + right[6]!.w) / 2;
+    const moved = (b: (typeof right)[number], dx: number) => ({ ...b, x: centre + (b.x - centre) * seat.scale + dx, w: b.w * seat.scale });
     const placed = { x: seat.x, y: seat.y, w: card.w, h: card.h };
     expect(left.some((b) => overlaps(moved(b, seat.shift), placed))).toBe(false);
     expect(right.some((b) => overlaps(moved(b, seat.shift + (seat.part?.px ?? 0)), placed))).toBe(false);
+    expect(50 * seat.scale).toBe(44);
+    expect(moved(right[0]!, seat.shift + seat.part!.px).x - placed.x - placed.w).toBeCloseTo(20);
+  });
+
+  test("the card uses the actual key size across resizes, including the minimum and whole pixel steps", () => {
+    const left = row(60, 7);
+    const right = row(460, 7);
+    for (const fitUnit of [34, 43, 44, 45, 50, 55, 58]) {
+      for (const w of [901, 980, 1024, 1120, 1280, 1440]) {
+        const seat = seatCard({ area: { ...narrowArea, w }, key: left[0]!, keyHand: "left", left, right, card, fitUnit });
+        const drawn = cardUnit(fitUnit, seat.scale);
+        expect(drawn).toBeGreaterThanOrEqual(Math.min(44, fitUnit));
+        expect(fitUnit * seat.scale).toBeCloseTo(drawn);
+      }
+    }
+  });
+
+  test("the selected edge of a one-piece keyboard stays in view even when the opposite end cannot fit", () => {
+    const left = row(30, 17);
+    const centre = (left[0]!.x + left[16]!.x + left[16]!.w) / 2;
+    for (const key of left) {
+      const seat = seatCard({ area: { ...narrowArea, w: 901 }, key, keyHand: null, left, right: [], card, fitUnit: 50 });
+      const placed = { x: seat.x, y: seat.y, w: card.w, h: card.h };
+      const shown = { ...key, x: centre + (key.x - centre) * seat.scale + seat.shift, w: key.w * seat.scale };
+      expect(shown.x).toBeGreaterThan(0);
+      expect(shown.x + shown.w).toBeLessThan(901);
+      expect(overlaps(placed, shown)).toBe(false);
+    }
   });
 
   test("a key on the right half parts the left half the other way", () => {

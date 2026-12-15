@@ -68,3 +68,7 @@ export function fitUnit(board: FitInput, available: { width: number; height: num
 }
 
 export const MIN_UNIT = { touch: MIN_UNIT_TOUCH, mouse: MIN_UNIT_MOUSE, preview: MIN_UNIT_PREVIEW, phoneEdit: MIN_UNIT_PHONE_EDIT } as const;
+
+export function cardUnit(fitUnit: number, scale: number): number {
+  return Math.min(fitUnit, Math.max(MIN_UNIT_TOUCH, Math.floor(fitUnit * scale + 1e-6)));
+}

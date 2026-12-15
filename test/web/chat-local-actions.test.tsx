@@ -51,6 +51,7 @@ async function modelOff({ blocked = false, kanata = false, selected = false } = 
         onApplied={async () => {}}
         onOpenRelease={() => {}}
         commands={{
+          layerId: fixture.document.layers[0]?.id,
           find: (text) => matchCommands(text, { configs: [], currentId: "daily", boardName: fixture.board.name }).filter((command) => !kanata || command.kind !== "lab"),
           run: (command: Command) => { calls.push(command.kind); return !blocked; },
           reviewDetail: "1 problem",
@@ -63,6 +64,38 @@ async function modelOff({ blocked = false, kanata = false, selected = false } = 
   }
   return { calls, paths, restore: () => fetch.mockRestore() };
 }
+
+test("a named edit shows both caps and opens the editor without a provider, a save or a message", async () => {
+  const chat = await modelOff();
+  try {
+    const request = "Change Q to R";
+    await type(draftInput, request);
+    expect(document.querySelector(".move-match")?.textContent).toContain("Remap");
+    expect(Array.from(document.querySelectorAll(".move-match-key strong"), (el) => el.textContent)).toEqual(["Q", "R"]);
+    await act(async () => document.querySelector(draftInput)?.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true, cancelable: true })));
+    expect(chat.calls).toEqual([]);
+    await enter();
+    expect(chat.calls).toEqual(["remap"]);
+    expect(document.querySelector<HTMLTextAreaElement>(draftInput)?.value).toBe("");
+    expect(chat.paths).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
+
+test("the draft stays in Ask when the editor cannot open", async () => {
+  const chat = await modelOff({ blocked: true });
+  try {
+    const request = "Change Q to Left Arrow";
+    await type(draftInput, request);
+    await enter();
+    expect(chat.calls).toEqual(["remap"]);
+    expect(document.querySelector<HTMLTextAreaElement>(draftInput)?.value).toBe(request);
+    expect(chat.paths).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
 
 test("local actions come before model setup and can open a current review without a provider", async () => {
   const chat = await modelOff();

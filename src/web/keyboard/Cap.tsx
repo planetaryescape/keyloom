@@ -40,7 +40,7 @@ interface CapProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style"
   led?: string;
   previousLed?: string | undefined;
   /** The physical keycap's colour (the Moonlander's red thumb keys). */
-  keycap?: KeycapColour;
+  keycap?: KeycapColour | undefined;
   /** For a key that reaches a layer: that layer's light, drawn as a dot on the front print. Null is a layer with no light. */
   reach?: string | null;
   /** The legend this key showed on the layer before, cross-faded out over `rippleMs` (D-265). */

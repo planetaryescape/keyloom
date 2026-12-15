@@ -2,6 +2,7 @@ import { RetryOrRestart } from "../shell/UnexpectedWayOut.tsx";
 import { Activity, ArrowRight, ArrowRightLeft, ClipboardCheck, Cpu, Ellipsis, History, Library, SlidersHorizontal, Spline, Keyboard, MessageSquare, MessagesSquare, Plus, ScrollText, SquarePen, X } from "lucide-react";
 import { Menu } from "../shell/Menu.tsx";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { ApplyResponse, ChatPresentation, ChatSelection, ProposalCard } from "../../api/http.ts";
 import type { Slot } from "../../layout/change.ts";
 import type { BoardDefinition, Geometry } from "../../boards/schema.ts";
@@ -12,9 +13,10 @@ import { fetchOpenProposals } from "../keyboards/api-keyboards.ts";
 import { DecisionsView } from "../decisions/DecisionsView.tsx";
 import { OutcomeQuestions } from "../decisions/OutcomeQuestions.tsx";
 import { useDecisions, useOutcomeQuestions } from "../decisions/useDecisions.ts";
-import { keyMove, type KeyMove } from "./key-move.ts";
+import { keyMove, keyRemap, moveBetween, movePath, type KeyMove, type MovePath } from "./key-move.ts";
 import { KeyShortcuts } from "./KeyShortcuts.tsx";
 import { KeyMovePreview } from "./KeyMovePreview.tsx";
+import { MoveKeys } from "./MoveKeys.tsx";
 import { defaultCommandIndex, isWatchTypingRequest, TYPING_LAB, type Command } from "./commands.ts";
 import { ChatStopButton, Composer, type SelectedKeys } from "./Composer.tsx";
 import { AgentMotionToggle } from "./AgentWorking.tsx";
@@ -123,7 +125,7 @@ interface Props {
   /** Key changes kept on the board and not applied (D-317); sent with each message so the agent knows them. */
   drafts?: ChatDrafts;
   /** ⌘K commands (D-315): what the typed text can just do, offered above "Ask keyloom". */
-  commands?: { find: (text: string) => Command[]; run: (command: Command) => boolean | void; reviewDetail?: string | undefined; layerId?: string | undefined; geometry?: Geometry };
+  commands?: { find: (text: string) => Command[]; run: (command: Command, drops?: readonly string[]) => boolean | void; showMove?: (move: MovePath | null) => void; reviewDetail?: string | undefined; layerId?: string | undefined; geometry?: Geometry };
 }
 
 // A page that hands in no config names still reads a marker as words: the id it carries.
@@ -228,13 +230,30 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
     if (isWatchTypingRequest(draft)) {
       return labSupported ? findCommands(draft) : [{ ...TYPING_LAB, label: "Typing lab unavailable", detail: "Recording needs a supported keyboard" }];
     }
-    const move = moveLayer && keyMove(draft, layout, moveLayer, selection);
+    const move = moveLayer && (keyMove(draft, layout, moveLayer, selection) ?? keyRemap(draft, layout, moveLayer, selection));
     if (move) return [move];
     return selection === null ? findCommands(draft) : [];
   }, [streaming, findCommands, draft, selection, labSupported, moveLayer, layout]);
   const [commandAt, setCommandAt] = useState(0);
+  const commandList = useRef<HTMLUListElement>(null);
   const [watchNotice, setWatchNotice] = useState(false);
   useLayoutEffect(() => setCommandAt(defaultCommandIndex(draft, commandRows)), [commandRows, draft]);
+  useLayoutEffect(() => {
+    const list = commandList.current;
+    if (!list || list.scrollHeight <= list.clientHeight) return;
+    const row = list.children[commandAt];
+    if (row) row.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [commandAt, commandRows.length]);
+  const currentCommand = commandRows[commandAt];
+  const route = movePath(move, currentCommand?.kind === "key-move" || currentCommand?.kind === "remap" ? currentCommand : null, revisionId, moveLayer);
+  const showMove = commands?.showMove;
+  const { layerId, from } = route ?? {};
+  const { to, copy } = route?.kind === "key-move" ? route : {};
+  useLayoutEffect(() => {
+    if (!showMove || collapsed || layerId === undefined || from === undefined) return;
+    showMove(to === undefined || copy === undefined ? { kind: "remap", layerId, from } : { kind: "key-move", layerId, from, to, copy });
+    return () => showMove(null);
+  }, [showMove, collapsed, layerId, from, to, copy]);
   const runCommand = (command: Command) => {
     if (command.kind === "key-move") {
       setMove({ command, revision: revisionId });
@@ -441,6 +460,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   }, [view, onHighlightDecision]);
 
   const empty = transcript.turns.length === 0;
+  const match = variant === "bar" && empty && !carried && !chat.problem && draft.trim() ? route : null;
   // After the render that holds the finished reply, so what the parent carries along is the whole reply, not the one before its last words.
   const liveCompleted = chat.liveCompleted;
   useEffect(() => {
@@ -756,6 +776,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
               if (placedAt.current !== null && Math.abs(el.scrollTop - placedAt.current) >= 2) placedAt.current = null;
             }}
           >
+            {match && <MoveKeys move={match} board={board} geometry={commands?.geometry} layout={layout} compact={sheet} />}
             {variant === "bar" && moveLayer && empty && !draft.trim() && !carried && !chat.problem && (needsModel || selection?.positions.length === 2) ? (
               <KeyShortcuts
                 board={board} geometry={commands?.geometry} compact={sheet}
@@ -776,8 +797,13 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             )}
             {needsModel && chat.problem === null && variant === "bar" ? (
               <>
-              {draft.trim() && !commandRows.length ? <p className="chat-draft-hint">{!moveLayer ? "Finish the current edit before swapping keys. You can still use commands like “History”." : selection ? "Select exactly two keys and type “swap” to preview the change." : "Try “Review” or “History”. To swap keys, select two on the board or use their unique names."}</p> : null}
-              <details className="chat-model-setup">
+              {draft.trim() && !commandRows.length ? <p className="chat-draft-hint">{
+                !moveLayer ? "Finish your current edit before changing another key. You can still open History."
+                  : selection?.positions.length === 1 ? "Try “Make this key Escape” or select a second key to swap or copy."
+                    : selection ? "Select two keys and type “swap” to preview the change."
+                      : "Name a key and what it should send, or pick two keys to swap or copy. You can also open Review or History."
+              }</p> : null}
+              <details className="chat-model-setup" hidden={!!match}>
                 <summary>Set up a model to chat</summary>
                 {offersPicker(status) ? (
                   <div className="bar-needs-model">
@@ -797,7 +823,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
               </>
             ) : needsModel && chat.problem === null ? (
               <MissingKey setup={setup} />
-            ) : empty && chat.problem === null && carried === null ? (
+            ) : match ? null : empty && chat.problem === null && carried === null ? (
               draft.trim() ? <p className="chat-draft-hint">{chips ? "Your selected keys go with this message." : "Select keys to include them in your message."} You can review any proposed changes before you apply them.</p> : (
                 <EmptyChat selection={chips} promptsOnly={!!moveLayer && variant === "bar" && selection?.positions.length === 2} onPick={(prompt) => {
                   setDraft(prompt);
@@ -882,7 +908,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             {switchFailure === null ? null : <SwitchFailed token={token} to={switchFailure.id} failure={switchFailure.failure} onRetry={switchFailure.again} onDismiss={() => setSwitchFailure(null)} />}
           </div>
           {commandRows.length === 0 ? null : (
-            <ul className="bar-commands" aria-label="Commands">
+            <ul ref={commandList} className="bar-commands" aria-label="Commands" data-pair={commandRows.length === 1 && (commandRows[0]?.kind === "key-move" || commandRows[0]?.kind === "remap")}>
               {commandRows.map((command, i) => (
                 <li key={`${command.kind}:${"id" in command ? command.id : ""}`} data-current={commandAt === i}>
                   <button type="button" className="bar-command" aria-current={commandAt === i} onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setCommandAt(i)} onClick={() => runCommand(command)}>
@@ -903,14 +929,21 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
               </li>
             </ul>
           )}
-          {move && <KeyMovePreview
+          {move && createPortal(<KeyMovePreview
+            key={move.command.copy ? "copy" : "swap"}
             move={move.command} layout={layout} board={board} geometry={commands?.geometry}
-            stale={move.revision !== revisionId || move.command.layerId !== moveLayer}
-            onConfirm={() => {
-              if (commands && commands.run(move.command) !== false) setDraft("");
+            token={token} layoutRef={layoutRef} revisionId={revisionId}
+            stale={route === null}
+            onPreviewSwap={() => {
+              if (route?.kind !== "key-move") return;
+              const swap = moveBetween(layout, route.layerId, route.from, route.to, false);
+              if (swap) runCommand(swap);
+            }}
+            onConfirm={(drops) => {
+              if (commands && commands.run(move.command, drops) !== false) setDraft("");
             }}
             onClose={() => setMove(null)}
-          />}
+          />, document.body)}
           {watchNotice && commandRows[0]?.kind === "lab" ? <p className="chat-local-notice" role="status">{TYPING_UNAVAILABLE}</p> : null}
           {drafts.length === 0 ? null : (
             // Said, so BK knows what the agent is told besides his words (D-317).
@@ -937,7 +970,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             onClearSelection={onClearSelection}
             inputRef={input}
             blockedReason={needsModel ? "Set up a model to send a message." : null}
-            {...(variant === "bar" ? { quiet: { model: modelButton, command: commandRows[commandAt]?.label, menu: barMenu, placeholder: empty ? (needsModel ? "Find a command or swap two keys" : "Ask about this keyboard or change a key") : "Reply, or ask for something else" } } : {})}
+            {...(variant === "bar" ? { quiet: { model: modelButton, command: commandRows[commandAt]?.label, menu: barMenu, placeholder: empty ? (needsModel ? "Change a key or find a command" : "Ask about this keyboard or change a key") : "Reply, or ask for something else" } } : {})}
           />}
         </>
       )}
@@ -973,6 +1006,6 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
 }
 
 function CommandIcon({ kind }: { kind: Command["kind"] }) {
-  const Icon = { "key-move": ArrowRightLeft, review: ClipboardCheck, proposals: ScrollText, lab: Activity, "new-config": Plus, switch: ArrowRightLeft, "put-on": Keyboard, settings: SlidersHorizontal, history: History, library: Library, combos: Spline }[kind];
+  const Icon = { "key-move": ArrowRightLeft, remap: SquarePen, review: ClipboardCheck, proposals: ScrollText, lab: Activity, "new-config": Plus, switch: ArrowRightLeft, "put-on": Keyboard, settings: SlidersHorizontal, history: History, library: Library, combos: Spline }[kind];
   return <Icon size={14} aria-hidden="true" />;
 }

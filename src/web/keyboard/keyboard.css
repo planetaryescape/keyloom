@@ -968,15 +968,27 @@ button.cap[data-dragging="true"] {
 
 .move-arrow-halo {
   stroke: var(--room);
-  stroke-width: 6;
+  stroke-width: 4.5;
   stroke-linecap: round;
-  opacity: 0.85;
+  opacity: 0.7;
 }
 
 .move-arrow {
   stroke: currentColor;
-  stroke-width: 2.5;
+  stroke-width: 2;
   stroke-linecap: round;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .move-arrow {
+    stroke-dasharray: 1;
+    animation: draw-move 260ms var(--ease-out);
+  }
+
+  @keyframes draw-move {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
 }
 
 /* ---------- combo lines: thin ink lines with the output in a small pill (D-264) ---------- */

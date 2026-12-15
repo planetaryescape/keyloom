@@ -1,4 +1,4 @@
-import type { ApplyResponse } from "../../api/http.ts";
+import type { ApplyRequest, ApplyResponse } from "../../api/http.ts";
 import { keyIn } from "../../validation/words.ts";
 import { ArrowLeftRight, ArrowRight, LoaderCircle, Plus, Timer, TriangleAlert, X } from "lucide-react";
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from "react";
@@ -10,8 +10,9 @@ import { ApiError } from "../api.ts";
 import { UnexpectedWayOut } from "../shell/UnexpectedWayOut.tsx";
 import { unexpectedWayOut } from "../shell/unexpected.ts";
 import { applyChange } from "../api-write.ts";
+import { fingerWords } from "../light/reach-words.ts";
 import {
-  bindingFromDraft, bindingSummary, changeSummary, draftFromBinding, incompleteReason, isDance, keyWords, type Draft,
+  bindingFromDraft, bindingSummary, changeSummary, draftFromBinding, incompleteReason, isDance, keyWords, MODIFIER_KEY, sameBinding, type Draft,
 } from "../editor/draft.ts";
 import { ChoiceGroup } from "../editor/ChoiceGroup.tsx";
 import { functionName } from "../editor/function-label.ts";
@@ -26,6 +27,7 @@ import { matchingSwap } from "../editor/move-ops.ts";
 import { useOpsCheck } from "../editor/useCheck.ts";
 import { Validation } from "../editor/Validation.tsx";
 import { advancedLegend } from "../keyboard/advanced-legend.ts";
+import { Cap } from "../keyboard/Cap.tsx";
 import type { BoardDefinition, KeycapColour } from "../../boards/schema.ts";
 import { EncoderTurns } from "./EncoderTurns.tsx";
 import { layerDisplayName } from "../../layout/cap-words.ts";
@@ -46,7 +48,7 @@ import { isExtraSlot, oneShotItemId, openingTab, type PickerTab, type SlotName }
 import { OneShotChoice } from "./OneShotChoice.tsx";
 import { SlotPicker } from "./SlotPicker.tsx";
 import {
-  addHold, canAddHold, canToggleTapMods, clearHold, hasHold, isOneShotMod, keyForChar, modOfKey, pickHold, pickTap, profileFor, setOneShot, tapKind, tapMods,
+  addHold, canAddHold, canToggleTapMods, clearHold, hasHold, isOneShotMod, keyForCard, modOfKey, pickHold, pickTap, profileFor, setOneShot, tapKind, tapMods,
   toggleHoldMod, toggleTapMod, type TapPick,
 } from "./slots.ts";
 import { whereElse, whereElseSentence } from "./where-else.ts";
@@ -76,6 +78,8 @@ export interface KeyPanelHandle {
   /** The draft as the panel holds it, so the page can keep it when the card closes and give it back when the key opens (D-317). */
   snapshot: () => Draft | null;
 }
+
+export type KeyHint = Slot & { swapWith?: number };
 
 interface Props {
   board?: BoardDefinition;
@@ -131,7 +135,8 @@ interface Props {
   led?: string | undefined;
   reach?: string | null | undefined;
   /** Points at another key with the same function ("Also on Colemak"), so the board can light it; null stops. */
-  onPointAt?: (slot: Slot | null) => void;
+  onPointAt?: (slot: KeyHint | null) => void;
+  previewSwap?: boolean;
   handle?: Ref<KeyPanelHandle>;
 }
 
@@ -206,12 +211,12 @@ export function KeyPanel(props: Props) {
   const [drops, setDrops] = useState<ReadonlySet<string>>(new Set());
   // What the draft stands for as a change: the key, and the tap dance and macros that come with it (D-086).
   const planned = useMemo(
-    () => (draft === null || draftBinding === null || original === undefined ? null : keyChange({ layout, slot, draft, binding: draftBinding, original, placements, drops: new Map() })),
+    () => (!dirty || draft === null || draftBinding === null || original === undefined ? null : keyChange({ layout, slot, draft, binding: draftBinding, original, placements, drops: new Map() })),
     // draftBinding follows the draft, so the draft is what to watch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [draft, layout, slot, original, placements],
+    [dirty, draft, layout, slot, original, placements],
   );
-  const changed = planned !== null && planned.after !== null && !deepEqual(planned.after, layout) && !(draft?.sensorBindings === undefined && macroAsKey !== null && draftBinding !== null && deepEqual(draftBinding, macroAsKey));
+  const changed = planned !== null && planned.after !== null && !deepEqual(planned.after, layout) && !(draft?.sensorBindings === undefined && macroAsKey !== null && draftBinding !== null && sameBinding(draftBinding, macroAsKey));
   const binding = changed && planned !== null ? planned.binding : null;
   const after = changed && planned !== null ? planned.after : null;
   const replacedBy = useMemo(
@@ -230,6 +235,9 @@ export function KeyPanel(props: Props) {
   const check = useOpsCheck({ token, layoutRef, revisionId, ops });
   const match = useMemo(() => matchingSwap(layout, ops), [layout, ops]);
   const swap = match && !props.hasDraft?.(match.to) && picker === null ? match : null;
+  const swapName = swap ? `Swap ${swap.fromLabel} and ${swap.toLabel}` : "";
+  const swapResult = swap && `${swap.fromLabel} sends ${swap.toLabel}. ${swap.toLabel} sends ${swap.fromLabel}.`;
+  useLayoutEffect(() => () => onPointAt?.(null), [onPointAt, swap?.to.layerId, swap?.to.position]);
   // The last answer's lost functions stay on screen while the next check runs, so the buttons don't flicker away.
   const [lostNow, setLostNow] = useState<LostRow[]>([]);
   const [strandedNow, setStrandedNow] = useState<LostFunction[]>([]);
@@ -327,12 +335,12 @@ export function KeyPanel(props: Props) {
   // press A" is a complete edit. Text fields, menus and dialogs keep their own typing.
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (picker !== null || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.key.length !== 1) return;
+      if (picker !== null || event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target instanceof HTMLElement ? event.target : null;
       if (target?.closest('input, textarea, select, [contenteditable="true"], dialog, [role="dialog"], [role="menu"]')) return;
       // Space on a focused button presses it.
       if (event.key === " " && target?.closest("button") !== null) return;
-      const key = keyForChar(event.key);
+      const key = keyForCard(event.key, target === root.current && !event.shiftKey);
       if (key === undefined) return;
       event.preventDefault();
       pick("tap", { t: "key", code: key.name });
@@ -380,12 +388,14 @@ export function KeyPanel(props: Props) {
         const checked = await check.checkNow();
         if (!checked?.ok || checked.warnings.length > 0) return;
       }
-      const result = await applyChange(token, layoutRef, {
+      const request: ApplyRequest = {
         baseRevisionId: revisionId,
         ops: exchange?.ops ?? ops,
         summary: exchange?.summary ?? summary,
-        ...(reason.trim() === "" ? {} : { reason: reason.trim() }),
-      });
+      };
+      const why = reason.trim();
+      if (why) request.reason = why;
+      const result = await applyChange(token, layoutRef, request);
       if (turnsOnly) await onTuned(summary);
       else await onApplied(result, { before: original, after: binding }, exchange?.to);
     } catch (error) {
@@ -414,6 +424,10 @@ export function KeyPanel(props: Props) {
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
     const target = event.target instanceof HTMLElement ? event.target : null;
+    if (event.repeat) {
+      if (!target?.closest("textarea")) event.preventDefault();
+      return;
+    }
     // Enter on a button presses that button; in the tuner it belongs to the tuner's own form.
     if ((target?.closest("button, select, textarea, a, summary, .tuner") ?? null) !== null && !(event.metaKey || event.ctrlKey)) return;
     event.preventDefault();
@@ -631,8 +645,11 @@ export function KeyPanel(props: Props) {
   const transition = previousTitle !== undefined && previousTitle !== pressTitle
     ? <span className="card-previous">{previousTitle}<ArrowRight size={16} aria-hidden="true" /><span className="sr-only"> changes to </span></span>
     : null;
-  const where2 = [finger === undefined ? undefined : `${finger.replace("-", " ")} finger`, layerDisplayName(layer.name)].filter(Boolean).join(" · ");
-  const showNoteInHeading = actionsNote !== null && !isEncoder && (dirty || actionsNote.length <= 35);
+  const where2 = [fingerWords(finger), layerDisplayName(layer.name)].filter(Boolean).join(" · ");
+  const toolsNote = !swap ? actionsNote
+    : props.previewSwap && swapResult && swapResult.length <= 34 ? swapResult
+      : lostExplains ? "Swap to keep both keys." : `${swap.toLabel} is already on this layer.`;
+  const showNoteInHeading = toolsNote !== null && !isEncoder && (dirty || toolsNote.length <= 35);
   const showFoot = dirty || blocked || applyError !== null || confirmingNative || applying;
   const applyText = applying ? (checking ? "Checking…" : "Saving…") : confirmingNative ? "Replace and apply" : turnsOnly ? "Apply encoder turns" : binding === null ? "Apply" : applyWords(original, binding, drawn);
   const before = current?.headline ?? "";
@@ -681,21 +698,41 @@ export function KeyPanel(props: Props) {
       <header className="card-head">
         <div className="card-heading">
           <h2>{isEncoder ? null : transition}{title}</h2>
+          {props.previewSwap && swap && <span className="card-exchange" aria-hidden="true">
+            <Cap as="span" width={1} unit={38} legend={shownLegend} tone={shownTone} />
+            <ArrowLeftRight size={16} />
+            <Cap as="span" width={1} unit={38} legend={originalLegend} tone={originalLegend.kind} />
+          </span>}
           <p>
             {isEncoder && transition ? <>Press {transition}{pressTitle} · </> : null}
             <span className={showNoteInHeading ? "sr-only" : undefined}>{where2}{advanced ? ` · key ${position + 1}` : ""}</span>
-            {showNoteInHeading ? <span className="card-tools-note">{actionsNote}</span> : null}
+            {showNoteInHeading ? <span className="card-tools-note">{toolsNote}</span> : null}
           </p>
         </div>
         <div className="card-tools">
-          {actions}
+          {swap ? (
+            <button
+              className="card-swap-offer"
+              type="button"
+              disabled={applying}
+              title={swapName}
+              aria-description={swapResult ?? undefined}
+              onPointerEnter={(event) => { if (event.pointerType !== "touch") onPointAt?.({ ...swap.to, swapWith: position }); }}
+              onPointerLeave={() => onPointAt?.(null)}
+              onFocus={() => onPointAt?.({ ...swap.to, swapWith: position })}
+              onBlur={() => onPointAt?.(null)}
+              onClick={() => void apply(swap)}
+            >
+              <ArrowLeftRight size={14} aria-hidden="true" />{swapName.length > 15 ? "Swap instead" : swapName}
+            </button>
+          ) : actions}
           <button type="button" className="card-icon" aria-label="Close the key card" title="Close (Esc)" onClick={onClose}>
             <X size={16} aria-hidden="true" />
           </button>
         </div>
       </header>
       <div className="card-scroll">
-      {showNoteInHeading || actionsNote === null ? null : <p className="card-tools-note">{actionsNote}</p>}
+      {showNoteInHeading || toolsNote === null ? null : <p className="card-tools-note">{toolsNote}</p>}
       <fieldset className="card-body" disabled={applying}>
         {props.board === undefined ? null : <EncoderTurns board={props.board} layer={layer} position={position} draft={draft.sensorBindings} onChange={(sensorBindings) => update((previous) => ({ ...previous, sensorBindings, sensorBindingsOriginal: previous.sensorBindingsOriginal === undefined ? layer.sensorBindings ?? null : previous.sensorBindingsOriginal }))} />}
         <div className="card-hero">
@@ -743,21 +780,6 @@ export function KeyPanel(props: Props) {
           ) : null}
         </div>
 
-        {swap ? (
-          <div className="card-swap-offer">
-            <span>{swap.toLabel} is already on this layer.</span>
-            <button
-              type="button"
-              onPointerEnter={() => onPointAt?.(swap.to)}
-              onPointerLeave={() => onPointAt?.(null)}
-              onFocus={() => onPointAt?.(swap.to)}
-              onBlur={() => onPointAt?.(null)}
-              onClick={() => void apply(swap)}
-            >
-              <ArrowLeftRight size={14} aria-hidden="true" />Swap {swap.fromLabel} and {swap.toLabel}
-            </button>
-          </div>
-        ) : null}
         {openSlotPicker()}
 
         {/* Empty slots get named buttons: the cap's corners are too small for words, and hidden corners went unfound (BK, 2026-10-16). */}
@@ -846,6 +868,7 @@ export function KeyPanel(props: Props) {
         {binding === null ? null : (
           <LostFunctions
             layout={layout}
+            replacement={swap?.toLabel}
             rows={lostNow}
             strandedCount={strandedNow.length}
             strandedLayers={[...new Set(strandedNow.flatMap((lost) => lost.was.map((was) => layout.layers.find((l) => l.id === was.layerId)?.name ?? "another layer")))]}
@@ -1026,10 +1049,6 @@ function selectedIdsFor(slot: SlotName, draft: Draft): string[] {
       return [];
   }
 }
-
-const MODIFIER_KEY: Readonly<Record<Mod, string>> = {
-  LCTL: "LEFT_CTRL", LSFT: "LEFT_SHIFT", LALT: "LEFT_ALT", LGUI: "LEFT_GUI", RCTL: "RIGHT_CTRL", RSFT: "RIGHT_SHIFT", RALT: "RIGHT_ALT", RGUI: "RIGHT_GUI",
-};
 
 // The feel of a hold-tap in one sentence, with Tune (the rung 6 profile editor) and a way to pick
 // another profile. Profiles are told apart by what they are for and by what differs between them.

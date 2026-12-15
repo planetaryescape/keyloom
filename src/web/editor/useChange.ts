@@ -4,7 +4,7 @@ import type { ChangeOp } from "../../layout/change.ts";
 import { ApiError } from "../api.ts";
 import { applyChange } from "../api-write.ts";
 import { type PageFailure, pageFailure } from "../shell/unexpected.ts";
-import { lostFunctionsIn } from "./lost-functions.ts";
+import { dropsToAllow } from "./lost-functions.ts";
 import { readAfterApply } from "./read-after-apply.ts";
 
 export type ChangeOutcome =
@@ -46,9 +46,7 @@ export async function applyOps({ token, layoutRef, revisionId, onChanged, onNotS
     }
     if (error instanceof ApiError && error.validation !== undefined) {
       const problems = error.validation.errors.map((issue) => issue.plain ?? issue.message);
-      const lost = lostFunctionsIn(error.validation);
-      const onlyLost = lost.length > 0 && lost.length === error.validation.errors.length;
-      return refused("keyloom refused this change. Nothing was saved.", { problems, lost: onlyLost ? lost.map((entry) => entry.function) : [] });
+      return refused("keyloom refused this change. Nothing was saved.", { problems, lost: dropsToAllow(error.validation) ?? [] });
     }
     // Kept whole, so an answer that fails the same way every time offers Restart keyloom, not just its words (R8-03).
     const failure = pageFailure(error, "The change could not be applied.");

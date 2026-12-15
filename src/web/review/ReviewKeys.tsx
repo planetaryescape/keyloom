@@ -4,6 +4,7 @@ import type { BoardDefinition, Geometry } from "../../boards/schema.ts";
 import type { Layout } from "../../layout/schema.ts";
 import type { ReviewKey } from "../../validation/review-item.ts";
 import { layerName } from "../chat/proposal-facts.ts";
+import { physicalKeyName } from "../card/card-words.ts";
 
 export function ReviewKeys({ slots, board, layout, geometry, onEdit }: {
   slots: readonly ReviewKey[];
@@ -23,7 +24,7 @@ export function ReviewKeys({ slots, board, layout, geometry, onEdit }: {
   const multiple = keys.some((key) => key.layerId !== keys[0]?.layerId);
   const edit = (slot: ReviewKey) => {
     const name = keyName(board, layout, slot, { geometry });
-    const place = board.physicalKeys?.[slot.position] ?? keyPlace(board, slot.position, geometry);
+    const place = physicalKeyName(board.physicalKeys?.[slot.position]) ?? keyPlace(board, slot.position, geometry);
     return (
       <button type="button" className="br-edit-key" key={`${slot.layerId}:${slot.position}`} onClick={() => onEdit(slot)} aria-description={name} title={name}>
         <Pencil size={13} aria-hidden="true" />

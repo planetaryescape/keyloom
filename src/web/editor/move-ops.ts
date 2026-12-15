@@ -2,8 +2,10 @@
 // one change set, so a swap, a drag, a paste and a quick-assign run each undo in one step.
 import type { ChangeOp, Slot } from "../../layout/change.ts";
 import type { Binding, Layout } from "../../layout/schema.ts";
-import { bindingLegend } from "../../layout/legend.ts";
+import { keyWords } from "../../layout/describe.ts";
+import { isKeyCode } from "../../layout/keycodes.ts";
 import { bindingSummary, sameBinding } from "./draft.ts";
+import { moveTargets } from "./move-targets.ts";
 import { keyIn, layerName } from "../../validation/words.ts";
 
 export const sameSlot = (a: Slot, b: Slot) => a.layerId === b.layerId && a.position === b.position;
@@ -31,15 +33,17 @@ export function matchingSwap(layout: Layout, ops: readonly ChangeOp[] | null) {
   const layer = layout.layers.find((item) => item.id === at.layerId);
   const before = layer?.bindings[at.position];
   if (!layer || before?.kind !== "key" || binding.kind !== "key" || before.mods?.length || binding.mods?.length) return null;
-  if (before.code === binding.code || !/^[A-Z0-9]$/.test(before.code) || !/^[A-Z0-9]$/.test(binding.code)) return null;
-  const labels = layer.bindings.map((item) => bindingLegend(item, layout).tap);
-  const unique = (name: string) => labels.indexOf(name) === labels.lastIndexOf(name);
-  const position = labels.indexOf(binding.code);
+  if (before.code === binding.code || !isKeyCode(before.code) || !isKeyCode(binding.code)) return null;
+  const fromLabel = keyWords(before.code);
+  const toLabel = keyWords(binding.code);
+  const pair = moveTargets(layout, layer.id, fromLabel, toLabel);
+  if (!pair || pair[0] !== at.position) return null;
+  const position = pair[1];
   const target = layer.bindings[position];
-  if (!target || !unique(before.code) || !unique(binding.code) || !sameBinding(binding, target)) return null;
+  if (!target || !sameBinding(binding, target)) return null;
   const to = { layerId: at.layerId, position };
   const swap = swapOps(layout, at, to);
-  return swap && { to, ops: swap, summary: swapSummary(layout, at, to), fromLabel: before.code, toLabel: binding.code };
+  return swap && { to, ops: swap, summary: swapSummary(layout, at, to), fromLabel, toLabel };
 }
 
 export function swapSummary(layout: Layout, a: Slot, b: Slot): string {

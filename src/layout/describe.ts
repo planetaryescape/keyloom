@@ -57,7 +57,7 @@ export function modsWords(mods: readonly Mod[]): string {
 }
 
 // A label that is punctuation ("-", "[") says nothing in words, so the code name stands in.
-function keyWords(code: string): string {
+export function keyWords(code: string): string {
   const label = keyCodeLabel(code);
   if (/^[A-Za-z0-9]/.test(label)) return label;
   const words = code.toLowerCase().replaceAll("_", " ");
