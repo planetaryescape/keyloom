@@ -1002,6 +1002,6 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
 }
 
 function CommandIcon({ kind }: { kind: Command["kind"] }) {
-  const Icon = { "key-move": ArrowRightLeft, remap: SquarePen, review: ClipboardCheck, proposals: ScrollText, lab: Activity, "new-config": Plus, switch: ArrowRightLeft, "put-on": Keyboard, settings: SlidersHorizontal, history: History, library: Library, combos: Spline }[kind];
+  const Icon = { "key-move": ArrowRightLeft, remap: SquarePen, review: ClipboardCheck, "sync-status": Keyboard, proposals: ScrollText, lab: Activity, "new-config": Plus, switch: ArrowRightLeft, "put-on": Keyboard, settings: SlidersHorizontal, history: History, library: Library, combos: Spline }[kind];
   return <Icon size={14} aria-hidden="true" />;
 }

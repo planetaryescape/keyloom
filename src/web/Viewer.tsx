@@ -125,7 +125,7 @@ import { Toasts, useToasts } from "./shell/Toasts.tsx";
 import { COARSE, NARROW, PHONE, useMediaQuery } from "./shell/useMediaQuery.ts";
 import type { SyncApi } from "./sync/useSync.ts";
 import { type RefusalHandlers, refusalProblem, useSyncToasts } from "./sync/useSyncToasts.ts";
-import { undoReachesKanata } from "./sync/words.ts";
+import { syncLine, undoReachesKanata } from "./sync/words.ts";
 import { keyIn, keyOn } from "../validation/words.ts";
 
 interface ViewerProps {
@@ -1733,6 +1733,22 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
         setSelectMode(false);
         if (command.kind === "remap") openEditor(command.from, command.layerId, draftFromBinding(command.binding, layout, command.layerId));
         else void dropKey(command.from, command.to, command.copy, drops);
+        return true;
+      }
+      if (command.kind === "sync-status") {
+        if (boardSync === undefined) {
+          toasts.show({ kind: "info", message: "Keyboard status is unavailable", detail: "Keyloom has not heard from this keyboard yet." });
+          return false;
+        }
+        setChatOpen(false);
+        if (editingOther) {
+          toasts.show({
+            kind: "info",
+            message: sync.live ? syncLine(boardSync, null).label : "Reconnecting to keyloom",
+            detail: `${boardSync.layoutName} is selected for your ${boardSync.boardName}.`,
+            ...(busyHere ? {} : { action: { label: "Open keyboard status", run: () => switchLayout(boardSync.layoutId, { status: true, chatOpen: false }) } }),
+          });
+        } else requestAnimationFrame(openKeyboardStatus);
         return true;
       }
       if (command.kind === "lab") {

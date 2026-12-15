@@ -124,6 +124,23 @@ describe("Enter in the command bar", () => {
       }
     }
     expect(enter("open board review")).toBe("review");
+    for (const request of ["Review this config", "Please review this layout.", "Check this config"]) expect(enter(request)).toBe("review");
+    expect(enter("Review this config?")).toBe("ask");
+    expect(enter("Review this config and fix it")).toBe("ask");
     expect(enter("review my layout")).toBe("ask");
+  });
+
+  test("sync opens status for the active config or offers the existing confirmation for another one", () => {
+    for (const request of ["Sync", "Sync now", "Retry sync", "Open keyboard status", "Show my sync status"]) {
+      expect(kinds(request)).toEqual(["sync-status"]);
+      expect(enter(request)).toBe("sync-status");
+    }
+    const other = { ...ctx, currentId: "lay_cmk" };
+    expect(kinds("Sync now", other)).toEqual(["put-on:lay_cmk"]);
+    expect(kinds("Open keyboard status", other)).toEqual(["sync-status"]);
+    expect(kinds("Show sync status", { ...ctx, configs: [...ctx.configs, { name: "Sync status", id: "status", onKeyboard: false }] })).toEqual(["switch:status"]);
+    expect(enter("Sync now?")).toBe("ask");
+    expect(enter("Sync now and try again")).toBe("ask");
+    expect(enter("Why won't this sync?")).toBe("ask");
   });
 });

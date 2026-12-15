@@ -6,6 +6,7 @@ import type { KeyEdit } from "./key-move.ts";
 export type Command =
   | KeyEdit
   | { kind: "review"; label: string; detail: string }
+  | { kind: "sync-status"; label: string; detail: string }
   | { kind: "proposals"; label: string; detail: string }
   | { kind: "settings"; label: string; detail: string }
   | { kind: "history"; label: string; detail: string }
@@ -48,8 +49,16 @@ export function matchCommands(text: string, ctx: CommandContext): Command[] {
   if (wantsPractice(t)) return [TYPING_LAB];
   const out: Command[] = [];
   const request = t.replace(/^(open|show|go to) (my |the )?/, "");
+  const current = ctx.configs.find((c) => c.id === ctx.currentId);
   const destination = ctx.configs.some((c) => c.id !== ctx.currentId && words(c.name) === request) ? "" : request;
-  if (destination === "review" || destination === "board review") out.push({ kind: "review", label: "Review", detail: "See checks and findings for this config" });
+  if (destination === "review" || destination === "board review" || /^(?:please )?(?:review|check) this (?:config|layout)$/.test(destination)) out.push({ kind: "review", label: "Review this config", detail: "See checks and findings for this config" });
+  const syncNow = /^(?:sync(?: now)?|retry sync)$/.test(t);
+  const status = syncNow || /^(?:check )?(?:keyboard|sync) status$/.test(request);
+  if (status && destination) {
+    const selected = ctx.configs.find((c) => c.onKeyboard && c.id !== ctx.currentId);
+    if (syncNow && selected && current) return [putOn(current, ctx.boardName)];
+    return [{ kind: "sync-status", label: "Keyboard status", detail: selected ? `See how ${selected.name} is syncing` : "Check what’s on your keyboard and what to do next" }];
+  }
   if (destination === "proposals") out.push({ kind: "proposals", label: "Proposals", detail: "Preview changes waiting for your decision" });
   if (destination === "settings" || destination === "model settings") out.push({ kind: "settings", label: "Settings", detail: "Choose a model, colours and keyboard behaviour" });
   if (destination === "history" || destination === "version history") out.push({ kind: "history", label: "History", detail: "Compare or restore saved versions" });
@@ -65,15 +74,14 @@ export function matchCommands(text: string, ctx: CommandContext): Command[] {
       return n.length >= 2 && (` ${t} `).includes(` ${n} `);
     })
     .sort((a, b) => b.name.length - a.name.length);
-  const current = ctx.configs.find((c) => c.id === ctx.currentId);
-  const putting = PUT_ON(t);
+  const putting = !status && PUT_ON(t);
   for (const c of named) {
-    if (putting && !c.onKeyboard) out.push({ kind: "put-on", id: c.id, name: c.name, label: `Put ${c.name} on your ${ctx.boardName}`, detail: "Makes it the config that syncs, after one confirm" });
+    if (putting && !c.onKeyboard) out.push(putOn(c, ctx.boardName));
     else if (!putting && c.id !== ctx.currentId) out.push({ kind: "switch", id: c.id, label: `Switch to ${c.name}`, detail: c.onKeyboard ? `The config on your ${ctx.boardName}` : "Edit it; your keyboard keeps what it runs" });
   }
   // "Put this on the keyboard" names no config: it means the one on screen.
   if (putting && named.length === 0 && current !== undefined && !current.onKeyboard && /\b(this|it|keyboard)\b/.test(t)) {
-    out.push({ kind: "put-on", id: current.id, name: current.name, label: `Put ${current.name} on your ${ctx.boardName}`, detail: "Makes it the config that syncs, after one confirm" });
+    out.push(putOn(current, ctx.boardName));
   }
   // "switch to colemak" with no exact name still says what can be switched to, when a word of the text starts a config's name.
   if (named.length === 0 && SWITCH(t)) {
@@ -86,6 +94,10 @@ export function matchCommands(text: string, ctx: CommandContext): Command[] {
     }
   }
   return out.slice(0, 4);
+}
+
+function putOn(config: CommandContext["configs"][number], board: string): Command {
+  return { kind: "put-on", id: config.id, name: config.name, label: `Put ${config.name} on your ${board}`, detail: "Review before changing which config syncs" };
 }
 
 export function defaultCommandIndex(text: string, rows: readonly Command[]): number {

@@ -76,6 +76,20 @@ async function modelOff({ blocked = false, kanata = false, selected = false, dra
   return { calls, paths, restore: () => fetch.mockRestore() };
 }
 
+test("the words on Review and Sync open their local screens without sending a message", async () => {
+  const chat = await modelOff();
+  try {
+    await type(draftInput, "Review this config");
+    await enter();
+    await type(draftInput, "Sync now");
+    await enter();
+    expect(chat.calls).toEqual(["review", "sync-status"]);
+    expect(chat.paths).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
+
 test("a named edit shows both caps and opens the editor without a provider, a save or a message", async () => {
   const chat = await modelOff();
   try {
