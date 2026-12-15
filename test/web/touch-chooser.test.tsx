@@ -78,6 +78,43 @@ test("tapping the target opens a chooser naming each key, top first, with focus 
   expect(document.activeElement === buttons[0]).toBe(true);
 });
 
+test("a small keyboard opens a close-up of the actual keys and waits for a second tap", async () => {
+  const block = Array.from({ length: 8 }, (_, i) => key(i % 4, Math.floor(i / 4), 1, 1));
+  const calls: number[] = [];
+  await mount(<Keyboard
+    keys={block}
+    hands={{ left: block.map((_, i) => i), right: [] }}
+    descriptions={block.map((_, i) => description(String(i), `Sends ${i}`))}
+    fingers={{}}
+    layerName="Base"
+    selected={null}
+    partners={new Set()}
+    comboKeys={new Set()}
+    fitMin={20}
+    onSelect={() => {}}
+    onHover={() => {}}
+    onPress={(i) => calls.push(i)}
+  />);
+  await tap();
+  expect(calls).toEqual([]);
+  expect(document.querySelectorAll(".touch-chooser .cap")).toHaveLength(8);
+  const first = choice("Sends 0")!;
+  const across = choice("Sends 1")!;
+  const below = choice("Sends 4")!;
+  expect(parseFloat(first.style.width)).toBeGreaterThanOrEqual(44);
+  expect(first.style.top).toBe(across.style.top);
+  expect(first.style.left).toBe(below.style.left);
+  expect(parseFloat(first.style.top)).toBeLessThan(parseFloat(below.style.top));
+  expect(parseFloat(first.style.left)).toBeLessThan(parseFloat(across.style.left));
+  first.focus();
+  await act(async () => { first.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })); });
+  expect(document.activeElement === across).toBe(true);
+  expect(calls).toEqual([]);
+  await act(async () => below.click());
+  expect(calls).toEqual([4]);
+  expect(document.querySelector(".touch-chooser")).toBeNull();
+});
+
 test("choosing a key selects and presses it as a direct tap does, and closes the chooser", async () => {
   const calls = await board();
   await tap();

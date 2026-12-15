@@ -19,7 +19,7 @@ import { GAP, canvasAround } from "./canvas.ts";
 import { caseParts } from "./case-shape.ts";
 import { fittedFrontMode } from "./front-words.ts";
 import { keyRect, type Bounds, type KeyRect } from "./geometry.ts";
-import { neighbour, type Direction } from "./navigate.ts";
+import { ARROWS, neighbour } from "./navigate.ts";
 import { cardUnit, useFitUnit } from "./useFitUnit.ts";
 import { colourwayAttributes, type Tones } from "./colourway.ts";
 import { useRoom } from "../shell/theme.ts";
@@ -30,12 +30,6 @@ import { materialStyle } from "./materials.ts";
 
 export { GAP };
 export { MARGIN } from "./canvas.ts";
-const ARROWS: Record<string, Direction> = {
-  ArrowLeft: "left",
-  ArrowRight: "right",
-  ArrowUp: "up",
-  ArrowDown: "down",
-};
 
 export interface KeyboardHandle {
   focusKey: (index: number) => void;
@@ -557,7 +551,26 @@ export function Keyboard({
         {groups.length === 0 ? null : (
           <TouchChooser
             groups={groups}
-            board={{ width: canvas.width * unit, height: canvas.height * unit }}
+            keys={keys}
+            magnify={(index, rect, size, label, choose) => {
+              const description = descriptions[index];
+              if (!description) return null;
+              return <Cap
+                key={index}
+                unit={size}
+                width={rect.width}
+                height={rect.height}
+                style={keyStyle(rect, size)}
+                legend={overrideLegend(legendOverrides?.[index], short) ?? description.legend}
+                tone={description.kind}
+                surface={display?.surface === "deck" ? "deck" : "sculpted"}
+                keycap={keycaps?.[String(index)]}
+                led={ledColors?.get(index)}
+                {...(Math.abs(rect.rotate) > UPRIGHT_ABOVE_DEG ? { legendTurn: -rect.rotate, ...uprightBox(rect) } : {})}
+                aria-label={label}
+                onClick={choose}
+              />;
+            }}
             describe={(index) => {
               const description = descriptions[index];
               if (description === undefined || description === null) return null;

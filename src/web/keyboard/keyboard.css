@@ -915,17 +915,65 @@ button.cap[data-dragging="true"] {
   box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-focus);
 }
 
+.touch-detail {
+  max-width: calc(100dvw - var(--space-5));
+  max-height: calc(100dvh - var(--space-5));
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--ink);
+}
+
+.touch-detail[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.touch-detail::backdrop {
+  background: rgb(0 0 0 / 0.48);
+}
+
+.touch-detail-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: var(--space-4) var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.touch-detail-scroll {
+  min-height: 0;
+  padding: var(--space-2);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
 .touch-chooser {
-  position: absolute;
-  z-index: 30;
+  position: relative;
   display: grid;
   min-width: 176px;
-  padding: var(--space-1);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-pop);
-  color: var(--color-text);
+}
+
+.touch-chooser button.cap:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 0;
+  border-radius: calc(var(--u) * 0.13);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .touch-detail[open] {
+    animation: touch-detail-in 150ms var(--ease-out);
+  }
+
+  @keyframes touch-detail-in {
+    from { opacity: 0; scale: 0.92; }
+    to { opacity: 1; scale: 1; }
+  }
 }
 
 .touch-chooser-key {
