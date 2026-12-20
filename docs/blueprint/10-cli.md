@@ -111,6 +111,8 @@ keyloom
   provider use <provider> [--model M]       save the default for new conversations in config.json
   review [layout] [--run] [--force] [--provider P] [--activities prose,shortcuts|none]
                                              show saved review; selected tests need Docker; --run can call a model
+  review rolls [layout] [--finding <id>] [--json]   preview a local fix for accidental home-row modifiers
+  review rolls [layout] [--finding <id>] --apply --base <revision>   save one preview
   review fix [layout] [--provider P]         one agent run for all visible problems and hints (legacy)
   review fix [layout] --finding <id> [--draft] [--provider P]   request or print a repair for one current visible finding
   review dismiss|restore <item> [--layout L]   hide or restore a finding
@@ -166,6 +168,23 @@ keyloom
 `<board>` is a board ID, such as `zsa/moonlander` or `moergo/glove80`. `<layout>` takes the `lay_` ID or the layout's name, provided the name is unique.
 
 `layout history` and `layout delete` were planned names, not implemented aliases. Use `version list <config>` for history and `config delete <config> <name>` for guarded deletion. `boards check --offline` checks local files without fetching the pinned geometry.
+
+### Stop a quick pair of letters from turning into a shortcut
+
+```sh
+keyloom review rolls Travel --format table
+keyloom review rolls Travel --json
+```
+
+Replace `Travel` with your config name or ID. The table lists the affected keys, how long to wait for a one-handed shortcut and the command to save that preview. Check the scope first. QMK's setting covers tap-holds on **every layer**. A fix for a ZMK or Kanata config lists just the affected letters.
+
+```sh
+keyloom review rolls Travel --finding <finding-id> --apply --base <base-revision-id>
+```
+
+Use the command from the table. It includes the absolute path to your data directory if you passed `--data-dir`. Without `--apply`, this command only previews. Saving needs `--base` and, if several fixes are available, `--finding`. A missing selection or base exits with code 2. A changed base exits with code 5. Preview again if the config changed or the hint was hidden. One Undo restores the previous config. Your usual sync settings still apply.
+
+The preview JSON includes `layout_id`, `base_revision_id` and `previews`. Each entry has `finding_id`, `summary`, `scope` (`letters` or `layout`), `tradeoff`, `keys`, `ops` and `validation`. An empty list means no visible hint qualifies. The save result includes `layout_id`, `revision_id`, `change_set_id` and `validation`. Use `--format ids` for finding IDs in a preview or the new revision ID after saving.
 
 ### Request a repair for one review finding
 

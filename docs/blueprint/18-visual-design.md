@@ -1,5 +1,7 @@
 # 18: Visual and interaction design
 
+Source update, 2026-12-20. The [home-row checks](../research/ui-audit/roll-repair/README.md) cover the warning, preview, affected keys and save on four keyboards (D-727).
+
 Source update, 2026-12-15. The [editor checks](../research/ui-audit/revision-feedback/README.md) cover the key card, touch targets, combos, Ask, review, practice and sync (D-723 to D-726).
 
 Source update, 2026-12-15. The [workshop check](../research/ui-audit/key-workshop/README.md) covers key travel, lighting, labels, controls, phone layout, sync feedback and replay timing. It measures where each line meets the visible key, whether two lines cross and how far apart the keys stay during a swap. A small preview measures the hold at the size it prints, just as the board does (D-699 to D-707, D-710 to D-721).

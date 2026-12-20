@@ -3881,3 +3881,11 @@ Look up the actual gesture, layer, combo or encoder turn before showing how to p
 An older review can point at keys that have moved. Run local checks on the saved revision, share hidden findings across views and keep older recommendations out of current results. Leave blank imports alone while they await a copy. Review contract 2 also retires the warning about same-hand rolls for Kanata profiles that already treat them as taps.
 
 See the [editor and Ask checks](../research/ui-audit/revision-feedback/README.md) for D-723 through D-726.
+
+### D-727. Show the whole cost of a home-row fix before saving it (2026-12-20)
+
+A quick F followed by G can send Shift+G. Show what the pair will type and explain the extra wait for a one-handed shortcut. Offer a local change only when the validator clears the selected hint without losing or displacing another action. Check the hint, revision and exact operations again in the save transaction. A second window can hide a hint without changing the revision.
+
+Keep separate [ZMK profiles](https://zmk.dev/docs/keymaps/behaviors/hold-tap#positional-hold-tap) for the two hands. Preserve existing restrictions and allow no new trigger positions on a restricted profile. A hold-preferred profile can decide before the interrupting key is released. [ZMK's implementation](https://github.com/zmkfirmware/zmk/blob/main/app/src/behaviors/behavior_hold_tap.c#L674-L716) explains why waiting for release can make the position check too late. Review contract 3 retires results that missed that case, including profiles with [the default flavour](https://github.com/zmkfirmware/zmk/blob/main/app/dts/bindings/behaviors/zmk,behavior-hold-tap.yaml).
+
+Keep [Kanata's decision point](https://github.com/jtroo/kanata/blob/main/docs/config.adoc#defhands-and-tap-hold-opposite-hand) when changing the affected letters. [QMK chordal hold](https://docs.qmk.fm/tap_hold#chordal-hold) applies across the layout. List the actual tap-holds by layer and leave custom handedness rules alone. See the [four-board checks](../research/ui-audit/roll-repair/README.md).

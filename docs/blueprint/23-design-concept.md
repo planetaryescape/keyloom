@@ -1,5 +1,7 @@
 # 23: Design concept: the keyboard under the light
 
+Source update, 2026-12-20. [Two quick taps](../research/ui-audit/roll-repair/README.md) play together on the keyboard and in the review. Reduced motion leaves the keys still and shows both letters (D-727).
+
 Source update, 2026-12-15. The selected key lifts from the press point. The board and its previews use the same light. Regenerate the strip with `bun run gen:keycap-light`.
 
 Source update, 2026-12-15. A selected key lifts into its card. The same key keeps its contour, colour and light in Ask. Swapping two keys shows them moving around each other while the controls stay put. The map above each cap marks where that action would land. The saved key follows the device report (D-699, D-700, D-702, D-712, D-715, D-718).
