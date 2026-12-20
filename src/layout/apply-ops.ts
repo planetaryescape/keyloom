@@ -1,7 +1,7 @@
 // Applies change ops to a layout document (03#proposals). Pure and shared by the editor, the
 // agent, the CLI and the validator, so all of them agree on what an op means.
 import type { ChangeOp, OpError, Slot } from "./change.ts";
-import { swapTaps } from "./rewrap.ts";
+import { copyHold, swapTaps } from "./rewrap.ts";
 import type { Binding, Layer, Layout } from "./schema.ts";
 
 export type ApplyOpsResult = { ok: true; layout: Layout } | { ok: false; error: OpError };
@@ -31,10 +31,15 @@ export function applyOps(layout: Layout, ops: readonly ChangeOp[]): ApplyOpsResu
   return { ok: true, layout: doc };
 }
 
-export function expandTapSwaps(layout: Layout, ops: readonly ChangeOp[]) {
+export function expandKeyEdits(layout: Layout, ops: readonly ChangeOp[]) {
   const doc = structuredClone(layout);
-  return ops.flatMap((op): (ChangeOp & { tapSwap?: "first" | "second" })[] => {
+  return ops.flatMap((op): (ChangeOp & { tapSwap?: "first" | "second"; holdFrom?: Slot })[] => {
     applyOp(doc, op);
+    if (op.op === "copyHold") {
+      const binding = checkSlot(doc, op.to).bindings[op.to.position];
+      if (!binding) throw new Error("Missing binding after copying a hold");
+      return [{ op: "setBinding", at: op.to, binding, holdFrom: op.from }];
+    }
     if (op.op !== "swapTaps") return [op];
     return [op.a, op.b].map((at, i) => {
       const binding = checkSlot(doc, at).bindings[at.position];
@@ -81,6 +86,16 @@ function applyOp(doc: Layout, op: ChangeOp): void {
       to.bindings[op.to.position] = from.bindings[op.from.position] as Binding;
       // Transparent would fall through to nothing on the base layer, so the vacated key says "none" there.
       from.bindings[op.from.position] = { kind: doc.layers[0] === from ? "none" : "transparent" };
+      return;
+    }
+    case "copyHold": {
+      const source = checkSlot(doc, op.from).bindings[op.from.position];
+      const target = checkSlot(doc, op.to);
+      const before = target.bindings[op.to.position];
+      if (!source || !before) throw new OpFailure("unknown_ref", "Choose two keys to copy a hold.");
+      const after = copyHold(source, before);
+      if ("skip" in after) throw new OpFailure("schema", `Cannot copy the hold. ${after.skip}`);
+      target.bindings[op.to.position] = structuredClone(after);
       return;
     }
     case "swapTaps": {

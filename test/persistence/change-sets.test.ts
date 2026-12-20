@@ -77,7 +77,7 @@ describe("migration 0002", () => {
   });
 });
 
-test("a tap swap stays one change and an earlier reader sees equivalent bindings in order", () => {
+test("a hold copy and a tap swap stay distinct and an earlier reader sees equivalent bindings in order", () => {
   const { db, layout: row, revision } = fresh();
   const a = { layerId: "layer-0", position: 26 };
   const b = { layerId: "layer-0", position: 30 };
@@ -86,6 +86,7 @@ test("a tap swap stays one change and an earlier reader sees equivalent bindings
     { op: "setBinding", at: c, binding: { kind: "key", code: "F17" } },
     { op: "swapTaps", a, b },
     { op: "swapTaps", a: b, b: c },
+    { op: "copyHold", from: b, to: c },
     { op: "setBinding", at: a, binding: { kind: "key", code: "P" } },
   ];
   for (const source of ["editor", "agent"] as const) {
@@ -94,7 +95,7 @@ test("a tap swap stays one change and an earlier reader sees equivalent bindings
     const raw = db.query<{ ops: string }, [string]>("SELECT ops FROM change_sets WHERE id = ?").get(cs.id);
     if (!raw) throw new Error("Missing change set");
     const earlier = ChangeOpSchema.array().parse(JSON.parse(raw.ops));
-    expect(earlier.map((op) => op.op)).toEqual(Array(6).fill("setBinding"));
+    expect(earlier.map((op) => op.op)).toEqual(Array(7).fill("setBinding"));
     const expected = applyOps(layout, requested);
     expect(expected.ok).toBe(true);
     expect(applyOps(layout, earlier)).toEqual(expected);

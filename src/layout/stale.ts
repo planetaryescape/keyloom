@@ -34,6 +34,14 @@ function touchesOf(op: ChangeOp, base: Layout): Touch[] {
   switch (op.op) {
     case "setSensorBindings": return [presenceTouch(op.layerId), { label: `layer ${op.layerId} (encoder turns)`, read: (d) => d.layers.find((l) => l.id === op.layerId)?.sensorBindings }];
     case "setBinding": return [slotTouch(op.at)];
+    case "copyHold": {
+      const touches = [slotTouch(op.from), slotTouch(op.to)];
+      for (const slot of [op.from, op.to]) {
+        const key = base.layers.find((l) => l.id === slot.layerId)?.bindings[slot.position];
+        if (key?.kind === "holdTap") touches.push(itemTouch("hold-tap profile", key.profileId, (d) => d.holdTapProfiles.find((p) => p.id === key.profileId)));
+      }
+      return touches;
+    }
     case "moveBinding": return [slotTouch(op.from), slotTouch(op.to)];
     case "swapTaps":
     case "swapBindings": return [slotTouch(op.a), slotTouch(op.b)];

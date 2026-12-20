@@ -10,6 +10,7 @@ export function opLine(op: ChangeOp): string {
     case "setBinding": return `set ${slot(op.at)} to ${describeBinding(op.binding)}`;
     case "moveBinding": return `move ${slot(op.from)} to ${slot(op.to)}`;
     case "swapBindings": return `swap ${slot(op.a)} and ${slot(op.b)}`;
+    case "copyHold": return `copy the hold and timing from ${slot(op.from)} to ${slot(op.to)}, keeping its tap`;
     case "swapTaps": return `swap taps on ${slot(op.a)} and ${slot(op.b)}, keeping holds and timing in place`;
     case "addLayer": return `add layer ${op.layer.id} ("${op.layer.name}") after ${op.afterLayerId}`;
     case "removeLayer": return `remove layer ${op.layerId}`;

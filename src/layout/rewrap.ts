@@ -38,6 +38,12 @@ export function swapTaps(a: Binding, b: Binding) {
 
 export const NO_TAP = "it has no key of its own to keep as the tap";
 
+export function copyHold(source: Binding, destination: Binding): Binding | { skip: string } {
+  if (source.kind !== "holdTap") return { skip: "The source key needs a hold action." };
+  const result = withHold(destination, source.hold, source.profileId);
+  return "skip" in result ? { skip: "The destination needs a tap to keep." } : result;
+}
+
 /** Puts `hold` around the target's own tap. */
 export function withHold(target: Binding, hold: HoldAction, profileId: string): Binding | { skip: string } {
   const tap = ownTap(target);
