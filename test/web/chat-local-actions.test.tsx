@@ -124,18 +124,18 @@ for (const direct of [true, false]) {
       if (!direct) {
         const hold = document.querySelector<HTMLButtonElement>(".move-hold-choice");
         expect(hold?.textContent).toContain("Left Command");
-        await act(() => hold!.click());
+        await act(async () => hold!.click());
       }
       expect(chat.checked.map((ops) => ops[0]?.op)).toEqual(direct ? ["copyHold"] : ["setBinding", "copyHold"]);
       expect(chat.checked.at(-1)).toEqual([{ op: "copyHold", from: { layerId: "base", position: 33 }, to: { layerId: "base", position: 18 } }]);
       expect(document.querySelector(".move-preview-row")?.textContent).toContain("Tap W, hold Left Command");
       expect(button()?.textContent).toBe("Copy hold");
       expect(chat.calls).toEqual([]);
-      await act(() => button()!.click());
+      await act(async () => button()!.click());
       expect(chat.moves).toEqual([expect.objectContaining({ mode: "copyHold", from: 33, to: 18 })]);
       expect(chat.calls).toEqual(["key-move"]);
       expect(chat.paths).toEqual(Array(direct ? 1 : 2).fill("/api/layouts/daily/check"));
-      expect(document.querySelector(".move-preview")).toBeNull();
+      expect(document.querySelectorAll(".move-preview").length).toBe(0);
       expect(document.querySelector<HTMLTextAreaElement>(draftInput)?.value).toBe("");
     } finally {
       chat.restore();

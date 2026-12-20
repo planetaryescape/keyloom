@@ -38,7 +38,7 @@ test("an older whole-key preview cannot enable or approve a hold copy", async ()
     const root = await mount(render(false));
     const button = document.querySelector<HTMLButtonElement>(".move-hold-choice")!;
     expect(button.textContent).toContain("Left Command");
-    await act(() => button.click());
+    await act(async () => button.click());
     expect(moves).toEqual(["hold"]);
     await root.render(render(true));
     expect(fetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
@@ -53,7 +53,7 @@ test("an older whole-key preview cannot enable or approve a hold copy", async ()
     expect(document.querySelector(".move-term")?.textContent).toBe("200 ms");
     expect(document.querySelector(".move-preview-row")?.textContent).toContain("Tap B, hold Left Command");
     expect(submit()?.textContent).toBe("Copy hold");
-    await act(() => submit()?.click());
+    await act(async () => submit()?.click());
     expect(drops).toEqual([[]]);
     await root.render(render(true, true));
     expect(submit()).toBeNull();
@@ -96,7 +96,7 @@ test("overwriting the only right Shift names the exact action and requires its o
     expect(document.querySelector(".move-loss")?.textContent).toContain("the only copy of Right Shift");
     expect(submit()?.textContent).toBe("Drop Right Shift");
     expect(submit()?.classList.contains("config-danger")).toBe(true);
-    await act(() => submit()!.click());
+    await act(async () => submit()!.click());
     expect(saves).toEqual([["mod:RSFT"]]);
     await root.render(null);
   } finally {
@@ -116,7 +116,7 @@ test("a hold that opens the only route into a layer cannot be discarded", async 
     const root = await mount(<HoldCopyPreview {...props} stale={false} layout={layout} from={source} targets={[entrance]} onConfirm={() => saves++} />);
     expect(document.querySelector(".move-check")?.textContent).toContain("Numbers");
     expect(submit()).toBeNull();
-    await act(() => document.querySelector("dialog form")!.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })));
+    await act(async () => { document.querySelector("dialog form")!.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })); });
     expect(saves).toBe(0);
     await root.render(null);
   } finally {
@@ -161,7 +161,7 @@ test("the preview shows repeated and unavailable targets before one save", async
     expect(document.body.textContent).toContain("Skipped");
     expect(submit()?.textContent).toBe("Copy to 2 keys");
     expect(saves).toBe(0);
-    await act(() => submit()?.click());
+    await act(async () => submit()?.click());
     expect(saves).toBe(1);
     await root.render(null);
   } finally {
