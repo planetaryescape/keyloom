@@ -49,6 +49,8 @@ test("an older whole-key preview cannot enable or approve a hold copy", async ()
     await act(async () => first.resolve(Response.json({ validation: result })));
     expect(submit()).toBeNull();
     await act(async () => second.resolve(Response.json({ validation: result })));
+    expect(document.querySelector("dialog h2")?.textContent).toBe("Hold B for Left Command?");
+    expect(document.querySelector(".move-term")?.textContent).toBe("200 ms");
     expect(document.querySelector(".move-preview-row")?.textContent).toContain("Tap B, hold Left Command");
     expect(submit()?.textContent).toBe("Copy hold");
     await act(() => submit()?.click());

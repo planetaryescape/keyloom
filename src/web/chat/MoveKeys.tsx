@@ -44,8 +44,10 @@ export function MoveChange({ layout, board, geometry, at, source, replacement, h
         {holdOnly && after.kind === "holdTap" && before.kind === "holdTap"
           ? <p>{keyLabel(layout, at)} on tap<br />
             {heldAction(before, layout) === heldAction(after, layout) ? <>Hold for {heldAction(after, layout)}</> : <>{heldAction(before, layout)}{arrow}{heldAction(after, layout)}</>}
-            {before.profileId !== after.profileId && <><br />{holdTiming(before, layout)}{arrow}{holdTiming(after, layout)}</>}
+            {before.profileId !== after.profileId && <><br />{holdTiming(before, layout, board)}{arrow}{holdTiming(after, layout, board)}</>}
           </p>
+          : holdOnly && before.kind === "key" && !before.mods?.length
+          ? <p>{moveAction(after, layout)}</p>
           : replacement?.kind === "holdTap" && before.kind === "holdTap"
           ? <p>Tap {keyWords(before.tap.code)}{arrow}{keyWords(replacement.tap.code)}<br />Hold for {heldAction(before, layout)}</p>
           : <p>{moveAction(before, layout)}{arrow}{moveAction(after, layout)}</p>}

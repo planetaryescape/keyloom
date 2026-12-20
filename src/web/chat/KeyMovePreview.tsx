@@ -3,8 +3,9 @@ import { useEffect, useRef } from "react";
 import type { BoardDefinition, Geometry } from "../../boards/schema.ts";
 import { keyWords } from "../../layout/describe.ts";
 import type { Slot } from "../../layout/change.ts";
-import { holdCopyLimit } from "../../layout/rewrap.ts";
+import { holdCopyLimit, simpleTap } from "../../layout/rewrap.ts";
 import type { Layout } from "../../layout/schema.ts";
+import { physicalKeyName } from "../card/card-words.ts";
 import { ConfirmDialog } from "../configs/ConfigDialogs.tsx";
 import { Silhouette } from "../keyboard/Silhouette.tsx";
 import { functionName } from "../editor/function-label.ts";
@@ -69,9 +70,17 @@ function dropNames(layout: Layout, drops: readonly string[] | null) {
   return drops?.map((fn) => fn.startsWith("key:") && !fn.includes("+") ? keyWords(fn.slice(4)) : functionName(fn, layout)) ?? [];
 }
 
+type HoldPlan = NonNullable<ReturnType<typeof planHolds>>;
+
+function holdTitle(plan: HoldPlan, layout: Layout) {
+  const action = heldAction(plan.source, layout);
+  const tap = plan.changes.length === 1 ? simpleTap(plan.changes[0]?.after) : null;
+  return tap ? `Hold ${physicalKeyName(tap)} for ${action}?` : `Copy the ${action} hold?`;
+}
+
 function HoldDestinations({ from, plan, board, geometry, layout }: Pick<PreviewProps, "board" | "geometry" | "layout"> & {
   from: Slot;
-  plan: NonNullable<ReturnType<typeof planHolds>>;
+  plan: HoldPlan;
 }) {
   return <>
     {plan.changes.map(({ op, after }) => <MoveChange key={`${op.to.layerId}:${op.to.position}`} board={board} geometry={geometry}
@@ -96,23 +105,22 @@ export function HoldCopyPreview({ from, targets, board, geometry, layout, token,
   const names = dropNames(layout, drops);
   const index = layout.layers.findIndex((l) => l.id === from.layerId);
   const count = plan?.changes.length ?? 0;
-  const action = plan && heldAction(plan.source, layout);
   const source = keyLabel(layout, from);
   const reason = blocked ? "The layout changed. Close this preview and check the keys again."
     : count === 0 ? "No keys would change." : `Keep ${count === 1 ? "the tap" : "each tap"}. Share the timing with ${source}.`;
   return (
     <ConfirmDialog
-      title={blocked ? "Check the keys again" : `Copy the ${action} hold?`}
+      title={blocked ? "Check the keys again" : holdTitle(plan, layout)}
       lines={[reason]}
       blocked={blocked || !ops || !drops}
       cancelRef={cancel}
       danger={names.length > 0}
-      extra={blocked ? null : <div className="move-preview">
+      extra={blocked ? null : <div className="move-preview move-hold">
         <div className="move-origin">
           <span aria-hidden="true">{moveCap(layout, index, from.position, 46)}</span>
           <div>
             <strong>From {source} on {layerName(layout, from.layerId)}</strong>
-            <small>{movePlace(board, geometry, from.position)} · {holdTiming(plan.source, layout)}</small>
+            <small>{movePlace(board, geometry, from.position)} · <span className="move-term">{holdTiming(plan.source, layout, board, "time")}</span></small>
           </div>
           {geometry && <Silhouette keys={geometry.keys} display={board.display} pointAt={from.position} width={82} height={40} />}
         </div>

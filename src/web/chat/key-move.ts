@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { ChatSelection } from "../../api/http.ts";
 import { keyWords } from "../../layout/describe.ts";
 import { ZMK_HOLD_TAP_OPTIONS } from "../../layout/firmware-names.ts";
+import { defaultOf, OPTIONS, type OptionBoard } from "../../layout/firmware-options.ts";
 import { readKanataProfile } from "../../layout/kanata/profiles.ts";
 import { kanataName, keyCodeInfo, type KeyCode } from "../../layout/keycodes.ts";
 import type { Binding, HoldTapProfile, Layer, Layout, Mod } from "../../layout/schema.ts";
@@ -264,23 +265,26 @@ export function heldAction(binding: Extract<Binding, { kind: "holdTap" }>, layou
 }
 
 const milliseconds = z.number().int().positive();
+const qmkTerm = OPTIONS.find((option) => option.firmware === "qmk" && option.key === "TAPPING_TERM");
 
-function holdTime(profile: HoldTapProfile, layout: Layout) {
+function holdTime(profile: HoldTapProfile, layout: Layout, board: Pick<OptionBoard, "settingDefaults">) {
   if (profile.firmware === "kanata") {
     const read = readKanataProfile(profile);
     return read.ok ? read.spec.holdMs : undefined;
   }
   const term = profile.firmware === "zmk"
     ? profile.options["tapping-term-ms"] ?? ZMK_HOLD_TAP_OPTIONS.get(profile.id)?.["tapping-term-ms"]
-    : profile.options.TAPPING_TERM ?? layout.settings.find((s) => s.firmware === "qmk" && s.key === "TAPPING_TERM")?.value;
+    : profile.options.TAPPING_TERM ?? layout.settings.find((s) => s.firmware === "qmk" && s.key === "TAPPING_TERM")?.value
+      ?? (qmkTerm && defaultOf(qmkTerm, board));
   return milliseconds.safeParse(term).data;
 }
 
-export function holdTiming(binding: Extract<Binding, { kind: "holdTap" }>, layout: Layout) {
+export function holdTiming(binding: Extract<Binding, { kind: "holdTap" }>, layout: Layout, board: Pick<OptionBoard, "settingDefaults">, format: "time" | "profile" = "profile") {
   const profile = layout.holdTapProfiles.find((p) => p.id === binding.profileId);
   if (!profile) return "Unknown timing";
-  const term = holdTime(profile, layout);
-  return term === undefined ? profile.name : `${profile.name} · ${term} ms`;
+  const term = holdTime(profile, layout, board);
+  if (term === undefined) return profile.name;
+  return format === "profile" ? `${profile.name} · ${term} ms` : `${term} ms`;
 }
 
 export function moveAction(binding: Binding, layout: Layout): string {
