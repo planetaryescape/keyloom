@@ -1,14 +1,17 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { reviewChecks } from "../../src/validation/review-checks.ts";
-import { rollRepair } from "../../src/validation/roll-repair.ts";
+import * as repairs from "../../src/validation/roll-repair.ts";
 import { ReviewPanel } from "../../src/web/review/ReviewPanel.tsx";
 import type { RollControls } from "../../src/web/review/RollPreview.tsx";
-import type { Review } from "../../src/web/review/useReview.ts";
+import { type Review, useRollRepairs } from "../../src/web/review/useReview.ts";
+import { mount, setUpDom } from "../helpers/dom.tsx";
 import { key, tinyBoard, tinyLayout } from "../helpers/workload.ts";
 
-function panel(phase: "hint" | "preview" | "refresh" | "refresh-preview", firmware: "zmk" | "qmk" = "zmk") {
+await setUpDom();
+
+function sample(firmware: "zmk" | "qmk" = "zmk") {
   const board = { ...tinyBoard(), firmware, rows: { home: [0, 1, 2, 3] } };
   const layout = tinyLayout([
     { kind: "holdTap", profileId: "hm", tap: { code: "F" }, hold: { mods: ["LSFT"] } },
@@ -17,7 +20,12 @@ function panel(phase: "hint" | "preview" | "refresh" | "refresh-preview", firmwa
   layout.firmware = firmware;
   layout.holdTapProfiles = [{ id: "hm", name: "Home", firmware, options: firmware === "zmk" ? { "tapping-term-ms": 245, flavor: "balanced" } : {} }];
   const local = { ...reviewChecks(board, layout), revisionId: "rev" };
-  const fixes = local.items.flatMap((item) => rollRepair(board, layout, item) ?? []);
+  return { board, layout, local };
+}
+
+function panel(phase: "hint" | "preview" | "refresh" | "refresh-preview", firmware: "zmk" | "qmk" = "zmk") {
+  const { board, layout, local } = sample(firmware);
+  const fixes = local.items.flatMap((item) => repairs.rollRepair(board, layout, item) ?? []);
   const preview = phase === "preview" || phase === "refresh-preview" ? fixes[0] ?? null : null;
   const rolls: RollControls = {
     fixes, preview, layoutId: "test", revisionId: "rev", busy: false,
@@ -65,4 +73,42 @@ test("QMK spells out the layout-wide change and includes names for its caps", ()
   expect(html).toContain("every tap-hold key on every layer");
   expect(html).toContain("Key names and positions");
   expect(html).toContain("Save for 2 keys");
+});
+
+test("reopening an unchanged review reuses its repair and never shows a previous board, layout or finding", async () => {
+  const { board, layout, local } = sample();
+  const compute = spyOn(repairs, "rollRepair");
+  function Hint({ show, hardware = board, config = layout, findings = local }: {
+    show: boolean; hardware?: typeof board; config?: typeof layout; findings?: typeof local | null;
+  }) {
+    const fixes = useRollRepairs(hardware, config, findings?.items, show);
+    return <output>{fixes[0]?.term}</output>;
+  }
+  try {
+    const { render } = await mount(<Hint show={false} />);
+    expect(compute).not.toHaveBeenCalled();
+    await render(<Hint show />);
+    expect(document.body.textContent).toBe("245");
+    const calls = compute.mock.calls.length;
+    expect(calls).toBeGreaterThan(0);
+    await render(<Hint show={false} />);
+    expect(document.body.textContent).toBe("");
+    await render(<Hint show />);
+    expect(document.body.textContent).toBe("245");
+    expect(compute).toHaveBeenCalledTimes(calls);
+    const changed = structuredClone(layout);
+    changed.holdTapProfiles[0]!.options["tapping-term-ms"] = 210;
+    await render(<Hint show config={changed} />);
+    expect(document.body.textContent).toBe("210");
+    await render(<Hint show config={changed} hardware={{ ...board, rows: { home: [] } }} />);
+    expect(document.body.textContent).toBe("");
+    await render(<Hint show />);
+    expect(document.body.textContent).toBe("245");
+    await render(<Hint show findings={{ ...local, items: local.items.map((item) => ({ ...item, dismissedAt: 10 })) }} />);
+    expect(document.body.textContent).toBe("");
+    await render(<Hint show findings={null} />);
+    expect(document.body.textContent).toBe("");
+  } finally {
+    compute.mockRestore();
+  }
 });

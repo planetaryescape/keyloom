@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReviewActivity, ReviewEvent, ReviewResponse } from "../../api/review.ts";
 import { isReviewCurrent } from "../../api/review.ts";
-import type { FixedItem } from "../../validation/review-item.ts";
+import type { BoardDefinition } from "../../boards/schema.ts";
+import type { Layout } from "../../layout/schema.ts";
+import type { FixedItem, ReviewItem } from "../../validation/review-item.ts";
+import { rollRepair, type RollRepair } from "../../validation/roll-repair.ts";
 import { ApiError } from "../api.ts";
 import * as api from "./api-review.ts";
 import { type PageFailure, pageFailure } from "../shell/unexpected.ts";
@@ -141,6 +144,14 @@ export function useReview(token: string, layoutId: string, headRevisionId: strin
 }
 
 export type Review = ReturnType<typeof useReview>;
+
+export function useRollRepairs(board: BoardDefinition, layout: Layout, items: readonly ReviewItem[] | undefined, visible: boolean) {
+  const repairs = useMemo(() => {
+    let result: RollRepair[] | undefined;
+    return () => result ??= items?.flatMap((item) => rollRepair(board, layout, item) ?? []) ?? [];
+  }, [items, board, layout]);
+  return visible ? repairs() : [];
+}
 
 export function reviewDisplay(r: Review) {
   const loading = r.readFailed || !r.loaded || r.refreshing || r.review?.ai.status === "pending" || r.review?.ai.status === "running";
