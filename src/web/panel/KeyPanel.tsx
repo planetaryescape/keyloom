@@ -133,7 +133,7 @@ interface Props {
   saved?: ReactNode;
   signal?: KeyStep | undefined;
   savedBeforeTitle?: string | undefined;
-  savedPartner?: ReactNode;
+  savedPartner?: { key: ReactNode; tapsOnly: boolean } | null;
   /** The physical cap colour, LED and layer light, so the hero looks like the key on the board. */
   capTone?: "light" | "dark" | null;
   keycap?: KeycapColour | undefined;
@@ -664,18 +664,20 @@ export function KeyPanel(props: Props) {
   const pressTitle = keyPressTitle(shownBinding ?? original, drawn);
   const title = isEncoder ? aplus ? `${position === 6 ? "Left" : "Right"} knob` : `${props.board?.hands.left.includes(position) ? "Left" : "Right"} encoder` : pressTitle;
   const previousTitle = dirty && binding !== null ? beforeTitle(original, binding, layout) : props.savedBeforeTitle;
+  const tapHeading = dirty ? swap?.tapsOnly : props.savedPartner?.tapsOnly;
+  const heading = tapHeading && !isEncoder && shownBinding?.kind === "holdTap" ? keyPhrase(shownBinding.tap.code) : title;
   const Direction = preview ? ArrowLeftRight : ArrowRight;
   const transition = !dirty && props.savedPartner
-    ? <span className="card-previous">{props.savedPartner}<ArrowLeftRight size={16} aria-hidden="true" /><span className="sr-only"> swapped with </span></span>
+    ? <span className="card-previous">{props.savedPartner.key}<ArrowLeftRight size={16} aria-hidden="true" /><span className="sr-only">{tapHeading ? " swapped taps with " : " swapped with "}</span></span>
     : previousTitle !== undefined && previousTitle !== pressTitle
     ? <span className="card-previous">{previousTitle}<Direction size={16} aria-hidden="true" /><span className="sr-only">{preview ? " swaps with " : " changes to "}</span></span>
     : null;
   const where2 = [fingerWords(finger), layerDisplayName(layer.name)].filter(Boolean).join(" · ");
   const toolsNote = !swap ? actionsNote
-    : swap.tapsOnly ? "Holds stay in place."
-    : preview ? "Swap preview"
-      : props.touch ? "Hold to preview. Tap to swap."
-        : lostExplains ? "Swap to keep both keys." : `${swap.toLabel} is already on this layer.`;
+    : props.touch && !preview ? "Hold to preview. Tap to swap."
+      : swap.tapsOnly ? "Holds stay in place."
+        : preview ? "Swap preview"
+          : lostExplains ? "Swap to keep both keys." : `${swap.toLabel} is already on this layer.`;
   const showNoteInHeading = toolsNote !== null && !isEncoder && (dirty || toolsNote.length <= 35);
   const showFoot = dirty || blocked || applyError !== null || confirmingNative || applying;
   const applyText = applying ? (checking ? "Checking…" : "Saving…") : confirmingNative ? "Replace and apply" : turnsOnly ? "Apply encoder turns" : binding === null ? "Apply" : applyWords(original, binding, drawn);
@@ -725,7 +727,7 @@ export function KeyPanel(props: Props) {
     <section ref={root} tabIndex={-1} className="key-panel key-card" aria-label={advanced ? `Key ${position + 1}: ${title}` : title} onKeyDown={onKeyDown}>
       <header className="card-head">
         <div className="card-heading">
-          <h2>{isEncoder ? null : transition}{title}</h2>
+          <h2>{isEncoder ? null : transition}{heading}</h2>
           <p>
             {isEncoder && transition ? <>Press {transition}{pressTitle} · </> : null}
             <span className={showNoteInHeading ? "sr-only" : undefined}>{where2}{advanced ? ` · key ${position + 1}` : ""}</span>
@@ -979,7 +981,7 @@ export function KeyPanel(props: Props) {
         </footer>
       ) : null}
       {preview && partnerLegend && <div className="card-exchange" aria-hidden="true" onPointerMove={() => onPointAt?.(null)}>
-        <div className="card-exchange-pair">
+        <div className="card-exchange-pair" data-taps-only={preview.tapsOnly || undefined}>
           <KeySample position={position} unit={96} legend={shownLegend} tone={shownTone} />
           <ArrowLeftRight size={22} />
           <KeySample position={preview.to.position} unit={96} legend={partnerLegend} tone={partnerLegend.kind} />

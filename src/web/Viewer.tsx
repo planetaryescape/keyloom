@@ -2380,7 +2380,10 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 onUnplace={(fn) => setPlacements((previous) => previous.filter((candidate) => candidate.function !== fn))}
                 onClose={() => closeEditor(true)}
                 savedBeforeTitle={savedBefore}
-                savedPartner={savedPartner && <SavedKey layout={layout} slot={savedPartner} showLayer={editing.layerId !== savedPartner.layerId} point={setPointAt} open={openSavedKey} />}
+                savedPartner={savedPartner && {
+                  tapsOnly: currentSave?.keys?.op === "swapTaps",
+                  key: <SavedKey layout={layout} slot={savedPartner} showLayer={editing.layerId !== savedPartner.layerId} point={setPointAt} open={openSavedKey} />,
+                }}
                 signal={editingHere && savedInCard && !preview && keySignal?.positions.has(editing.position) ? keySignal.step : undefined}
                 saved={savedInCard ? savedNote : null}
                 onApplied={onApplied}

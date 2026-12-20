@@ -11,22 +11,30 @@ import { loadFixture } from "../server/fixture.ts";
 
 await setUpDom();
 
-async function editKey() {
+async function editKey(withHolds = false) {
   const { document: layout, board, geometry } = await loadFixture();
   layout.holdTapProfiles.push({ id: "deliberate", name: "Deliberate", firmware: "qmk", options: { TAPPING_TERM: 230 } });
+  const keys = layout.layers[0]!.bindings;
+  const partner = keys.findIndex((key) => key.kind === "key" && key.code === "R");
+  if (withHolds) {
+    keys[16] = { kind: "holdTap", tap: { code: "Q" }, hold: { mods: ["LGUI"] }, profileId: "deliberate" };
+    keys[partner] = { kind: "holdTap", tap: { code: "R" }, hold: { mods: ["LALT"] }, profileId: "deliberate" };
+  }
   const handle = createRef<KeyPanelHandle>();
-  const render = (resume: PanelSnapshot, previewSwap = false) => (
+  const render = (resume: PanelSnapshot, previewSwap = false, parked = false) => (
     <KeySamples board={board} keys={geometry.keys} lights={undefined} tone={null}>
       <KeyPanel
         token="test" layoutRef="sample" revisionId="one" board={board} layout={layout}
         layerId="base" position={16} finger={undefined} homeRow={false} advanced={false} autoFocus={true}
         blocked={false} onDraft={() => {}} resume={resume} handle={handle} placements={[]} placing={null} previewSwap={previewSwap}
+        touch={withHolds} hasDraft={({ position }) => parked && position === partner}
         onPlace={() => {}} onUnplace={() => {}} onClose={() => {}} onApplied={async () => {}}
         onTuned={async () => {}} onStale={() => {}} onShowLayer={() => {}}
       />
     </KeySamples>
   );
-  const panel = draftFromBinding({ kind: "key", code: "R" }, layout, "base");
+  const source = keys[16]!;
+  const panel = draftFromBinding(source.kind === "holdTap" ? { ...source, tap: { code: "R" } } : { kind: "key", code: "R" }, layout, "base");
   const root = await mount(render({ panel }));
   return { handle, panel, render, root };
 }
@@ -118,6 +126,20 @@ test("a swap preview during validation keeps the draft and never submits the edi
     fetch.mockRestore();
     pending.resolve(new Response(null, { status: 409 }));
   }
+});
+
+test("a tap preview keeps both holds in place and respects a draft on the other key", async () => {
+  const { panel, render, root } = await editKey(true);
+  expect(document.querySelector(".card-tools-note")?.textContent).toContain("Hold to preview");
+  expect(document.querySelector(".card-swap-offer")?.getAttribute("aria-label")).toBe("Swap taps on Q and R");
+  await root.render(render({ panel }, true));
+  const caps = document.querySelectorAll(".card-exchange-pair[data-taps-only] > .cap");
+  expect([...caps].map((cap) => cap.querySelector(".cap-tap")?.textContent)).toEqual(["R", "Q"]);
+  expect(caps[0]?.querySelector(".cap-front")?.textContent).toContain("command");
+  expect(caps[1]?.querySelector(".cap-front")?.textContent).toContain("option");
+  await root.render(render({ panel }, true, true));
+  expect(document.querySelector(".card-exchange")).toBeNull();
+  expect(document.querySelector(".card-swap-offer")).toBeNull();
 });
 
 test("choosing another hold after returning from Ask respects the timing the person chose", async () => {
