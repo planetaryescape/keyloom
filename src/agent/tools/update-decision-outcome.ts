@@ -6,15 +6,15 @@ const InputSchema = z.object({
   decisionId: z.string().min(1).describe("The decision's id, as listed under the earlier decisions in this prompt."),
   status: z
     .enum(["tried_helpful", "tried_unhelpful"])
-    .describe("tried_helpful: BK used it and it worked out. tried_unhelpful: he used it and it did not, or it feels wrong."),
-  note: z.string().min(1).max(300).describe("What BK said about how it went, in his own words, such as \"holding F for Command feels slow\"."),
+    .describe("tried_helpful: the user used it and it worked out. tried_unhelpful: they used it and it did not, or it feels wrong."),
+  note: z.string().min(1).max(300).describe("What the user said about how it went, in their own words, such as \"holding F for Command feels slow\"."),
 });
 
 export const updateDecisionOutcomeTool = (ports: AgentPorts) =>
   defineTool({
     name: "update_decision_outcome",
     description:
-      "Record how an earlier choice turned out, when BK tells you: \"that fixed it\", \"I love it\", \"it feels slow now\", \"that never worked\". Use it only for a decision listed under the earlier decisions, and only on what he said, never a guess. It does not change the layout: if he also wants a change, propose it separately. A choice that was marked tried_helpful needs a reason from him before you propose undoing it.",
+      "Record how an earlier choice turned out, when the user tells you: \"that fixed it\", \"I love it\", \"it feels slow now\", \"that never worked\". Use it only for a decision listed under the earlier decisions, and only on what they said, never a guess. It does not change the layout: if they also want a change, propose it separately. A choice that was marked tried_helpful needs a reason from them before you propose undoing it.",
     inputSchema: InputSchema,
     run: ({ decisionId, status, note }) => {
       const d = ports.recordOutcome({ decisionId, status, note });

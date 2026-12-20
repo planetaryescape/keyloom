@@ -8,20 +8,18 @@ import { type MessageRow, insertMessage, listMessages } from "../persistence/con
 import { resolvePresentedQuestion } from "./chat-presentation.ts";
 import type { App } from "./context.ts";
 
-/** The result stored for a question BK skipped by applying the proposal it refines; the card reads it as "Skipped". The next request shows it to the model too. */
-export const SKIPPED_ANSWER = "BK applied the proposal without answering.";
+export const SKIPPED_ANSWER = "The user applied the proposal without answering.";
+const LEGACY_SKIPPED_ANSWER = "BK applied the proposal without answering.";
 
-// The fixed opening of the Closed result. The title after it varies, so the card finds the result by this and not by the whole text.
-const CLOSED_OPENING = "BK applied another proposal (";
+const CLOSED_OPENING = "The user applied another proposal (";
+const LEGACY_CLOSED_OPENING = "BK applied another proposal (";
 
-/**
- * The result stored for a question closed because BK applied some other proposal of its conversation; the card reads it as "Closed". He decided
- * by acting, and the layout has changed since the question was asked, so the model is told the question is gone and may ask again.
- */
 export const closedAnswer = (title: string | null): string =>
   `${CLOSED_OPENING}"${title ?? "a proposal"}") without answering. The layout has changed since you asked, so this question is closed; ask again if it still matters.`;
 
-export const isClosedAnswer = (answer: string | null): boolean => answer !== null && answer.startsWith(CLOSED_OPENING);
+export const isSkippedAnswer = (answer: string | null): boolean => answer === SKIPPED_ANSWER || answer === LEGACY_SKIPPED_ANSWER;
+
+export const isClosedAnswer = (answer: string | null): boolean => answer !== null && (answer.startsWith(CLOSED_OPENING) || answer.startsWith(LEGACY_CLOSED_OPENING));
 
 /** The question a conversation is waiting on: an `ask_user` call in the stored messages with no result after it (D-382). */
 export function openQuestion(messages: readonly MessageRow[]): { toolUseId: string } | undefined {

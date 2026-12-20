@@ -5,7 +5,7 @@ import { requirePlatformSupport, WINDOWS_BUSY_HINT } from "../firmware/toolchain
 import type { BoardDefinition } from "../boards/schema.ts";
 import { keyName as boardKeyName } from "../boards/key-names.ts";
 import type { Board } from "../boards/load.ts";
-import type { TypingFindings } from "../agent/ports.ts";
+import type { TypingComparison } from "../agent/ports.ts";
 import type { CaptureHooks, CapturedTrace, KeyCapture } from "../firmware/emulate/trace.ts";
 import { findQmkStreamDevice, startQmkCapture } from "../firmware/qmk/typing-capture.ts";
 import { defaultHidTransport } from "../firmware/toolchain/hid-default.ts";
@@ -15,7 +15,7 @@ import { defaultSerialTransport } from "../firmware/toolchain/serial-default.ts"
 import { findZmkStreamPort, startZmkCapture } from "../firmware/zmk/typing-capture.ts";
 import { CaptureError, incompleteRecording } from "../firmware/emulate/trace.ts";
 import { LogSink } from "../firmware/toolchain/run.ts";
-import { type Analysis, type Replay, analyse } from "../lab/analyse.ts";
+import { type Replay, analyse } from "../lab/analyse.ts";
 import { builtinPassages, customPassage, passageLines } from "../lab/passages.ts";
 import type { Passage } from "../lab/passage-types.ts";
 import { keyName } from "../lab/sentences.ts";
@@ -24,7 +24,7 @@ import { prepareEvents } from "../lab/replay-input.ts";
 import type { Layout } from "../layout/schema.ts";
 import { layerDisplayName } from "../layout/cap-words.ts";
 import {
-  type TypingSessionRow, type TypingSessionSummary, deleteTypingSession, findTypingSession, insertTypingSession, listTypingSessions, saveAnalysis,
+  type TypingSessionRow, type TypingSessionSummary, deleteTypingSession, insertTypingSession, listTypingSessions, saveAnalysis,
 } from "../persistence/typing-sessions.ts";
 import { transact } from "../persistence/transaction.ts";
 import { rejectChange, proposeChange } from "./changes.ts";
@@ -39,6 +39,9 @@ import { type LayoutView, getLayout } from "./layouts.ts";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 
+import { type StoredAnalysis, compareAnalysedSessions, hasAnalysis, sessionRow, typingFindings } from "./lab-read.ts";
+export { type StoredAnalysis, typingFindings };
+export type { TypingComparison };
 export { incompleteRecording };
 
 export type LabDeps = {
@@ -192,15 +195,6 @@ export async function deleteSession(app: App, id: string): Promise<void> {
 
 const labLogPath = (app: App, id: string): string => join(app.dataDir, "logs", `lab-${id}.log`);
 
-/** An analysis in the shape this version reads; an older or newer one is treated as not made, so it is redone and never misread. */
-const hasAnalysis = (row: TypingSessionRow): boolean => (row.analysis as { schemaVersion?: number } | null)?.schemaVersion === 1;
-
-function sessionRow(app: App, id: string): TypingSessionRow {
-  const row = findTypingSession(app.db, id);
-  if (!row) throw new NotFoundError(`no typing session "${id}"`);
-  return row;
-}
-
 // --- analysing --------------------------------------------------------------------------------
 
 /** The validator's first error, from a refusal that carries its result: its words for the person (`plain`, D-101), else its message. */
@@ -211,9 +205,6 @@ export function firstErrorOf(err: ValidationFailedError): string | null {
   for (const words of [first?.plain, first?.message]) if (typeof words === "string" && words !== "") return words;
   return null;
 }
-
-/** An analysis as it is stored: the engine's result, and the change sets made from its suggestions. */
-export type StoredAnalysis = Analysis & { proposals: Array<{ candidateId: string; changeSetId: string | null; problem?: string }> };
 
 export type AnalyseOptions = {
   /** Store each clear suggestion as a proposed change set (default). */
@@ -335,40 +326,6 @@ export function sessionContent(app: App, id: string): { passage: Passage; typedT
   return { passage: row.passage, typedText: row.typedText, seconds: (prepareEvents(row.events).at(-1)?.at ?? 0) / 1000 };
 }
 
-// --- the agent --------------------------------------------------------------------------------
-
-/** What the agent may know: counts, per-finger numbers, sentences, suggestions and key-name examples (D-280). */
-export function typingFindings(app: App, layoutId: string): TypingFindings {
-  const all = listTypingSessions(app.db, { layoutId });
-  const rows = all.filter((s) => s.analysed).map((s) => sessionRow(app, s.id)).filter(hasAnalysis);
-  const row = rows[0];
-  if (!row) return { sessions: all.length, analysed: 0 };
-  const analysed = rows;
-  const stored = row.analysis as StoredAnalysis;
-  const view = getLayout(app, layoutId, row.revisionId);
-  const byCandidate = new Map(stored.proposals.map((p) => [p.candidateId, p.changeSetId]));
-  return {
-    sessions: all.length,
-    analysed: analysed.length,
-    latest: {
-      sessionId: row.id, recordedAt: row.startedAt, seconds: stored.durationMs / 1000, presses: stored.presses, counts: stored.counts,
-      findings: stored.findings.slice(0, 8).map((f) => ({ kind: f.kind, sentence: f.sentence })),
-      fingers: stored.stats.fingers.map((f) => ({ finger: f.finger, keys: f.attempts, errors: f.errors, medianMsBetweenKeys: f.interKey.median })),
-      sameFinger: stored.stats.sameFinger.map((r) => ({ finger: r.finger, from: r.from, to: r.to, medianGapMs: r.interKey.median })),
-      rolls: stored.stats.rolls.map((r) => ({ fromFinger: r.fromFinger, toFinger: r.toFinger, from: r.from, to: r.to, rolls: r.rolls, n: r.n, medianOverlapMs: r.overlap.median })),
-      holds: stored.stats.holds.map((h) => ({ position: h.position, tapsMedianMs: h.taps.median, holdsMedianMs: h.holds.median, ...(h.termMs !== undefined ? { termMs: h.termMs } : {}), nearTerm: h.nearTerm })),
-      suggestions: stored.suggestions.map((s) => ({
-        title: s.candidate.title, changeSetId: byCandidate.get(s.candidate.id) ?? null, before: s.evidence.before, after: s.evidence.after,
-        removed: s.evidence.removed, introduced: s.evidence.introduced,
-        examples: s.evidence.examples.map((e) => ({
-          kind: e.kind, keys: [keyName(view.document, e.position), ...(e.nextPosition === undefined ? [] : [keyName(view.document, e.nextPosition)])], heldMs: e.facts.heldMs, overlapMs: e.facts.overlapMs,
-        })),
-      })),
-      notes: stored.notes,
-    },
-  };
-}
-
 // --- the screens --------------------------------------------------------------------------------
 
 /** Why a board can't be recorded, in words; null when it can (24-typing-lab.md, capturing what the hands do). */
@@ -411,6 +368,7 @@ export type LabReadout = {
   sameFinger?: Array<{ finger: string; from: number; to: number; medianGapMs: number }>;
   rolls?: Array<{ fromFinger: string; toFinger: string; from: number; to: number; rolls: number; n: number; medianOverlapMs: number }>;
   holds?: Array<{ position: number; tapsMedianMs: number; holdsMedianMs: number; termMs?: number; nearTerm: number }>;
+  comparison?: TypingComparison;
   findings: Array<{ id: string; kind: string; sentence: string; positions: number[] }>;
   suggestions: Array<{
     title: string; before: number; after: number; removed: number; introduced: number;
@@ -469,11 +427,18 @@ export function labReadout(app: App, id: string): { session: TypingSessionSummar
   };
   const byCandidate = new Map(stored.proposals.map((p) => [p.candidateId, p.changeSetId]));
   const problemOf = new Map(stored.proposals.map((p) => [p.candidateId, p.problem ?? null]));
+  const earlier = listTypingSessions(app.db, { layoutId: row.layoutId })
+    .filter((s) => s.analysed && s.id !== row.id)
+    .map((s) => sessionRow(app, s.id))
+    .filter((candidate) => hasAnalysis(candidate) && candidate.startedAt <= row.startedAt);
+  const previous = earlier.find((candidate) => candidate.passageId === row.passageId) ?? earlier[0];
+  const comparison = previous ? compareAnalysedSessions({ revisionId: row.revisionId, analysis: stored }, { id: previous.id, startedAt: previous.startedAt, revisionId: previous.revisionId, analysis: previous.analysis as StoredAnalysis }) : undefined;
   return {
     session,
     readout: {
       presses: stored.presses, durationMs: stored.durationMs, passageId: row.passageId, counts: stored.counts,
       fingersLead: fingersLead(fingers), fingers, sameFinger, rolls, holds,
+      ...(comparison === undefined ? {} : { comparison }),
       findings: stored.findings.slice(0, 6).map((f) => ({ id: f.id, kind: f.kind, sentence: f.sentence, positions: positionsOf(f) })),
       suggestions: stored.suggestions.map((s) => {
         const e = s.evidence.examples[0];

@@ -94,6 +94,18 @@ export const HoldRowSchema = z.object({
 });
 export type HoldRow = z.infer<typeof HoldRowSchema>;
 
+export const TypingComparisonSchema = z.object({
+  previousSessionId: z.string().min(1),
+  previousRecordedAt: z.number().finite(),
+  revisionChanged: z.boolean(),
+  misfiresBefore: z.number().int().nonnegative(),
+  misfiresAfter: z.number().int().nonnegative(),
+  errorsBefore: z.number().int().nonnegative(),
+  errorsAfter: z.number().int().nonnegative(),
+  verdict: z.enum(["improved", "unchanged", "regressed"]),
+});
+export type TypingComparison = z.infer<typeof TypingComparisonSchema>;
+
 export const LabReadoutSchema = z.object({
   presses: z.number().int().nonnegative(),
   durationMs: z.number().nonnegative(),
@@ -105,6 +117,7 @@ export const LabReadoutSchema = z.object({
   sameFinger: z.array(SameFingerRowSchema).optional(),
   rolls: z.array(RollRowSchema).optional(),
   holds: z.array(HoldRowSchema).optional(),
+  comparison: TypingComparisonSchema.optional(),
   findings: z.array(z.object({
     id: z.string(), kind: z.string(), sentence: z.string(),
     /** The keys to mark on the caps for this finding (layer 0 positions). */

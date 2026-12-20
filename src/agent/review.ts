@@ -50,7 +50,7 @@ const STOP_REASONS: Record<string, string> = {
 export function reviewRequest(layoutName: string, revisionId: string, checks: readonly ReviewItem[]): string {
   const found = checks.length === 0
     ? "The checks found nothing."
-    : ["The checks found (already shown to BK; do not restate any of them):", ...checks.map((c) => `- [${c.kind}] id ${c.id} (code ${c.code}): ${c.title}. ${c.body}`)].join("\n");
+    : ["The checks found (already shown to the user; do not restate any of them):", ...checks.map((c) => `- [${c.kind}] id ${c.id} (code ${c.code}): ${c.title}. ${c.body}`)].join("\n");
   return `Review the layout "${layoutName}" at revision ${revisionId}.\n\n${found}`;
 }
 
@@ -63,7 +63,7 @@ export async function runReviewAgent(input: { model: AgentModel; ports: AgentPor
 
   const submit = defineTool({
     name: "submit_review",
-    description: "Give keyloom the review: the problems, hints and suggestions worth BK's attention. Call it once, when you are done. An empty list is a valid review.",
+    description: "Give keyloom the review: the problems, hints and suggestions worth the user's attention. Call it once, when you are done. An empty list is a valid review.",
     inputSchema: SubmitSchema,
     // Optional fields and a nested array: zod checks the input, as for the tools that take ops.
     strict: false,
@@ -90,9 +90,13 @@ export async function runReviewAgent(input: { model: AgentModel; ports: AgentPor
     submit,
   ].map(budgeted);
 
+  const typing = ports.typingFindings();
+  const typingNote = typing.analysed > 0
+    ? `\n\nRecorded typing sessions exist for this layout (${typing.analysed} analysed). Call \`get_typing_findings\` to check observed misfires and tested setting changes before proposing timing edits.`
+    : "";
   const result = await model.run({
-    system: `${assembleSystemPrompt(snapshot.board, snapshot.document, ports.priorities(), ports.choices())}\n\n${review.trim()}`,
-    messages: [{ role: "user", content: [{ type: "text", text: `${reviewRequest(snapshot.layoutName, snapshot.revisionId, checks)}${input.workload ? `\n\nIndependent workload measurements:\n${input.workload}` : ""}` }] }],
+    system: `${assembleSystemPrompt(snapshot.board, snapshot.document, ports.priorities(), ports.choices(), [], { typing })}\n\n${review.trim()}`,
+    messages: [{ role: "user", content: [{ type: "text", text: `${reviewRequest(snapshot.layoutName, snapshot.revisionId, checks)}${typingNote}${input.workload ? `\n\nIndependent workload measurements:\n${input.workload}` : ""}` }] }],
     tools,
     maxIterations: REVIEW_MAX_ITERATIONS,
     ...(input.signal ? { signal: input.signal } : {}),

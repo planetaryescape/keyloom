@@ -14,8 +14,8 @@ export const PRIORITY_WORDS: Record<PriorityKind, string> = {
   willing_to_relearn: "Willing to relearn it in a new place",
 };
 
-/** Used when BK gave no reason (08). */
-export const STATED_BY_BK = "stated by BK";
+export const STATED_BY_USER = "stated by the user";
+export const STATED_BY_BK = STATED_BY_USER;
 
 /**
  * A new statement is already remembered when an active priority of the same kind covers everything it

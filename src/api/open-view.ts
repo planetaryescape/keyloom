@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const AgentViewSchema = z.enum(["history", "lab", "decisions", "settings"]);
+export const AgentViewSchema = z.enum(["history", "lab", "decisions", "settings", "review"]);
 export type AgentView = z.infer<typeof AgentViewSchema>;
 export const ViewResultSchema = z.union([
   z.object({ version: z.literal(1), status: z.enum(["opened", "already-open"]) }).strict(),

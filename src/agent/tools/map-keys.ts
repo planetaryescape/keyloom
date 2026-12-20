@@ -63,7 +63,7 @@ function mappingText(from: LayoutSnapshot, to: LayoutSnapshot, mapping: KeyMappi
       ? []
       : [
           `${to.layoutName} has fewer thumb keys, so these layer keys have no key of their own. They could go on one of these keys, which would keep its own tap and add the hold (best first): ${candidates.map((c) => `${describeKey(to, tLayer, c.target)}${c.taken ? " (also takes a matched key)" : ""}`).join("; ")}.`,
-          ...holds.map((u) => `- ${describeKey(from, sLayer, u.position)}: pick one of the keys above. Ask BK which, and suggest the first by default.`),
+          ...holds.map((u) => `- ${describeKey(from, sLayer, u.position)}: pick one of the keys above. Ask the user which, and suggest the first by default.`),
         ];
   return [
     ...lines.filter(Boolean),
@@ -78,7 +78,7 @@ export const mapKeysTool = (ports: AgentPorts) =>
   defineTool({
     name: "map_keys",
     description:
-      'Work out which key of another layout is "the same key" on this one, even when the boards have different numbers of keys or different shapes, and optionally build the ops that copy something across. It matches layers (by name, role and what they do), then keys (by function, or by hand, finger, row and column), and reports each match with a reason and a confidence, and the keys that have no counterpart. With carry=lighting it builds the LED colour ops (or says plainly that this board cannot show per-key colours); with carry=behaviours it moves hold-taps, tap dances, macros and layer keys across, converting modifiers to the hand they land on and choosing a hold-tap profile that fits; with carry=combos it copies combos. Ops come back checked against this layout. Use it instead of matching keys yourself, and tell BK in plain words which mapping you used. Ask him only where a match is weak or several keys fit equally well.',
+      'Work out which key of another layout is "the same key" on this one, even when the boards have different numbers of keys or different shapes, and optionally build the ops that copy something across. It matches layers (by name, role and what they do), then keys (by function, or by hand, finger, row and column), and reports each match with a reason and a confidence, and the keys that have no counterpart. With carry=lighting it builds the LED colour ops (or says plainly that this board cannot show per-key colours); with carry=behaviours it moves hold-taps, tap dances, macros and layer keys across, converting modifiers to the hand they land on and choosing a hold-tap profile that fits; with carry=combos it copies combos. Ops come back checked against this layout. Use it instead of matching keys yourself, and tell the user in plain words which mapping you used. Ask them only where a match is weak or several keys fit equally well.',
     inputSchema: InputSchema,
     run: ({ from, fromLayer, toLayer, strategy, positions, carry, comboIds, minConfidence }) => {
       const to = ports.snapshot();
@@ -100,13 +100,13 @@ export const mapKeysTool = (ports: AgentPorts) =>
       if (carry === "lighting") {
         const lit = fromLayer === undefined ? null : [findLayer(source.document, fromLayer).id];
         if (!boardCapabilities(to.board.definition).lighting.supported) {
-          return [...header, "", `${lightingRefusal(to.board.definition)} Nothing to propose for physical LEDs: tell BK this plainly, and do not offer to set hardware LED colours on it. On-screen layer styling remains available through setLayerStyle.`].join("\n");
+          return [...header, "", `${lightingRefusal(to.board.definition)} Nothing to propose for physical LEDs: tell the user this plainly, and do not offer to set hardware LED colours on it. On-screen layer styling remains available through setLayerStyle.`].join("\n");
         }
         const plan = planLightingCopy(source, to, layers, strategy, lit, minConfidence);
         if (plan.layers.length === 0) return [...header, "", `${source.layoutName} has no LED colours${lit ? " on that layer" : ""}, so there is nothing to copy.`].join("\n");
         const lines = plan.layers.map((l) =>
           l.target === null
-            ? `- ${l.why}. Not copied: ask BK which layer should take them, or skip.`
+            ? `- ${l.why}. Not copied: ask the user which layer should take them, or skip.`
             : `- ${findLayer(source.document, l.source).name} -> ${findLayer(to.document, l.target).name}: colours of ${l.carried} keys copied${l.lost.length ? `; ${l.lost.length} coloured keys (${l.lost.map((p) => p + 1).join(", ")}) have no counterpart, so their colour is lost` : ""}. This replaces that layer's existing colours as a whole.`,
         );
         return [...header, "", "Lighting:", ...lines, "", "Ops (setLayerLighting replaces a layer's colours as a whole; keys nothing maps to keep the layer colour):", JSON.stringify(plan.ops), "", plan.ops.length ? `Validation of these ops: ${validationForModel(ports.check(plan.ops))}` : "No ops."].join("\n");
@@ -119,17 +119,17 @@ export const mapKeysTool = (ports: AgentPorts) =>
       const sourceLayer = sLayer ?? (tLayerExplicit ? source.document.layers.find((l) => matchFor(l.id) === tLayerExplicit.id) : undefined) ?? (source.document.layers[0] as Layer);
       const targetLayer = tLayerExplicit ?? (matchFor(sourceLayer.id) === null ? undefined : findLayer(to.document, matchFor(sourceLayer.id) as string));
       if (targetLayer === undefined) {
-        return [...header, "", `${sourceLayer.name} has no matching layer on ${to.layoutName}. Pick the layer to copy onto with toLayer, or ask BK which layer should take it.`].join("\n");
+        return [...header, "", `${sourceLayer.name} has no matching layer on ${to.layoutName}. Pick the layer to copy onto with toLayer, or ask the user which layer should take it.`].join("\n");
       }
       const mapping = mapLayer(source, to, sourceLayer.id, targetLayer.id, strategy, layers);
       const only = positions === undefined ? null : new Set(positions);
-      const body = [...header, "", `Key matches, ${sourceLayer.name} -> ${targetLayer.name} (each line: source key by legend and place, target key, method, confidence, reason; the positions are for ops, the names are what you say to BK):`, ...mappingText(source, to, mapping, only)];
+      const body = [...header, "", `Key matches, ${sourceLayer.name} -> ${targetLayer.name} (each line: source key by legend and place, target key, method, confidence, reason; the positions are for ops, the names are what you say to the user):`, ...mappingText(source, to, mapping, only)];
 
       if (carry === "none") return body.join("\n");
 
       if (carry === "behaviours") {
         if (positions === undefined || positions.length === 0) {
-          throw new Error(`carry=behaviours needs \`positions\`: the keys on ${source.layoutName} to copy (positions as in get_layout of that layout). Read it first and pick them; copying every key would overwrite things BK did not mean.`);
+          throw new Error(`carry=behaviours needs \`positions\`: the keys on ${source.layoutName} to copy (positions as in get_layout of that layout). Read it first and pick them; copying every key would overwrite things the user did not mean.`);
         }
         const plan = planBehaviourCopy(source, to, mapping, positions, layers, minConfidence);
         // The labels name macros and tap dances the ops are about to add, so they must be known here too.
@@ -146,7 +146,7 @@ export const mapKeysTool = (ports: AgentPorts) =>
           return `- ${from} -> ${to_}: not copied, ${s.outcome.skip}`;
         });
         const check = plan.ops.length === 0 ? "No ops: nothing to change." : `Validation of these ops: ${validationForModel(ports.check(plan.ops))}`;
-        const translated = plan.notes.length === 0 ? [] : ["Hold-tap settings that kanata has no equivalent for (tell BK; nothing was dropped silently):", ...plan.notes.map((n) => `- ${n}`), ""];
+        const translated = plan.notes.length === 0 ? [] : ["Hold-tap settings that kanata has no equivalent for (tell the user; nothing was dropped silently):", ...plan.notes.map((n) => `- ${n}`), ""];
         return [...body, "", "Copying behaviours:", ...lines, "", ...translated, "Ops (profiles, macros and tap dances first):", JSON.stringify(plan.ops), "", check].join("\n");
       }
 

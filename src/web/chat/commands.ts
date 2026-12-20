@@ -29,7 +29,7 @@ export type CommandContext = {
 
 const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
 const has = (text: string, ...any: string[]) => any.some((w) => new RegExp(`(^| )${w}( |$)`).test(text));
-const WATCH_TYPING = /^(?:(?:please|(?:can|could|would|will) you(?: please)?) )?watch (?:me type|me typing|my typing|how i type)(?: for (?:a bit|a minute|a few minutes))?(?: and (.+?))?(?: please)?$/;
+const WATCH_TYPING = /^(?:(?:please|(?:can|could|would|will) you(?: please)?) )?(?:watch|observe|check|monitor) (?:me type|me typing|my typing|how i type)(?: for (?:a bit|a minute|a few minutes))?(?: and (.+?))?(?: please)?$/;
 const TYPING_GOALS = [
   /^(?:suggest|recommend) (?:some )?(?:improvements|changes|fixes|better keys)(?: to my (?:(?:keyboard )?layout|typing))?$/,
   /^give (?:me )?(?:some )?(?:feedback|suggestions)$/,
@@ -45,8 +45,9 @@ function wantsPractice(phrase: string): boolean {
 export const isWatchTypingRequest = (text: string): boolean => wantsPractice(words(text));
 export const TYPING_LAB = { kind: "lab", label: "Typing lab", detail: "Choose a passage and try timing fixes" } satisfies Command;
 
-const REVIEW_QUESTION = /^(?:what (?:can|should) i (?:fix|improve|change)(?: (?:on|in|about) (?:my|this) (?:keyboard(?: layout)?|config|layout))?|(?:are there )?any (?:issues|problems) with (?:my|this) (?:keyboard(?: layout)?|config|layout))$/;
-const REVIEW_REQUEST = /^(?:please )?(?:(?:review|check) (?:this|my) (?:config|layout|keyboard(?: layout)?)|show me what needs fixing|find (?:issues|problems) (?:with|in) (?:this|my) (?:layout|config|keyboard(?: layout)?))$/;
+const BOARD_TARGET = "(?:my|this) (?:keyboard(?: layout)?|config|layout|keymap)";
+const REVIEW_QUESTION = new RegExp(`^(?:what (?:can|could|should) i (?:fix|improve|change)(?: (?:on|in|about) ${BOARD_TARGET})?|(?:what s|what is|is anything|anything) wrong (?:with|in|on) ${BOARD_TARGET}|(?:are there )?any (?:issues|problems) (?:with|in|on) ${BOARD_TARGET}|(?:can|could|would|will) you(?: please)? (?:review|check|audit|inspect|diagnose|look over) ${BOARD_TARGET}(?: for (?:issues|problems))?)$`);
+const REVIEW_REQUEST = new RegExp(`^(?:please )?(?:(?:review|check|audit|inspect|diagnose|look over) ${BOARD_TARGET}(?: for (?:issues|problems))?|show me what needs fixing|what needs fixing|find (?:issues|problems) (?:with|in|on) ${BOARD_TARGET}|run (?:a )?(?:board )?review)$`);
 const REVIEW = { kind: "review", label: "Review this config", detail: "See checks and findings for this config" } satisfies Command;
 
 // Chapter 24's ways in: "typing lab", "test my home row mods", "how fast are my fingers".
@@ -60,7 +61,7 @@ export function matchCommands(text: string, ctx: CommandContext): Command[] {
   const t = words(text);
   if (t.length < 2) return [];
   if (wantsPractice(t)) return [TYPING_LAB];
-  if (has(t, "watch") && has(t, "type", "typing")) return [];
+  if (has(t, "watch", "observe", "monitor") && has(t, "type", "typing")) return [];
   const out: Command[] = [];
   const request = t.replace(/^(open|show|go to) (my |the )?/, "");
   const current = ctx.configs.find((c) => c.id === ctx.currentId);

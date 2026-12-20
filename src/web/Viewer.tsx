@@ -2258,6 +2258,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       if (destination === "lab") { if (!labOpen) toggleLab(); }
       else if (destination === "history") setHistoryOpen(true);
       else if (destination === "settings") setSettingsOpen(true);
+      else if (destination === "review") setReviewOpen(true);
       else setChatOpen(true);
     },
   }; });
