@@ -1,6 +1,7 @@
 // Stale bases (02#applying-undoing-and-stale-bases). A change set is proposed against a base
 // revision; if the head has moved on, its ops still apply when they touch only things that are
 // unchanged between the base and the head.
+import { profilesReadByHoldCopies } from "./apply-ops.ts";
 import { deepEqual } from "./equal.ts";
 import type { ChangeOp, Slot } from "./change.ts";
 import type { Layout } from "./schema.ts";
@@ -29,19 +30,13 @@ const wholeLayerTouches = (layerId: string, base: Layout): Touch[] => [
   { label: `layer ${layerId} (size)`, read: (d) => d.layers.find((l) => l.id === layerId)?.bindings.length },
 ];
 const itemTouch = (kind: string, id: string, read: (d: Layout) => unknown): Touch => ({ label: `${kind} ${id}`, read });
+const profileTouch = (id: string) => itemTouch("hold-tap profile", id, (d) => d.holdTapProfiles.find((p) => p.id === id));
 
 function touchesOf(op: ChangeOp, base: Layout): Touch[] {
   switch (op.op) {
     case "setSensorBindings": return [presenceTouch(op.layerId), { label: `layer ${op.layerId} (encoder turns)`, read: (d) => d.layers.find((l) => l.id === op.layerId)?.sensorBindings }];
     case "setBinding": return [slotTouch(op.at)];
-    case "copyHold": {
-      const touches = [slotTouch(op.from), slotTouch(op.to)];
-      for (const slot of [op.from, op.to]) {
-        const key = base.layers.find((l) => l.id === slot.layerId)?.bindings[slot.position];
-        if (key?.kind === "holdTap") touches.push(itemTouch("hold-tap profile", key.profileId, (d) => d.holdTapProfiles.find((p) => p.id === key.profileId)));
-      }
-      return touches;
-    }
+    case "copyHold":
     case "moveBinding": return [slotTouch(op.from), slotTouch(op.to)];
     case "swapTaps":
     case "swapBindings": return [slotTouch(op.a), slotTouch(op.b)];
@@ -67,7 +62,7 @@ function touchesOf(op: ChangeOp, base: Layout): Touch[] {
     case "upsertConditionalLayer": return [itemTouch("conditional layer", op.conditionalLayer.id, (d) => d.conditionalLayers.find((c) => c.id === op.conditionalLayer.id))];
     case "removeConditionalLayer": return [itemTouch("conditional layer", op.conditionalLayerId, (d) => d.conditionalLayers.find((c) => c.id === op.conditionalLayerId))];
     case "upsertHoldTapProfile":
-      return [itemTouch("hold-tap profile", op.profile.id, (d) => d.holdTapProfiles.find((p) => p.id === op.profile.id))];
+      return [profileTouch(op.profile.id)];
     case "setFirmwareSetting": {
       const { firmware, key } = op.setting;
       return [itemTouch("setting", `${firmware}:${key}`, (d) => d.settings.find((s) => s.firmware === firmware && s.key === key))];
@@ -82,7 +77,9 @@ export type StaleConflict = { label: string; slot?: Slot };
 export function staleConflicts(base: Layout, head: Layout, ops: readonly ChangeOp[]): StaleConflict[] {
   const seen = new Set<string>();
   const out: StaleConflict[] = [];
-  for (const touch of ops.flatMap((op) => touchesOf(op, base))) {
+  const touches = ops.flatMap((op) => touchesOf(op, base));
+  for (const id of profilesReadByHoldCopies(base, ops)) touches.push(profileTouch(id));
+  for (const touch of touches) {
     if (seen.has(touch.label)) continue;
     seen.add(touch.label);
     if (!deepEqual(touch.read(base), touch.read(head))) out.push(touch.slot ? { label: touch.label, slot: touch.slot } : { label: touch.label });

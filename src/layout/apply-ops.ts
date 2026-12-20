@@ -19,10 +19,20 @@ class OpFailure extends Error {
  * here: the validator reports those on the finished document.
  */
 export function applyOps(layout: Layout, ops: readonly ChangeOp[]): ApplyOpsResult {
+  return runOps(layout, ops);
+}
+
+export function profilesReadByHoldCopies(layout: Layout, ops: readonly ChangeOp[]): Set<string> {
+  const profiles = new Set<string>();
+  if (ops.some((op) => op.op === "copyHold")) runOps(layout, ops, profiles);
+  return profiles;
+}
+
+function runOps(layout: Layout, ops: readonly ChangeOp[], profiles?: Set<string>): ApplyOpsResult {
   const doc = structuredClone(layout);
   for (const [index, op] of ops.entries()) {
     try {
-      applyOp(doc, op);
+      applyOp(doc, op, profiles);
     } catch (err) {
       if (err instanceof OpFailure) return { ok: false, error: { index, code: err.code, message: err.message } };
       throw err;
@@ -67,7 +77,7 @@ function checkSlot(doc: Layout, at: Slot): Layer {
 
 const slotsEqual = (a: Slot, b: Slot) => a.layerId === b.layerId && a.position === b.position;
 
-function applyOp(doc: Layout, op: ChangeOp): void {
+function applyOp(doc: Layout, op: ChangeOp, profiles?: Set<string>): void {
   switch (op.op) {
     case "setSensorBindings": {
       const layer = layerOf(doc, op.layerId);
@@ -93,6 +103,8 @@ function applyOp(doc: Layout, op: ChangeOp): void {
       const target = checkSlot(doc, op.to);
       const before = target.bindings[op.to.position];
       if (!source || !before) throw new OpFailure("unknown_ref", "Choose two keys to copy a hold.");
+      if (source.kind === "holdTap") profiles?.add(source.profileId);
+      if (before.kind === "holdTap") profiles?.add(before.profileId);
       const after = copyHold(source, before);
       if ("skip" in after) throw new OpFailure("schema", `Cannot copy the hold. ${after.skip}`);
       target.bindings[op.to.position] = structuredClone(after);
