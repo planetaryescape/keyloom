@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { confirmedPositions, localReversal, reconcileSavedSlots } from "../../src/web/editor/saved-slots.ts";
 import type { BoardSync } from "../../src/api/http.ts";
 import { AfterApplyContext, AfterApplyNote } from "../../src/web/release/AfterApply.tsx";
+import { KeySamples } from "../../src/web/keyboard/KeySample.tsx";
+import { tinyBoard } from "../helpers/tiny.ts";
 
 const activeRun = {
   id: "sync", trigger: "manual", status: "flashing", step: "writing", revisionId: "new", startedAt: 1,
@@ -26,6 +28,21 @@ function saved(state: BoardSync["state"], headRevisionId = "new", layoutId = "da
     </AfterApplyContext.Provider>,
   );
 }
+
+test("the saved change marks the actual keys on both hands of the board", () => {
+  const keys = [0, 1, 4, 5].map((x) => ({ x, y: 0, w: 1, h: 1, r: x < 4 ? -9 : 9, rx: 0, ry: 0 }));
+  const html = renderToStaticMarkup(
+    <KeySamples board={tinyBoard} keys={keys} lights={undefined} tone={null}>
+      <AfterApplyNote board={{ firmware: "qmk", name: "Moonlander" }} positions={[0, 3]} onOpenRelease={() => {}} compact />
+    </KeySamples>,
+  );
+  expect(html).toContain('aria-label="2 keys marked"');
+  expect(html).toContain('data-point="0 3"');
+  expect(html.match(/data-marked="true"/g)).toHaveLength(2);
+  expect(html.match(/<rect /g)).toHaveLength(4);
+  expect(html).toContain('rotate(-9 0 0)');
+  expect(html).toContain('rotate(9 0 0)');
+});
 
 test("a reversed edit offers the opposite action even while the keyboard still reports the previous version", () => {
   const state = { kind: "in_sync" } as const;
@@ -194,6 +211,10 @@ test("one confirmed version includes the whole pending batch, once per position 
   expect([...confirmedPositions(saved, "base")]).toEqual([5, 6]);
   expect([...confirmedPositions(saved, "nav")]).toEqual([7]);
   expect(confirmedPositions(saved, "symbols").size).toBe(0);
+  expect([...confirmedPositions({ ...saved, slots: [...saved.slots, { layerId: "nav", position: 5 }] })]).toEqual([5, 6, 7]);
+  expect([...confirmedPositions({ ...saved, restore: [a] })]).toEqual([5]);
+  expect(confirmedPositions({ ...saved, restore: [a] }, "nav").size).toBe(0);
+  expect(confirmedPositions({ ...saved, restore: [] }).size).toBe(0);
 });
 
 test("the saved key shows the measured time only for its own successful sync", () => {

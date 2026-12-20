@@ -1,6 +1,7 @@
-import { Check, CircleAlert, Hammer, HardDrive, Keyboard, Play, Redo2, RefreshCw, Replace, Settings2, Undo2, Upload } from "lucide-react";
+import { Check, CircleAlert, Hammer, Keyboard, Play, Redo2, RefreshCw, Replace, Settings2, Undo2, Upload } from "lucide-react";
 import { createContext, useContext, type Ref } from "react";
 import type { BoardSync } from "../../api/http.ts";
+import { MarkedKeys } from "../keyboard/KeySample.tsx";
 import { keyDelivery } from "../sync/key-delivery.ts";
 import "../sync/key-delivery.css";
 import { type AfterApply, afterApply } from "./flash-words.ts";
@@ -42,9 +43,10 @@ export function afterApplyRun(action: AfterApply["action"], keyboard: AfterApply
 }
 
 /** The sentence and its one button. Without a page around it, a board that is built offers Build and flash, as before. */
-export function AfterApplyNote({ board, onOpenRelease, compact = false, history, ref }: {
+export function AfterApplyNote({ board, onOpenRelease, compact = false, positions, history, ref }: {
   ref?: Ref<HTMLDivElement>;
   compact?: boolean;
+  positions?: readonly number[];
   board: { firmware: string; name: string };
   onOpenRelease: () => void;
   history?: { direction: "undo" | "redo"; completed?: "undo" | "redo" | undefined; busy: boolean; run: () => void } | null;
@@ -63,11 +65,15 @@ export function AfterApplyNote({ board, onOpenRelease, compact = false, history,
     <>
       {delivery === null ? <p><strong>{line.lead}</strong> {line.text}</p> : (
         <div className="key-delivery" ref={ref} data-phase={delivery.phase}>
-          <span className="delivery-path" aria-hidden="true">
-            <HardDrive size={16} />
-            <i />
-            {delivery.phase === "confirmed" ? <Check size={17} /> : delivery.phase === "attention" ? <CircleAlert size={17} /> : <Keyboard size={18} />}
-          </span>
+          {positions?.length ? (
+            <span className="delivery-board" role="img" aria-label={positions.length === 1 ? "1 key marked" : `${positions.length} keys marked`}>
+              <MarkedKeys positions={positions} />
+            </span>
+          ) : (
+            <span className="delivery-icon" aria-hidden="true">
+              {delivery.phase === "confirmed" ? <Check size={17} /> : delivery.phase === "attention" ? <CircleAlert size={17} /> : <Keyboard size={18} />}
+            </span>
+          )}
           <p>
             <strong>{delivery.phase === "confirmed" ? delivery.title : completed ?? delivery.title}</strong>
             {history ? (

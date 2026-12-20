@@ -340,6 +340,9 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const reconciled = reconcileSavedSlots(savedSlots, revision.id, synced);
   if (reconciled !== savedSlots) setSavedSlots(reconciled);
   const unsynced = reconciled.visible;
+  const markedKeys = useMemo(() => synced && currentSave
+    ? [...confirmedPositions(currentSave)]
+    : [...new Set(unsynced.map((slot) => slot.position))], [currentSave, synced, unsynced]);
   // The keys an apply just changed, pressed together (D-268); a proposal can change several on one layer.
   const [applied, setAppliedKeys] = useState<AppliedKeys | null>(null);
   const setApplied = (slot: { layerId: string; position: number } | null) => setAppliedKeys(slot === null ? null : { layerId: slot.layerId, positions: [slot.position] });
@@ -2012,7 +2015,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
         const awaiting = { from: revision.id, revisionId, slots: previous.slots, ...(resume ? { restore: previous.prior } : {}) };
         setSavedSlots(({ visible }) => ({ visible, awaiting }));
         const keys = isSwap(previous.keys) || previous.keys?.op === "combo" ? previous.keys : savedKeys(layout, previous.slots);
-        setRecentSave({ revisionId, slots: previous.slots, prior: unsynced, completed: step.direction, keys });
+        setRecentSave({ revisionId, slots: previous.slots, prior: unsynced, completed: step.direction, keys, ...(resume ? { restore: previous.prior } : {}) });
       } else {
         setSavedSlots({ visible: [] });
         setRecentSave(null);
@@ -2304,8 +2307,9 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const savedBefore = savedKey ? lastChange.beforeTitle : savedInCard && currentSave?.keys?.op === "setBinding"
     ? beforeTitle(currentSave.keys.before, bindingAt(layout, currentSave.keys.at) ?? { kind: "none" }, layout) : undefined;
   const keyPending = editing !== null && unsynced.some((s) => sameSlot(s, editing));
-  const keyLight = draft.dirty ? "pending" : savedInCard && synced ? "ok" : keyPending ? "pending" : undefined;
-  const savedNote = <AfterApplyNote ref={receipt} board={afterApplyKeyboard.board} onOpenRelease={() => onOpenRelease()} compact
+  const keyVerified = savedInCard && synced && (!currentSave?.restore || currentSave.restore.some((slot) => editing && sameSlot(slot, editing)));
+  const keyLight = draft.dirty ? "pending" : keyVerified ? "ok" : keyPending ? "pending" : undefined;
+  const savedNote = <AfterApplyNote ref={receipt} board={afterApplyKeyboard.board} onOpenRelease={() => onOpenRelease()} compact positions={markedKeys}
     history={revision.undoable ? { direction: step.direction, completed: currentSave?.completed, busy: undoing, run: () => stepRevision(step.direction) } : null} />;
   const deliveryVisible = mode === "summary" && sidebar === null && !chatSelection && preview === null && !selectMode;
   const showDelivery = latestSave !== null && deliveryVisible && (!busyHere || latestSave.proposal !== undefined && !newBoardPanel);

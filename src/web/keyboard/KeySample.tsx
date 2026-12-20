@@ -31,6 +31,11 @@ export function KeyLocation({ position }: { position: number }) {
   return samples && <Silhouette keys={samples.keys} width={116} height={52} pointAt={position} />;
 }
 
+export function MarkedKeys({ positions }: { positions: readonly number[] }) {
+  const samples = useContext(Samples);
+  return samples && <Silhouette keys={samples.keys} width={88} height={40} marked={positions} />;
+}
+
 export function useKeyFinish(position: number | undefined, layer?: Layer) {
   const samples = useContext(Samples);
   const display = samples?.board.display;
