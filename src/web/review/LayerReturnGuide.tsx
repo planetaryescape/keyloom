@@ -21,6 +21,8 @@ export function LayerReturnGuide({ board, layout, geometry, layerId, route, onSh
   const group = useRef<HTMLOListElement>(null);
   const [demo, setDemo] = useState<Demonstration | null>(null);
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const compact = useMediaQuery("(max-width: 900px) and (max-height: 745px), (max-height: 520px)");
+  const unit = compact ? 42 : 54;
   useLayoutEffect(() => {
     const caps = group.current?.querySelectorAll(".cap");
     if (demo && caps && !reduced) return demonstrate(demo.action, caps[0], caps[1], null, demo.waitMs);
@@ -39,15 +41,15 @@ export function LayerReturnGuide({ board, layout, geometry, layerId, route, onSh
       <p>Start with only {layerName(layout, layerId)} over {base} and all keys up.</p>
       <ol ref={group} aria-label={`Return to ${base}`}>
         <li>
-          <span aria-hidden="true" data-step="1">{moveCap(layout, 0, hold, 54)}</span>
-          <span><strong>Hold {down}{waitMs > 0 ? ` for over ${waitMs} ms` : ""}</strong>
-            {keyPlace(board, hold, geometry)} · opens {layerName(layout, route.viaId)}
+          <span aria-hidden="true" data-step="1">{moveCap(layout, 0, hold, unit)}</span>
+          <span><strong>Hold {down}{waitMs > 0 ? compact ? ` past ${waitMs} ms` : ` for over ${waitMs} ms` : ""}</strong>
+            {keyPlace(board, hold, geometry)}<span className="br-via"> · opens {layerName(layout, route.viaId)}</span>
           </span>
         </li>
         <li>
-          <span aria-hidden="true" data-step="2">{moveCap(layout, 0, tap, 54)}</span>
+          <span aria-hidden="true" data-step="2">{moveCap(layout, 0, tap, unit)}</span>
           <span><strong>Tap {back}, then release {down}</strong>
-            {keyPlace(board, tap, geometry)} · returns to {base}
+            {keyPlace(board, tap, geometry)}<span className="br-via"> · returns to {base}</span>
           </span>
         </li>
       </ol>

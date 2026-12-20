@@ -27,6 +27,7 @@ import { applyChangeSet } from "./api-write.ts";
 import { LabPanel, LabStage } from "./lab/LabScreens.tsx";
 import type { PracticePassage } from "./lab/practice-prompt.ts";
 import { matchCommands, type Command } from "./chat/commands.ts";
+import { layerAnswer } from "./review/layer-question.ts";
 import type { MovePath, PickKey } from "./chat/key-move.ts";
 import { ChatPanel } from "./chat/ChatPanel.tsx";
 import { ChatStopButton } from "./chat/Composer.tsx";
@@ -554,6 +555,16 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const reviewShown = reviewOpen && !newBoardPanel && !labPanelShown;
   const reviewRoot = useRef<HTMLDivElement>(null);
   useFocusOnOpen(reviewRoot, reviewShown ? "review" : null);
+  const requestedGuide = useRef<string | null>(null);
+  useEffect(() => {
+    if (!reviewShown || !requestedGuide.current) return;
+    const cards = reviewRoot.current?.querySelectorAll<HTMLElement>("[data-return]");
+    const target = Array.from(cards ?? []).find((card) => card.dataset.return === requestedGuide.current);
+    requestedGuide.current = null;
+    if (!target) return;
+    target.querySelector<HTMLButtonElement>(".br-return button")?.focus({ preventScroll: true });
+    target.querySelector(".br-return")?.scrollIntoView({ block: "nearest" });
+  }, [reviewShown]);
   const visibleSuggestionIds = useMemo(() => new Set([
     ...(boardReview.review?.items ?? []).flatMap((item) => item.proposalId ?? []),
     ...(labResults?.suggestions ?? []).flatMap((suggestion) => suggestion.proposal?.changeSetId ?? []),
@@ -566,6 +577,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     if (!reviewShown || !findings || boardReview.busy) return [];
     return findings.items.flatMap((item) => rollRepair(board, layout, item) ?? []);
   }, [reviewShown, findings, boardReview.busy, board, layout]);
+  const guideOpen = narrow && reviewShown && !boardReview.busy && (rollFixes.length > 0 ||
+    findings?.items.some((item) => item.source === "check" && item.code === "layer_trap" && item.dismissedAt === null));
   const activeRoll = rollPreview?.revision === revision.id ? rollFixes.find((fix) => fix.findingId === rollPreview.id) ?? null : null;
   const awaitingRoll = reviewShown && reviewLoading && !boardReview.readFailed && rollPreview?.revision === revision.id;
   if (rollPreview && !activeRoll && !awaitingRoll) setRollPreview(null);
@@ -1936,10 +1949,12 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
 
   // ⌘K commands (D-315): the typing lab and the config commands, offered above "Ask keyloom" when the text names them.
   // `find` keeps its identity while the configs don't change, so the bar's highlighted row survives a re-render.
-  const findCommands = useCallback(
-    (text: string) => matchCommands(text, { configs: configs.live, currentId: summary.id, boardName: boardDisplayName(board.name) }).filter((c) => c.kind !== "lab" || board.firmware !== "kanata"),
-    [configs.live, summary.id, board.name, board.firmware],
-  );
+  const canGuide = !editing && !changing && !draftSlots.length && !repairDraft && !preview && !boardReview.busy;
+  const findCommands = useCallback((text: string) => {
+    const answer = canGuide && findings && layerAnswer(text, layout, board, geometry, findings.items);
+    if (answer) return [answer];
+    return matchCommands(text, { configs: configs.live, currentId: summary.id, boardName: boardDisplayName(board.name) }).filter((c) => c.kind !== "lab" || board.firmware !== "kanata");
+  }, [configs.live, summary.id, board, layout, geometry, canGuide, findings]);
   const chatCommands = {
     find: findCommands,
     draftSlots,
@@ -1980,7 +1995,10 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       setChatOpen(false);
       if (command.kind === "lab") return;
       if (command.kind === "settings") setSettingsOpen(true);
-      else if (command.kind === "review") setReviewOpen(true);
+      else if (command.kind === "review") {
+        requestedGuide.current = command.guide?.findingId ?? null;
+        setReviewOpen(true);
+      }
       else if (command.kind === "proposals") setProposalsOpen(true);
       else if (command.kind === "history") toggleHistory();
       else if (command.kind === "library") toggleLibrary();
@@ -2600,7 +2618,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
           ...(chrome.release === undefined ? {} : { release: chrome.release }),
         }}
       />
-      <div ref={workbenchRef} className="workbench" data-roll-review={(narrow && rollFixes.length > 0) || undefined} data-tool={mode} data-newboard={newBoardDrawn !== null || undefined} data-lab={labOpen ? lab.phase.kind : undefined} data-side={(choosingPassage && !narrow) || labPanelShown || (newBoardPanel && !narrow) || (proposalsShown && !narrow) || (reviewShown && !narrow) ? "chat" : chatPanel && !keyOverChat ? "chat" : keyOverChat ? "open" : mode === "summary" || (!narrow && (mode === "key" || mode === "chat")) ? "closed" : "open"} data-sheet={narrow && mode !== "summary" ? sheet : undefined} data-over-chat={keyOverChat || undefined} style={workbenchStyle}>
+      <div ref={workbenchRef} className="workbench" data-roll-review={guideOpen || undefined} data-tool={mode} data-newboard={newBoardDrawn !== null || undefined} data-lab={labOpen ? lab.phase.kind : undefined} data-side={(choosingPassage && !narrow) || labPanelShown || (newBoardPanel && !narrow) || (proposalsShown && !narrow) || (reviewShown && !narrow) ? "chat" : chatPanel && !keyOverChat ? "chat" : keyOverChat ? "open" : mode === "summary" || (!narrow && (mode === "key" || mode === "chat")) ? "closed" : "open"} data-sheet={narrow && mode !== "summary" ? sheet : undefined} data-over-chat={keyOverChat || undefined} style={workbenchStyle}>
         <section
           ref={stageRef}
           className="stage"

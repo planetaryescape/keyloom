@@ -22,7 +22,7 @@ import { KeyMovePreview } from "./KeyMovePreview.tsx";
 import { MoveKeys } from "./MoveKeys.tsx";
 import type { ReviewItem } from "../../validation/review-item.ts";
 import { rollExample } from "../../validation/roll-repair.ts";
-import { RollHint } from "../review/RollPreview.tsx";
+import { KeyExample, rollRisk } from "../review/RollPreview.tsx";
 import { defaultCommandIndex, isWatchTypingRequest, TYPING_LAB, type Command } from "./commands.ts";
 import { ChatStopButton, Composer, type SelectedKeys } from "./Composer.tsx";
 import { AgentMotionToggle } from "./AgentWorking.tsx";
@@ -252,7 +252,9 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
     if (request) return request.kind === "key-move" || request.kind === "remap" ? [request] : [];
     return selection === null ? findCommands(draft) : [];
   }, [streaming, findCommands, draft, selection, labSupported, request, typingRequest, offerReview]);
-  const reviewCommand = commandRows[0]?.kind === "review";
+  const firstCommand = commandRows[0];
+  const reviewCommand = firstCommand?.kind === "review";
+  const returnGuide = reviewCommand ? firstCommand.guide : undefined;
   const [commandAt, setCommandAt] = useState(0);
   const commandList = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => setCommandAt(offerReview ? 0 : defaultCommandIndex(draft, commandRows)), [commandRows, draft, offerReview]);
@@ -485,7 +487,8 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
 
   const empty = transcript.turns.length === 0;
   const showLocal = empty && !carried && !chat.problem && !chat.observationFailure;
-  const reviewItem = showLocal && !repairDraft && !draftSlots.length && reviewCommand ? commands?.reviewItem : undefined;
+  const showExample = showLocal && !repairDraft && !draftSlots.length && reviewCommand;
+  const reviewItem = showExample && !returnGuide ? commands?.reviewItem : undefined;
   const example = useMemo(() => reviewItem ? rollExample(board, layout, reviewItem) : null, [board, layout, reviewItem]);
   const match = variant === "bar" && empty && !carried && !chat.problem && draft.trim() ? route : null;
   // After the render that holds the finished reply, so what the parent carries along is the whole reply, not the one before its last words.
@@ -804,7 +807,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
           <p className="sr-only" role="status">{announcement}</p>
           {folded || editingRequest ? null : <OutcomeQuestions token={token} questions={outcomes.questions} onAnswer={outcomes.answer} />}
           <div
-            hidden={folded || editingRequest || (showLocal && (!!choice || offerReview || !!example))}
+            hidden={folded || editingRequest || (showLocal && (!!choice || offerReview || !!example || (showExample && !!returnGuide)))}
             ref={log}
             className="chat-log"
             role="log"
@@ -962,7 +965,9 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             onPreview={move || collapsed ? undefined : showMove} onChoose={runCommand}
             onEditText={() => input.current?.focus()} onAsk={needsModel ? undefined : () => send(draft)}
           />}
-          {example && <RollHint layout={layout} example={example} />}
+          {example && <KeyExample layout={layout} layerId={example.layerId} first={example.first} second={example.next} action="roll" words={rollRisk(layout, example)} />}
+          {showExample && returnGuide && <KeyExample layout={layout} layerId={returnGuide.baseId} first={returnGuide.hold} second={returnGuide.tap}
+            waitMs={returnGuide.waitMs} action="hold" words={`Start with all keys up. Keep holding ${keyLabel(layout, { layerId: returnGuide.baseId, position: returnGuide.hold })} until you release ${keyLabel(layout, { layerId: returnGuide.baseId, position: returnGuide.tap })}.`} />}
           {offerReview && commandRows.length > 0 && <p className="chat-local-notice" role="status">{TYPING_UNAVAILABLE}</p>}
           {commandRows.length === 0 ? null : (
             <ul ref={commandList} className="bar-commands" aria-label="Commands" data-review={reviewCommand || undefined} data-pair={commandRows.length === 1 && (commandRows[0]?.kind === "key-move" || commandRows[0]?.kind === "remap")}>
@@ -971,7 +976,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
                   <button type="button" className="bar-command" aria-current={commandAt === i} onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setCommandAt(i)} onClick={() => runCommand(command)}>
                     <CommandIcon kind={command.kind} />
                     <span className="bar-command-label">{command.label}</span>
-                    <span className="bar-command-detail">{command.kind === "review" ? commands?.reviewDetail ?? command.detail : command.detail}</span>
+                    <span className="bar-command-detail">{command.kind === "review" && !command.guide ? commands?.reviewDetail ?? command.detail : command.detail}</span>
                     {commandAt === i ? <kbd className="bar-command-key">↵</kbd> : null}
                   </button>
                 </li>

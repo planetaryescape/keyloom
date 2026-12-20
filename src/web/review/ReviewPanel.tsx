@@ -327,16 +327,19 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
   const findingCard = (item: ReviewItem) => {
     const fix = rolls?.fixes.find((candidate) => candidate.findingId === item.id);
     const target = item.layers[0];
-    const route = canNavigate && target && item.source === "check" && item.code === "layer_trap" ? layerReturn(layout, target) : undefined;
+    const entry = item.source === "check" && item.code === "layer_trap" ? target : undefined;
+    const route = canNavigate && entry ? layerReturn(layout, entry) : undefined;
     const remember = (button: HTMLButtonElement) => {
       if (rolls) origin.current = { id: item.id, top: button.closest(".br-body")?.scrollTop ?? 0, revision: rolls.revisionId };
     };
     return (
-    <article key={item.id} className="br-item" data-kind={item.kind} data-stale={stale} data-only-fix={oneFix || undefined}>
+    <article key={item.id} className="br-item" data-kind={item.kind} data-stale={stale} data-only-fix={oneFix || undefined} data-return={route && item.id}>
       {!oneFix && <h4><i className="br-kind" data-kind={item.kind} aria-hidden="true" /><ReviewText text={item.title} layout={layout} rows={rows} /></h4>}
       {target && route && geometry ? (
         <LayerReturnGuide board={board} layout={layout} geometry={geometry} route={route} layerId={target}
           onShow={(demo) => onShowLayer(route.baseId, [route.hold, route.tap].map((position) => ({ layerId: route.baseId, position })), { id: item.id, demo })} />
+      ) : stale && entry ? (
+        <p>The layout changed. Check the current version before using a return key.</p>
       ) : <p>{fix ? rollRisk(layout, fix.example) : <ReviewText text={bodyOf(item, rows)} layout={layout} rows={rows} />}</p>}
       {fix && rolls && canNavigate && <button type="button" className="bar-apply br-preview-fix" ref={(button) => {
         if (origin.current?.id === item.id) restored.current = button;
@@ -354,7 +357,7 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
           : item.keys.length ? <span>{item.keys.length} {item.keys.length === 1 ? "key" : "keys"}</span> : null}
       </div>
       {canNavigate && geometry && onEditKey && <ReviewKeys slots={item.keys} layout={layout} board={board} geometry={geometry} onEdit={onEditKey}
-        entryLayer={item.source === "check" && item.code === "layer_trap" ? target : undefined} />}
+        entryLayer={entry} />}
       <div className="br-actions">
         {canNavigate && onPractice && item.code === "homerow_same_hand_mods" && item.keys.some((slot) => slot.layerId === layout.layers[0]?.id) && (
           <button type="button" className="sheet-action" onClick={onPractice}>Try home row rolls</button>

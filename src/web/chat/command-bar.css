@@ -1229,8 +1229,14 @@
   min-height: 44px;
 }
 
+.bar-commands[data-review] li:first-child .bar-command-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .bar-commands[data-review] li:first-child .bar-command-detail {
   grid-area: 2 / 2 / 3 / -1;
+  color: var(--ink-2);
   white-space: normal;
   overflow-wrap: anywhere;
 }
