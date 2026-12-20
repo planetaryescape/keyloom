@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import type { Command } from "commander";
 import {
   type BoardReview, EmulateFailedError, PROVIDERS, type ProviderId, type ReviewItem, type ReviewView, type WorkloadDeps, ReviewEngine, UsageError, defaultAgentModel, dismissReviewItem, fixableFindings, listLayouts, restoreReviewItem, reviewWords, showReview,
@@ -177,11 +178,12 @@ export function registerReviewCommand(program: Command, ctx: CliContext, deps: C
           keys: fix.slots.map((slot) => reviewKeyName(head, slot)),
           ops: fix.ops, validation: checkChange(app, layoutId, { baseRevisionId, ops: fix.ops }),
         }));
+        const dataOption = program.opts<{ dataDir?: string }>().dataDir ? ` --data-dir ${shellWord(resolve(app.dataDir))}` : "";
         const lines = previews.flatMap((p) => [
           p.summary, p.tradeoff, ...p.keys.map((key) => `  ${key}`),
           ...p.validation.errors.map((issue) => issue.plain ?? issue.message),
           ...p.validation.warnings.map((issue) => issue.plain ?? issue.message),
-          ...(p.validation.ok ? [`To save this change, run keyloom review rolls ${shellWord(layoutId)} --finding ${shellWord(p.finding_id)} --apply --base ${shellWord(baseRevisionId)}`] : []),
+          ...(p.validation.ok ? [`To save this change, run keyloom${dataOption} review rolls ${shellWord(layoutId)} --finding ${shellWord(p.finding_id)} --apply --base ${shellWord(baseRevisionId)}`] : []),
         ]);
         print(ctx.io, format, {
           json: { layout_id: layoutId, base_revision_id: baseRevisionId, previews },

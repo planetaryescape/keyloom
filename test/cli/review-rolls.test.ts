@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
+import { relative, resolve } from "node:path";
 import { applyOps, getLayout, rollRepairs, StaleBaseError, undo } from "../../src/app/index.ts";
 import { dismissReviewItem } from "../../src/app/review.ts";
 import { runCli } from "../../src/cli/main.ts";
+import { shellWord } from "../../src/cli/output.ts";
 import { generateZmkSource } from "../../src/firmware/zmk/generate.ts";
 import { importZmk } from "../../src/firmware/zmk/import.ts";
 import type { Binding } from "../../src/layout/schema.ts";
@@ -40,6 +42,13 @@ test("preview is local, saving rechecks the revision, and one undo restores the 
     expect(previews).toHaveLength(1);
     expect(previews[0].keys).toHaveLength(2);
     expect(previews[0].validation.ok).toBe(true);
+    let table = "";
+    let error = "";
+    const code = await runCli(["--data-dir", relative(process.cwd(), dir), "review", "rolls", "workload-test", "--format", "table"],
+      { isTTY: false, out: (s) => { table += s; }, err: (s) => { error += s; } });
+    expect(code).toBe(0);
+    expect(error).toBe("");
+    expect(table).toContain(`keyloom --data-dir ${shellWord(resolve(dir))} review rolls ${layoutId} --finding ${previews[0].finding_id} --apply --base ${revisionId}`);
     expect((await command(dir, "--apply")).code).toBe(2);
     expect(getLayout(app, layoutId).revision.id).toBe(revisionId);
     expect(app.db.query("SELECT count(*) AS n FROM change_sets").get()).toEqual({ n: 0 });
