@@ -11,6 +11,7 @@ import { z } from "zod";
 import { FixedItemSchema, ReviewItemSchema, fixableFindings } from "../validation/review-item.ts";
 import { ReviewActivitiesSchema, ReviewWorkloadSchema } from "../layout/review-workload.ts";
 import { BehaviorEvidenceSchema } from "../layout/review-evidence.ts";
+import { TypingComparisonSchema } from "./lab.ts";
 export { isReviewCurrent } from "../layout/review-evidence.ts";
 export { ReviewActivitiesSchema, REVIEW_ACTIVITIES, REVIEW_ACTIVITY_LABELS, workloadVerdictWords, type ReviewActivity } from "../layout/review-workload.ts";
 
@@ -43,6 +44,17 @@ export const BoardReviewSchema = z.object({
 });
 export type BoardReview = z.infer<typeof BoardReviewSchema>;
 
+export const ReviewTypingEvidenceSchema = z.object({
+  sessions: z.number().int().nonnegative(),
+  analysed: z.number().int().nonnegative(),
+  recordedAt: z.number().finite(),
+  misfires: z.number().int().nonnegative(),
+  errors: z.number().int().nonnegative(),
+  testedProposals: z.number().int().nonnegative(),
+  comparison: TypingComparisonSchema.optional(),
+});
+export type ReviewTypingEvidence = z.infer<typeof ReviewTypingEvidenceSchema>;
+
 export const ReviewResponseSchema = z.object({
   layoutId: z.string().min(1),
   headRevisionId: z.string().min(1),
@@ -53,6 +65,7 @@ export const ReviewResponseSchema = z.object({
     items: z.array(ReviewItemSchema.refine((item) => item.source === "check" && item.kind !== "suggestion" && item.proposalId === null)),
   }).optional(),
   workloadActivities: ReviewActivitiesSchema.optional(),
+  typingEvidence: ReviewTypingEvidenceSchema.optional(),
 });
 export type ReviewResponse = z.infer<typeof ReviewResponseSchema>;
 

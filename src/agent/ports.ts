@@ -58,6 +58,24 @@ export type ChoiceFact = {
 
 export type OutcomeInput = { decisionId: string; status: "tried_helpful" | "tried_unhelpful"; note: string };
 
+export type DueOutcomeFact = {
+  decisionId: string;
+  goal: string;
+  choice: string;
+  flashedAt: number;
+};
+
+export type TypingComparison = {
+  previousSessionId: string;
+  previousRecordedAt: number;
+  revisionChanged: boolean;
+  misfiresBefore: number;
+  misfiresAfter: number;
+  errorsBefore: number;
+  errorsAfter: number;
+  verdict: "improved" | "unchanged" | "regressed";
+};
+
 /**
  * What the typing lab found, aggregated and anonymised (D-280, 24-typing-lab.md#privacy): counts, per-finger numbers, the findings in words and
  * the suggestions with their evidence. A key is named by the key it is; the passage, the typed text and the trace never appear here.
@@ -65,6 +83,7 @@ export type OutcomeInput = { decisionId: string; status: "tried_helpful" | "trie
 export type TypingFindings = {
   sessions: number;
   analysed: number;
+  comparison?: TypingComparison;
   latest?: {
     sessionId: string;
     recordedAt: number;
@@ -216,7 +235,7 @@ export interface AgentPorts {
   recordPriority(input: PriorityInput): RecordedPriority;
   /** The choices still in force for the layout, for the prompt (08). */
   choices(): ChoiceFact[];
-  /** Records how a choice turned out in BK's words; throws a readable Error for a priority or a decision that no longer applies. */
+  dueOutcomes?: () => DueOutcomeFact[];
   recordOutcome(input: OutcomeInput): ChoiceFact;
   /** What BK's recorded typing sessions on this layout found. Aggregated: no text and no trace. */
   typingFindings(): TypingFindings;

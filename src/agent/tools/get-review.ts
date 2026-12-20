@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { AgentPorts, ReviewFinding, ReviewFindings } from "../ports.ts";
 import { defineTool } from "./define.ts";
 
-const WHEN = { connect: "when the keyboard connected", apply: "after your last change", import: "when it was imported", manual: "when BK asked" } as const;
+const WHEN = { connect: "when the keyboard connected", apply: "after your last change", import: "when it was imported", manual: "when the user asked" } as const;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -39,7 +39,7 @@ export function reviewFindingsText(f: ReviewFindings): string {
     ].join("\n");
   }
   if (review === null) {
-    return "This config has no board review yet, so there are no findings to work from. keyloom looks a config over when its keyboard connects and after each change, and BK can ask for one from the review panel.";
+    return "This config has no board review yet, so there are no findings to work from. keyloom looks a config over when its keyboard connects and after each change, and the user can ask for one from the review panel.";
   }
   if (!review.current || review.revisionId !== f.headRevisionId) {
     return `The full review is out of date and there are no local checks for the saved layout (${f.headRevisionId}). Do not act on old findings.`;
@@ -58,8 +58,8 @@ export function reviewFindingsText(f: ReviewFindings): string {
     const items = review.items.filter((i) => i.kind === kind);
     if (items.length > 0) lines.push("", `${title}:`, ...items.flatMap(findingText));
   }
-  if (review.items.length === 0) lines.push("", "There is nothing to fix: no problems, hints or suggestions that BK has not hidden.");
-  if (review.hidden > 0) lines.push("", `${plural(review.hidden, "finding")} BK hid ${review.hidden === 1 ? "is" : "are"} left out on purpose; do not act on ${review.hidden === 1 ? "it" : "them"}.`);
+  if (review.items.length === 0) lines.push("", "There is nothing to fix: no problems, hints or suggestions that the user has not hidden.");
+  if (review.hidden > 0) lines.push("", `${plural(review.hidden, "finding")} the user hid ${review.hidden === 1 ? "is" : "are"} left out on purpose; do not act on ${review.hidden === 1 ? "it" : "them"}.`);
   return lines.join("\n");
 }
 

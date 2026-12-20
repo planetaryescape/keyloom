@@ -207,13 +207,13 @@ describe("applying while a question is open", () => {
     // It is Closed and not Skipped: BK did not apply the proposal it refines, it refines none.
     applyChange(app, first.proposals[0]?.changeSetId ?? "");
     const closed = questionsOf(app, first.conversationId)[0];
-    expect(closed).toMatchObject({ closed: true, answer: expect.stringContaining('BK applied another proposal ("Option") without answering') });
+    expect(closed).toMatchObject({ closed: true, answer: expect.stringContaining('The user applied another proposal ("Option") without answering') });
     expect(closed?.skipped).toBeUndefined();
     // The answer is no longer accepted, as the question is no longer open; a message goes through and the model is told.
     await expect(sendMessage(app, layoutId, { conversationId: first.conversationId, answer: { toolUseId: second.question?.toolUseId ?? "", text: "Yes" }, model })).rejects.toThrow(/not open any more/);
     const next = await sendMessage(app, layoutId, { conversationId: first.conversationId, message: "thanks", model });
     expect(next.status).toBe("complete");
-    expect(JSON.stringify(requests.at(-1)?.body.messages.at(-1))).toContain("BK applied another proposal");
+    expect(JSON.stringify(requests.at(-1)?.body.messages.at(-1))).toContain("The user applied another proposal");
   });
 
   test("an apply between the proposal and its question, while the turn is running, stores the question as skipped when the turn is committed", async () => {

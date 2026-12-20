@@ -31,6 +31,7 @@ export const viewJson = (v: ReviewView) => ({
   review: v.review && reviewJson(v.review),
   ...(v.local ? { local: { revision_id: v.local.revisionId, summary: v.local.summary, items: v.local.items.map(itemJson) } } : {}),
   ...(v.workloadActivities ? { workload_activities: v.workloadActivities } : {}),
+  ...(v.typingEvidence ? { typing_evidence: v.typingEvidence } : {}),
 });
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -43,6 +44,16 @@ const AI_WORDS: Record<BoardReview["ai"]["status"], string> = {
   pending: "keyloom's own look has not started", running: "keyloom is still looking", done: "keyloom looked it over",
   unavailable: "keyloom's own look needs a model", failed: "keyloom's own look did not finish",
 };
+
+function typingEvidenceLine(v: ReviewView): string[] {
+  const t = v.typingEvidence;
+  if (!t) return [];
+  const base = `Typing evidence: ${count(t.misfires, "misfire")} (${count(t.errors, "total error")}) in the latest analysed session.`;
+  if (!t.comparison) return ["", base];
+  const scope = t.comparison.revisionChanged ? "after a layout change" : "on the same layout";
+  const trend = `Compared with the earlier session (${scope}): misfires ${t.comparison.misfiresBefore} -> ${t.comparison.misfiresAfter} (${t.comparison.verdict}).`;
+  return ["", `${base} ${trend}`];
+}
 
 /** The review in plain words: problems first, then suggestions, then hints; hidden items are counted, not listed. */
 export function reviewText(app: Parameters<typeof reviewWords>[0], v: ReviewView, name: string): string {
@@ -57,6 +68,7 @@ export function reviewText(app: Parameters<typeof reviewWords>[0], v: ReviewView
       ...shown.flatMap((item) => [`${item.kind === "problem" ? "Problem" : "Hint"} · ${words(item.title)}`, `  ${words(item.body)}`]),
       ...(!items.length ? ["No layout issues found."] : []),
       ...(hidden ? [count(hidden, "hidden finding")] : []),
+      ...typingEvidenceLine(v),
       "",
       r ? `The full review is out of date. ${r.freshness.reason ?? ""}`.trimEnd() : "No full review yet.",
       `Run a full review with ${runCommand(v, name)}`,
@@ -94,6 +106,7 @@ export function reviewText(app: Parameters<typeof reviewWords>[0], v: ReviewView
       ...(r.workload.reason ? [r.workload.reason] : []),
       "Selected US-ANSI tasks only; not speed or comfort. Nothing applied."] : []),
     ...(r.fixed.length === 0 ? [] : ["", "Fixed since the last look", ...r.fixed.map((f) => `  ${words(f.title)}`)]),
+    ...typingEvidenceLine(v),
     "",
     `${checked}. ${sentence(`${AI_WORDS[r.ai.status]}${r.ai.reason ? `: ${r.ai.reason}` : ""}`)}${hidden > 0 ? ` ${count(hidden, "hidden item")}.` : ""}`,
   ].join("\n");

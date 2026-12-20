@@ -22,7 +22,7 @@ const OptionSchema = z.object({
 // sits in the run. The schema is held to the model only: `StoredQuestionSchema` below reads what is already stored.
 const QuestionFields = {
   kind: QuestionKindSchema.optional().describe("The kind of input: single_choice (default), multiple_choice, short_text, keyboard_or_config, layer, or key."),
-  question: z.string().min(1).max(240).describe("One plain sentence BK can answer."),
+  question: z.string().min(1).max(240).describe("One plain sentence the user can answer."),
   options: z.array(OptionSchema).min(0).max(10).optional().describe("The choices. A single_choice question (the default kind) has two or three, the recommended one first. The picker kinds may list more. Omit for short_text or direct board key-picking."),
   placeholder: z.string().max(80).optional().describe("Placeholder hint for short_text input."),
   targetBoard: z.string().optional().describe("Target keyboard identifier for key, layer or config selection."),
@@ -30,7 +30,7 @@ const QuestionFields = {
   allowedPositions: z.array(z.number().int().nonnegative()).optional().describe("Allowed key positions when picking a key."),
   allowedLayers: z.array(z.string()).optional().describe("Allowed layer identifiers when choosing a layer."),
   allowedKeyboards: z.array(z.string()).optional().describe("Allowed keyboard identifiers when choosing a keyboard."),
-  allowOther: z.boolean().optional().describe("True when BK may type an answer you did not list."),
+  allowOther: z.boolean().optional().describe("True when the user may type an answer you did not list."),
 };
 
 /** The most questions one run may announce. The prompt asks for at most three; this only stops a runaway count. */
@@ -67,10 +67,10 @@ export const askUserTool = () =>
   defineTool({
     name: "ask_user",
     description:
-      "Refine the proposal that is already on BK's board with one question. Call it after propose_changes has put a best proposal there, in a reply of its own (never in the same reply as propose_changes), and only when the answer would change that proposal and nothing BK said answers it. Give the considerations that matter, your place in the run as step { n, of } (at most three questions in all), and two or three options with your recommendation first (the picker kinds may list more). Never for anything you can decide or default, and never for what he already asked for: an explicit instruction is never asked again. When BK answers, the answer comes back as this call's result: call propose_changes with supersedes for every answer, with the same ops if nothing changes, so his answer is in the decision. The exceptions are choices that must be made before any proposal can exist (a remembered decision that may no longer hold, a step that cannot be undone): ask those first, with step { n: 1, of: 1 }. The turn stops at this call and no other tool runs in the same reply.",
+      "Refine the proposal that is already on the user's board with one question. Call it after propose_changes has put a best proposal there, in a reply of its own (never in the same reply as propose_changes), and only when the answer would change that proposal and nothing the user said answers it. Give the considerations that matter, your place in the run as step { n, of } (at most three questions in all), and two or three options with your recommendation first (the picker kinds may list more). Never for anything you can decide or default, and never for what they already asked for: an explicit instruction is never asked again. When the user answers, the answer comes back as this call's result: call propose_changes with supersedes for every answer, with the same ops if nothing changes, so their answer is in the decision. The exceptions are choices that must be made before any proposal can exist (a remembered decision that may no longer hold, a step that cannot be undone): ask those first, with step { n: 1, of: 1 }. The turn stops at this call and no other tool runs in the same reply.",
     inputSchema: AskUserSchema,
     pauses: true,
-    run: () => "The question is on BK's screen. His answer will arrive as this call's result.",
+    run: () => "The question is on the user's screen. Their answer will arrive as this call's result.",
   });
 
 export const ASK_USER = "ask_user";

@@ -3,7 +3,7 @@
 // here, because it is what a command line does; tests pass a scripted one.
 import type { Command } from "commander";
 import {
-  type App, type LabDeps, type StoredAnalysis, UsageError, incompleteRecording, analyseSession, beginRecording, deleteSession, endRecording, labPassages, labSessions, realLabDeps, sessionAnalysis, sessionContent,
+  type App, type LabDeps, type StoredAnalysis, type TypingComparison, UsageError, incompleteRecording, analyseSession, beginRecording, deleteSession, endRecording, labPassages, labReadout, labSessions, realLabDeps, sessionAnalysis, sessionContent,
 } from "../../app/index.ts";
 import { type Io, type Format, columns, print } from "../output.ts";
 import { progressLine, untilInterrupted } from "./firmware.ts";
@@ -70,11 +70,14 @@ function wrap(text: string, width: number): string[] {
 const seconds = (ms: number) => `${(ms / 1000).toFixed(ms >= 10_000 ? 0 : 1)} s`;
 
 /** The analysis as a person reads it: the findings first, the proof under them. Counts and sentences, never the recording. */
-export function analysisText(id: string, a: StoredAnalysis): string {
+export function analysisText(id: string, a: StoredAnalysis, comparison?: TypingComparison): string {
   const c = a.counts;
   const lines = [
     `${id}: ${a.presses} key presses in ${seconds(a.durationMs)}.`,
     `Holds where a tap was meant: ${c.misfireHold}. Taps where a hold was meant: ${c.misfireTap}. Typos: ${c.typo}. Missed keys: ${c.missed}. Doubled keys: ${c.double}.`,
+    ...(comparison ? [
+      `Compared with previous session ${comparison.previousSessionId} (${comparison.revisionChanged ? "after a layout change" : "same layout"}): misfires ${comparison.misfiresBefore} -> ${comparison.misfiresAfter}, total errors ${comparison.errorsBefore} -> ${comparison.errorsAfter} (${comparison.verdict}).${comparison.verdict === "regressed" ? " Consider reverting or adjusting the change." : ""}`,
+    ] : []),
     "",
   ];
   if (a.findings.length === 0) lines.push("Nothing stood out in this recording.");
@@ -185,22 +188,26 @@ export function registerLabCommands(program: Command, deps: LabCommandDeps): voi
       const progress = progressLine(io);
       try {
         const r = await untilInterrupted((signal) =>
-          withApp((app) =>
-            opts.show
+          withApp(async (app) => {
+            const out = opts.show
               ? sessionAnalysis(app, id)
-              : analyseSession(app, id, lab, { propose: opts.propose, ...(maxRuns === undefined ? {} : { maxRuns }), onProgress: progress.write, signal }),
-          ),
+              : await analyseSession(app, id, lab, { propose: opts.propose, ...(maxRuns === undefined ? {} : { maxRuns }), onProgress: progress.write, signal });
+            const comparison = labReadout(app, out.session.id).readout?.comparison;
+            return { ...out, comparison };
+          }),
         );
         progress.end();
         const a = r.analysis;
         print(io, format(), {
           json: {
-            session_id: r.session.id, presses: a.presses, duration_ms: a.durationMs, counts: a.counts, findings: a.findings, fingers: a.stats.fingers,
+            session_id: r.session.id, presses: a.presses, duration_ms: a.durationMs, counts: a.counts,
+            ...(r.comparison ? { comparison: r.comparison } : {}),
+            findings: a.findings, fingers: a.stats.fingers,
             same_finger: a.stats.sameFinger, rolls: a.stats.rolls, holds: a.stats.holds,
             suggestions: a.suggestions.map((s) => ({ title: s.candidate.title, evidence: s.evidence, ops: s.ops, change_set_id: a.proposals.find((p) => p.candidateId === s.candidate.id)?.changeSetId ?? null })),
             emulator_runs: a.emulatorRuns, coarse_search: a.coarseSearch, notes: a.notes,
           },
-          table: quiet() ? a.findings.map((f) => f.sentence).join("\n") : analysisText(r.session.id, a),
+          table: quiet() ? a.findings.map((f) => f.sentence).join("\n") : analysisText(r.session.id, a, r.comparison),
           ids: a.proposals.flatMap((p) => (p.changeSetId ? [p.changeSetId] : [])),
         });
       } finally {

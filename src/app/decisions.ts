@@ -16,7 +16,7 @@ import { getLayout } from "./layouts.ts";
 export type { DecisionRow, DecisionStatus } from "../persistence/decisions.ts";
 
 export function recordPriority(app: App, ref: string, input: Omit<RecordPriorityInput, "layoutId">): { decision: DecisionRow; created: boolean } {
-  if (!input.statement.trim()) throw new UsageError("a priority needs BK's statement");
+  if (!input.statement.trim()) throw new UsageError("a priority needs the user's statement");
   if ((input.subject.slots?.length ?? 0) === 0 && (input.subject.functions?.length ?? 0) === 0) {
     throw new UsageError("a priority needs at least one key or function it is about");
   }

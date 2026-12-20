@@ -15,7 +15,7 @@ import type { SelectionScope } from "../validation/selection-rules.ts";
 import { ValidationResultSchema } from "../validation/result.ts";
 import { checkChange, proposeChange, requireDeclared, requireSupersedable } from "./changes.ts";
 import type { App } from "./context.ts";
-import { layoutChoices, layoutPriorities, recordOutcome, recordPriority, showDecision } from "./decisions.ts";
+import { layoutChoices, layoutPriorities, outcomeQuestions, recordOutcome, recordPriority, showDecision } from "./decisions.ts";
 import { UsageError, ValidationFailedError } from "./errors.ts";
 import type { GeometryOptions } from "../boards/geometry.ts";
 import { newBlankConfig, newConfig, resolveBlankStart } from "./configs.ts";
@@ -111,11 +111,12 @@ export function createAgentPorts(app: App, layoutId: string, conversationId: str
     check,
     priorities: () => layoutPriorities(app, layoutId).map(toPriorityFact),
     recordPriority(input) {
-      if (conversationId === null) throw new Error("a priority is recorded from what BK says, and a review is not a conversation");
+      if (conversationId === null) throw new Error("a priority is recorded from what the user says, and a review is not a conversation");
       const { decision, created } = recordPriority(app, layoutId, { ...input, conversationId, sourceMessageIds });
       return { ...toPriorityFact(decision), alreadyKnown: !created };
     },
     choices: () => layoutChoices(app, layoutId).map(toChoiceFact),
+    dueOutcomes: () => outcomeQuestions(app, layoutId).map((q) => ({ decisionId: q.decision.id, goal: q.decision.goal, choice: q.decision.choice, flashedAt: q.flashedAt })),
     typingFindings: () => typingFindings(app, layoutId),
     reviewFindings: (): ReviewFindings => readReviewFindings(app, layoutId),
     recordOutcome(input) {

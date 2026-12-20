@@ -26,10 +26,10 @@ describe("list_layouts and configs", () => {
     const { qwerty, colemak, list } = await setup();
     const text = await list(colemak.id)();
     const lineOf = (name: string) => text.split("\n").find((l) => l.includes(`"${name}"`)) ?? "";
-    expect(lineOf("QWERTY")).toContain("the config on BK's Moonlander");
+    expect(lineOf("QWERTY")).toContain("the config on the user's Moonlander");
     expect(lineOf("Colemak")).toContain("THIS conversation's layout");
     expect(lineOf("Colemak")).toContain("not on the keyboard");
-    expect(lineOf("Colemak")).not.toContain("the config on BK's");
+    expect(lineOf("Colemak")).not.toContain("the config on the user's");
     expect(qwerty.layoutId).toBeTruthy();
   });
 
@@ -38,7 +38,7 @@ describe("list_layouts and configs", () => {
     setBoardConfig(app.db, "zsa/moonlander", colemak.id);
     archiveConfig(app, qwerty.layoutId);
     const text = await list(colemak.id)();
-    expect(text.split("\n").find((l) => l.includes('"Colemak"'))).toContain("the config on BK's Moonlander");
+    expect(text.split("\n").find((l) => l.includes('"Colemak"'))).toContain("the config on the user's Moonlander");
     expect(text.split("\n").find((l) => l.includes('"QWERTY"'))).toContain("archived config");
   });
 });

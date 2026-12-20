@@ -1,7 +1,8 @@
 // How the board review's words are drawn (D-340): a title or body carries `{key:<layerId>:<position>}` and `{layer:<layerId>}` markers,
 // which the screen draws as caps and chips; the marker, the counts and the line under the config name in words. Pure.
 import type { ChatProviderStatus } from "../../api/http.ts";
-import type { BoardReview } from "../../api/review.ts";
+import type { BoardReview, ReviewTypingEvidence } from "../../api/review.ts";
+import { sortReviewItems } from "../../validation/review-checks.ts";
 import type { ReviewItem } from "../../validation/review-item.ts";
 import { CONFIG_GONE } from "../history/useVersions.ts";
 import { formatWhen } from "../history/words.ts";
@@ -55,14 +56,24 @@ export function markerWords(review: Pick<BoardReview, "items">): string | null {
   return parts.length === 0 ? null : parts.join(" · ");
 }
 
-/** Problems, then suggestions (each right under what it fixes when that is shown), then hints. */
+/** Problems, then suggestions (each right under what it fixes when that is shown), then hints, ranked by impact. */
 export function grouped(review: Pick<BoardReview, "items">): { problems: ReviewItem[]; suggestions: ReviewItem[]; hints: ReviewItem[] } {
-  const shown = shownItems(review);
+  const shown = sortReviewItems(shownItems(review));
   return {
     problems: shown.filter((i) => i.kind === "problem"),
     suggestions: shown.filter((i) => i.kind === "suggestion"),
     hints: shown.filter((i) => i.kind === "hint"),
   };
+}
+
+export function typingEvidenceSummary(evidence: ReviewTypingEvidence): string {
+  const base = `Observed in your latest typing session: ${plural(evidence.misfires, "misfire", "misfires")} (${plural(evidence.errors, "total error", "total errors")}).`;
+  const cmp = evidence.comparison;
+  if (!cmp) return evidence.testedProposals > 0 ? `${base} ${plural(evidence.testedProposals, "timing fix", "timing fixes")} tested on your recording.` : base;
+  const scope = cmp.revisionChanged ? "after your last change" : "on the same layout";
+  if (cmp.verdict === "improved") return `${base} Misfires fell from ${cmp.misfiresBefore} to ${cmp.misfiresAfter} ${scope}.`;
+  if (cmp.verdict === "regressed") return `${base} Misfires rose from ${cmp.misfiresBefore} to ${cmp.misfiresAfter} ${scope}. Consider reverting or adjusting the change.`;
+  return `${base} Unchanged from the previous session (${cmp.misfiresBefore} ${plural(cmp.misfiresBefore, "misfire", "misfires")}).`;
 }
 
 export const foundBy = (source: ReviewItem["source"]): string => (source === "check" ? "Local check" : "Full review");

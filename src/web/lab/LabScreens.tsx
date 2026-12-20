@@ -226,6 +226,12 @@ export function LabPanel({ lab, heat, onHeat, onApply, onClose }: {
         {/* Per finger is the headline (D-314): the sentence naming the slowest and the most error-prone finger comes first. After a
             finger drill the fingers block follows it (BK: "test how fast each finger is"); otherwise the misfires do. */}
         <p className="lab-headline">{readout.fingersLead}</p>
+        {readout.comparison ? (
+          <p className="lab-note">
+            Compared with your earlier session ({readout.comparison.revisionChanged ? "after a layout change" : "same layout"}): misfires {readout.comparison.misfiresBefore} → {readout.comparison.misfiresAfter}, total errors {readout.comparison.errorsBefore} → {readout.comparison.errorsAfter} ({readout.comparison.verdict}).
+            {readout.comparison.verdict === "regressed" ? " Consider reverting or adjusting the change." : ""}
+          </p>
+        ) : null}
         {drill ? fingers : null}
         <Findings readout={readout} open={phase.open} onOpen={lab.openFinding} renderFix={renderFix} />
         {readout.suggestions.some(notProposed) ? (

@@ -79,7 +79,7 @@ describe("get_review", () => {
     expect(findings.review?.hidden).toBe(1);
     const text = await w.tool();
     expect(text).not.toContain("2 keys do nothing");
-    expect(text).toContain("1 finding BK hid is left out on purpose");
+    expect(text).toContain("1 finding the user hid is left out on purpose");
   });
 
   test("says the review is of an earlier version, with both revision ids, once the head moves", async () => {

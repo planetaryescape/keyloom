@@ -45,7 +45,7 @@ describe("the agent sees every layout", () => {
     const text = await tools(glove.layoutId).run("list_layouts");
     expect(text).toContain("2 layouts");
     expect(text).toContain('"my-glove80" (THIS conversation\'s layout');
-    expect(text).toContain('"my-moonlander" (another of BK\'s layouts: read-only)');
+    expect(text).toContain('"my-moonlander" (another of the user\'s layouts: read-only)');
     expect(text).toMatch(/Moonlander[\s\S]*Can do: per-key hardware LED colours, combos/);
     expect(text).toMatch(/Glove80[\s\S]*Cannot do: per-key hardware LED colours \(its lights are ZMK underglow/);
     expect(text).toContain("Layers (");
@@ -296,7 +296,7 @@ describe("a conversation about another keyboard, with a scripted model", () => {
       { blocks: [{ text: "Done. S holds Option, as on your Moonlander." }] },
     ]);
     const result = await sendMessage(app, glove.layoutId, { message: "copy my home row mods from my moonlander", model: anthropicModel(client) });
-    expect(seenSystem[0]).toContain("BK's other layouts (read-only)");
+    expect(seenSystem[0]).toContain("Other layouts (read-only)");
     expect(seenSystem[0]).toContain("my-moonlander");
     expect(result.proposals).toHaveLength(1);
     expect(result.proposals[0]?.validation.ok).toBe(true);

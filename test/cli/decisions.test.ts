@@ -39,7 +39,7 @@ describe("keyloom decisions", () => {
     const body = JSON.parse(json.out);
     expect(body.schema_version).toBe(1);
     expect(body.decisions.map((d: { goal: string }) => d.goal)).toEqual(["I barely use F16", "keep Backspace where it is"]);
-    expect(body.decisions[1]).toMatchObject({ kind: "priority", priority_kind: "pinned", subject: { functions: ["key:BACKSPACE"] }, reason: "stated by BK", status: "hypothesis" });
+    expect(body.decisions[1]).toMatchObject({ kind: "priority", priority_kind: "pinned", subject: { functions: ["key:BACKSPACE"] }, reason: "stated by the user", status: "hypothesis" });
 
     const table = await cli(["decisions", "list", layoutId, "--kind", "priority", "--format", "table", "--data-dir", dir]);
     expect(table.out).toContain("pinned");

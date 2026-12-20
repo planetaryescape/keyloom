@@ -112,6 +112,7 @@ export function useReview(token: string, layoutId: string, headRevisionId: strin
   return {
     review,
     ...(local ? { local } : {}),
+    ...(response?.typingEvidence ? { typingEvidence: response.typingEvidence } : {}),
     activities: response?.workloadActivities ?? [],
     /** The revision or other inputs changed; old recommendations are withheld. */
     stale,

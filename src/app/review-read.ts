@@ -1,6 +1,6 @@
 // Reading a stored board review (D-340): the newest review of a config as the screen and the agent see it, and its markers written as
 // words. It is its own file because the agent's ports read a review, and review.ts is the module that builds one and calls the ports.
-import type { ReviewFinding, ReviewFindings } from "../agent/ports.ts";
+import type { ReviewFinding, ReviewFindings, TypingComparison } from "../agent/ports.ts";
 import { keyName } from "../boards/key-names.ts";
 import { layerDisplayName } from "../layout/cap-words.ts";
 import type { Slot } from "../layout/change.ts";
@@ -13,10 +13,11 @@ import {
    type AiStatus, type BoardReviewRow, type ReviewItemRow, type ReviewTrigger, dismissals, latestReview, listReviewItems, reviewBehavior,
 } from "../persistence/reviews.ts";
 import { type FixedItem, type ReviewItem } from "../validation/review-item.ts";
-import { layerTrapWords, reviewChecks } from "../validation/review-checks.ts";
+import { layerTrapWords, reviewChecks, sortReviewItems } from "../validation/review-checks.ts";
 import { rollRepair } from "../validation/roll-repair.ts";
 import type { App } from "./context.ts";
 import { NotFoundError } from "./errors.ts";
+import { typingFindings } from "./lab-read.ts";
 import { getLayout, type LayoutView } from "./layouts.ts";
 import { reviewFreshness } from "./review-freshness.ts";
 import type { BehaviorEvidence } from "../layout/review-evidence.ts";
@@ -39,6 +40,16 @@ export type BoardReview = {
   fixed: FixedItem[];
 };
 
+export type ReviewTypingEvidence = {
+  sessions: number;
+  analysed: number;
+  recordedAt: number;
+  misfires: number;
+  errors: number;
+  testedProposals: number;
+  comparison?: TypingComparison;
+};
+
 export type ReviewView = {
   layoutId: string;
   /** The config's head now. The review is stale while its `revisionId` differs. */
@@ -47,6 +58,7 @@ export type ReviewView = {
   review: BoardReview | null;
   local?: ReturnType<typeof reviewChecks> & { revisionId: string };
   workloadActivities?: ReviewActivity[];
+  typingEvidence?: ReviewTypingEvidence;
 };
 
 export const itemOf = (row: ReviewItemRow, hidden: ReadonlyMap<string, number>): ReviewItem => ({ ...row, dismissedAt: hidden.get(row.id) ?? null });
@@ -63,12 +75,13 @@ export function toReview(app: App, row: BoardReviewRow): BoardReview {
     layout ??= getLayout(app, row.layoutId, row.revisionId).document;
     return { ...finding, ...layerTrapWords(layout, layerId, item.keys) };
   };
+  const rawItems = listReviewItems(app.db, row.id).filter((r) => freshness.current || r.source === "check").map(read);
   const review: BoardReview = {
     id: row.id, layoutId: row.layoutId, revisionId: row.revisionId, trigger: row.trigger, checkedAt: row.checkedAt,
     checks: { status: "done", summary: row.summary },
     ai: { status: row.ai.status, reason: row.ai.reason, model: row.ai.model, code: row.ai.code },
     freshness,
-    items: listReviewItems(app.db, row.id).filter((r) => freshness.current || r.source === "check").map(read),
+    items: [...sortReviewItems(rawItems.filter((item) => item.source === "check")), ...sortReviewItems(rawItems.filter((item) => item.source !== "check"))],
     fixed: row.fixed.flatMap((f) => (row.previousReviewId === null || (!freshness.current && f.source !== "check") ? [] : [{ ...itemOf(f, hidden), fixedSince: row.previousReviewId }])),
   };
   if (freshness.current) {
@@ -91,8 +104,19 @@ export function showReview(app: App, ref: string): ReviewView {
   const row = latestReview(app.db, layout.id);
   const activities = reviewActivities(app.db, layout.id);
   const review = row ? toReview(app, row) : null;
+  const typing = typingFindings(app, layout.id);
+  const typingEvidence: ReviewTypingEvidence | undefined = typing.latest === undefined ? undefined : {
+    sessions: typing.sessions,
+    analysed: typing.analysed,
+    recordedAt: typing.latest.recordedAt,
+    misfires: typing.latest.counts.misfireHold + typing.latest.counts.misfireTap,
+    errors: typing.latest.counts.misfireHold + typing.latest.counts.misfireTap + typing.latest.counts.typo + typing.latest.counts.missed + typing.latest.counts.double,
+    testedProposals: typing.latest.suggestions.filter((s) => s.changeSetId !== null).length,
+    ...(typing.comparison === undefined ? {} : { comparison: typing.comparison }),
+  };
   const result: ReviewView = { layoutId: layout.id, headRevisionId: layout.headRevisionId, review,
-    ...(activities.length ? { workloadActivities: activities } : {}) };
+    ...(activities.length ? { workloadActivities: activities } : {}),
+    ...(typingEvidence === undefined ? {} : { typingEvidence }) };
   if (!isReviewCurrent(review, layout.headRevisionId)) {
     const head = getLayout(app, layout.id, layout.headRevisionId);
     if (waitingForCopy(app, head.revision, head.document)) return result;

@@ -24,7 +24,7 @@ import { activeProviderReady, offersPicker } from "../chat/provider-ready.ts";
 import { useProviderStatus } from "../chat/useProviderStatus.ts";
 import { CREDITS_PAGES, PROVIDER_NAMES } from "../chat/setup-words.ts";
 import { chooseProvider } from "../chat/api-chat.ts";
-import { APPLIED_NOT_SHOWN, type ApplyFailure, aiMissingWords, appliedNotShown, applyFailureWords, failedProvider, fixesFor, foundBy, grouped, markerWords, placeOf, placeWords, reviewCoverage, reviewHeadline, segments, switchFailure, switchTargets } from "./review-words.ts";
+import { APPLIED_NOT_SHOWN, type ApplyFailure, aiMissingWords, appliedNotShown, applyFailureWords, failedProvider, fixesFor, foundBy, grouped, markerWords, placeOf, placeWords, reviewCoverage, reviewHeadline, segments, switchFailure, switchTargets, typingEvidenceSummary } from "./review-words.ts";
 import { type Review, asFailure, reviewDisplay } from "./useReview.ts";
 import { SuggestionTestResults, WorkloadTests } from "./WorkloadTests.tsx";
 import { ReviewKeys } from "./ReviewKeys.tsx";
@@ -383,6 +383,7 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
       <section className="br-panel" aria-label="Board review">
         {head}
         <div className="br-body">
+          {r.typingEvidence ? <p className="br-quiet">{typingEvidenceSummary(r.typingEvidence)}</p> : null}
           {findings?.problems.map(findingCard)}
           {findings?.hints.map(findingCard)}
           {checked}
@@ -507,6 +508,7 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
       {head}
       <div className="br-body">
         {r.stale ? <div className="br-actions"><button type="button" className="bar-apply" disabled={r.busy} onClick={() => void r.run(true)}>Run a fresh review</button></div> : null}
+        {r.typingEvidence ? <p className="br-quiet">{typingEvidenceSummary(r.typingEvidence)}</p> : null}
         {proposalsFailure !== null && onReadProposals !== undefined ? (
           // The suggestions' changes live in the config's proposals; an unread list is not a missing one (R4-08).
           <ProposalsReadProblem token={token} failure={proposalsFailure} lead="keyloom couldn't read this config's proposals, so suggestions can't be applied yet." onReadAgain={onReadProposals} className="br-apply-failure" />

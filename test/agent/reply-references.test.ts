@@ -17,11 +17,11 @@ describe("the prompt teaches the reply's markers (D-468)", () => {
     expect(prompt).toContain("`get_layout`, positions from `get_layout` and `find_function`");
     expect(prompt).toContain("a marker naming nothing keyloom still holds reads as plain words");
     // A screen has no marker: rung D owns that, and the prompt says so instead of promising it.
-    expect(prompt).toContain("A screen (History, the typing lab, Decisions), a setting, a menu or a command has no marker");
+    expect(prompt).toContain("A screen (History, the typing lab, Decisions, Board review), a setting, a menu or a command has no marker");
     // No URL scheme is offered to the model.
     expect(prompt).toContain("Never write a URL, a link or HTML");
     // The reply rules it belongs beside are still there.
-    expect(prompt).toContain("BK sees the highlighted keys beside your reply, so keep the text short.");
+    expect(prompt).toContain("The user sees the highlighted keys beside your reply, so keep the text short.");
     app.db.close();
   });
 });
