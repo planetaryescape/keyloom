@@ -36,7 +36,8 @@ In a 540 × 320 Chrome check, we hovered over D and tapped it using touch input.
 
 - In 0.93.0, none of [six requests](../../../../test/web/copy-hold.test.ts) opened a local hold preview. During development all six worked in each of the [16 cases](../README.md#each-edit-should-work-in-all-16-cases). Use F as the source on Moonlander and D on the other boards.
 - One save from Ask and one from the key card in each case gave 32 saves. All 32 changed only the intended hold and its timing profile. Every Undo restored the full layout. A final ten runs covered short screens, two destinations, motion and keyboard navigation. On both keyboard runs **Not now** had focus, Tab reached **Copy hold** and Command-Z reversed the edit.
-- The CLI changed W and E in four sample layouts. We checked ten generated files across ZMK, QMK and Kanata. Undo restored the original output apart from revision markers. A 0.93.0 reader could still open the saved changes.
+- The CLI changed W and E in four sample layouts. We checked ten generated files across ZMK, QMK and Kanata. Undo restored the original output apart from revision markers.
+- Both 0.93.0 and 0.94.0 opened, applied and undid a new proposal on each sample. Both refused it after a change to the source key, its timing profile or the inherited delay. A separate swap of E and R still allowed the copy to W. Undo left that swap in place.
 - Keyloom refused a stale copy when a [swap changed the profile it used](../../../../test/layout/stale.test.ts) and that profile had changed since the preview. It also refused the copy when an inherited QMK tapping term changed. Neither attempt wrote anything.
 
 Automatic sync was off. These checks cover the saved layout and generated files. A physical keyboard still needs a separate check.

@@ -131,8 +131,11 @@ test("an earlier writer checks the original source, profile and inherited timing
     if (!conflict) expect(applyOps(next.layout, earlier)).toEqual(applyOps(next.layout, request));
   };
   check({ op: "setBinding", at: from, binding: { kind: "key", code: "Z" } }, true);
+  check({ op: "setBinding", at: to, binding: { kind: "key", code: "Y" } }, true);
   check({ op: "upsertHoldTapProfile", profile: { ...profile, options: { ...profile.options, TAPPING_TERM: 217 } } }, true);
-  check({ op: "setFirmwareSetting", setting: { firmware: "qmk", key: "TAPPING_TERM", value: 227 } }, profile.options.TAPPING_TERM === undefined);
+  expect(profile.options.TAPPING_TERM).toBeUndefined();
+  check({ op: "setFirmwareSetting", setting: { firmware: "qmk", key: "TAPPING_TERM", value: 227 } }, true);
+  check({ op: "removeFirmwareSetting", firmware: "qmk", key: "PERMISSIVE_HOLD" }, profile.options.PERMISSIVE_HOLD === undefined);
   check({ op: "setFirmwareSetting", setting: { firmware: "qmk", key: "RGBLIGHT_LIMIT_VAL", value: 114 } }, false);
   markApplied(db, cs, { ok: true });
   const saved = db.query<{ ops: string }, [string]>("SELECT ops FROM change_sets WHERE id = ?").get(cs.id)!;

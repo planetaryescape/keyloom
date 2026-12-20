@@ -54,15 +54,17 @@ function checksForEarlierWriters(base: Layout, ops: ChangeOp[], timing: HoldRead
     if (op.op === "copyHold") sources.set(`${op.from.layerId}:${op.from.position}`, op.from);
   }
   const checks: ChangeOp[] = [];
+  const layers = new Map(base.layers.map((layer) => [layer.id, layer.bindings]));
   for (const at of sources.values()) {
-    const binding = base.layers.find((layer) => layer.id === at.layerId)?.bindings[at.position];
+    const binding = layers.get(at.layerId)?.[at.position];
     if (binding) checks.push({ op: "setBinding", at, binding });
   }
   for (const profile of base.holdTapProfiles) {
     if (timing.profiles.has(profile.id)) checks.push({ op: "upsertHoldTapProfile", profile });
   }
+  const settings = new Map(base.settings.filter((s) => s.firmware === "qmk").map((s) => [s.key, s]));
   for (const key of timing.settings) {
-    const setting = base.settings.find((s) => s.firmware === "qmk" && s.key === key);
+    const setting = settings.get(key);
     checks.push(setting ? { op: "setFirmwareSetting", setting } : { op: "removeFirmwareSetting", firmware: "qmk", key });
   }
   return checks.map((op) => ({ ...op, holdRead: true }));
