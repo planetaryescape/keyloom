@@ -11,8 +11,8 @@ import { loadFixture } from "../server/fixture.ts";
 
 await setUpDom();
 
-async function editKey(withHolds = false) {
-  const { document: layout, board, geometry } = await loadFixture();
+async function editKey(withHolds = false, fixture?: Awaited<ReturnType<typeof loadFixture>>) {
+  const { document: layout, board, geometry } = fixture ?? await loadFixture();
   layout.holdTapProfiles.push({ id: "deliberate", name: "Deliberate", firmware: "qmk", options: { TAPPING_TERM: 230 } });
   const keys = layout.layers[0]!.bindings;
   const partner = keys.findIndex((key) => key.kind === "key" && key.code === "R");
@@ -55,20 +55,23 @@ test("reopening an edit restores its reason and discarding it clears the next ed
   expect(document.querySelector(input)).toBeNull();
 });
 
-test("Drop and Keep return focus to the card so Enter can finish the checked change", async () => {
-  const { board, document: layout } = await loadFixture();
+test.each([false, true])("Drop and Keep preserve focus and the record matches the card (holds %p)", async (withHolds) => {
+  const fixture = await loadFixture();
+  const { board, document: layout } = fixture;
   const saves: string[] = [];
+  const reasons: string[] = [];
   const request = async (url: RequestInfo | URL, init?: RequestInit) => {
     const { ops } = CheckRequestSchema.parse(JSON.parse(String(init?.body)));
     const validation = validate(board, layout, ops);
     if (String(url).endsWith("/check")) return Response.json({ validation });
     saves.push(String(url));
+    for (const op of ops) if (op.op === "dropFunction") reasons.push(op.reason);
     return Response.json({ validation, revisionId: "two", changeSetId: "saved", decisionId: null });
   };
   expect(validate(board, layout, []).errors).toEqual([]);
   const fetch = spyOn(globalThis, "fetch").mockImplementation(Object.assign(request, { preconnect: globalThis.fetch.preconnect }));
   try {
-    const { root } = await editKey();
+    const { root } = await editKey(withHolds, fixture);
     const card = document.querySelector(".key-card");
     const enter = (repeat = false) => act(async () => {
       document.activeElement?.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, repeat }));
@@ -94,6 +97,8 @@ test("Drop and Keep return focus to the card so Enter can finish the checked cha
     await enter();
     expect(saves).toHaveLength(1);
     expect(saves[0]).toEndWith("/apply");
+    expect(reasons).toHaveLength(1);
+    if (withHolds) expect(reasons[0]).toContain("hold for Left Command");
     await root.render(null);
   } finally {
     fetch.mockRestore();

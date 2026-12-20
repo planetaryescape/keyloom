@@ -223,7 +223,7 @@ export function KeyPanel(props: Props) {
   const binding = changed && planned !== null ? planned.binding : null;
   const after = changed && planned !== null ? planned.after : null;
   const replacedBy = useMemo(
-    () => (binding === null || after === null || layerIndex < 0 ? "" : (describeKey(after, layerIndex, position)?.headline ?? "")),
+    () => (binding === null || after === null || layerIndex < 0 ? "" : (describeKey(after, layerIndex, position, modifierName)?.headline ?? "")),
     [binding, after, layerIndex, position],
   );
   const ops = useMemo(
