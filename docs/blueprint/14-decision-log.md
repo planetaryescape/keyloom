@@ -3917,3 +3917,17 @@ A person asking for help with typing can learn something from a saved layout eve
 Ask shows the same first finding as the board. To illustrate a home-row hint, check the saved bindings again and pick two neighbouring letters from the same hand. Skip combinations and keys that could give a misleading example. A higher-priority problem takes precedence. A dismissed or outdated finding gives no example. Keep the words and keys still for reduced motion. See the [typing review checks](../research/ui-audit/typing-review/README.md).
 
 Keep the keyboard in view while reading results and trying the fix (D-314). Let the person compare the keys that misfired with every binding the change would affect, grouped by layer. The chart follows the two key presses once. Keep the times visible when the replay ends or motion is off. A replay predicts what the settings would have done in that session. Apply saves the change to the layout. Sync is a separate step.
+
+### D-731. Check the completed write before trying another (2026-12-20)
+
+A keyboard can disappear after the last byte while keyloom waits for it to restart. Retrying on reconnect in that case can flash the same build twice. Keep an unfinished transfer eligible for its usual recovery. When a completed write ends with `not_confirmed`, offer **Verify…** for the matching saved revision. The command line gives the same check with `keyloom flash --check <flash>`.
+
+Read the recorded flash and build together. If either ID differs, cancel the read or let the person try again. Only count a successful check of that flash when the connected board reports the expected build. A missing half, a later build, or a different failed attempt still needs its own answer. Keep the original failed sync in history.
+
+The outline in the saved card marks the keys that still need syncing, including shared timing edits and repeated changes. An Undo that stays local restores the earlier marks. [See the simulated reports](../research/ui-audit/key-delivery/README.md).
+
+### D-732. Repeat a change from the selected keys (2026-12-20)
+
+The selection bar offers **Repeat…** after a key edit. The same preview opens from Ask. Show the actual caps and the affected positions before saving. Repeat a hold without changing the tap, or copy the new binding when the original edit replaced the key (D-061).
+
+When a letter would disappear, ask where to move it or whether to drop it. Moving it can displace another letter. Apply the same rule to that letter. Keep the only way into a layer (D-113). Every choice invalidates the previous check. Save the repeated bindings, moves and agreed drops together so one Undo restores the whole selection and leaves the previous edit alone. [See the selection checks](../research/ui-audit/repeat-selection/README.md).

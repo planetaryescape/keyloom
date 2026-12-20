@@ -1,5 +1,7 @@
 # 18: Visual and interaction design
 
+Source update, 2026-12-20. [Repeating an edit](../research/ui-audit/repeat-selection/README.md) shows the original and proposed keys. The [saved card](../research/ui-audit/key-delivery/README.md) uses the keyboard's outline to show where the pending keys are (D-731, D-732).
+
 Source update, 2026-12-20. The [home-row checks](../research/ui-audit/roll-repair/README.md) cover the warning, preview, affected keys and save on four keyboards (D-727).
 
 Source update, 2026-12-15. The [editor checks](../research/ui-audit/revision-feedback/README.md) cover the key card, touch targets, combos, Ask, review, practice and sync (D-723 to D-726).
@@ -189,6 +191,7 @@ Kept: one tab stop for the board, arrow keys moving by geometry, the ARIA tablis
 |---|---|
 | Enter | Open the focused key's panel, or apply the panel's change |
 | Escape | Close the picker, then the panel |
+| Shift + Space | Add or remove the focused key from a selection |
 | 1 to 9 | Switch to layer 1 to 9 |
 | ⌘Z, ⇧⌘Z | Undo and redo revisions |
 | ⌘K | Open the chat |

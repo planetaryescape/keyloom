@@ -1,5 +1,7 @@
 # 10: CLI
 
+Source update, 2026-12-20. If keyloom finished writing the current revision but could not confirm it, `keyloom sync status` gives the command to check that write (D-731).
+
 Source update, 2026-12-13. QMK now gets the same 100 ms before the first key in `keyloom emulate` and Typing lab. Report times still start at the first keypress (D-708).
 
 Status: `keyloom live` controls the running server and its open windows (D-722). The existing offline commands still work without a server. For the original checks, see the [audit closeout](../research/blueprint-audit-closeout.md) and [workload evidence](../research/workload-evaluator.md).
@@ -333,6 +335,8 @@ The key script (`src/firmware/emulate/script.ts`) numbers keys as the editor doe
 - `--format json` prints `{ status: "synced"|"in_sync", board_id, layout_id, revision_id, sync_id, build_id, flash_id, timings_s: { wait, build, flash, apply_to_verified } }`. The times are in seconds, from the Apply that made the head.
 
 `keyloom sync status` prints a row per board that has a layout: `{ board_id, board_name, layout_id, layout_name, config_id, config_name (the config on the keyboard), other_configs, head_revision_id, state, needs_mac, step, changes, why, error, instruction, reason, detail, auto_sync: { on, choice, paused, proven, proven_at }, last_sync }`. `state` is `in_sync`, `syncing`, `behind`, `needs_hand`, `not_connected` or `not_keyloom`. `needs_mac` is true for the MacBook keyboard when keyloom isn't running on a Mac. The table says the web's words for the MacBook: "needs a Mac" first, then kanata's states, such as "kanata isn't running" (D-685). It reads physical keyboards over USB and the MacBook through kanata, so it reports the keyboards as they are now. It exits 0 whatever it finds.
+
+When a board has sync history, `last_sync` includes `build_id`, `flash_id` and `error_code`. For a completed write of the current revision with `error_code` of `not_confirmed`, run `keyloom flash --check <flash_id>`. This reads the keyboard without rewriting it. The previous sync keeps its original outcome.
 
 `keyloom autosync on|off|pause|resume|status <board>` prints `{ board_id, auto_sync: "on"|"off", choice, paused, proven, proven_at }`. `on` before a flash keyloom did by itself was verified is exit 2, with how to get one. The choice lives in the database, so a running `keyloom serve` sees it at its next look.
 

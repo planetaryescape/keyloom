@@ -1,5 +1,7 @@
 # 16: Key editor: everything about a key is built on the key
 
+Source update, 2026-12-20. Select the keys and choose **Repeat…** to see the previous edit on each key. Move or drop any letter that would disappear. One Undo restores all of them (D-732).
+
 Source update, 2026-12-20. **Swap taps** exchanges what two keys type and leaves their holds under the same fingers. [See the four boards](../research/ui-audit/swap-taps/README.md) (D-729).
 
 Source update, 2026-12-20. If a change would remove D, **Move D first** and **Drop D** appear under the key, above extra actions such as Double tap. After Drop or Keep it, the key card keeps focus. Enter checks the draft and saves it if the check passes. See the [phone and keyboard checks](../research/ui-audit/key-response/README.md) (D-728).
@@ -202,7 +204,7 @@ F16 won't be on your keyboard any more.
 ```
 
 - "Drop F16" adds the `dropFunction` op to the change set, and Apply goes through as normal.
-- **Move F16 first** asks you to pick another key on the board. That key gets F16 when you save the change.
+- **Move F16 first** asks you to pick another key on the board. That key gets F16 when you save the change. The prompt and any problem with a destination stay beside **Cancel move**. Enter starts on the original key. Use the arrows and Enter to choose a destination. Escape cancels the move and keeps the rest of the draft.
 - The validator's internal text, with its layer IDs and 0-based positions, never reaches the screen. Each rule gets a sentence written for people (D-101). The raw text stays in the log and the CLI's JSON.
 
 ### The library lists what keys share and is never a required step
