@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.95.1](https://github.com/planetaryescape/keyloom/compare/v0.95.0...v0.95.1) (2026-12-20)
+
+
+### Performance Improvements
+
+* reopen Board review without recalculating the same repair ([b49be64](https://github.com/planetaryescape/keyloom/commit/b49be64bbc0b3f29c618d2a417da7279ab08b4c0))
+* reuse a home row repair when reopening the same review ([540296c](https://github.com/planetaryescape/keyloom/commit/540296c2f43a697ab069c6c26e4a7e97f2389d80))
+
 ## [0.95.0](https://github.com/planetaryescape/keyloom/compare/v0.94.0...v0.95.0) (2026-12-20)
 
 
