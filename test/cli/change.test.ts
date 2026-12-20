@@ -36,6 +36,29 @@ async function setup() {
 }
 
 describe("the rung 2 loop: check, propose, apply, undo", () => {
+  test("swapTaps previews a letter exchange and leaves the home row hold in place through Undo", async () => {
+    const { run, ops, cell, layoutId } = await setup();
+    const a = { layerId: "layer-0", position: 26 };
+    const b = { layerId: "layer-0", position: 30 };
+    const file = ops("taps", [{ op: "swapTaps", a, b }]);
+    const before = await cell(30);
+    expect(before).toMatchObject({ kind: "holdTap", hold: { mods: ["LALT"] }, tap: { code: "S" } });
+    expect(await cell(26)).toEqual({ kind: "key", code: "P" });
+    const check = await run(["change", "check", layoutId, "--ops", file]);
+    expect(json(check)).toMatchObject({ validation: { ok: true, diff: { changed: [a, b] } } });
+    const proposed = json(await run(["change", "propose", layoutId, "--ops", file, "--explain", "Keep Alt on the home row"]));
+    const show = await run(["change", "show", proposed.change_set_id], { tty: true });
+    expect(show.out).toContain("swap taps on layer-0:26 and layer-0:30, keeping holds and timing in place");
+    expect(await cell(30)).toEqual(before);
+    const applied = json(await run(["change", "apply", proposed.change_set_id]));
+    expect(await cell(30)).toEqual({ ...before, tap: { code: "P" } });
+    expect(await cell(26)).toEqual({ kind: "key", code: "S" });
+    const undone = await run(["undo", layoutId, "--rev", applied.revision_id]);
+    expect(undone.code).toBe(0);
+    expect(await cell(26)).toEqual({ kind: "key", code: "P" });
+    expect(await cell(30)).toEqual(before);
+  }, SLOW_RUNNER_MS);
+
   test("changes a key and puts it back", async () => {
     const { run, ops, cell, layoutId, base } = await setup();
     const f17 = ops("f17", setKey(6, "F17"));

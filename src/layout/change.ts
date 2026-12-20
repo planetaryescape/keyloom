@@ -17,6 +17,7 @@ export const ChangeOpSchema = z.discriminatedUnion("op", [
   // What was at `to` is displaced; `from` becomes transparent on non-base layers and none on the base layer.
   z.object({ op: z.literal("moveBinding"), from: SlotSchema, to: SlotSchema }),
   z.object({ op: z.literal("swapBindings"), a: SlotSchema, b: SlotSchema }),
+  z.object({ op: z.literal("swapTaps"), a: SlotSchema, b: SlotSchema }).describe("Swap two unmodified keys on tap. Each position keeps its hold action and timing. Both slots must be key or holdTap with a simple tap, without shortcuts, modifiers or macros."),
   // The new layer is filled with transparent bindings.
   z.object({
     op: z.literal("addLayer"),

@@ -1,6 +1,7 @@
 // Applies change ops to a layout document (03#proposals). Pure and shared by the editor, the
 // agent, the CLI and the validator, so all of them agree on what an op means.
 import type { ChangeOp, OpError, Slot } from "./change.ts";
+import { swapTaps } from "./rewrap.ts";
 import type { Binding, Layer, Layout } from "./schema.ts";
 
 export type ApplyOpsResult = { ok: true; layout: Layout } | { ok: false; error: OpError };
@@ -67,6 +68,17 @@ function applyOp(doc: Layout, op: ChangeOp): void {
       to.bindings[op.to.position] = from.bindings[op.from.position] as Binding;
       // Transparent would fall through to nothing on the base layer, so the vacated key says "none" there.
       from.bindings[op.from.position] = { kind: doc.layers[0] === from ? "none" : "transparent" };
+      return;
+    }
+    case "swapTaps": {
+      const a = checkSlot(doc, op.a);
+      const b = checkSlot(doc, op.b);
+      const first = a.bindings[op.a.position];
+      const second = b.bindings[op.b.position];
+      const pair = first && second && swapTaps(first, second);
+      if (!pair) throw new OpFailure("schema", "Swap taps needs two keys that each type a single key without modifiers.");
+      a.bindings[op.a.position] = pair[0];
+      b.bindings[op.b.position] = pair[1];
       return;
     }
     case "swapBindings": {
