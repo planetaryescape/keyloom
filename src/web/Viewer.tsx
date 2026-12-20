@@ -1395,14 +1395,14 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   }
 
   function keyTransfer(from: Slot, to: Slot, mode: MoveMode): AppliedKeys {
-    const part = mode === "swapTaps" ? "tap" : mode === "copyHold" ? "hold" : undefined;
-    if (from.layerId !== to.layerId) return { layerId: to.layerId, positions: [to.position], ...(part ? { part } : {}) };
-    return {
-      layerId: to.layerId,
-      positions: isCopy(mode) ? [to.position] : [from.position, to.position],
-      transfer: { from: from.position, to: to.position },
-      ...(part ? { part } : {}),
-    };
+    const travel: AppliedKeys = { layerId: to.layerId, positions: [to.position] };
+    if (mode === "swapTaps") travel.part = "tap";
+    if (mode === "copyHold") travel.part = "hold";
+    if (from.layerId === to.layerId) {
+      if (!isCopy(mode)) travel.positions = [from.position, to.position];
+      travel.transfer = { from: from.position, to: to.position };
+    }
+    return travel;
   }
 
   async function finishSwap(index: number) {

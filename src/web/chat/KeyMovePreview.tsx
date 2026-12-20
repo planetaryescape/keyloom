@@ -69,6 +69,20 @@ function dropNames(layout: Layout, drops: readonly string[] | null) {
   return drops?.map((fn) => fn.startsWith("key:") && !fn.includes("+") ? keyWords(fn.slice(4)) : functionName(fn, layout)) ?? [];
 }
 
+function HoldDestinations({ from, plan, board, geometry, layout }: Pick<PreviewProps, "board" | "geometry" | "layout"> & {
+  from: Slot;
+  plan: NonNullable<ReturnType<typeof planHolds>>;
+}) {
+  return <>
+    {plan.changes.map(({ op, after }) => <MoveChange key={`${op.to.layerId}:${op.to.position}`} board={board} geometry={geometry}
+      layout={layout} at={op.to} source={from} replacement={after} holdOnly />)}
+    {plan.same > 0 && <p className="muted">{plan.same === 1 ? "One key already has" : `${plan.same} keys already have`} this hold and timing.</p>}
+    {plan.skipped.map((slot) => <p className="muted" key={`${slot.layerId}:${slot.position}`}>
+      Skipped {movePlace(board, geometry, slot.position)}. {holdCopyLimit(bindingAt(layout, slot)) ?? "This key has no tap to keep."}
+    </p>)}
+  </>;
+}
+
 export function HoldCopyPreview({ from, targets, board, geometry, layout, token, layoutRef, revisionId, stale, onConfirm, onClose }: PreviewProps & {
   from: Slot;
   targets: readonly Slot[];
@@ -105,12 +119,7 @@ export function HoldCopyPreview({ from, targets, board, geometry, layout, token,
         {ops && <div className="move-check" role="status">
           <MoveCheck state={state} token={token} recheck={() => { cancel.current?.focus(); recheck(); }} names={names} tapsOnly={false} />
         </div>}
-        {plan.changes.map(({ op, after }) => <MoveChange key={`${op.to.layerId}:${op.to.position}`} board={board} geometry={geometry}
-          layout={layout} at={op.to} source={from} replacement={after} holdOnly />)}
-        {plan.same > 0 && <p className="muted">{plan.same === 1 ? "One key already has" : `${plan.same} keys already have`} this hold and timing.</p>}
-        {plan.skipped.map((slot) => <p className="muted" key={`${slot.layerId}:${slot.position}`}>
-          Skipped {movePlace(board, geometry, slot.position)}. {holdCopyLimit(bindingAt(layout, slot)) ?? "This key has no tap to keep."}
-        </p>)}
+        <HoldDestinations plan={plan} board={board} geometry={geometry} layout={layout} from={from} />
       </div>}
       confirmLabel={names.length ? confirmWords(true, names) : count > 1 ? `Copy to ${count} keys` : "Copy hold"}
       onConfirm={async () => { if (!blocked && ops && drops) onConfirm(drops); }}
