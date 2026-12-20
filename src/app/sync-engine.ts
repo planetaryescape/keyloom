@@ -60,6 +60,7 @@ export type SyncRunView = {
   errorCode: string | null;
   /** The build this sync made, or null before it started one: Build and flash opens on it after a failed build (R8-01). */
   buildId: string | null;
+  flashId: string | null;
   startedAt: number;
   finishedAt: number | null;
   timings: SyncTimings;
@@ -446,10 +447,15 @@ export class SyncEngine {
     const lines = known && builds.every((build) => build?.layoutId === layout.id)
       ? builds.map((build) => revisionLine(db, layout.id, build!.revisionId)) : [];
     const runningRevisionLine = lines[0]?.filter((revision) => lines.every((line) => line.includes(revision))) ?? [];
+    const latestSync = lastSyncOfBoard(db, boardId);
+    const checked = latestSync?.status === "failed" && latestSync.failure === "flash" && latestSync.flashId
+      && latestSync.layoutId === layout.id && builds.length === 1 && builds[0]?.id === latestSync.buildId
+      ? findFlash(db, latestSync.flashId) : undefined;
     const facts: SyncFacts = {
       remapperHeadRunning: definition.firmware === "kanata" && loaded === layout.headRevisionId, runningRevisionLine,
+      ...(checked?.status === "succeeded" && checked.buildId === latestSync?.buildId ? { checkedFlashId: checked.id } : {}),
       ...(runningFlashedAt === undefined ? {} : { runningFlashedAt }),
-      reading, running, active, headSync: lastSyncOfRevision(db, boardId, layout.headRevisionId), latestSync: lastSyncOfBoard(db, boardId),
+      reading, running, active, headSync: lastSyncOfRevision(db, boardId, layout.headRevisionId), latestSync,
       split: definition.firmware === "zmk" && zmkRevision(definition).flash.steps.length > 1,
       auto: { on: proven && (bs.autoSync ?? true), paused: bs.paused, proven },
       quiet: this.now() - layout.updatedAt >= this.quietMs,
@@ -486,7 +492,7 @@ export class SyncEngine {
         : this.replaceable(s) ? "foreign_file"
         // A failure found before any flash row, such as a flash tool that isn't installed (R9-10).
         : s.status === "failed" ? s.errorCode : null,
-      buildId: s.buildId,
+      buildId: s.buildId, flashId: s.flashId,
       startedAt: s.startedAt, finishedAt: s.finishedAt, timings: this.timingsOf(s),
     };
   }
@@ -502,7 +508,7 @@ export class SyncEngine {
     if (code === undefined) {
       const flash = findFlash(this.app.db, flashId);
       code = flash?.errorCode ?? null;
-      if (flash !== undefined && flash.status !== "waiting_for_bootloader" && flash.status !== "writing") this.flashCodes.set(flashId, code);
+      if (flash !== undefined && flash.status !== "waiting_for_bootloader" && flash.status !== "writing" && code !== "not_confirmed") this.flashCodes.set(flashId, code);
     }
     return code;
   }

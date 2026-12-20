@@ -1,8 +1,9 @@
 // The sync engine's state machine against a fake world (17#auto-sync, D-160 to D-169): batching, one at a time, an Apply during a
 // sync, every way a sync can fail, a keyboard that goes away, firmware that isn't keyloom's, pause, and a restart mid-sync.
 import { afterEach, describe, expect, test, setDefaultTimeout } from "bun:test";
-import { UsageError } from "../../src/app/index.ts";
+import { checkFlashAgain, UsageError } from "../../src/app/index.ts";
 import { SyncEngine } from "../../src/app/sync-engine.ts";
+import { createFlash, finishFlash, newFlashId } from "../../src/persistence/builds.ts";
 import { activeSyncs, claimSync, finishSync, getBoardSync, lastSyncOfBoard, newSyncId, progressSync, recentSyncs, recordHandsFreeProof } from "../../src/persistence/syncs.ts";
 import { recordVersion } from "../../src/persistence/versions.ts";
 import { proposeChange } from "../../src/app/index.ts";
@@ -27,6 +28,36 @@ const kind = (w: SyncWorld, e: SyncEngine) => w.stateOf(e)?.kind;
 const settled = async (w: SyncWorld, e: SyncEngine, want = "in_sync") => waitFor(() => kind(w, e) === want, `state ${want}; it is ${JSON.stringify(w.stateOf(e))}`);
 
 describe("a keyboard that runs the head", () => {
+  test("reading the completed write again clears its own failed confirmation without another flash", async () => {
+    const w = await world({ proven: false });
+    const { db } = w.app;
+    const buildId = w.flashed();
+    const flashId = newFlashId();
+    const id = newSyncId();
+    const revisionId = w.head();
+    const now = Date.now();
+    const logPath = `logs/${flashId}.log`;
+    await Bun.write(`${w.app.dataDir}/${logPath}`, "Write finished\n");
+    claimSync(db, { id, boardId: BOARD, layoutId: w.layoutId, revisionId, boardRevision: "reva", trigger: "manual", logPath: "logs/failed.log", appliedAt: now, owner: "test" }, () => true);
+    createFlash(db, { id: flashId, buildId, logPath });
+    progressSync(db, id, { status: "flashing", step: "verifying", buildId, flashId });
+    finishFlash(db, flashId, { error: "No reply", errorCode: "not_confirmed" }, now + 10);
+    finishSync(db, id, { status: "failed", failure: "flash", error: "No reply" }, now + 20);
+    const engine = w.engine();
+    await engine.start();
+    expect(w.stateOf(engine)).toMatchObject({ kind: "behind", why: "failed" });
+    expect(engine.views()[0]?.last).toMatchObject({ flashId, buildId, errorCode: "not_confirmed" });
+    const read = async () => new Map([[BOARD, w.world.reading]]);
+    const checked = await checkFlashAgain(w.app, flashId, { read, now: () => now + 30 });
+    expect(checked.found).toBe("this_build");
+    expect(w.stateOf(engine)).toEqual({ kind: "in_sync" });
+    expect(engine.views()[0]?.last).toMatchObject({ id, status: "failed", errorCode: null });
+    expect(lastSyncOfBoard(db, BOARD)?.finishedAt).toBe(now + 20);
+    expect(getBoardSync(db, BOARD).provenAt).toBeNull();
+    expect(w.calls.builds).toEqual([]);
+    expect(w.calls.flashes).toEqual([]);
+  });
+
   test("is in sync, and nothing is built for it", async () => {
     const w = await world();
     w.flashed();

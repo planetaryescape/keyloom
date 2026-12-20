@@ -30,6 +30,15 @@ describe("deriveState", () => {
     expect(deriveState(base({ running: { kind: "same" }, headSync: row({ status: "failed", failure: "flash", error: "the left half is absent" }) })))
       .toMatchObject({ kind: "behind", why: "failed", error: "the left half is absent" });
   });
+  test("a second check only resolves its own flash when every half answers", () => {
+    const headSync = row({ status: "failed", failure: "flash", flashId: "fla_1" });
+    const checked = base({ split: true, headSync, running: { kind: "same" }, checkedFlashId: "fla_1" });
+    expect(deriveState(checked)).toEqual({ kind: "in_sync" });
+    expect(deriveState({ ...checked, checkedFlashId: "fla_2" })).toMatchObject({ kind: "behind", why: "failed" });
+    expect(deriveState({ ...checked, reading: { ...keyloom, missingHalves: ["right half"] } })).toMatchObject({ kind: "needs_hand" });
+    expect(deriveState({ ...checked, reading: { state: "absent" } })).toMatchObject({ kind: "needs_hand" });
+    expect(deriveState({ ...checked, headSync: { ...headSync, failure: "verify" } })).toMatchObject({ kind: "behind", why: "failed" });
+  });
   test("in sync, when the keyboard runs the head", () => {
     expect(deriveState(base({ running: { kind: "same" } }))).toEqual({ kind: "in_sync" });
   });
