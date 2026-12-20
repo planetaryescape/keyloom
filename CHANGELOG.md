@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.90.0](https://github.com/planetaryescape/keyloom/compare/v0.89.0...v0.90.0) (2026-12-20)
+
+
+### Features
+
+* preview and save home-row fixes from Board review ([3a6b069](https://github.com/planetaryescape/keyloom/commit/3a6b069875b2af0d1c19b7cefaf7b9c1af538bab))
+* preview and save home-row fixes from Board review ([cc4e41d](https://github.com/planetaryescape/keyloom/commit/cc4e41de306306a3dcd0ef5e48d4edfb30c68746))
+
+
+### Bug Fixes
+
+* bind every home-row save to its preview across server versions ([c732fb5](https://github.com/planetaryescape/keyloom/commit/c732fb5ea2fc9c670c4220292145a8ac5fbe4ea6))
+* keep the keyboard, warning and preview usable on small screens ([e493d95](https://github.com/planetaryescape/keyloom/commit/e493d951a8cfe16970ae3280c4eb689b1a5e5ca1))
+* keep the selected data directory in the review save command ([a3932f8](https://github.com/planetaryescape/keyloom/commit/a3932f8dc567eca3ed6ce5735fe8e1a88f1d94db))
+* reserve imported ZMK names and flag late trigger checks ([c797df1](https://github.com/planetaryescape/keyloom/commit/c797df1d5ef2ed57095a829cb43ed91d23d47e6b))
+* return to the same preview after an automatic review ([0f60968](https://github.com/planetaryescape/keyloom/commit/0f60968d16186e2a154a1bc4fcd3ba7a368735ef))
+
+
+### Performance Improvements
+
+* mark the compact review directly when the keyboard needs space ([4a90dd3](https://github.com/planetaryescape/keyloom/commit/4a90dd3d381ffff1963861b016ec0174b768738c))
+
 ## [0.89.0](https://github.com/planetaryescape/keyloom/compare/v0.88.0...v0.89.0) (2026-12-15)
 
 
