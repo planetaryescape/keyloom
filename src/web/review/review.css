@@ -384,7 +384,17 @@
 
 @media (min-height: 501px) and (max-height: 610px) {
   .workbench[data-roll-review]:has([data-return]) {
-    --review-height: min(54dvh, 15.75rem);
+    --review-height: clamp(13rem, 100dvh - 19.5rem, 15.75rem);
+  }
+}
+
+@media (max-height: 610px) {
+  .workbench[data-roll-review]:has([data-return]) .caption-layout {
+    display: none;
+  }
+
+  .workbench[data-roll-review]:has([data-return]) :is(.caption, .caption-aside) {
+    padding-top: 0;
   }
 }
 

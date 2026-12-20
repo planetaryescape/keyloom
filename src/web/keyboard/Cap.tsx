@@ -200,7 +200,7 @@ export function Cap({
 }: CapProps) {
   const turn = legendTurn === undefined ? undefined : ({ "--turn": `${legendTurn}deg`, ...(printBox === undefined ? {} : { "--print-w": `${printBox.w * unit}px`, "--print-h": `${printBox.h * unit}px` }) } as CSSProperties);
   const print = (value: CapLegend, className: string) => (
-    <Print legend={value} compactTap={value === legend ? compactTap : undefined} unit={unit} width={printArea === undefined ? (printBox?.w ?? width) : (width - gap) * printArea.w + CAP_INSET} height={printArea === undefined ? (printBox?.h ?? height - gap) : null} surface={surface} short={value.kind === "layer" ? value.short : (value.kind ?? tone) === "layer" ? defaultShortLabel(value.tap) : undefined} floorPx={floorPx} reach={reach} breakable={breakable} symbols={frontMode} className={className} />
+    <Print legend={value} compactTap={value === legend ? compactTap : undefined} unit={unit} width={printArea === undefined ? (printBox?.w ?? width) : (width - gap) * printArea.w + CAP_INSET} height={printArea === undefined ? (printBox?.h ?? height - gap) : null} surface={surface} short={value.kind === undefined && tone === "layer" ? defaultShortLabel(value.tap) : value.short} floorPx={floorPx} reach={reach} breakable={breakable} symbols={frontMode} className={className} />
   );
   const selected = rest["aria-pressed"] === true;
   const source = breakable ? [legend.tap, legend.hold, legend.double].filter((text) => text !== undefined).join(" / ") : null;

@@ -19,10 +19,6 @@ export type Legend = {
   double?: string;
   /** A tap dance with a tapped-then-held slot: the cap draws a cluster of dots. */
   tapHold?: true;
-  /**
-   * A layer key's shorter tap ("L3" for "Layer 3"), which a cap prints when the full tap can't sit above its front (D-676). A layer
-   * with its own short label has none: the tap already is the short form its owner chose.
-   */
   short?: string;
 };
 
@@ -133,16 +129,25 @@ export function macroLegend(index: number, name: string | undefined, steps?: rea
   return sent.length === 1 ? (sent[0] as string) : `${sent[0]}…`;
 }
 
+function tapLegend(code: string, mods?: readonly Mod[]) {
+  const tap = capText(code, mods);
+  if (mods?.length) return { tap };
+  if (code === "SPACE") return { tap, short: "␣" };
+  if (code === "HOME") return { tap, short: "↖" };
+  if (code === "END") return { tap, short: "↘" };
+  return { tap };
+}
+
 export function bindingLegend(binding: Binding, ctx: GridContext): Legend {
   switch (binding.kind) {
     case "key":
-      return { kind: "key", tap: capText(binding.code, binding.mods) };
+      return { kind: "key", ...tapLegend(binding.code, binding.mods) };
     case "modifier":
       return { kind: "modifier", tap: capMods(binding.mods) };
     case "holdTap":
       return {
         kind: "holdTap",
-        tap: binding.tap.macroId ? (ctx.macros.find((m) => m.id === binding.tap.macroId)?.name ?? "M") : capText(binding.tap.code, binding.tap.mods),
+        ...(binding.tap.macroId ? { tap: ctx.macros.find((m) => m.id === binding.tap.macroId)?.name ?? "M" } : tapLegend(binding.tap.code, binding.tap.mods)),
         hold: "mods" in binding.hold ? capMods(binding.hold.mods) : layerLegend(binding.hold.layerId, ctx),
       };
     case "layer": {

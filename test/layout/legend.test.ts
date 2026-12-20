@@ -87,6 +87,16 @@ describe("bindingLegend", () => {
     expect([...macroLegend(0, "Supercalifragilistic")].length).toBeLessThanOrEqual(5);
   });
 
+  test("compact marks belong to the physical key, even when Space also opens Nav", () => {
+    const space = bindingLegend({ kind: "holdTap", tap: { code: "SPACE" }, hold: { layerId: "nav" }, profileId: "lt" }, ctx);
+    expect(space).toMatchObject({ tap: "Space", short: "␣" });
+    expect(bindingLegend({ kind: "key", code: "SPACE" }, ctx).short).toBe("␣");
+    expect(bindingLegend({ kind: "key", code: "HOME" }, ctx).short).toBe("↖");
+    expect(bindingLegend({ kind: "key", code: "END" }, ctx).short).toBe("↘");
+    expect(bindingLegend({ kind: "key", code: "HOME", mods: ["LSFT"] }, ctx).short).toBeUndefined();
+    expect(bindingLegend({ kind: "macro", macroId: "m" }, { layers: [], macros: [{ id: "m", name: "Space" }] }).short).toBeUndefined();
+  });
+
   test("Space with modifiers is the open-box mark, so Hyper+Space fits a cap", () => {
     expect(bindingLegend({ kind: "key", code: "SPACE", mods: ["LCTL", "LSFT", "LALT", "LGUI"] }, ctx).tap).toBe("✦␣");
     expect(bindingLegend({ kind: "key", code: "SPACE" }, ctx).tap).toBe("Space");
