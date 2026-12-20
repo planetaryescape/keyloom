@@ -19,6 +19,12 @@ All 16 previews kept the save button visible and the highlighted keys clear of t
 
 All 16 saves and 16 undos returned HTTP 200. The library grew from 45 to 61 change sets and from 96 to 128 revisions. I compared the parsed layout document at each new head with the corresponding starting document. All four matched. The save messages accurately described a local change. No firmware was flashed and no typing was recorded.
 
+## The review used to hide 18 of 21 keys in landscape
+
+At 844 × 390 the [first layout](landscape-before.webp) gave the Corne just 45 px. Only three key centres were reachable. I checked each centre with `elementFromPoint`. [All 21 now reach their own keys](landscape.webp). On the [Glove80 at 320 × 568](short-glove80.webp), all 40 keys on the left half fit above the panel. Scrolling to the example moved the panel contents by 101 px and kept the page still. The [MacBook example at 480 × 320](short-demo.webp) keeps both letters on one line and leaves 44 px for Replay.
+
+I changed F to P and closed the editor without saving. **Preview fix** used to hide the warning along with the layer strip. At 568 × 320, [Show edit](unfinished.webp) now [restores the draft](resume-edit.webp) with its Shift hold. I repeated the check at 320 × 568 and 390 × 844.
+
 ## A second window could not save a stale preview
 
 I held one save request, saved the same preview in another window and then let the first request through. One succeeded and one received HTTP 409. One Undo brought the hint back. When a request failed before reaching the app, Save stayed disabled until **Check saved layout**. When the save landed but the reply went missing, the page picked up the new revision without another save.
@@ -26,6 +32,8 @@ I held one save request, saved the same preview in another window and then let t
 I also ran `keyloom review rolls Travel --format table` with a relative data directory containing a space and an apostrophe. The printed command worked from a different directory and changed only Travel. Running it again exited with code 5. The default data directory stayed empty.
 
 Using the keyboard alone on the Corne, I opened review, entered the preview and pressed Escape. Focus returned to **Preview fix**. I opened it again, saved and pressed Ctrl+Z. With motion enabled the first and second key animations shared their start times with the matching keys on the board. Reduced motion showed the result at once and omitted Replay.
+
+I sent a complete `rollPreview` through `keyloom live apply` to the installed 0.89.0 server on isolated data. It refused the request without writing a revision. The new server refused an unknown hint, accepted the matching one and refused a repeat. Undo brought back the same proposed edits. A CLI save without the hint ID exited with code 2 even when there was just one hint.
 
 ## An automatic review used to close the preview
 
@@ -46,7 +54,7 @@ Each build ran twice in Chromium, in opposite orders, on a shared Mac. Each pass
 
 ## Compare the same warning at two sizes
 
-The desktop window was 1440 × 900 and the phone viewport was 390 × 844. The screenshots use reduced motion. The recording uses the normal animation and the synthetic Corne.
+The desktop window was 1440 × 900 and the phone viewport was 390 × 844. The table shows the first working preview with reduced motion. I repeated the 16 checks at `e493d951` after the small-screen and save fixes. The recording uses the normal animation and the synthetic Corne.
 
 | Board and width | 0.89.0 light | Revised light | Revised dark |
 | --- | --- | --- | --- |
