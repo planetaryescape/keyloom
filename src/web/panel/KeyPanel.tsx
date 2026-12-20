@@ -114,8 +114,7 @@ interface Props {
   /** Shows the new layout. Never rejects for a failed read: the change is written, so the Viewer says so with Show the new layout (R6-03). `change` is what the key was and became, for "repeat on selection". */
   hasDraft?: (slot: Slot) => boolean;
   onApplied: (result: ApplyResponse, change: { before: Binding; after: Binding }, exchanged?: Swap) => Promise<void>;
-  /** A hold-tap's timing was tuned. Never rejects for a failed read, like `onApplied`. */
-  onTuned: (summary: string) => Promise<void>;
+  onTuned: (result: ApplyResponse, encoder?: Slot) => Promise<void>;
   /** The layout moved on under this panel; the parent reloads and closes it. */
   onStale: () => void;
   /**
@@ -416,7 +415,7 @@ export function KeyPanel(props: Props) {
       const why = reason.trim();
       if (why) request.reason = why;
       const result = await applyChange(token, layoutRef, request);
-      if (turnsOnly) await onTuned(summary);
+      if (turnsOnly) await onTuned(result, slot);
       else await onApplied(result, { before: original, after: binding }, exchange?.ops[0]);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && error.code?.startsWith("stale")) {

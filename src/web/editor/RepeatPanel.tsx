@@ -1,5 +1,6 @@
 import { ArrowRight, LoaderCircle, X } from "lucide-react";
 import { useMemo, useState } from "react";
+import type { ApplyResponse } from "../../api/http.ts";
 import type { Layout } from "../../layout/schema.ts";
 import { ApiError } from "../api.ts";
 import { applyChange } from "../api-write.ts";
@@ -22,7 +23,7 @@ interface Props {
   last: LastChange;
   onClose: () => void;
   /** Shows the new layout. Never rejects for a failed read: the change is written, so the Viewer says so with Show the new layout (R6-03). */
-  onApplied: (summary: string, firstPosition: number) => Promise<void>;
+  onApplied: (result: ApplyResponse) => Promise<void>;
   onStale: () => void;
 }
 
@@ -49,8 +50,8 @@ export function RepeatPanel({ token, layoutRef, layout, revisionId, layerId, pos
     setApplying(true);
     setApplyError(null);
     try {
-      await applyChange(token, layoutRef, { baseRevisionId: revisionId, ops: plan.ops, summary });
-      await onApplied(summary, plan.ops.length > 0 && plan.ops[0]?.op === "setBinding" ? plan.ops[0].at.position : positions[0] ?? 0);
+      const result = await applyChange(token, layoutRef, { baseRevisionId: revisionId, ops: plan.ops, summary });
+      await onApplied(result);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && error.code?.startsWith("stale")) onStale();
       else setApplyError(pageFailure(error, "The change could not be applied."));

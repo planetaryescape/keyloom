@@ -1727,9 +1727,12 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
 
   function rememberSavedSlots(result: ApplyResponse, ops?: readonly ChangeOp[], proposal?: string) {
     const { changed, retuned } = result.validation.diff;
-    const slots = affectedSlots(layout, [...changed, ...retuned], ops);
-    const awaiting = { from: revision.id, revisionId: result.revisionId, slots };
-    const edit = { slots, revisionId: result.revisionId, prior: unsynced, keys: savedKeys(layout, slots, ops) };
+    return trackSave(result.revisionId, affectedSlots(layout, [...changed, ...retuned], ops), ops, proposal);
+  }
+
+  function trackSave(revisionId: string, slots: Slot[], ops?: readonly ChangeOp[], proposal?: string) {
+    const awaiting = { from: revision.id, revisionId, slots };
+    const edit = { slots, revisionId, prior: unsynced, keys: savedKeys(layout, slots, ops) };
     setRecentSave(proposal !== undefined ? { ...edit, proposal } : slots.length > 0 ? edit : null);
     setSavedSlots(({ visible }) => ({ visible, awaiting }));
     return slots;
@@ -1768,14 +1771,12 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     setPlacing(null);
   }
 
-  async function onRepeated(summaryText: string, firstPosition: number) {
-    const shown = await readAfterApply(onChanged, showAppliedNotShown);
-    if (chatSelection !== null) {
-      setLayerId(chatSelection.layerId);
-      setApplied({ layerId: chatSelection.layerId, position: firstPosition });
-    }
-    if (shown) toasts.show({ kind: "success", message: "Applied", detail: summaryText });
+  async function onRepeated(result: ApplyResponse) {
+    const slots = rememberSavedSlots(result);
     setRepeating(false);
+    setChatSelection(null);
+    setSelectMode(false);
+    if (await readAfterApply(onChanged, showAppliedNotShown)) lightChanged(slots);
   }
 
   // The layout moved on (another tab, the CLI): nothing was written, so say so and show the latest. The toast says the latest version
@@ -2030,9 +2031,9 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
         const { a, b, op } = previous.keys;
         setAppliedKeys(layer?.id === a.layerId ? keyTransfer(b, a, op) : keyTransfer(a, b, op));
       } else if (previous?.keys?.op === "setBinding") setApplied(previous.keys.at);
-      else if (previous?.keys?.op === "combo") {
+      else if (previous) {
         lightChanged(previous.slots);
-        if (combosOpen && !comboDraft) return true;
+        if (previous.keys?.op === "combo" && combosOpen && !comboDraft) return true;
       }
       if (previous && (editing ? previous.slots.some((slot) => sameSlot(slot, editing)) : deliveryVisible && !busyHere)) return true;
       toasts.show(
@@ -2096,8 +2097,9 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     />
   );
 
-  async function onTuned(summaryText: string) {
-    if (await readAfterApply(onChanged, showAppliedNotShown)) toasts.show({ kind: "success", message: "Applied", detail: summaryText });
+  async function onTuned(result: ApplyResponse, encoder?: Slot) {
+    const slots = encoder ? trackSave(result.revisionId, [encoder]) : rememberSavedSlots(result);
+    if (await readAfterApply(onChanged, showAppliedNotShown)) lightChanged(slots, editing?.layerId);
     else closeUnshownCard();
   }
 
