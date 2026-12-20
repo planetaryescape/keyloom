@@ -140,8 +140,9 @@ function SaveRoll({ controls, name, ready, checking, count, onSave }: {
   return (
     <footer className="br-foot">
       <span title={name}>{name}{auto && <strong>{sync.remapper ? "Auto-apply on" : "Auto-sync on"}</strong>}</span>
-      <button type="button" className="bar-apply" disabled={!ready || controls.busy} onClick={onSave}>
-        {controls.busy ? <><LoaderCircle className="spin" size={15} aria-hidden="true" />Saving</> : checking ? "Checking…" : `Save for ${count} ${count === 1 ? "key" : "keys"}`}
+      <button type="button" className="bar-apply" disabled={!ready || controls.busy} aria-busy={checking || controls.busy} onClick={onSave}>
+        {controls.busy ? <><LoaderCircle className="spin" size={15} aria-hidden="true" />Saving</> : `Save for ${count} ${count === 1 ? "key" : "keys"}`}
+        {checking && !controls.busy && <LoaderCircle className="spin" size={15} aria-label="Checking" />}
       </button>
     </footer>
   );

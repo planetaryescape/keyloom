@@ -699,6 +699,7 @@ export const SyncRunSchema = z.object({
   errorCode: z.string().nullable().optional(),
   /** The build this sync made, so Build and flash can open on it (R8-01). Absent on older senders. */
   buildId: z.string().min(1).nullable().optional(),
+  flashId: z.string().min(1).nullable().optional(),
   startedAt: z.number().finite(),
   finishedAt: z.number().finite().nullable(),
   timings: z.object({

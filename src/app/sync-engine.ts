@@ -60,6 +60,7 @@ export type SyncRunView = {
   errorCode: string | null;
   /** The build this sync made, or null before it started one: Build and flash opens on it after a failed build (R8-01). */
   buildId: string | null;
+  flashId: string | null;
   startedAt: number;
   finishedAt: number | null;
   timings: SyncTimings;
@@ -446,10 +447,15 @@ export class SyncEngine {
     const lines = known && builds.every((build) => build?.layoutId === layout.id)
       ? builds.map((build) => revisionLine(db, layout.id, build!.revisionId)) : [];
     const runningRevisionLine = lines[0]?.filter((revision) => lines.every((line) => line.includes(revision))) ?? [];
+    const latestSync = this.withWrittenFlash(lastSyncOfBoard(db, boardId));
+    const checked = latestSync?.status === "failed" && latestSync.failure === "flash" && latestSync.flashId
+      && latestSync.layoutId === layout.id && builds.length === 1 && builds[0]?.id === latestSync.buildId
+      ? findFlash(db, latestSync.flashId) : undefined;
     const facts: SyncFacts = {
       remapperHeadRunning: definition.firmware === "kanata" && loaded === layout.headRevisionId, runningRevisionLine,
+      ...(checked?.status === "succeeded" && checked.buildId === latestSync?.buildId ? { checkedFlashId: checked.id } : {}),
       ...(runningFlashedAt === undefined ? {} : { runningFlashedAt }),
-      reading, running, active, headSync: lastSyncOfRevision(db, boardId, layout.headRevisionId), latestSync: lastSyncOfBoard(db, boardId),
+      reading, running, active, headSync: this.withWrittenFlash(lastSyncOfRevision(db, boardId, layout.headRevisionId)), latestSync,
       split: definition.firmware === "zmk" && zmkRevision(definition).flash.steps.length > 1,
       auto: { on: proven && (bs.autoSync ?? true), paused: bs.paused, proven },
       quiet: this.now() - layout.updatedAt >= this.quietMs,
@@ -478,6 +484,11 @@ export class SyncEngine {
     };
   }
 
+  private withWrittenFlash(sync: SyncRow | undefined): SyncRow | undefined {
+    if (sync?.failure !== "disconnected" || !sync.flashId || this.flashCodeOf(sync.flashId) !== "not_confirmed") return sync;
+    return { ...sync, failure: "flash" };
+  }
+
   private runView(s: SyncRow): SyncRunView {
     return {
       id: s.id, trigger: s.trigger, status: s.status, step: s.step, revisionId: s.revisionId, failure: s.failure, error: s.error,
@@ -486,7 +497,7 @@ export class SyncEngine {
         : this.replaceable(s) ? "foreign_file"
         // A failure found before any flash row, such as a flash tool that isn't installed (R9-10).
         : s.status === "failed" ? s.errorCode : null,
-      buildId: s.buildId,
+      buildId: s.buildId, flashId: s.flashId,
       startedAt: s.startedAt, finishedAt: s.finishedAt, timings: this.timingsOf(s),
     };
   }
@@ -502,7 +513,7 @@ export class SyncEngine {
     if (code === undefined) {
       const flash = findFlash(this.app.db, flashId);
       code = flash?.errorCode ?? null;
-      if (flash !== undefined && flash.status !== "waiting_for_bootloader" && flash.status !== "writing") this.flashCodes.set(flashId, code);
+      if (flash !== undefined && flash.status !== "waiting_for_bootloader" && flash.status !== "writing" && code !== "not_confirmed") this.flashCodes.set(flashId, code);
     }
     return code;
   }
@@ -526,7 +537,7 @@ export class SyncEngine {
   private viewOf(b: BoardFacts): BoardSyncView {
     const state = deriveState(b.facts);
     const bs = getBoardSync(this.app.db, b.boardId);
-    const last = lastSyncOfBoard(this.app.db, b.boardId);
+    const last = b.facts.latestSync;
     return {
       boardId: b.boardId, boardName: b.boardName, remapper: isRemapper(b.boardId),
       ...(isRemapper(b.boardId) && this.deps.platform !== undefined && this.deps.platform !== "darwin" ? { needsMac: true as const } : {}),
@@ -707,7 +718,8 @@ export class SyncEngine {
         if (run.reason !== undefined && !run.recovering && !wrote) return cancelled();
         await this.exclusive(() => this.refresh(true));
         const after = this.readingOf(row.boardId);
-        const failure = run.recovering ? "flash" : stepNow === "needs_hand" ? "needs_hand" : after.state === "absent" ? "disconnected" : "flash";
+        const written = flashed.flashId && this.flashCodeOf(flashed.flashId) === "not_confirmed";
+        const failure = run.recovering || written ? "flash" : stepNow === "needs_hand" ? "needs_hand" : after.state === "absent" ? "disconnected" : "flash";
         return finish({ status: "failed", failure, error: flashed.error, code: flashed.code });
       }
       if (!flashed.verified) {

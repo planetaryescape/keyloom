@@ -21,6 +21,8 @@ export interface Placement {
   binding: Binding;
 }
 
+export type PlaceRequest = Pick<Placement, "function" | "binding"> & { problem?: string };
+
 /** The functions the validator says the change would lose and that nobody has licensed yet. */
 export function lostFunctionsIn(result: ValidationResult): LostFunction[] {
   return result.errors.flatMap((issue) =>

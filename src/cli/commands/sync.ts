@@ -32,6 +32,11 @@ export function describeSync(v: BoardSyncView): string {
     case "in_sync": return `on your ${v.boardName}`;
     case "syncing": return `syncing: ${s.step}`;
     case "behind": {
+      const last = v.last;
+      if (!v.remapper && s.why === "failed" && last?.status === "failed" && last.failure === "flash" &&
+          last.revisionId === v.headRevisionId && last.errorCode === "not_confirmed" && last.flashId && last.buildId) {
+        return `firmware written, verification needed. Run keyloom flash --check ${last.flashId}`;
+      }
       const n = s.changes === null ? "changes" : s.changes === 1 ? "1 change" : `${s.changes} changes`;
       const unproven = v.remapper ? "auto-apply is not on yet: prove the exit chord, then run keyloom remap confirm-exit-chord" : "auto-sync is not on yet: it needs one flash that keyloom does and verifies";
       const why = { waiting: "auto-sync will start it", auto_off: "auto-sync is off", paused: "auto-sync is paused", unproven, failed: "the last sync failed", unknown_build: "it runs a keyloom build this copy doesn't know", other_config: "it runs another config; `keyloom config use` puts this one on", changed_since: "something else was flashed since", remapping_off: "remapping is switched off; sync turns it back on" }[s.why];
@@ -60,6 +65,7 @@ const boardJson = (v: BoardSyncView) => {
     auto_sync: { on: v.auto.on, choice: v.auto.choice, paused: v.auto.paused, proven: v.auto.proven, proven_at: v.auto.provenAt },
     last_sync: v.last && {
       sync_id: v.last.id, trigger: v.last.trigger, status: v.last.status, revision_id: v.last.revisionId, failure: v.last.failure, error: v.last.error,
+      build_id: v.last.buildId, flash_id: v.last.flashId, error_code: v.last.errorCode,
       started_at: v.last.startedAt, finished_at: v.last.finishedAt,
       timings_s: { wait: seconds(v.last.timings.waitMs), build: seconds(v.last.timings.buildMs), flash: seconds(v.last.timings.flashMs), apply_to_verified: seconds(v.last.timings.totalMs) },
     },
@@ -69,7 +75,7 @@ const boardJson = (v: BoardSyncView) => {
 const autoJson = (r: AutoSyncReport) => ({ board_id: r.boardId, auto_sync: r.on ? "on" : "off", choice: r.choice, paused: r.paused, proven: r.proven, proven_at: r.provenAt });
 
 const autoLine = (r: AutoSyncReport): string =>
-  `${r.boardName}: auto-sync is ${r.on ? "on" : r.paused ? "paused" : "off"}${r.proven ? "" : " (not proven yet: it turns on after one flash that keyloom does by itself and verifies)"}`;
+  `${r.boardName}: auto-sync is ${r.on ? "on" : r.paused && r.proven && r.choice !== false ? "paused" : "off"}${r.proven ? "" : " (not proven yet: it turns on after one flash that keyloom does by itself and verifies)"}`;
 
 /** One sync of a config and its result in every format; `put` makes the config the one on the keyboard first (`keyloom config use`). */
 export async function syncAndPrint(deps: SyncCommandDeps, ref: string, opts: { wait?: boolean; put?: boolean }): Promise<void> {

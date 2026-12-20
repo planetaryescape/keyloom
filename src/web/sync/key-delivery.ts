@@ -1,6 +1,6 @@
 import type { BoardSync } from "../../api/http.ts";
 import { afterApply, type AfterApply } from "../release/flash-words.ts";
-import { revisionSync } from "./revision-sync.ts";
+import { revisionSync, unconfirmedWrite } from "./revision-sync.ts";
 import { syncDuration, syncLine } from "./words.ts";
 
 interface Delivery {
@@ -34,6 +34,13 @@ export function keyDelivery(board: { name: string; firmware: string }, sync: Boa
     return { phase: "attention", title, detail: `Your ${board.name} needs a hand.`, action: { id: "open_status", label: "Show steps" } };
   }
   if (state.kind === "behind" && state.why === "failed") {
+    if (sync.last?.status === "failed" && sync.last.revisionId !== revisionId) {
+      return { phase: "attention", title, detail: "An earlier sync failed.", action: { id: "open_status", label: "Show steps" } };
+    }
+    if (unconfirmedWrite(sync)) return { ...pending, phase: "attention" };
+    if (!sync.remapper && sync.last?.failure === "verify") {
+      return { phase: "attention", title, detail: "Couldn't verify the firmware.", action: { id: "open_status", label: "Show steps" } };
+    }
     const line = syncLine(sync, layoutId);
     if (line.action?.id === "open_settings" || line.action?.id === "undo_change") {
       return { phase: "attention", title, detail: line.label, action: { id: "open_status", label: "Show steps" } };

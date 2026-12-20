@@ -78,7 +78,7 @@ describe("buildQuestion", () => {
 const noop = () => {};
 function release(build: Build, over: Partial<Release> = {}): Release {
   return {
-    build, flash: null, starting: null, error: null, errorCode: null, errorGeneric: false, showBuild: noop, freeCache: noop, cachePrune: { running: false, outcome: null }, needsBoardRevision: false, boardRevision: null, chooseBoardRevision: noop, buildNow: noop, flashNow: noop, retry: noop,
+    build, flash: null, starting: null, error: null, errorCode: null, errorGeneric: false, showBuild: noop, openingWrite: null, cancelRead: noop, freeCache: noop, cachePrune: { running: false, outcome: null }, needsBoardRevision: false, boardRevision: null, chooseBoardRevision: noop, buildNow: noop, flashNow: noop, retry: noop,
     docker: { readiness: { ok: true, version: "29.0", engine: "Colima", autoStart: true }, unanswered: false, starting: false, problem: null, problemCode: null, linkedFile: null, lastAction: null, start: noop, restart: noop, fixFiles: noop, refresh: noop },
     dockerInstall: { state: null, problem: null, start: noop, cancel: noop }, toolInstall: { state: null, problem: null, start: noop, cancel: noop },
     download: noop, reveal: noop, checkBuild: noop, fileProblem: null, cancelBuild: noop, stoppingBuild: false, buildCancelProblem: null,
@@ -98,6 +98,27 @@ function failedStep(errorCode: Build["errorCode"], over: Partial<Build> = {}, re
 }
 
 describe("the failed build step", () => {
+  test("a pending or unreadable write never offers to flash the previous build", () => {
+    for (const openingWrite of ["reading", "unavailable"] as const) {
+      const html = failedStep(null, { status: "succeeded", error: null }, { openingWrite });
+      expect(html).toContain("Verify Moonlander");
+      expect(html).not.toContain("Flash to keyboard");
+      expect(html).not.toContain("Build firmware");
+      expect(html).toContain(openingWrite === "reading" ? "Opening the saved write" : "Try again");
+    }
+  });
+
+  test("a completed write shows a check and only the logs that exist", () => {
+    const flash = { id: "fl_1", buildId: "bld", status: "failed" as const, errorCode: "not_confirmed" as const, error: "No reply", startedAt: 2, finishedAt: 3, instruction: null, note: null, verified: false, logTail: [], checkable: true };
+    const html = failedStep(null, { status: "succeeded", error: null, logTail: [] }, { flash });
+    expect(html).toContain("Check the keyboard again");
+    expect(html).not.toContain("ready to flash");
+    expect(html).not.toContain("Waiting for output");
+    const withLogs = failedStep(null, { status: "succeeded", error: null }, { flash: { ...flash, logTail: ["Write complete"] } });
+    expect(withLogs).toContain("Build log");
+    expect(withLogs).toContain("Write complete");
+  });
+
   test("a compile error offers Go back and Ask keyloom, and no Build again", () => {
     const html = failedStep("compile_error");
     expect(html).toContain("Go back to the last version that built");
@@ -294,6 +315,18 @@ describe("a failed read of the sync's build", () => {
 
 // R8-01: the dialog opens on a sync's failed build only where it says more than what is on screen.
 describe("mayShowBuild", () => {
+  test("a later write can open on the same build, but cannot replace a newer write or an active one", () => {
+    const build = { id: "b", status: "succeeded", startedAt: 1 } as const;
+    const flash = { id: "f", startedAt: 2 };
+    const shown = { build, flash, flashActive: false };
+    const next = { id: "g", startedAt: 3 };
+    expect(mayShowBuild(shown, build, next)).toBe(true);
+    expect(mayShowBuild(shown, build, flash)).toBe(false);
+    expect(mayShowBuild({ ...shown, flash: next }, build, flash)).toBe(false);
+    expect(mayShowBuild({ ...shown, flashActive: true }, build, next)).toBe(false);
+    expect(mayShowBuild(shown, { id: "earlier", startedAt: 0 }, next)).toBe(false);
+  });
+
   const at = (id: string, startedAt: number, status: "running" | "succeeded" | "failed" = "failed") => ({ id, startedAt, status });
   test("an empty dialog, or an older build, gives way to the sync's failed build", () => {
     expect(mayShowBuild({ build: null, flashActive: false }, { id: "b2" })).toBe(true);

@@ -22,7 +22,7 @@ import { ModifierToggles } from "../editor/ModifierToggles.tsx";
 import { ProfileTuner } from "../editor/ProfileTuner.tsx";
 import { usersOf } from "../editor/tuning.ts";
 import {
-  type LostFunction, type Placement, canDrop, dropReason, keyName, lostFunctionsIn, placeableBinding, splitLost,
+  type LostFunction, type Placement, type PlaceRequest, canDrop, dropReason, keyName, lostFunctionsIn, placeableBinding, splitLost,
 } from "../editor/lost-functions.ts";
 import { matchingSwap, type Swap } from "../editor/move-ops.ts";
 import type { PanelSnapshot } from "../editor/parked-drafts.ts";
@@ -57,12 +57,6 @@ import {
 import { whereElse, whereElseSentence } from "./where-else.ts";
 import "./panel.css";
 import "../card/card.css";
-
-/** A kept function waiting for a key to be clicked: what to put there, copied from where it was. */
-export interface PlaceRequest {
-  function: string;
-  binding: Binding;
-}
 
 export interface DraftState {
   /** The draft as a binding when it is complete and differs from what is applied. */
@@ -114,8 +108,7 @@ interface Props {
   /** Shows the new layout. Never rejects for a failed read: the change is written, so the Viewer says so with Show the new layout (R6-03). `change` is what the key was and became, for "repeat on selection". */
   hasDraft?: (slot: Slot) => boolean;
   onApplied: (result: ApplyResponse, change: { before: Binding; after: Binding }, exchanged?: Swap) => Promise<void>;
-  /** A hold-tap's timing was tuned. Never rejects for a failed read, like `onApplied`. */
-  onTuned: (summary: string) => Promise<void>;
+  onTuned: (result: ApplyResponse, encoder?: Slot) => Promise<void>;
   /** The layout moved on under this panel; the parent reloads and closes it. */
   onStale: () => void;
   /**
@@ -206,6 +199,14 @@ export function KeyPanel(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const explanation = useRef<HTMLDivElement>(null);
+  const wasPlacing = useRef(false);
+  useLayoutEffect(() => {
+    if (wasPlacing.current && !placing && document.activeElement?.matches("button.cap:focus-visible")) {
+      const choices = root.current?.querySelector<HTMLElement>(".lost");
+      (choices ?? root.current)?.focus({ preventScroll: true });
+    }
+    wasPlacing.current = placing !== null;
+  }, [placing]);
 
   const draftBinding = draft === null ? null : bindingFromDraft(draft, layout);
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(initial);
@@ -237,7 +238,7 @@ export function KeyPanel(props: Props) {
   );
   const check = useOpsCheck({ token, layoutRef, revisionId, ops });
   const match = useMemo(() => matchingSwap(layout, ops), [layout, ops]);
-  const swap = match && !props.hasDraft?.(match.to) && picker === null ? match : null;
+  const swap = match && !props.hasDraft?.(match.to) && picker === null && !placing ? match : null;
   const preview = props.previewSwap ? swap : null;
   useLayoutEffect(() => () => onPointAt?.(null), [onPointAt, swap?.to.layerId, swap?.to.position, swap?.tapsOnly]);
   // The last answer's lost functions stay on screen while the next check runs, so the buttons don't flicker away.
@@ -267,6 +268,7 @@ export function KeyPanel(props: Props) {
   const where = useMemo(() => (original === undefined ? [] : whereElse(layout, slot, original)), [layout, slot, original]);
 
   const update = (next: Draft | ((previous: Draft) => Draft)) => {
+    if (placing) onPlace(null);
     setApplyError(null);
     setConfirmingNative(false);
     setDraft((previous) => {
@@ -387,7 +389,7 @@ export function KeyPanel(props: Props) {
   const summary = binding === null ? null : withChoices(turnsOnly ? `Encoder turns on ${layer.name}` : `${draft.sensorBindings === undefined ? "" : `Encoder turns on ${layer.name}; `}${changeSummary(after ?? layout, layerId, position, binding, layout)}`, after ?? layout, placements, drops);
   const result = check.state.status === "done" ? check.state.result : null;
   const checking = check.state.status === "checking";
-  const canApply = binding !== null && (checking || result?.ok === true) && !applying;
+  const canApply = binding !== null && (checking || result?.ok === true) && !applying && !placing;
   const warnings = result?.warnings.length ?? 0;
   // A one-shot modifier keyloom reads opens as a modifier (D-568), so changing it drops nothing keyloom can't rebuild.
   const replacesNative = original.kind === "native" && initial?.kind === "native" && binding !== null && binding.kind !== "native";
@@ -416,7 +418,7 @@ export function KeyPanel(props: Props) {
       const why = reason.trim();
       if (why) request.reason = why;
       const result = await applyChange(token, layoutRef, request);
-      if (turnsOnly) await onTuned(summary);
+      if (turnsOnly) await onTuned(result, slot);
       else await onApplied(result, { before: original, after: binding }, exchange?.ops[0]);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && error.code?.startsWith("stale")) {
@@ -673,7 +675,7 @@ export function KeyPanel(props: Props) {
     ? <span className="card-previous">{previousTitle}<Direction size={16} aria-hidden="true" /><span className="sr-only">{preview ? " swaps with " : " changes to "}</span></span>
     : null;
   const where2 = [fingerWords(finger), layerDisplayName(layer.name)].filter(Boolean).join(" · ");
-  const toolsNote = !swap ? actionsNote
+  const toolsNote = placing ? (props.touch ? null : "Escape cancels the move.") : !swap ? actionsNote
     : props.touch && !preview ? "Hold to preview. Tap to swap."
       : swap.tapsOnly ? "Holds stay in place."
         : preview ? "Swap preview"
@@ -745,7 +747,7 @@ export function KeyPanel(props: Props) {
               onPreview={(show) => onPointAt?.(show ? { ...swap.to, swapWith: position, replacement: swap.second } : null)}
               onSwap={() => void apply(swap)}
             />
-          ) : actions}
+          ) : placing ? null : actions}
           <button type="button" className="card-icon" aria-label="Close the key card" title="Close (Esc)" onClick={onClose}>
             <X size={16} aria-hidden="true" />
           </button>
@@ -814,7 +816,7 @@ export function KeyPanel(props: Props) {
             strandedLayers={[...new Set(strandedNow.flatMap((lost) => lost.was.map((was) => layout.layers.find((l) => l.id === was.layerId)?.name ?? "another layer")))]}
             drops={drops}
             placements={placements}
-            placing={placing?.function ?? null}
+            placing={placing}
             onDrop={(fns) => decideDrops(fns, true)}
             onKeep={(fn) => decideDrops([fn], false)}
             onPlace={(lost) => {

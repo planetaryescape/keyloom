@@ -158,7 +158,7 @@ describe("afterApply", () => {
   test("a board that needs its first flash may already be plugged in", () => {
     for (const auto of [{ on: false }, { paused: true }, { on: true }]) {
       const line = afterApply(GLOVE, synced({ state: { kind: "not_connected", firstFlash: true } }, auto), "lay_1");
-      expect(line.toast).toBe("Flash your Glove80 once so keyloom can detect it.");
+      expect(line.toast).toBe("Flash once to detect your Glove80.");
       expect(line.action?.id).toBe("open_release");
     }
   });
@@ -166,7 +166,7 @@ describe("afterApply", () => {
   test("a disconnected manual board names the connection needed before flashing", () => {
     for (const auto of [{ on: false }, { paused: true }]) {
       const line = afterApply(GLOVE, synced({ state: { kind: "not_connected", changes: 1 } }, auto), "lay_1");
-      expect(line.toast).toBe("Connect your Glove80 by USB to flash it.");
+      expect(line.toast).toBe("Connect your Glove80 by USB.");
       expect(line.action?.id).toBe("open_release");
     }
   });

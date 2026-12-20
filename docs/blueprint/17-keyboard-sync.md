@@ -1,5 +1,7 @@
 # 17: Saving a revision and syncing a keyboard
 
+Source update, 2026-12-20. The saved card shows which keys are waiting. If a write finished but the keyboard has yet to confirm it, **Verify…** opens that write. [See the status checks](../research/ui-audit/key-delivery/README.md) (D-731).
+
 Source update, 2026-12-15. The card and status menu share a pending request. Changed keys show progress only for the matching write (D-723).
 
 Source update, 2026-12-15. The key card follows a saved revision through the write. It offers Undo, shows when a retry is possible and clears confirmation when the live connection drops. “Sync now” in Ask opens the next choice. A held Enter cannot trigger a write when focus moves (D-702, D-714).
@@ -48,6 +50,7 @@ With auto-sync on, Apply starts the sync.
 - **One at a time.** Two builds never run at once, in this process or another. An Apply during a build stops that build and one sync follows, for the head. An Apply during a flash lets the flash finish, then one more sync follows (D-161).
 - **Failure.** A failed build leaves the keyboard on its last good firmware, and the state turns to Behind, with the error.
 - **Verification.** A flash counts as In sync only when it's verified: the keyboard came back with the new marker (D-072).
+- **A late reply.** When the write finished with `not_confirmed`, check that flash before trying again. This also applies to older sync records that called it a disconnect. A successful check and a live report of that build can clear the failure on screen while keeping the failed sync in history. If a split keyboard still has a missing half, the check stays incomplete (D-731).
 
 Auto-sync is per board. It can turn on only after one verified hands-free flash on that board, because until then keyloom can't prove it can reach the board without BK's hands. It can be paused from the header. It is on by default once proven (Q16, D-162).
 

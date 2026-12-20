@@ -33,13 +33,14 @@ interface OpsCheckInput {
   token: string;
   layoutRef: string;
   revisionId: string;
+  immediate?: boolean;
   /** Null while there is nothing to check: an incomplete or unchanged draft. */
   ops: ChangeOp[] | null;
 }
 
 // Asks the server's validator about the draft as it changes, so errors show before Apply.
 // A later draft cancels the earlier request, so a slow answer can never describe an old draft.
-export function useOpsCheck({ token, layoutRef, revisionId, ops }: OpsCheckInput) {
+export function useOpsCheck({ token, layoutRef, revisionId, ops, immediate = false }: OpsCheckInput) {
   const [attempt, setAttempt] = useState(0);
   const key = ops === null ? null : JSON.stringify(ops);
   const request = useMemo(() => ({ token, layoutRef, revisionId, key, attempt }), [token, layoutRef, revisionId, key, attempt]);
@@ -68,13 +69,14 @@ export function useOpsCheck({ token, layoutRef, revisionId, ops }: OpsCheckInput
     let running: Promise<ValidationResult | null> | undefined;
     const start = () => running ??= validate();
     pending.current = start;
-    const timer = window.setTimeout(start, DEBOUNCE_MS);
+    const timer = immediate ? null : window.setTimeout(start, DEBOUNCE_MS);
+    if (immediate) void start();
     return () => {
       pending.current = null;
-      window.clearTimeout(timer);
+      if (timer !== null) window.clearTimeout(timer);
       controller.abort();
     };
-  }, [request]);
+  }, [request, immediate]);
 
   const checkNow = useCallback(async () => {
     const start = pending.current;

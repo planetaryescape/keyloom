@@ -14,15 +14,16 @@ export interface SavedEdit {
   revisionId: string;
   slots: readonly Slot[];
   prior: readonly Slot[];
+  restore?: readonly Slot[];
   keys?: SavedKeys | undefined;
   proposal?: string;
   completed?: "undo" | "redo";
 }
 
-export function confirmedPositions(edit: SavedEdit, layerId: string) {
+export function confirmedPositions(edit: SavedEdit, layerId?: string) {
   const positions = new Set<number>();
-  for (const slot of [...edit.prior, ...edit.slots]) {
-    if (slot.layerId === layerId) positions.add(slot.position);
+  for (const slot of edit.restore ?? [...edit.prior, ...edit.slots]) {
+    if (layerId === undefined || slot.layerId === layerId) positions.add(slot.position);
   }
   return positions;
 }

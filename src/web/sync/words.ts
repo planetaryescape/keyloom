@@ -6,7 +6,7 @@ import { syncBuildFailureLine } from "../release/build-failure-words.ts";
 import { type PermissionFix, permissionFix } from "../release/flash-words.ts";
 import { plain } from "../release/release-words.ts";
 import { wayOutFor } from "../shell/unexpected.ts";
-import { revisionSync } from "./revision-sync.ts";
+import { revisionSync, unconfirmedWrite } from "./revision-sync.ts";
 
 export type SyncTone = "success" | "busy" | "neutral" | "warning" | "error";
 /**
@@ -18,7 +18,7 @@ export type SyncTone = "success" | "busy" | "neutral" | "warning" | "error";
 export type SyncActionId = "sync_now" | "flash_keyloom" | "put_on" | "open_release" | "replace_foreign" | "open_settings" | "undo_change" | "open_history";
 
 /** `buildId`: the sync's failed build, which `open_release` opens the dialog on (R8-01). `pane`: the pane `open_settings` opens. */
-export type SyncAction = { id: SyncActionId; label: string; buildId?: string; pane?: SettingsPaneName };
+export type SyncAction = { id: SyncActionId; label: string; buildId?: string; pane?: SettingsPaneName; verify?: true };
 
 export interface SyncLine {
   /** The pill's text. */
@@ -137,6 +137,11 @@ function boardLine(board: BoardSync, selectedLayoutId: string | null): SyncLine 
         tone: "busy", action: null,
       };
     case "behind": {
+      const write = unconfirmedWrite(board);
+      if (write) return {
+        label: "Firmware written, verification needed", short: "Unverified", tone: "warning",
+        detail: failedSyncText(board, s.error ?? "Check the keyboard before writing again."), action: write.action,
+      };
       const label = s.changes === null || s.changes === 0 ? `Changes not on your ${name}` : `${plural(s.changes, "change", "changes")} not on your ${name}`;
       const detail =
         s.why === "failed" && buildFailed(board) ? syncBuildFailureLine(board.last?.errorCode)
@@ -333,6 +338,10 @@ function remapperLine(board: BoardSync, name: string, s: BoardSync["state"]): Sy
  */
 export type AutoSyncLine = { name: "Auto-sync" | "Auto-apply"; on: boolean; canTurnOn: boolean; note: string | null; exitChord: boolean };
 
+export function autoPaused({ auto }: BoardSync): boolean {
+  return auto.paused && auto.proven && auto.choice !== false;
+}
+
 export function autoSyncLine(board: BoardSync): AutoSyncLine {
   const a = board.auto;
   // The server sends it true only for an unproven remapper (D-509).
@@ -405,6 +414,11 @@ export function syncNotice(before: BoardSync | undefined, after: BoardSync): Syn
     };
   }
   if (was === "syncing" && now.kind === "behind" && now.why === "failed") {
+    const write = unconfirmedWrite(after);
+    if (write) return {
+      kind: "error", message: `Couldn't verify your ${after.boardName}`, detail: "The firmware was written. Check the keyboard before writing again.",
+      ...(write.action ? { action: write.action } : {}),
+    };
     if (dockerNotReady(after)) return { kind: "error", message: "Docker isn't ready", detail: `keyloom couldn't build the change for your ${after.boardName}. Build and flash shows what Docker needs.`, action: openFailedBuild(after) };
     // A stopped build has nothing to show in Build and flash; the pill offers Sync now.
     if (buildFailed(after)) {

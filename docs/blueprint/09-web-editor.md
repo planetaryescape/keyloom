@@ -1,5 +1,7 @@
 # 09: Web editor
 
+Source update, 2026-12-20. [Repeat](../research/ui-audit/repeat-selection/README.md) shows each proposed key and asks how to keep the ones it displaces. [The saved card](../research/ui-audit/key-delivery/README.md) marks the positions still waiting for sync (D-731, D-732).
+
 Source update, 2026-12-15. The saved key keeps Undo and Redo in view. A combo draft survives opening Ask or another key (D-723, D-724).
 
 Source update, 2026-12-15. Ask opens a named edit, a copy or swap preview, Review, Keyboard status or Typing lab locally. It marks matching keys on the board and can show other layers where the edit works. Resizing preserves the open edit or message. The editor follows a saved change until the device confirms it. Both serve paths use the production React runtime (D-702, D-703, D-706, D-709 to D-712, D-714, D-716, D-719 to D-721).

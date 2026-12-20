@@ -55,6 +55,7 @@ export type SyncFacts = {
   runningRevisionLine?: string[];
   /** The oldest successful flash time among every currently visible half's build; absent if any half is missing or unflashed. */
   runningFlashedAt?: number;
+  checkedFlashId?: string;
   auto: { on: boolean; paused: boolean; proven: boolean };
   /** Whether the quiet time since the last Apply has passed, so auto-sync is due. */
   quiet: boolean;
@@ -81,10 +82,10 @@ export function deriveState(f: SyncFacts): SyncState {
     if (a.step === "needs_hand") return { kind: "needs_hand", instruction: a.instruction ?? "", reason: NEEDS_HAND_REASON, ...codeOf(a) };
     return { kind: "syncing", step: a.step === "done" ? "building" : a.step, syncId: a.id, startedAt: a.startedAt, trigger: a.trigger };
   }
-  // Kanata reports the loaded revision directly. Firmware needs a later successful flash of the failed revision or a descendant.
   const unsuperseded = (sync: SyncRow | undefined): SyncRow | undefined =>
     sync?.status === "failed" && f.reading.state === "keyloom" && !f.reading.missingHalves?.length &&
     ((f.remapperHeadRunning && f.running.kind === "same") ||
+      (sync.failure === "flash" && f.checkedFlashId !== undefined && f.checkedFlashId === sync.flashId) ||
       (f.runningRevisionLine?.includes(sync.revisionId) && f.runningFlashedAt !== undefined &&
         f.runningFlashedAt > (sync.finishedAt ?? sync.startedAt))) ? undefined : sync;
   const h = unsuperseded(f.headSync);
@@ -131,7 +132,7 @@ export function deriveState(f: SyncFacts): SyncState {
   if (f.running.kind === "unknown") return { kind: "behind", changes: null, why: "unknown_build", error: null };
   if (f.running.kind === "other_config") return { kind: "behind", changes: null, why: "other_config", error: null };
   if (h?.status === "succeeded") return { kind: "behind", changes, why: "changed_since", error: null };
-  if (f.auto.paused) return { kind: "behind", changes, why: "paused", error: h?.error ?? null };
+  if (f.auto.on && f.auto.paused) return { kind: "behind", changes, why: "paused", error: h?.error ?? null };
   if (!f.auto.proven) return { kind: "behind", changes, why: "unproven", error: null };
   if (!f.auto.on) return { kind: "behind", changes, why: "auto_off", error: null };
   return { kind: "behind", changes, why: "waiting", error: h?.error ?? null };
