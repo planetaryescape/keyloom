@@ -2,8 +2,9 @@
 // row that fails to parse is a bug and throws.
 import type { Database } from "bun:sqlite";
 import { z } from "zod";
-import { expandKeyEdits } from "../layout/apply-ops.ts";
-import { type ChangeOp, ChangeOpSchema, DecisionDraftSchema, SlotSchema } from "../layout/change.ts";
+import { expandKeyEdits, type HoldReads } from "../layout/apply-ops.ts";
+import { type ChangeOp, ChangeOpSchema, DecisionDraftSchema, type Slot, SlotSchema } from "../layout/change.ts";
+import type { Layout } from "../layout/schema.ts";
 import { newId } from "./ids.ts";
 import { findRevision } from "./layouts.ts";
 
@@ -11,13 +12,23 @@ export type ChangeSetStatus = "proposed" | "applied" | "rejected" | "superseded"
 export type ChangeSetSource = "editor" | "agent";
 
 const OpsSchema = z.array(ChangeOpSchema);
-const StoredOpsSchema = z.array(ChangeOpSchema.and(z.object({ tapSwap: z.enum(["first", "second"]).optional(), holdFrom: SlotSchema.optional() })));
+const StoredOpsSchema = z.array(ChangeOpSchema.and(z.object({
+  tapSwap: z.enum(["first", "second"]).optional(),
+  holdFrom: SlotSchema.optional(),
+  holdRead: z.literal(true).optional(),
+})));
 
 function readOps(json: string): ChangeOp[] {
   const stored = StoredOpsSchema.parse(JSON.parse(json));
   const ops: ChangeOp[] = [];
   for (let i = 0; i < stored.length; i++) {
     const a = stored[i]!;
+    if (a.holdRead) {
+      if (ops.length || a.tapSwap || a.holdFrom || !["setBinding", "upsertHoldTapProfile", "setFirmwareSetting", "removeFirmwareSetting"].includes(a.op)) {
+        throw new Error("Invalid hold check in saved change");
+      }
+      continue;
+    }
     if (a.holdFrom) {
       if (a.op !== "setBinding" || a.tapSwap || a.binding.kind !== "holdTap") throw new Error("Invalid hold copy in saved change");
       ops.push({ op: "copyHold", from: a.holdFrom, to: a.at });
@@ -28,20 +39,43 @@ function readOps(json: string): ChangeOp[] {
       continue;
     }
     const b = stored[++i];
-    if (a.op !== "setBinding" || a.tapSwap !== "first" || b?.op !== "setBinding" || b.tapSwap !== "second" || b.holdFrom) {
+    if (a.op !== "setBinding" || a.tapSwap !== "first" || b?.op !== "setBinding" || b.tapSwap !== "second" || b.holdFrom || b.holdRead) {
       throw new Error("Incomplete tap swap in saved change");
     }
     ops.push({ op: "swapTaps", a: a.at, b: b.at });
   }
+  if (stored[0]?.holdRead && !ops.some((op) => op.op === "copyHold")) throw new Error("Missing hold copy in saved change");
   return ops;
 }
 
-function writeOps(db: Database, input: InsertChangeSetInput): string {
+function checksForEarlierWriters(base: Layout, ops: ChangeOp[], timing: HoldReads) {
+  const sources = new Map<string, Slot>();
+  for (const op of ops) {
+    if (op.op === "copyHold") sources.set(`${op.from.layerId}:${op.from.position}`, op.from);
+  }
+  const checks: ChangeOp[] = [];
+  for (const at of sources.values()) {
+    const binding = base.layers.find((layer) => layer.id === at.layerId)?.bindings[at.position];
+    if (binding) checks.push({ op: "setBinding", at, binding });
+  }
+  for (const profile of base.holdTapProfiles) {
+    if (timing.profiles.has(profile.id)) checks.push({ op: "upsertHoldTapProfile", profile });
+  }
+  for (const key of timing.settings) {
+    const setting = base.settings.find((s) => s.firmware === "qmk" && s.key === key);
+    checks.push(setting ? { op: "setFirmwareSetting", setting } : { op: "removeFirmwareSetting", firmware: "qmk", key });
+  }
+  return checks.map((op) => ({ ...op, holdRead: true }));
+}
+
+function writeOps(db: Database, input: Pick<InsertChangeSetInput, "layoutId" | "baseRevisionId" | "ops" | "status">): string {
   const ops = OpsSchema.parse(input.ops);
   if (!ops.some((op) => op.op === "swapTaps" || op.op === "copyHold")) return JSON.stringify(ops);
   const base = findRevision(db, input.layoutId, input.baseRevisionId);
   if (!base) throw new Error("Missing base revision for key edit");
-  return JSON.stringify(expandKeyEdits(base.layout, ops));
+  const { edits, timing } = expandKeyEdits(base.layout, ops);
+  if (input.status === "applied" || timing.profiles.size === 0) return JSON.stringify(edits);
+  return JSON.stringify([...checksForEarlierWriters(base.layout, ops, timing), ...edits]);
 }
 
 const TradeoffsSchema = z.object({
@@ -163,7 +197,8 @@ export function listConversationChangeSets(db: Database, conversationId: string)
 
 /** Marks a proposed change set applied, keeping the validation it was applied under, and supersedes the rest of its proposal group. */
 export function markApplied(db: Database, cs: ChangeSetRow, validation: unknown, now = Date.now()): void {
-  db.query("UPDATE change_sets SET status = 'applied', validation = ?, decided_at = ? WHERE id = ?").run(JSON.stringify(validation), now, cs.id);
+  const edits = cs.ops.some((op) => op.op === "copyHold") ? writeOps(db, { ...cs, status: "applied" }) : null;
+  db.query("UPDATE change_sets SET status = 'applied', validation = ?, decided_at = ?, ops = COALESCE(?, ops) WHERE id = ?").run(JSON.stringify(validation), now, edits, cs.id);
   if (cs.proposalGroup !== null) {
     db.query("UPDATE change_sets SET status = 'superseded', decided_at = ? WHERE proposal_group = ? AND id != ? AND status = 'proposed'").run(now, cs.proposalGroup, cs.id);
   }

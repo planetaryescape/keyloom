@@ -3942,9 +3942,11 @@ Keep the direct return check for changes and transfers. When the [saved ZMK bind
 
 D types D when tapped and acts as Control when held. To put Control under W too, choose **Copy** on D then **Paste hold…** on W. The W stays. Both keys now share the same timing profile, so a later edit to that profile affects both. Show that link before saving. Keep **Paste** and the clipboard shortcut for whole keys.
 
-Use a separate `copyHold` operation. The validator reads both slots and checks the result on that board. If the base revision changes, check the timing at the point of each copy. A swap earlier in the proposal can change which profile a key uses. On QMK, a profile may inherit the tapping term and other settings. A change to an inherited setting needs another preview too.
+Use a separate `copyHold` operation. The validator reads both slots and checks the result on that board. If the base revision changes, check the timing at each copy and at the end of the proposal. A swap before the copy can change which profile a key uses. On QMK, removing a profile override after the copy can make the hold depend on the board’s tapping term. A change to an inherited setting needs another preview too.
 
 A selection can include a blank key or one with the same hold and timing. Show which keys will stay as they are. Save only the changes and any drops the person agreed to in one revision. An older server rejects an unknown operation. An older reader can still show the saved destination binding (D-729).
+
+An older CLI can apply a pending proposal from the same database as the desktop app. Storing only the destination would let it miss changes to the source and timing. Put the original source, profiles and inherited settings before the assignments. For an absent setting, keep the firmware default. Older versions list those values as operations and compare them with the current layout before writing. On a match they leave the layout unchanged. The current version recognises the marked checks, shows the copy and removes the checks when it applies the proposal. An edit from the key card goes straight to history without them.
 
 [Compare the preview and the saved keys](../research/ui-audit/copy-hold/README.md).
 

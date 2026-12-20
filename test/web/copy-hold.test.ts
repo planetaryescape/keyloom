@@ -150,7 +150,7 @@ test("a copy checks inherited QMK timing but ignores unrelated or overridden set
   const inherit = { op: "upsertHoldTapProfile", profile: { ...original.holdTapProfiles[0]!, options: {} } } as const;
   const conflict = [{ label: "setting qmk:TAPPING_TERM" }];
   expect(staleConflicts(original, changed, [inherit, copy])).toEqual(conflict);
-  expect(staleConflicts(original, changed, [copy, inherit])).toEqual([]);
+  expect(staleConflicts(original, changed, [copy, inherit])).toEqual(conflict);
   original.holdTapProfiles[0]!.options = {};
   changed.holdTapProfiles[0]!.options = {};
   expect(staleConflicts(original, changed, [copy])).toEqual(conflict);
