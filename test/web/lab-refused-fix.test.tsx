@@ -73,6 +73,50 @@ test("a fix keyloom never proposed, being tried, offers Type again in Apply's pl
   expect(out).not.toMatch(/>Apply</);
 });
 
+test("a timing fix follows the finding, while a finger drill leads with all ten fingers", async () => {
+  const model = lab(suggestion("Keep these keys"), null);
+  if (model.phase.kind !== "readout") throw new Error("Expected a readout");
+  const results = model.phase.readout;
+  results.fingersLead = "Your left index made four errors.";
+  results.findings = [{ id: "fg", kind: "misfireHold", sentence: "F sent Shift.", positions: [16, 17] }];
+  const stage = () => <LabPanel lab={model} heat="speed" onHeat={() => {}} onTry={() => {}} onApply={async () => {}} onClose={() => {}} />;
+  const { render } = await mount(stage());
+  const order = () => Array.from(document.querySelectorAll(".lab-headline, .lab-fingers, .lab-finding, .lab-fix"), (element) => element.className);
+  expect(order()).toEqual(["lab-headline", "lab-finding", "lab-fix", "lab-fingers"]);
+  expect(document.querySelectorAll(".lab-finger-rows li")).toHaveLength(10);
+  expect(document.querySelector(".lab-finding")?.getAttribute("aria-pressed")).toBe("false");
+  results.passageId = "finger-drill";
+  await render(stage());
+  expect(order()).toEqual(["lab-headline", "lab-fingers", "lab-finding", "lab-fix"]);
+  expect(document.querySelectorAll(".lab-finger-rows li")).toHaveLength(10);
+});
+
+test("opening a finding shows its replay and lists each fix once, keeping the other fixes available", async () => {
+  const example = { position: 16, held: "F", next: "G", heldMs: 296, overlapMs: 92, termMs: 280 };
+  const model = lab({ ...suggestion(null), example, before: 1, removed: 1 }, null);
+  if (model.phase.kind !== "readout") throw new Error("Expected a readout");
+  const phase = model.phase;
+  phase.readout.suggestions.unshift({ ...suggestion(null), title: "Change the right hand", example: { ...example, position: 21 } });
+  phase.readout.findings = [{ id: "fg", kind: "misfireHold", sentence: "F sent Shift.", positions: [16, 17] }];
+  model.openFinding = (id) => { phase.open = id; };
+  const stage = () => <LabPanel lab={model} heat="speed" onHeat={() => {}} onTry={() => {}} onApply={async () => {}} onClose={() => {}} />;
+  const { render } = await mount(stage());
+  const toggle = async () => {
+    await act(async () => button("F sent Shift.")?.click());
+    await render(stage());
+  };
+  await toggle();
+  expect(document.querySelector(".lab-finding")?.getAttribute("aria-expanded")).toBe("true");
+  expect(document.querySelector(".lab-finding-more")?.textContent).toContain("You held F for 296 ms.");
+  expect(document.querySelector(".lab-finding-more .lab-fix")?.textContent).toContain("1 misfire removed, none added");
+  expect(document.querySelector(".lab-suggestions .lab-fix")?.textContent).toContain("Change the right hand");
+  expect(document.querySelectorAll(".lab-fix")).toHaveLength(2);
+  expect(button(READ_WITH_FIXES)).toBeDefined();
+  await toggle();
+  expect(document.querySelector(".lab-finding-more")).toBeNull();
+  expect(document.querySelectorAll(".lab-suggestions .lab-fix")).toHaveLength(2);
+});
+
 test("a recording can be previewed without applying it and going back restores the right button", async () => {
   const base = suggestion(null);
   const proposal: NonNullable<typeof base.proposal> = {
@@ -92,6 +136,7 @@ test("a recording can be previewed without applying it and going back restores t
   };
   const { render } = await mount(renderStage(null));
   const second = () => document.querySelectorAll<HTMLButtonElement>(".lab-fix .bar-apply").item(1);
+  expect(document.getElementById(second().getAttribute("aria-describedby") ?? "")?.textContent).toBe(s.title);
   await act(async () => second()?.click());
   await render(renderStage(1));
   expect(document.activeElement?.textContent).toBe(s.title);
@@ -104,6 +149,7 @@ test("a recording can be previewed without applying it and going back restores t
 
 test("a replay names all four counts even when a change removes some misfires and adds another", async () => {
   const s = { ...suggestion(null), before: 6, after: 3, removed: 4, introduced: 1 };
+  expect(render(s, null)).toContain("4 of 6 misfires removed, 1 added");
   await mount(<LabPanel lab={lab(s, 0)} heat="speed" onHeat={() => {}} onTry={() => {}} onApply={async () => {}} onClose={() => {}} />);
   const table = document.querySelector("table.lab-count");
   expect(table?.querySelector("caption")?.textContent).toBe("Misfires on these keys");

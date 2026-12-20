@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, ClipboardCheck, LoaderCircle, Play, RotateCw, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, ClipboardCheck, LoaderCircle, Play, RotateCw, X } from "lucide-react";
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FingerReadout, LabPassage, LabReadout } from "../../api/lab.ts";
 import type { ProposalCard } from "../../api/http.ts";
@@ -166,6 +166,7 @@ export function LabPanel({ lab, heat, onHeat, onTry, onApply, onClose }: {
   onClose: () => void;
 }) {
   const returnTo = useRef<string | null>(null);
+  const fixId = useId();
   const { phase } = lab;
   if (phase.kind !== "readout") return null;
   const { readout, session } = phase;
@@ -173,18 +174,19 @@ export function LabPanel({ lab, heat, onHeat, onTry, onApply, onClose }: {
     const s = readout.suggestions[phase.trying];
     if (s !== undefined) return <TryFix token={lab.token} suggestion={s} onBack={() => { lab.tryFix(null); onTry(null); }} onAgain={() => { onTry(null); lab.again(); }} onApply={onApply} />;
   }
-  const renderFix = (i: number, place: "finding" | "list") => {
+  const renderFix = (i: number) => {
     const s = readout.suggestions[i];
     if (!s) return null;
-    const anchor = `${session.id}-${place}-${i}`;
+    const anchor = `${session.id}-${i}`;
     return (
       <div key={anchor} className="lab-fix">
-        <p><strong>{s.title}</strong></p>
-        <p className="lab-note">{s.removed} of {s.before} misfires gone, {s.introduced === 0 ? "none new" : `${s.introduced} new`}</p>
+        <p id={`${fixId}-${i}`}><strong>{s.title}</strong></p>
+        <p className="lab-note">{fixResult(s)}</p>
         {s.proposal === null ? <p className="lab-note">{noProposalWords(s.problem)}</p> : (
           <button
             type="button"
             className="bar-apply"
+            aria-describedby={`${fixId}-${i}`}
             ref={(button) => {
               if (button && returnTo.current === anchor) {
                 returnTo.current = null;
@@ -205,8 +207,6 @@ export function LabPanel({ lab, heat, onHeat, onTry, onApply, onClose }: {
   };
   const drill = readout.passageId === "finger-drill";
   const fingers = <Fingers readout={readout} heat={heat} onHeat={onHeat} />;
-  // The per-finger findings are what the headline and the fingers block already say; listing them again would bury the misfires.
-  const findings = readout.findings.filter((f) => f.kind !== "slow-finger" && f.kind !== "errors-by-finger");
   return (
     <section className="lab-panel" aria-label="What your hands do">
       <header className="lab-head">
@@ -221,29 +221,11 @@ export function LabPanel({ lab, heat, onHeat, onTry, onApply, onClose }: {
             finger drill the fingers block follows it (BK: "test how fast each finger is"); otherwise the misfires do. */}
         <p className="lab-headline">{readout.fingersLead}</p>
         {drill ? fingers : null}
-        {findings.length === 0 ? <p className="lab-note">Nothing went wrong with the timing in this recording.</p> : null}
-        <ul className="lab-findings">
-          {findings.map((f) => (
-            <li key={f.id}>
-              <button type="button" className="lab-finding" aria-expanded={phase.open === f.id} onClick={() => lab.openFinding(phase.open === f.id ? null : f.id)}>
-                {f.positions.length > 0 ? <i className="lab-dot" aria-hidden="true" /> : null}
-                <span>{f.sentence}</span>
-              </button>
-              {phase.open === f.id ? <FindingMore positions={f.positions} suggestions={readout.suggestions} renderFix={renderFix} /> : null}
-            </li>
-          ))}
-        </ul>
+        <Findings readout={readout} open={phase.open} onOpen={lab.openFinding} renderFix={renderFix} />
+        {readout.suggestions.some(notProposed) ? (
+          <button type="button" className="sheet-action" onClick={() => void lab.showSession(session.id, true)}><RotateCw size={13} aria-hidden="true" />{READ_WITH_FIXES}</button>
+        ) : null}
         {drill ? null : fingers}
-        {readout.suggestions.length === 0 ? null : (
-          <div className="lab-fixes">
-            <h3>Fixes keyloom tried on your typing</h3>
-            {readout.suggestions.map((_, i) => renderFix(i, "list"))}
-            {/* A read-out made without proposals (`lab analyse --no-propose`) reads the recording again with them; the web route proposes. */}
-            {readout.suggestions.some(notProposed) ? (
-              <button type="button" className="sheet-action" onClick={() => void lab.showSession(session.id, true)}><RotateCw size={13} aria-hidden="true" />{READ_WITH_FIXES}</button>
-            ) : null}
-          </div>
-        )}
         {readout.notes.length === 0 ? null : <p className="lab-note">{readout.notes.join(" ")}</p>}
       </div>
       <footer className="lab-foot">
@@ -289,16 +271,57 @@ function Fingers({ readout, heat, onHeat }: { readout: LabReadout; heat: "speed"
   );
 }
 
-/** A finding opened (l2): one of its misfires slowed down, and the fixes keyloom tried on those keys. */
-function FindingMore({ positions, suggestions, renderFix }: { positions: number[]; suggestions: LabReadout["suggestions"]; renderFix: (index: number, place: "finding") => ReactNode }) {
-  const related = suggestions.flatMap((s, i) => (s.example !== null && positions.includes(s.example.position) ? [{ s, i }] : []));
-  const example = related.find(({ s }) => s.example !== null)?.s.example ?? null;
-  if (related.length === 0) return null;
+function fixResult({ removed, before, introduced }: LabReadout["suggestions"][number]) {
+  const count = removed === before ? removed : `${removed} of ${before}`;
+  return `${count} ${before === 1 ? "misfire" : "misfires"} removed, ${introduced || "none"} added`;
+}
+
+function Findings({ readout, open, onOpen, renderFix }: {
+  readout: LabReadout;
+  open: string | null;
+  onOpen: Lab["openFinding"];
+  renderFix: (index: number) => ReactNode;
+}) {
+  const findings = readout.findings.filter((f) => f.kind !== "slow-finger" && f.kind !== "errors-by-finger");
+  const fixes = readout.suggestions.map(({ example }, index) => ({ example, index }));
+  const rows = findings.map((finding) => ({
+    finding,
+    related: fixes.filter(({ example }) => example && finding.positions.includes(example.position)),
+  }));
+  const shown = rows.find(({ finding }) => finding.id === open)?.related ?? [];
+  const remaining = fixes.filter((fix) => !shown.includes(fix));
   return (
-    <div className="lab-finding-more">
-      {example === null ? null : <TimingExample example={example} />}
-      {related.map(({ i }) => renderFix(i, "finding"))}
-    </div>
+    <>
+      {rows.length === 0 && fixes.length === 0 ? <p className="lab-note">Nothing went wrong with the timing in this recording.</p> : null}
+      <ul className="lab-findings">
+        {rows.map(({ finding, related }) => {
+          const active = finding.id === open;
+          const example = related[0]?.example;
+          if (finding.positions.length === 0) return <li key={finding.id} className="lab-note">{finding.sentence}</li>;
+          return (
+            <li key={finding.id}>
+              <button type="button" className="lab-finding" aria-expanded={example ? active : undefined} aria-pressed={example ? undefined : active} onClick={() => onOpen(active ? null : finding.id)}>
+                <i className="lab-dot" aria-hidden="true" />
+                <span>{finding.sentence}</span>
+                {example && <ChevronDown size={14} aria-hidden="true" />}
+              </button>
+              {active && example && (
+                <div className="lab-finding-more">
+                  <TimingExample example={example} />
+                  {related.map(({ index }) => renderFix(index))}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {remaining.length > 0 && (
+        <div className="lab-suggestions">
+          <h3>{shown.length ? "Other fixes" : "Fixes tested on this recording"}</h3>
+          {remaining.map(({ index }) => renderFix(index))}
+        </div>
+      )}
+    </>
   );
 }
 
