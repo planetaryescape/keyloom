@@ -68,6 +68,10 @@ test("a tap dance and a custom key keep their actions, and a macro keeps its tap
 test("copying the hold to two positions shares timing, keeps taps and leaves the source intact", () => {
   const doc = setup();
   const second = { ...copy, to: { layerId: "symbols", position: 2 } };
+  expect(planHolds(doc, from, [to])?.summary).toBe("Copied the hold from D to W on Base");
+  expect(planHolds(doc, from, [to, { ...to, position: 2 }])?.summary).toBe("Copied the hold from D to W and E on Base");
+  expect(planHolds(doc, from, [second.to])?.summary).toBe("Copied the hold from D on Base to R on Symbols");
+  expect(planHolds(doc, from, [to])?.dropReason).toBe("Replaced by the hold from D on Base");
   const changed = applyOps(doc, [ChangeOpSchema.parse(copy), ChangeOpSchema.parse(second)]);
   if (!changed.ok) throw Error("Expected a copy");
   expect(changed.layout.layers[0]?.bindings).toEqual([control, held("W"), key("E"), key("T")]);

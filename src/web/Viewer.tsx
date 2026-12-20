@@ -1348,7 +1348,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     if (!plan || !first) return;
     const transfer: AppliedKeys = plan.ops.length === 1 ? keyTransfer(from, first.to, "copyHold")
       : { layerId: first.to.layerId, positions: plan.ops.map(({ to }) => to.position), part: "hold" };
-    const dropReason = `Replaced by the hold from ${keyIn(layout, from)}`;
+    const { dropReason } = plan;
     await perform([...plan.ops, ...dropOps(drops, dropReason)], plan.summary, {
       transfer, dropReason, onSuccess: () => { setChatSelection(null); setSelectMode(false); },
     });
