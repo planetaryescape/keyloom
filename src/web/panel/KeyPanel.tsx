@@ -800,6 +800,27 @@ export function KeyPanel(props: Props) {
 
         {openSlotPicker()}
 
+        {binding === null ? null : (
+          <LostFunctions
+            layout={layout}
+            replacement={swap?.toLabel}
+            rows={lostNow}
+            strandedCount={strandedNow.length}
+            strandedLayers={[...new Set(strandedNow.flatMap((lost) => lost.was.map((was) => layout.layers.find((l) => l.id === was.layerId)?.name ?? "another layer")))]}
+            drops={drops}
+            placements={placements}
+            placing={placing?.function ?? null}
+            onDrop={(fns) => decideDrops(fns, true)}
+            onKeep={(fn) => decideDrops([fn], false)}
+            onPlace={(lost) => {
+              const placeable = placeableBinding(layout, lost);
+              if (placeable !== null) onPlace({ function: lost.function, binding: placeable });
+            }}
+            onCancelPlace={() => onPlace(null)}
+            onUnplace={onUnplace}
+          />
+        )}
+
         {/* Empty slots get named buttons: the cap's corners are too small for words, and hidden corners went unfound (BK, 2026-10-16). */}
         {picker === null && (doubleRegion?.text === null || thenHoldRegion?.text === null) ? (
           <div className="card-slots" role="group" aria-label="Add to this key">
@@ -883,26 +904,6 @@ export function KeyPanel(props: Props) {
           />
         ) : null}
 
-        {binding === null ? null : (
-          <LostFunctions
-            layout={layout}
-            replacement={swap?.toLabel}
-            rows={lostNow}
-            strandedCount={strandedNow.length}
-            strandedLayers={[...new Set(strandedNow.flatMap((lost) => lost.was.map((was) => layout.layers.find((l) => l.id === was.layerId)?.name ?? "another layer")))]}
-            drops={drops}
-            placements={placements}
-            placing={placing?.function ?? null}
-            onDrop={(fns) => decideDrops(fns, true)}
-            onKeep={(fn) => decideDrops([fn], false)}
-            onPlace={(lost) => {
-              const placeable = placeableBinding(layout, lost);
-              if (placeable !== null) onPlace({ function: lost.function, binding: placeable });
-            }}
-            onCancelPlace={() => onPlace(null)}
-            onUnplace={onUnplace}
-          />
-        )}
         {/* Only what needs saying: problems, warnings, or a check that couldn't run. A clean change says nothing; Apply is enough. */}
         {binding === null || !(check.state.status === "error" || (check.state.status === "done" && (!check.state.result.ok || check.state.result.warnings.length > 0))) ? null : (
           <div ref={explanation} className="card-explanation" tabIndex={-1}>

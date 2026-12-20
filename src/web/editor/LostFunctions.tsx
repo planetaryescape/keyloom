@@ -59,10 +59,10 @@ export function LostFunctions({
                     <button type="button" className="button" onClick={onCancelPlace}>Cancel</button>
                   ) : (
                     <>
-                      {canDrop ? <button type="button" className="button" onClick={() => onDrop([lost.function])}>Drop {name}</button> : null}
                       {placeableBinding(layout, lost) === null ? null : (
-                        <button type="button" className="button" onClick={() => onPlace(lost)}>Put {name} somewhere first</button>
+                        <button type="button" className="button" onClick={() => onPlace(lost)}>Move {name} first</button>
                       )}
+                      {canDrop ? <button type="button" className="button" onClick={() => onDrop([lost.function])}>Drop {name}</button> : null}
                     </>
                   )}
                 </div>

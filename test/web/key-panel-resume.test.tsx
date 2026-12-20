@@ -75,6 +75,8 @@ test("Drop and Keep return focus to the card so Enter can finish the checked cha
       expect(document.activeElement === card).toBe(true);
     };
     await enter();
+    expect([...document.querySelectorAll(".lost-actions button")].map((button) => button.textContent)).toEqual(["Move Q first", "Drop Q"]);
+    expect(document.querySelector(".lost ~ .card-slots")).not.toBeNull();
     await choose("Drop Q");
     await choose("Keep it");
     await enter();
