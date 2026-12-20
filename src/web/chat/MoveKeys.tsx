@@ -22,7 +22,7 @@ export function moveCap(layout: Layout, index: number, position: number, unit: n
   return legend && <KeySample position={position} unit={unit} tone={legend.kind} legend={legend} layer={layout.layers[index]} />;
 }
 
-export function MoveChange({ layout, board, geometry, at, source, replacement, holdOnly }: {
+type MoveChangeProps = {
   layout: Layout;
   board: BoardDefinition;
   geometry: Geometry | undefined;
@@ -30,27 +30,37 @@ export function MoveChange({ layout, board, geometry, at, source, replacement, h
   source: Slot;
   replacement?: Binding | undefined;
   holdOnly?: boolean;
-}) {
+};
+
+function moveWords({ layout, board, at, replacement, holdOnly }: MoveChangeProps, before: Binding, after: Binding) {
+  const arrow = <> <span aria-hidden="true">→</span><span className="sr-only"> changes to </span> </>;
+  if (holdOnly && after.kind === "holdTap" && before.kind === "holdTap") {
+    const previous = heldAction(before, layout);
+    const next = heldAction(after, layout);
+    return <p>{keyLabel(layout, at)} on tap<br />
+      {previous === next ? <>Hold for {next}</> : <>{previous}{arrow}{next}</>}
+      {before.profileId !== after.profileId && <><br />{holdTiming(before, layout, board)}{arrow}{holdTiming(after, layout, board)}</>}
+    </p>;
+  }
+  if (holdOnly && before.kind === "key" && !before.mods?.length) return <p>{moveAction(after, layout)}</p>;
+  if (replacement?.kind === "holdTap" && before.kind === "holdTap") {
+    return <p>Tap {keyWords(before.tap.code)}{arrow}{keyWords(replacement.tap.code)}<br />Hold for {heldAction(before, layout)}</p>;
+  }
+  return <p>{moveAction(before, layout)}{arrow}{moveAction(after, layout)}</p>;
+}
+
+export function MoveChange(props: MoveChangeProps) {
+  const { layout, board, geometry, at, source, replacement } = props;
   const index = layout.layers.findIndex((layer) => layer.id === at.layerId);
   const before = layout.layers[index]?.bindings[at.position];
   const after = replacement ?? layout.layers.find((layer) => layer.id === source.layerId)?.bindings[source.position];
   if (!before || !after) return null;
-  const arrow = <> <span aria-hidden="true">→</span><span className="sr-only"> changes to </span> </>;
   return (
     <div className="move-preview-row">
       <div className="transfer-pair" aria-hidden="true">{moveCap(layout, index, at.position, 46)}<ArrowRight size={15} />{moveCap(layout, index, at.position, 46, after)}</div>
       <div>
         <strong>{movePlace(board, geometry, at.position)}{at.layerId !== source.layerId && ` · ${layerName(layout, at.layerId)}`}</strong>
-        {holdOnly && after.kind === "holdTap" && before.kind === "holdTap"
-          ? <p>{keyLabel(layout, at)} on tap<br />
-            {heldAction(before, layout) === heldAction(after, layout) ? <>Hold for {heldAction(after, layout)}</> : <>{heldAction(before, layout)}{arrow}{heldAction(after, layout)}</>}
-            {before.profileId !== after.profileId && <><br />{holdTiming(before, layout, board)}{arrow}{holdTiming(after, layout, board)}</>}
-          </p>
-          : holdOnly && before.kind === "key" && !before.mods?.length
-          ? <p>{moveAction(after, layout)}</p>
-          : replacement?.kind === "holdTap" && before.kind === "holdTap"
-          ? <p>Tap {keyWords(before.tap.code)}{arrow}{keyWords(replacement.tap.code)}<br />Hold for {heldAction(before, layout)}</p>
-          : <p>{moveAction(before, layout)}{arrow}{moveAction(after, layout)}</p>}
+        {moveWords(props, before, after)}
       </div>
     </div>
   );

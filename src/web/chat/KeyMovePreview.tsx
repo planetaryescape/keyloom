@@ -78,6 +78,13 @@ function holdTitle(plan: HoldPlan, layout: Layout) {
   return tap ? `Hold ${physicalKeyName(tap)} for ${action}?` : `Copy the ${action} hold?`;
 }
 
+function holdPrompt(count: number, source: string, blocked: boolean, names: readonly string[]) {
+  const reason = blocked ? "The layout changed. Close this preview and check the keys again."
+    : count === 0 ? "No keys would change." : `Keep ${count === 1 ? "the tap" : "each tap"}. Share the timing with ${source}.`;
+  const confirmLabel = names.length ? confirmWords(true, names) : count > 1 ? `Copy to ${count} keys` : "Copy hold";
+  return { reason, confirmLabel };
+}
+
 function HoldDestinations({ from, plan, board, geometry, layout }: Pick<PreviewProps, "board" | "geometry" | "layout"> & {
   from: Slot;
   plan: HoldPlan;
@@ -106,8 +113,7 @@ export function HoldCopyPreview({ from, targets, board, geometry, layout, token,
   const index = layout.layers.findIndex((l) => l.id === from.layerId);
   const count = plan?.changes.length ?? 0;
   const source = keyLabel(layout, from);
-  const reason = blocked ? "The layout changed. Close this preview and check the keys again."
-    : count === 0 ? "No keys would change." : `Keep ${count === 1 ? "the tap" : "each tap"}. Share the timing with ${source}.`;
+  const { reason, confirmLabel } = holdPrompt(count, source, blocked, names);
   return (
     <ConfirmDialog
       title={blocked ? "Check the keys again" : holdTitle(plan, layout)}
@@ -129,7 +135,7 @@ export function HoldCopyPreview({ from, targets, board, geometry, layout, token,
         </div>}
         <HoldDestinations plan={plan} board={board} geometry={geometry} layout={layout} from={from} />
       </div>}
-      confirmLabel={names.length ? confirmWords(true, names) : count > 1 ? `Copy to ${count} keys` : "Copy hold"}
+      confirmLabel={confirmLabel}
       onConfirm={async () => { if (!blocked && ops && drops) onConfirm(drops); }}
       onClose={onClose}
     />
