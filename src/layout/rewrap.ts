@@ -7,7 +7,6 @@ import type { Binding, HoldAction, TapAction } from "./schema.ts";
 /** What copying a behaviour onto a key came to: the new binding, nothing to do, or why the key can't take it. */
 export type Rewrapped = { binding: Binding } | { unchanged: true } | { skip: string };
 
-/** The key a binding types when tapped, or null when it has none of its own (layer, macro, transparent, none, modifier, native). */
 export function ownTap(binding: Binding): TapAction | null {
   if (binding.kind === "key") return { code: binding.code, ...(binding.mods ? { mods: binding.mods } : {}) };
   if (binding.kind === "macro") return { code: "", macroId: binding.macroId };
@@ -38,7 +37,15 @@ export function swapTaps(a: Binding, b: Binding) {
 
 export const NO_TAP = "it has no key of its own to keep as the tap";
 
+export function holdCopyLimit(binding: Binding | undefined) {
+  if (binding?.kind === "tapDance") return "Open the tap dance to edit its hold separately.";
+  if (binding?.kind === "native") return "Keyloom can’t copy a hold to or from this custom action.";
+  return null;
+}
+
 export function copyHold(source: Binding, destination: Binding): Binding | { skip: string } {
+  const limit = holdCopyLimit(source) ?? holdCopyLimit(destination);
+  if (limit) return { skip: limit };
   if (source.kind !== "holdTap") return { skip: "The source key needs a hold action." };
   const result = withHold(destination, source.hold, source.profileId);
   return "skip" in result ? { skip: "The destination needs a tap to keep." } : result;

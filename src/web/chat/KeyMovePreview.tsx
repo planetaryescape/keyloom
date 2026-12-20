@@ -3,13 +3,14 @@ import { useEffect, useRef } from "react";
 import type { BoardDefinition, Geometry } from "../../boards/schema.ts";
 import { keyWords } from "../../layout/describe.ts";
 import type { Slot } from "../../layout/change.ts";
+import { holdCopyLimit } from "../../layout/rewrap.ts";
 import type { Layout } from "../../layout/schema.ts";
 import { ConfirmDialog } from "../configs/ConfigDialogs.tsx";
 import { Silhouette } from "../keyboard/Silhouette.tsx";
 import { functionName } from "../editor/function-label.ts";
 import { ChoiceGroup } from "../editor/ChoiceGroup.tsx";
 import { dropsToAllow } from "../editor/lost-functions.ts";
-import { copyOps, holdCopy, planHolds, tapSwap } from "../editor/move-ops.ts";
+import { bindingAt, copyOps, holdCopy, planHolds, tapSwap } from "../editor/move-ops.ts";
 import { type CheckState, useOpsCheck } from "../editor/useCheck.ts";
 import { MoveChange, moveCap, movePlace } from "./MoveKeys.tsx";
 import { RetryOrRestart } from "../shell/UnexpectedWayOut.tsx";
@@ -107,7 +108,9 @@ export function HoldCopyPreview({ from, targets, board, geometry, layout, token,
         {plan.changes.map(({ op, after }) => <MoveChange key={`${op.to.layerId}:${op.to.position}`} board={board} geometry={geometry}
           layout={layout} at={op.to} source={from} replacement={after} holdOnly />)}
         {plan.same > 0 && <p className="muted">{plan.same === 1 ? "One key already has" : `${plan.same} keys already have`} this hold and timing.</p>}
-        {plan.skipped.map((slot) => <p className="muted" key={`${slot.layerId}:${slot.position}`}>Skipped {movePlace(board, geometry, slot.position)}. This key has no tap to keep.</p>)}
+        {plan.skipped.map((slot) => <p className="muted" key={`${slot.layerId}:${slot.position}`}>
+          Skipped {movePlace(board, geometry, slot.position)}. {holdCopyLimit(bindingAt(layout, slot)) ?? "This key has no tap to keep."}
+        </p>)}
       </div>}
       confirmLabel={names.length ? confirmWords(true, names) : count > 1 ? `Copy to ${count} keys` : "Copy hold"}
       onConfirm={async () => { if (!blocked && ops && drops) onConfirm(drops); }}

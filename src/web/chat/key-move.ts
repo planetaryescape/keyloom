@@ -74,7 +74,9 @@ const COPY = /^(?:please )?copy ([^?？\r\n]{1,32}) (?:to|onto) ([^?？\r\n]{1,3
 const SELECTED = /^(?:please )?(swap|exchange|copy)(?: (?:these|the selected)(?: keys)?| them)?[.!]?$/i;
 const COPY_HOLD = /^(?:please )?copy (?:just )?(?:the )?hold (?:from|on|of) ([^?？\r\n]{1,32}?) (?:to|onto) ([^?？\r\n]{1,32}?)[.!]?$/i;
 const HELD_KEY = /^(?:please )?copy (?:just )?([^?？\r\n]{1,32}?)(?:['’]s)? hold (?:to|onto) ([^?？\r\n]{1,32}?)[.!]?$/i;
-const SELECTED_HOLD = /^(?:please )?copy (?:just )?(?:the )?hold[.!]?$/i;
+export function requestsSelectedHold(text: string) {
+  return /^(?:please )?copy (?:just )?(?:the )?hold[.!]?$/i.test(text.trim().replace(/[ \t]+/g, " "));
+}
 
 function movePhrase(text: string) {
   const hold = COPY_HOLD.exec(text) ?? HELD_KEY.exec(text);
@@ -207,7 +209,7 @@ function remapRequest(text: string, layout: Layout, layerId: string, selection: 
 function moveRequest(text: string, layout: Layout, layerId: string, selection: ChatSelection | null, lookup = matchingKeys): KeyMove | KeyChoice | null {
   const request = text.trim().replace(/[ \t]+/g, " ");
   if (selection) {
-    const action = SELECTED_TAPS.test(request) ? "taps" : SELECTED_HOLD.test(request) ? "copy hold" : SELECTED.exec(request)?.[1]?.toLowerCase();
+    const action = SELECTED_TAPS.test(request) ? "taps" : requestsSelectedHold(request) ? "copy hold" : SELECTED.exec(request)?.[1]?.toLowerCase();
     if (selection.layerId !== layerId || selection.positions.length !== 2 || !action) return null;
     const [from, to] = selection.positions;
     if (from === undefined || to === undefined) return null;

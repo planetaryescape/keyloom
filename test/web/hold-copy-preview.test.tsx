@@ -81,6 +81,17 @@ test("the same hold with different timing shows both terms and cancels a pending
   }
 });
 
+test("a skipped tap dance keeps its double tap and explains why the hold cannot move", async () => {
+  const layout = config();
+  layout.tapDances.push({ id: "dance", name: "B twice", tap: { kind: "key", code: "B" }, doubleTap: { kind: "key", code: "E" } });
+  layout.layers[0]!.bindings[1] = { kind: "tapDance", tapDanceId: "dance" };
+  const root = await mount(<HoldCopyPreview {...props} stale={false} from={source} layout={layout} targets={[dest]} onConfirm={() => {}} />);
+  expect(submit()).toBeNull();
+  expect(document.body.textContent).toContain("Open the tap dance");
+  expect(document.body.textContent).not.toContain("no tap");
+  await root.render(null);
+});
+
 test("the preview shows repeated and unavailable targets before one save", async () => {
   const layout = config();
   const other = { layerId: "base", position: 3 };

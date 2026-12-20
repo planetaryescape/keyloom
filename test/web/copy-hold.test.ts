@@ -29,6 +29,41 @@ test("asking for a hold never becomes a whole-key copy", () => {
   }
 });
 
+test("an unavailable hold copy explains the exact keys and leaves the direction alone", () => {
+  const doc = setup();
+  doc.layers[0]!.bindings[2] = held("E");
+  doc.layers[0]!.bindings[3] = { kind: "modifier", mods: ["LCTL"] };
+  const search = keySearch(doc);
+  const reason = (request: string, positions?: number[]) => search(request, "base", positions ? { layerId: "base", positions } : null, true);
+  expect(reason("Copy W’s hold to D")).toEqual({ kind: "no-match", message: "W has no hold to copy. Hold D for Left Control." });
+  expect(reason("Copy D’s hold to E")).toEqual({ kind: "no-match", message: "E already has the same hold and timing as D." });
+  expect(reason("Copy D's hold to Left Control")).toEqual({ kind: "no-match", message: "Left Control has no tap to keep. Choose a key that types something." });
+  expect(reason("Copy hold", [0, 2])).toEqual({ kind: "no-match", message: "These keys already share a hold and timing." });
+  expect(reason("Copy hold", [1, 3])).toEqual({ kind: "no-match", message: "Neither selected key has a hold to copy." });
+  expect(reason("Copy hold", [0, 3])).toEqual({ kind: "no-match", message: "Choose a second key with a tap to keep." });
+  expect(reason("Copy just the hold", [1])).toEqual({ kind: "no-match", message: "Pick two keys, including one with a hold." });
+  expect(reason("Should I copy the hold?", [1, 3])).toBeNull();
+  expect(reason("Copy W's hold to D and swap E and T")).toBeNull();
+});
+
+test("a tap dance and a custom key keep their actions, and a macro keeps its tap", () => {
+  const doc = setup();
+  doc.tapDances.push({ id: "dance", name: "W twice", tap: { kind: "key", code: "W" }, doubleTap: { kind: "key", code: "E" } });
+  doc.layers[0]!.bindings[1] = { kind: "tapDance", tapDanceId: "dance" };
+  doc.layers[0]!.bindings[2] = { kind: "native", firmware: "qmk", source: "MY_KEY", label: "Custom" };
+  doc.macros.push({ id: "address", name: "Address", steps: [{ op: "tap", code: "A" }] });
+  doc.layers[0]!.bindings[3] = { kind: "macro", macroId: "address" };
+  const search = keySearch(doc);
+  for (const request of ["Copy D’s hold to W", "Copy W’s hold to D"]) {
+    expect(search(request, "base", null, true)).toEqual({ kind: "no-match", message: "Open the tap dance to edit its hold separately." });
+  }
+  expect(search("Copy hold", "base", { layerId: "base", positions: [2, 0] }, true)).toMatchObject({ kind: "no-match", message: expect.stringContaining("custom action") });
+  const plan = planHolds(doc, from, [to, { ...to, position: 2 }, { ...to, position: 3 }]);
+  expect(plan?.skipped).toEqual([to, { ...to, position: 2 }]);
+  expect(plan?.changes.map((change) => change.after.tap)).toEqual([{ code: "", macroId: "address" }]);
+  expect(applyOps(doc, [copy])).toMatchObject({ ok: false, error: { message: expect.stringContaining("tap dance") } });
+});
+
 test("copying the hold to two positions shares timing, keeps taps and leaves the source intact", () => {
   const doc = setup();
   const second = { ...copy, to: { layerId: "symbols", position: 2 } };
