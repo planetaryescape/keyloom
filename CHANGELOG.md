@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.94.0](https://github.com/planetaryescape/keyloom/compare/v0.93.0...v0.94.0) (2026-12-20)
+
+
+### Features
+
+* answer questions about leaving a layer from the saved keys ([3fb20d6](https://github.com/planetaryescape/keyloom/commit/3fb20d63e4e07ff559974c86036492cec9b9f253))
+* check for a way back through a held layer before suggesting a remap ([100c936](https://github.com/planetaryescape/keyloom/commit/100c93681bbdfa528b28be377518571deb667325))
+* play a return sequence on the two physical keys ([2d320ab](https://github.com/planetaryescape/keyloom/commit/2d320ab0172c6a5a848a044f14020797ffc30064))
+* show how to get back from a layer without editing the layout ([330530e](https://github.com/planetaryescape/keyloom/commit/330530e1aae2b0be7e547dedc350049bf578846d))
+
+
+### Bug Fixes
+
+* distinguish the Nav and Magic holds on Glove80 keycaps ([ee012f3](https://github.com/planetaryescape/keyloom/commit/ee012f3ba759dc0447766cfd464018fddd15a09a))
+* keep thumb keys and their legends visible beside a short guide ([988659b](https://github.com/planetaryescape/keyloom/commit/988659b21f9f424ffb1cd27ed3df08a2dc190004))
+* withhold return advice when layer or timing rules are ambiguous ([1f6ba8e](https://github.com/planetaryescape/keyloom/commit/1f6ba8ed4b8d292a29b787b107832592e9842624))
+
+
+### Performance Improvements
+
+* look up each layer and read its return timing once ([2474c41](https://github.com/planetaryescape/keyloom/commit/2474c4105dfc44ba1708c1c84e690be332d63ed5))
+
 ## [0.93.0](https://github.com/planetaryescape/keyloom/compare/v0.92.0...v0.93.0) (2026-12-20)
 
 
