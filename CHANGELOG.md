@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.95.0](https://github.com/planetaryescape/keyloom/compare/v0.94.0...v0.95.0) (2026-12-20)
+
+
+### Features
+
+* copy a hold and its timing while keeping the target tap ([d1ee7d3](https://github.com/planetaryescape/keyloom/commit/d1ee7d327baa0f2709a8a16f015b1700033ad3de))
+* copy a hold and its timing without changing what a key types ([57ecdf8](https://github.com/planetaryescape/keyloom/commit/57ecdf8eb840adedd4392b65aa05f1578e273ab1))
+* preview a copied hold in Ask, the key card and a selection ([098b6f3](https://github.com/planetaryescape/keyloom/commit/098b6f37806c9f66944aadb7ad58eddb1e830be5))
+
+
+### Bug Fixes
+
+* check hold timing again after the last edit in a proposal ([4fcfd4f](https://github.com/planetaryescape/keyloom/commit/4fcfd4f87150411d36a6e4a688624ad2071d4abc))
+* check inherited timing before copying a hold ([c25f57f](https://github.com/planetaryescape/keyloom/commit/c25f57f84f70f1ffb1bfff712898f8e39d3f8a5a))
+* check the timing used at each step of a hold copy ([052aed4](https://github.com/planetaryescape/keyloom/commit/052aed4bce39d1d6792dcdb702889399ca30a412))
+* explain why a particular hold cannot be copied ([fd35025](https://github.com/planetaryescape/keyloom/commit/fd3502507d2f2499a1c47854f54e567c88c11fda))
+* keep a hold preview open when another layout is ready ([4f321df](https://github.com/planetaryescape/keyloom/commit/4f321dfb6e6b5b77401cfe8f51652d2255a55f83))
+* keep the hold visible on the MacBook key and its saved preview ([ababf0b](https://github.com/planetaryescape/keyloom/commit/ababf0b3ce5f42ab0023c3583015878ba70fc12f))
+* keep the keyboard and saved changes in view on short screens ([f6e6d77](https://github.com/planetaryescape/keyloom/commit/f6e6d77d39196ae17c0e6ad707e07ab172732452))
+* keep the tap name and modifier side in the clipboard and preview ([65ee7e7](https://github.com/planetaryescape/keyloom/commit/65ee7e7dd3950e3d79b7480138bfb3a67c64915d))
+* name the keys and layer in the hold copy history ([53b6171](https://github.com/planetaryescape/keyloom/commit/53b6171ee58e495bc579a35a6e41bc0e0bad8c14))
+* open the key chooser on the first touch after a mouse hover ([0c7cd0d](https://github.com/planetaryescape/keyloom/commit/0c7cd0db96610b7067423361441efaf697a950f2))
+* say when the return key switches back to Base ([a3b727a](https://github.com/planetaryescape/keyloom/commit/a3b727a79a96244634e2f14a3503f81a9143aaec))
+* show the target key and fit both holds above the touch controls ([df59ae9](https://github.com/planetaryescape/keyloom/commit/df59ae9a1bf48b01c0ac68b110fbd1e04996944c))
+* size short-screen controls from the shared spacing scale ([acfa8a1](https://github.com/planetaryescape/keyloom/commit/acfa8a1b33991432137d3eefd114e40f8dd76aa5))
+* spell out which modifier a hold would replace ([c9b7614](https://github.com/planetaryescape/keyloom/commit/c9b7614c12df835232194f537d8f122444dc467d))
+
+
+### Performance Improvements
+
+* look up each layer and board setting once for a pending hold ([fb96488](https://github.com/planetaryescape/keyloom/commit/fb9648841839bb46299f91214abda3a28382bcb9))
+
 ## [0.94.0](https://github.com/planetaryescape/keyloom/compare/v0.93.0...v0.94.0) (2026-12-20)
 
 
