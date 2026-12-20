@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { TimingExample } from "../../src/web/lab/Replay.tsx";
-import { mount, setUpDom } from "../helpers/dom.tsx";
+import { act, mount, setUpDom } from "../helpers/dom.tsx";
 
 await setUpDom();
 
@@ -23,5 +23,20 @@ test("a short press uses the tap limit for scale and a later key with no overlap
   expect(document.querySelector(".lab-term")).toBeNull();
   expect(document.querySelector(".lab-onset")).toBeNull();
   expect(document.querySelector("figcaption")?.textContent).toBe("You held S for 0 ms.");
+  expect(document.querySelector(".lab-example button")).toBeNull();
   expect(document.body.innerHTML).not.toMatch(/NaN|Infinity/);
+});
+
+test("replay restarts the two keys and the chart at the same relative times without moving focus", async () => {
+  await mount(<TimingExample example={example} />);
+  const button = document.querySelector<HTMLButtonElement>('button[aria-label="Replay the timing"]');
+  const before = document.querySelector(".lab-timeline");
+  button?.focus();
+  await act(async () => button?.click());
+  const after = document.querySelector<HTMLElement>(".lab-timeline");
+  expect(after).not.toBe(before);
+  expect(after?.querySelectorAll(".cap")).toHaveLength(2);
+  expect(after?.style.getPropertyValue("--lab-duration")).toBe("1250ms");
+  expect(parseFloat(after?.style.getPropertyValue("--lab-arrival") ?? "")).toBeCloseTo(1250 * 150 / 260);
+  expect(document.activeElement).toBe(button);
 });

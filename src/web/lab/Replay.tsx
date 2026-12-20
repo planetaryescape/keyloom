@@ -1,3 +1,5 @@
+import { RotateCcw } from "lucide-react";
+import { useState, type CSSProperties } from "react";
 import type { LabReadout } from "../../api/lab.ts";
 import { Cap } from "../keyboard/Cap.tsx";
 import "./replay.css";
@@ -34,22 +36,34 @@ function ReplayKey({ label }: { label: string }) {
 }
 
 export function TimingExample({ example }: { example: NonNullable<Suggestion["example"]> }) {
+  const [play, setPlay] = useState(0);
   const { held, next, heldMs, overlapMs, termMs } = example;
   const span = Math.max(1, heldMs, termMs ?? 0);
   const percent = (ms: number) => `${100 * ms / span}%`;
   const pressAt = next !== null && overlapMs > 0 && overlapMs <= heldMs ? heldMs - overlapMs : null;
-  const duration = 1250;
+  const duration = heldMs > 0 ? 1250 : 0;
+  const timing: CSSProperties & Record<`--${string}`, string> = {
+    "--lab-duration": `${duration}ms`,
+    "--lab-arrival": `${pressAt === null ? 0 : duration * pressAt / heldMs}ms`,
+  };
   return (
     <figure className="lab-example">
       <figcaption>
-        You held {held} for {heldMs} ms.
-        {pressAt !== null && ` You pressed ${next} ${pressAt} ms into that hold and released ${held} ${overlapMs} ms later.`}
-        {termMs !== null && <span className="sr-only"> The tap limit was {termMs} ms.</span>}
+        <span>
+          You held {held} for {heldMs} ms.
+          {pressAt !== null && ` You pressed ${next} ${pressAt} ms into that hold and released ${held} ${overlapMs} ms later.`}
+          {termMs !== null && <span className="sr-only"> The tap limit was {termMs} ms.</span>}
+        </span>
+        {duration > 0 && (
+          <button type="button" className="sheet-close" aria-label="Replay the timing" title="Replay the timing" onClick={() => setPlay((n) => n + 1)}>
+            <RotateCcw size={15} aria-hidden="true" />
+          </button>
+        )}
       </figcaption>
-      <div className="lab-timeline" aria-hidden="true">
+      <div key={play} className="lab-timeline" style={timing} aria-hidden="true">
         <ReplayKey label={held} />
         <div className="lab-track">
-          <div className="lab-held" style={{ width: percent(heldMs), animationDuration: `${duration}ms` }} />
+          <div className="lab-held" style={{ width: percent(heldMs) }} />
           {termMs !== null && (
             <>
               <span className="lab-term" style={{ left: percent(termMs) }} />
@@ -62,7 +76,7 @@ export function TimingExample({ example }: { example: NonNullable<Suggestion["ex
           <>
             <ReplayKey label={next} />
             <div className="lab-track">
-              <span className="lab-onset" style={{ left: percent(pressAt), animationDelay: `${duration * pressAt / heldMs}ms` }} />
+              <span className="lab-onset" style={{ left: percent(pressAt) }} />
             </div>
             <span>+{pressAt} ms</span>
           </>
