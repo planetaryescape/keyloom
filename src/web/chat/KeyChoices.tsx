@@ -5,6 +5,7 @@ import type { Layout } from "../../layout/schema.ts";
 import { physicalKeyName } from "../card/card-words.ts";
 import { Silhouette } from "../keyboard/Silhouette.tsx";
 import { moveAction, type KeyChoice, type KeyEdit, type KeyQuestion, type MovePath, type OutputChoice, type PickKey } from "./key-move.ts";
+import { isCopy } from "../editor/move-ops.ts";
 import { LocationRows } from "./LocationRows.tsx";
 import type { Locations } from "./locate.ts";
 import type { LayerChoice } from "./key-search.ts";
@@ -46,7 +47,7 @@ function LayerRows({ choice, layout, onShowLayer }: Pick<Props, "layout" | "onSh
     const label = labels[i];
     const repeated = label && labels.indexOf(label) !== labels.lastIndexOf(label);
     const edit = option.kind === "key-move" || option.kind === "remap" ? option : null;
-    const Arrow = edit?.kind === "key-move" && edit.mode !== "copy" ? ArrowLeftRight : ArrowRight;
+    const Arrow = edit?.kind === "key-move" && !isCopy(edit.mode) ? ArrowLeftRight : ArrowRight;
     return (
       <button type="button" className="local-pair" key={option.layerId} data-layer={option.layerId} onClick={() => onShowLayer(option.layerId)}>
         <span className="transfer-pair" aria-hidden="true">

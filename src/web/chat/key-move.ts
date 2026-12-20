@@ -5,7 +5,7 @@ import type { Binding, Layer, Layout, Mod } from "../../layout/schema.ts";
 import { keyPressTitle, modifierName, modWords, physicalKeyName } from "../card/card-words.ts";
 import { readChord } from "../editor/chord.ts";
 import { bindingSummary, sameBinding, sortMods } from "../editor/draft.ts";
-import { tapSwap, type Swap } from "../editor/move-ops.ts";
+import { holdCopy, tapSwap, type MoveMode } from "../editor/move-ops.ts";
 import { matchingKeys, namedOutputs, singleKeyCode } from "../editor/move-targets.ts";
 import type { Demonstration } from "../keyboard/demonstration.ts";
 import { modOfKey } from "../panel/slots.ts";
@@ -16,7 +16,7 @@ export type KeyMove = {
   layerId: string;
   from: number;
   to: number;
-  mode: Swap["op"] | "copy";
+  mode: MoveMode;
   label: string;
   detail: string;
 };
@@ -58,7 +58,7 @@ export type PickKey = (position: number) => boolean;
 type Highlight = Pick<KeyChoice, "kind" | "layerId" | "positions"> & { reveal?: number; demo?: Demonstration; instruction?: string };
 export type MovePath = Pick<KeyMove, "kind" | "from" | "to" | "mode" | "layerId"> | Pick<Remap, "kind" | "from" | "layerId"> | Highlight;
 
-export const moveTitle = { copy: "Copy", swapBindings: "Swap", swapTaps: "Swap taps" } as const;
+export const moveTitle = { copy: "Copy", copyHold: "Copy hold", swapBindings: "Swap", swapTaps: "Swap taps" } as const;
 
 export function movePath(move: { command: KeyMove; revision: string } | null, current: KeyEdit | null, revision: string, layerId: string | undefined): KeyEdit | null {
   if (move && move.revision !== revision) return null;
@@ -72,6 +72,19 @@ const TYPED = /^(?:please )?(?:swap|exchange) what ([^?？\r\n]{1,32}) and ([^?�
 const SELECTED_TAPS = /^(?:please )?(?:swap|exchange) (?:just )?(?:(?:these|their|the|the selected) )?taps[.!]?$/i;
 const COPY = /^(?:please )?copy ([^?？\r\n]{1,32}) (?:to|onto) ([^?？\r\n]{1,32}?)[.!]?$/i;
 const SELECTED = /^(?:please )?(swap|exchange|copy)(?: (?:these|the selected)(?: keys)?| them)?[.!]?$/i;
+const COPY_HOLD = /^(?:please )?copy (?:just )?(?:the )?hold (?:from|on|of) ([^?？\r\n]{1,32}?) (?:to|onto) ([^?？\r\n]{1,32}?)[.!]?$/i;
+const HELD_KEY = /^(?:please )?copy (?:just )?([^?？\r\n]{1,32}?)(?:['’]s)? hold (?:to|onto) ([^?？\r\n]{1,32}?)[.!]?$/i;
+const SELECTED_HOLD = /^(?:please )?copy (?:just )?(?:the )?hold[.!]?$/i;
+
+function movePhrase(text: string) {
+  const hold = COPY_HOLD.exec(text) ?? HELD_KEY.exec(text);
+  if (hold) return { match: hold, action: "copy hold" } as const;
+  const copy = COPY.exec(text);
+  if (copy) return { match: copy, action: "copy" } as const;
+  const taps = TAPS.exec(text) ?? TYPED.exec(text);
+  if (taps) return { match: taps, action: "tap swap" } as const;
+  return { match: SWAP.exec(text), action: "swap" } as const;
+}
 
 const REMAP = /^(?:please )?(?:change|map|remap|set) ([^?？\r\n]{1,32}) to ([^?？\r\n]{1,56})$/i;
 const MAKE = /^(?:please )?make ([^?？\r\n]{1,64}[^ ?？\r\n])$/i;
@@ -106,12 +119,10 @@ function remapPairs(phrase: string): [string, string][] {
 
 export function namedKeys(text: string) {
   const phrase = text.trim().replace(/[ \t]+/g, " ");
-  const copy = COPY.exec(phrase);
-  const taps = TAPS.exec(phrase) ?? TYPED.exec(phrase);
-  const move = copy ?? taps ?? SWAP.exec(phrase);
+  const { match: move, action } = movePhrase(phrase);
   const known = (a: string, b: string) => a.toLowerCase() !== b.toLowerCase() && namedOutputs(a).length > 0 && namedOutputs(b).length > 0;
   if (move?.[1] && move[2] && known(move[1], move[2])) {
-    return { action: copy ? "copy" : taps ? "tap swap" : "swap", names: [move[1], move[2]], output: null };
+    return { action, names: [move[1], move[2]], output: null };
   }
   const options = remapPairs(phrase).filter(([a, b]) => a.toLowerCase() !== b.toLowerCase() && namedOutputs(a).length && tapOutput(b));
   const pair = options[0];
@@ -196,19 +207,22 @@ function remapRequest(text: string, layout: Layout, layerId: string, selection: 
 function moveRequest(text: string, layout: Layout, layerId: string, selection: ChatSelection | null, lookup = matchingKeys): KeyMove | KeyChoice | null {
   const request = text.trim().replace(/[ \t]+/g, " ");
   if (selection) {
-    const action = SELECTED_TAPS.test(request) ? "taps" : SELECTED.exec(request)?.[1]?.toLowerCase();
+    const action = SELECTED_TAPS.test(request) ? "taps" : SELECTED_HOLD.test(request) ? "copy hold" : SELECTED.exec(request)?.[1]?.toLowerCase();
     if (selection.layerId !== layerId || selection.positions.length !== 2 || !action) return null;
     const [from, to] = selection.positions;
     if (from === undefined || to === undefined) return null;
+    if (action === "copy hold") {
+      const source = (index: number) => holdMove(layout, layerId, index, index === from ? to : from);
+      return resolveKey(layerId, "Copy the hold from which key?", selection.positions.filter((index) => source(index)), source);
+    }
     if (action === "copy") {
       return resolveKey(layerId, "Copy from which key?", selection.positions, (position) =>
         moveBetween(layout, layerId, position, position === from ? to : from, true));
     }
     return action === "taps" ? tapMove(layout, layerId, from, to) : moveBetween(layout, layerId, from, to, false);
   }
-  const copying = COPY.exec(request);
-  const taps = TAPS.exec(request) ?? TYPED.exec(request);
-  const match = copying ?? taps ?? SWAP.exec(request);
+  const { match, action } = movePhrase(request);
+  const copying = action === "copy" || action === "copy hold";
   if (!match?.[1] || !match[2]) return null;
   const matches = lookup(layout, layerId);
   const sources = matches(match[1]);
@@ -217,7 +231,11 @@ function moveRequest(text: string, layout: Layout, layerId: string, selection: C
   const source = copying ? `Copy from which ${match[1]}?` : `Which ${match[1]}?`;
   const target = copying ? `Copy to which ${match[2]}?` : `Which ${match[2]}?`;
   return resolveKey(layerId, source, sources, (from) =>
-    resolveKey(layerId, target, targets, (to) => taps ? tapMove(layout, layerId, from, to) : moveBetween(layout, layerId, from, to, !!copying)));
+    resolveKey(layerId, target, targets, (to) => {
+      if (action === "copy hold") return holdMove(layout, layerId, from, to);
+      if (action === "tap swap") return tapMove(layout, layerId, from, to);
+      return moveBetween(layout, layerId, from, to, copying);
+    }));
 }
 
 export function keyRequest(text: string, layout: Layout, layerId: string, selection: ChatSelection | null, lookup = matchingKeys): KeyEdit | KeyQuestion | null {
@@ -240,6 +258,14 @@ export function heldAction(binding: Extract<Binding, { kind: "holdTap" }>, layou
     : layerName(layout, binding.hold.layerId);
 }
 
+export function holdTiming(binding: Extract<Binding, { kind: "holdTap" }>, layout: Layout) {
+  const profile = layout.holdTapProfiles.find((p) => p.id === binding.profileId);
+  if (!profile) return "Unknown timing";
+  const term = profile.firmware === "kanata" ? profile.options["hold-ms"]
+    : profile.firmware === "zmk" ? profile.options["tapping-term-ms"] : profile.options.TAPPING_TERM;
+  return typeof term === "number" ? `${profile.name} · ${term} ms` : profile.name;
+}
+
 export function moveAction(binding: Binding, layout: Layout): string {
   const code = singleKeyCode(binding);
   if (code) return physicalKeyName(code);
@@ -248,6 +274,16 @@ export function moveAction(binding: Binding, layout: Layout): string {
   }
   if (binding.kind === "tapDance" || binding.kind === "holdTap" || binding.kind === "key" || binding.kind === "modifier") return keyPressTitle(binding, layout);
   return bindingSummary(binding, layout);
+}
+
+export function holdMove(layout: Layout, layerId: string, from: number, to: number): KeyMove | null {
+  const copy = holdCopy(layout, { layerId, position: from }, { layerId, position: to });
+  if (!copy) return null;
+  return {
+    kind: "key-move", layerId, from, to, mode: "copyHold",
+    label: "Preview hold",
+    detail: `${keyLabel(layout, copy.op.from)} → ${keyLabel(layout, copy.op.to)} · Hold for ${heldAction(copy.source, layout)}`,
+  };
 }
 
 export function tapMove(layout: Layout, layerId: string, from: number, to: number): KeyMove | null {

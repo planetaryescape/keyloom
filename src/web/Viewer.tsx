@@ -73,10 +73,11 @@ import { autoOpenTarget } from "./configs/agent-made-configs.ts";
 import { useMadeConfigRefresh } from "./configs/useMadeConfigRefresh.ts";
 import { ComboEditor, ComboList, comboDraftWaits, draftFromCombo, keepComboDraft, openComboFromElsewhere, type ComboDraft } from "./combos/ComboPane.tsx";
 import { comboLayer, combosOn, newComboId } from "./combos/combo-ops.ts";
-import { bindingSummary, draftFromBinding, withBinding, type Draft } from "./editor/draft.ts";
+import { bindingSummary, draftFromBinding, sameBinding, withBinding, type Draft } from "./editor/draft.ts";
 import { draftsForChat, draftsOn, park, slotKey, stillApplying, unpark, type PanelSnapshot, type ParkedDrafts } from "./editor/parked-drafts.ts";
+import { HoldCopyPreview } from "./chat/KeyMovePreview.tsx";
 import { DropConfirm } from "./editor/DropConfirm.tsx";
-import { bindingAt, copyOps, copySummary, pasteOps, pasteSummary, quickAssignOps, quickAssignSummary, sameSlot, swapForCopy, swapOps, swapSummary, tapSwap, type Swap } from "./editor/move-ops.ts";
+import { bindingAt, copyOps, copySummary, holdCopy, isCopy, planHolds, type MoveMode, pasteOps, pasteSummary, quickAssignOps, quickAssignSummary, sameSlot, swapForCopy, swapOps, swapSummary, tapSwap, type Swap } from "./editor/move-ops.ts";
 import { useChange, type ChangeOutcome } from "./editor/useChange.ts";
 import { functionName } from "./editor/function-label.ts";
 import type { Placement, PlaceRequest } from "./editor/lost-functions.ts";
@@ -400,6 +401,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   useEffect(() => {
     if (swapSource !== null && swapping === null) setSwapping(null);
   }, [swapSource, swapping]);
+  const [holdPreview, setHoldPreview] = useState<{ from: Slot; targets: Slot[]; revisionId: string } | null>(null);
   const [clipboard, setClipboard] = useState<{ binding: Binding; from: Slot } | null>(null);
   const [selectMode, setSelectMode] = useState(false);
   const [quick, setQuick] = useState<readonly string[] | null>(null);
@@ -900,7 +902,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     const target = path.kind === "choose-key" ? path.reveal : path.kind === "key-move" ? path.to : path.from;
     if (target === undefined) return;
     const hand = phoneHands.left.includes(target) ? "left" : "right";
-    if (path.kind !== "key-move" || path.mode === "copy" || phoneHands[hand].includes(path.from)) setHalf(hand);
+    if (path.kind !== "key-move" || isCopy(path.mode) || phoneHands[hand].includes(path.from)) setHalf(hand);
   }, [path, phoneHands]);
   const libraryHighlight = useMemo(() => {
     const keys = new Set(mode === "library" && libraryKeys !== null ? libraryKeys : []);
@@ -1327,6 +1329,31 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     return true;
   }
 
+  function previewCopiedHold() {
+    if (!clipboard || changing || draftBlocks()) return;
+    const targets = pasteTargets();
+    if (!targets.length || parkedKeyBlocks([clipboard.from, ...targets])) return;
+    const current = bindingAt(layout, clipboard.from);
+    if (!current || !sameBinding(current, clipboard.binding)) {
+      toasts.show({ kind: "info", message: "The source key changed", detail: "Copy it again to use its hold." });
+      return;
+    }
+    setHoldPreview({ from: clipboard.from, targets, revisionId: revision.id });
+  }
+
+  async function applyCopiedHold(from: Slot, targets: Slot[], drops: readonly string[]) {
+    if (changing || draftBlocks() || parkedKeyBlocks([from, ...targets])) return;
+    const plan = planHolds(layout, from, targets);
+    const first = plan?.ops[0];
+    if (!plan || !first) return;
+    const transfer: AppliedKeys = plan.ops.length === 1 ? keyTransfer(from, first.to, "copyHold")
+      : { layerId: first.to.layerId, positions: plan.ops.map(({ to }) => to.position), part: "hold" };
+    const dropReason = `Replaced by the hold from ${keyIn(layout, from)}`;
+    await perform([...plan.ops, ...dropOps(drops, dropReason)], plan.summary, {
+      transfer, dropReason, onSuccess: () => { setChatSelection(null); setSelectMode(false); },
+    });
+  }
+
   async function paste() {
     const targets = pasteTargets();
     // Paste stays pressable with nothing copied, so pressing it says what to do instead of nothing happening (R6-16).
@@ -1367,12 +1394,14 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     openEditor(swapping.position, swapping.layerId);
   }
 
-  function keyTransfer(from: Slot, to: Slot, mode: Swap["op"] | "copy"): AppliedKeys {
-    if (from.layerId !== to.layerId) return { layerId: to.layerId, positions: [to.position] };
+  function keyTransfer(from: Slot, to: Slot, mode: MoveMode): AppliedKeys {
+    const part = mode === "swapTaps" ? "tap" : mode === "copyHold" ? "hold" : undefined;
+    if (from.layerId !== to.layerId) return { layerId: to.layerId, positions: [to.position], ...(part ? { part } : {}) };
     return {
       layerId: to.layerId,
-      positions: mode === "copy" ? [to.position] : [from.position, to.position],
-      transfer: { from: from.position, to: to.position, tapsOnly: mode === "swapTaps" },
+      positions: isCopy(mode) ? [to.position] : [from.position, to.position],
+      transfer: { from: from.position, to: to.position },
+      ...(part ? { part } : {}),
     };
   }
 
@@ -1392,10 +1421,11 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   }
 
   // A drag from one key onto another swaps them; with Option held it copies instead. Both are on the layer showing.
-  async function dropKey(from: number, to: number, mode: Swap["op"] | "copy", drops: readonly string[] = []) {
+  async function dropKey(from: number, to: number, mode: MoveMode, drops: readonly string[] = []) {
     if (layer === undefined || draftBlocks()) return;
     const a = { layerId: layer.id, position: from };
     const b = { layerId: layer.id, position: to };
+    if (mode === "copyHold") return applyCopiedHold(a, [b], drops);
     if (changing || parkedKeyBlocks([a, b])) return;
     if (mode === "swapTaps") {
       const exchange = tapSwap(layout, a, b);
@@ -2419,6 +2449,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       onCombo={makeCombo}
       copied={clipboard === null ? null : bindingSummary(clipboard.binding, layout)}
       onPaste={() => void paste()}
+      onPasteHold={clipboard?.binding.kind === "holdTap" ? previewCopiedHold : undefined}
       onRepeat={lastChange && !chatOpen ? previewRepeat : undefined}
       quick={quick === null ? null : { labels: quick.map((code) => functionName(`key:${code}`, layout)), total: quickTargets.length }}
       onQuickStart={startQuick}
@@ -2516,6 +2547,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                     copied={clipboard === null ? null : bindingSummary(clipboard.binding, layout)}
                     pasteTargets={Math.max(1, chatSelection?.positions.length ?? 0)}
                     onPaste={() => void paste()}
+                    onPasteHold={clipboard?.binding.kind === "holdTap" && holdCopy(layout, clipboard.from, editing) ? previewCopiedHold : undefined}
                     blockedReason={draft.dirty ? KEY_MOVES_BLOCKED : null}
                   />
                   {board.lighting === undefined ? null : (
@@ -2717,7 +2749,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             chatSelected={chatSelected}
             highlighted={libraryHighlight}
             demo={activeRoll?.example?.layerId === layer.id ? rollPreview?.demo ?? undefined : path?.kind === "choose-key" ? path.demo : guide?.demo}
-            arrows={path?.kind === "key-move" ? path.mode === "copy" ? [path] : [path, { from: path.to, to: path.from }] : []}
+            arrows={path?.kind === "key-move" ? isCopy(path.mode) ? [path] : [path, { from: path.to, to: path.from }] : []}
             marks={marks}
             remembered={remembered}
             legendOverrides={legendOverrides}
@@ -3163,6 +3195,20 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       ) : null}
       {unexpected === null ? null : (
         <RestartDialog token={token} title={unexpected.title ?? "keyloom couldn't make that change"} failure={unexpected.failure} {...(unexpected.retry === undefined ? {} : { onRetry: unexpected.retry })} onClose={() => setUnexpected(null)} />
+      )}
+      {holdPreview && (
+        <HoldCopyPreview
+          board={board} geometry={geometry} layout={layout} token={token}
+          layoutRef={layoutRef} revisionId={revision.id}
+          from={holdPreview.from} targets={holdPreview.targets}
+          stale={holdPreview.revisionId !== revision.id}
+          onClose={() => setHoldPreview(null)}
+          onConfirm={(drops) => {
+            if (holdPreview.revisionId !== revision.id) return;
+            setHoldPreview(null);
+            void applyCopiedHold(holdPreview.from, holdPreview.targets, drops);
+          }}
+        />
       )}
       {pendingDrop === null ? null : (
         <DropConfirm

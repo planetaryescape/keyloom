@@ -30,6 +30,9 @@ export function keySearch(layout: Layout, board?: BoardDefinition) {
     const edit = namedKeys(text);
     if (!edit) return null;
     const missing = edit.names.filter((name) => lookup(layout, layerId)(name).length === 0);
+    if (!missing.length && edit.action === "copy hold") {
+      return { kind: "no-match", message: "Choose a key with a hold and a key with a different hold or just a tap." };
+    }
     if (!missing.length) return edit.action === "tap swap"
       ? { kind: "no-match", message: "Choose two different taps that each send one key without modifiers." }
       : null;
@@ -39,7 +42,7 @@ export function keySearch(layout: Layout, board?: BoardDefinition) {
       const result = keyRequest(text, layout, layer.id, null, lookup);
       if (result) options.push(result);
     }
-    if (options.length) return { kind: "choose-layer", layerId, question: `Choose a layer for this ${edit.action}`, options };
+    if (options.length) return { kind: "choose-layer", layerId, question: edit.action === "copy hold" ? "Choose a layer to copy the hold" : `Choose a layer for this ${edit.action}`, options };
     const help = edit.output ? `Pick a key and type “Make this key ${edit.output}”.` : `Pick two keys and type “${edit.action === "tap swap" ? "swap taps" : edit.action}”.`;
     return { kind: "no-match", message: `No match for ${missing.join(" or ")} on ${layerName(layout, layerId)}. ${help}` };
   };

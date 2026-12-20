@@ -21,6 +21,7 @@ interface Props {
   /** What is copied, in words ("Esc"), or null when nothing is. */
   copied: string | null;
   onPaste: () => void;
+  onPasteHold?: (() => void) | undefined;
   onRepeat?: (() => void) | undefined;
   quick: QuickAssign | null;
   onQuickStart: () => void;
@@ -31,7 +32,7 @@ interface Props {
 
 // The selection's size and what can be done with it, above the board where the keys are. The chat
 // composer lists the same keys as chips.
-export function SelectionBar({ compact = false, count, layerName, selectMode, onSelectMode, onClear, onCombo, copied, onPaste, onRepeat, quick, onQuickStart, onQuickApply, onQuickCancel, busy }: Props) {
+export function SelectionBar({ compact = false, count, layerName, selectMode, onSelectMode, onClear, onCombo, copied, onPaste, onPasteHold, onRepeat, quick, onQuickStart, onQuickApply, onQuickCancel, busy }: Props) {
   if (quick !== null) {
     return (
       <div className="selection-bar" role="group" aria-label="Type to assign" data-mode="quick">
@@ -82,6 +83,12 @@ export function SelectionBar({ compact = false, count, layerName, selectMode, on
               <button type="button" data-menu-item className="button" disabled={busy} aria-label="Repeat the last change" onClick={choose(onRepeat, close)}>
                 <Repeat2 size={14} aria-hidden="true" />
                 Repeat…
+              </button>
+            )}
+            {onPasteHold && (
+              <button type="button" data-menu-item className="button" disabled={busy} onClick={choose(onPasteHold, close)}>
+                <ClipboardPaste size={14} aria-hidden="true" />
+                Paste hold only…
               </button>
             )}
             {copied === null ? null : (

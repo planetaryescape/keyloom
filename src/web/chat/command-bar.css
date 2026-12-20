@@ -2325,6 +2325,11 @@ ul.proposal-chips,
   background: none;
 }
 
+.move-hold-choice {
+  min-height: 44px;
+  white-space: normal;
+}
+
 .move-check {
   font-size: var(--text-sm);
   color: var(--ink-2);

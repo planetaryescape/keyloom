@@ -2,18 +2,19 @@ import { TriangleAlert } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { BoardDefinition, Geometry } from "../../boards/schema.ts";
 import { keyWords } from "../../layout/describe.ts";
+import type { Slot } from "../../layout/change.ts";
 import type { Layout } from "../../layout/schema.ts";
 import { ConfirmDialog } from "../configs/ConfigDialogs.tsx";
 import { Silhouette } from "../keyboard/Silhouette.tsx";
 import { functionName } from "../editor/function-label.ts";
 import { ChoiceGroup } from "../editor/ChoiceGroup.tsx";
 import { dropsToAllow } from "../editor/lost-functions.ts";
-import { copyOps, tapSwap } from "../editor/move-ops.ts";
+import { copyOps, holdCopy, planHolds, tapSwap } from "../editor/move-ops.ts";
 import { type CheckState, useOpsCheck } from "../editor/useCheck.ts";
 import { MoveChange, moveCap, movePlace } from "./MoveKeys.tsx";
 import { RetryOrRestart } from "../shell/UnexpectedWayOut.tsx";
-import { moveAction, moveTitle, type KeyMove } from "./key-move.ts";
-import { layerName } from "./proposal-facts.ts";
+import { heldAction, holdTiming, moveAction, moveTitle, type KeyMove } from "./key-move.ts";
+import { keyLabel, layerName } from "./proposal-facts.ts";
 
 function confirmWords(copy: boolean, names: readonly string[]) {
   if (!copy) return "Swap keys";
@@ -28,7 +29,7 @@ function MoveCheck({ state, token, recheck, names, onPreviewSwap, tapsOnly }: {
   token: string;
   recheck: () => void;
   names: readonly string[];
-  onPreviewSwap: () => void;
+  onPreviewSwap?: () => void;
   tapsOnly: boolean;
 }) {
   if (state.status === "error") return <>
@@ -41,7 +42,7 @@ function MoveCheck({ state, token, recheck, names, onPreviewSwap, tapsOnly }: {
     {names.length > 0 ? <p className="move-loss">
       <TriangleAlert size={16} aria-hidden="true" />
       <span>This removes the only copy of <strong>{names.join(", ")}</strong>. Undo restores it.{" "}
-        <button type="button" className="link-button" onClick={onPreviewSwap}>Preview a swap to keep both</button>
+        {onPreviewSwap && <button type="button" className="link-button" onClick={onPreviewSwap}>Preview a swap to keep both</button>}
       </span>
     </p> : errors.map((issue, index) => <p key={index}>{issue.plain ?? issue.message}</p>)}
     {warnings.length > 0 && <details>
@@ -51,8 +52,7 @@ function MoveCheck({ state, token, recheck, names, onPreviewSwap, tapsOnly }: {
   </>;
 }
 
-export function KeyMovePreview({ move, board, geometry, layout, token, layoutRef, revisionId, stale, onPreviewSwap, onConfirm, onClose }: {
-  move: KeyMove;
+type PreviewProps = {
   board: BoardDefinition;
   geometry: Geometry | undefined;
   layout: Layout;
@@ -60,10 +60,75 @@ export function KeyMovePreview({ move, board, geometry, layout, token, layoutRef
   layoutRef: string;
   revisionId: string;
   stale: boolean;
-  onPreviewSwap: (tapsOnly: boolean) => void;
   onConfirm: (drops: readonly string[]) => void;
   onClose: () => void;
+};
+
+function dropNames(layout: Layout, drops: readonly string[] | null) {
+  return drops?.map((fn) => fn.startsWith("key:") && !fn.includes("+") ? keyWords(fn.slice(4)) : functionName(fn, layout)) ?? [];
+}
+
+export function HoldCopyPreview({ from, targets, board, geometry, layout, token, layoutRef, revisionId, stale, onConfirm, onClose }: PreviewProps & {
+  from: Slot;
+  targets: readonly Slot[];
 }) {
+  const plan = stale ? null : planHolds(layout, from, targets);
+  const ops = plan?.ops.length ? plan.ops : null;
+  const { state, recheck } = useOpsCheck({ token, layoutRef, revisionId, ops, immediate: true });
+  const cancel = useRef<HTMLButtonElement>(null);
+  const blocked = !plan || (state.status === "error" && state.stale);
+  const drops = state.status === "done" ? dropsToAllow(state.result) : null;
+  const names = dropNames(layout, drops);
+  const index = layout.layers.findIndex((l) => l.id === from.layerId);
+  const count = plan?.changes.length ?? 0;
+  const action = plan && heldAction(plan.source, layout);
+  const source = keyLabel(layout, from);
+  const reason = blocked ? "The layout changed. Close this preview and check the keys again."
+    : count === 0 ? "No keys would change." : `Keep ${count === 1 ? "the tap" : "each tap"}. Share the timing with ${source}.`;
+  return (
+    <ConfirmDialog
+      title={blocked ? "Check the keys again" : `Copy the ${action} hold?`}
+      lines={[reason]}
+      blocked={blocked || !ops || !drops}
+      cancelRef={cancel}
+      danger={names.length > 0}
+      extra={blocked ? null : <div className="move-preview">
+        <div className="move-origin">
+          <span aria-hidden="true">{moveCap(layout, index, from.position, 46)}</span>
+          <div>
+            <strong>From {source} on {layerName(layout, from.layerId)}</strong>
+            <small>{movePlace(board, geometry, from.position)} · {holdTiming(plan.source, layout)}</small>
+          </div>
+          {geometry && <Silhouette keys={geometry.keys} display={board.display} pointAt={from.position} width={82} height={40} />}
+        </div>
+        {ops && <div className="move-check" role="status">
+          <MoveCheck state={state} token={token} recheck={() => { cancel.current?.focus(); recheck(); }} names={names} tapsOnly={false} />
+        </div>}
+        {plan.changes.map(({ op, after }) => <MoveChange key={`${op.to.layerId}:${op.to.position}`} board={board} geometry={geometry}
+          layout={layout} at={op.to} source={from} replacement={after} holdOnly />)}
+        {plan.same > 0 && <p className="muted">{plan.same === 1 ? "One key already has" : `${plan.same} keys already have`} this hold and timing.</p>}
+        {plan.skipped.map((slot) => <p className="muted" key={`${slot.layerId}:${slot.position}`}>Skipped {movePlace(board, geometry, slot.position)}. This key has no tap to keep.</p>)}
+      </div>}
+      confirmLabel={names.length ? confirmWords(true, names) : count > 1 ? `Copy to ${count} keys` : "Copy hold"}
+      onConfirm={async () => { if (!blocked && ops && drops) onConfirm(drops); }}
+      onClose={onClose}
+    />
+  );
+}
+
+type KeyMoveProps = PreviewProps & {
+  move: KeyMove;
+  onPreviewSwap: (tapsOnly: boolean) => void;
+  onPreviewHold?: () => void;
+};
+
+export function KeyMovePreview(props: KeyMoveProps) {
+  const { move: { mode, layerId, from, to } } = props;
+  if (mode === "copyHold") return <HoldCopyPreview {...props} from={{ layerId, position: from }} targets={[{ layerId, position: to }]} />;
+  return <MovePreview {...props} />;
+}
+
+function MovePreview({ move, board, geometry, layout, token, layoutRef, revisionId, stale, onPreviewHold, onPreviewSwap, onConfirm, onClose }: KeyMoveProps) {
   const { from, to, mode, layerId } = move;
   const copy = mode === "copy";
   const tapsOnly = mode === "swapTaps";
@@ -86,7 +151,8 @@ export function KeyMovePreview({ move, board, geometry, layout, token, layoutRef
   const blocked = stale || !layer?.bindings[from] || !layer.bindings[to] || ((copy || tapsOnly) && !ops) || (state.status === "error" && state.stale);
   const drops = tapsOnly ? (state.status === "done" && state.result.ok ? [] : null)
     : !copy ? [] : state.status === "done" ? dropsToAllow(state.result) : null;
-  const names = drops?.map((fn) => fn.startsWith("key:") && !fn.includes("+") ? keyWords(fn.slice(4)) : functionName(fn, layout)) ?? [];
+  const names = dropNames(layout, drops);
+  const hold = copy && !blocked && onPreviewHold ? holdCopy(layout, a, b) : null;
   const change = (before: number, after: number) => (
     <MoveChange board={board} geometry={geometry} layout={layout} at={{ layerId, position: before }} source={{ layerId, position: after }}
       replacement={tapsOnly ? (before === from ? exchange?.first : exchange?.second) : undefined} />
@@ -121,6 +187,7 @@ export function KeyMovePreview({ move, board, geometry, layout, token, layoutRef
           {geometry && <Silhouette keys={geometry.keys} display={board.display} pointAt={from} width={82} height={40} />}
         </div> : change(from, to)}
         {change(to, from)}
+        {hold && <button type="button" className="button move-hold-choice" onClick={onPreviewHold}>Copy just the {heldAction(hold.source, layout)} hold…</button>}
       </div>}
       confirmLabel={tapsOnly ? "Swap taps" : confirmWords(copy, names)}
       onConfirm={async () => { if (!blocked && drops) onConfirm(drops); }}

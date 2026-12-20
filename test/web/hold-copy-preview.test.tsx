@@ -1,0 +1,116 @@
+import { expect, spyOn, test } from "bun:test";
+import { validate } from "../../src/validation/validate.ts";
+import { HoldCopyPreview, KeyMovePreview } from "../../src/web/chat/KeyMovePreview.tsx";
+import { holdMove, moveBetween } from "../../src/web/chat/key-move.ts";
+import { act, mount, setUpDom } from "../helpers/dom.tsx";
+import { tiny, tinyBoard } from "../helpers/tiny.ts";
+
+await setUpDom();
+
+const source = { layerId: "base", position: 0 };
+const dest = { layerId: "base", position: 1 };
+const operation = { op: "copyHold", from: source, to: dest } as const;
+const submit = () => document.querySelector<HTMLButtonElement>("button[type=submit]");
+
+function config() {
+  const layout = tiny();
+  layout.layers[0]!.bindings[0] = { kind: "holdTap", tap: { code: "A" }, hold: { mods: ["LGUI"] }, profileId: "p" };
+  return layout;
+}
+
+const props = { board: tinyBoard, geometry: undefined, revisionId: "one", layoutRef: "sample", token: "test", onClose: () => {} };
+
+test("an older whole-key preview cannot enable or approve a hold copy", async () => {
+  const layout = config();
+  const first = Promise.withResolvers<Response>();
+  const second = Promise.withResolvers<Response>();
+  const fetch = spyOn(globalThis, "fetch").mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+  const moves: string[] = [];
+  const drops: string[][] = [];
+  const render = (only: boolean, stale = false) => <KeyMovePreview
+    {...props}
+    stale={stale} layout={layout}
+    move={only ? holdMove(layout, "base", 0, 1)! : moveBetween(layout, "base", 0, 1, true)!}
+    onPreviewSwap={() => moves.push("swap")} onPreviewHold={() => moves.push("hold")}
+    onConfirm={(items) => drops.push([...items])}
+  />;
+  try {
+    const root = await mount(render(false));
+    const button = document.querySelector<HTMLButtonElement>(".move-hold-choice")!;
+    expect(button.textContent).toContain("Left Command");
+    await act(() => button.click());
+    expect(moves).toEqual(["hold"]);
+    await root.render(render(true));
+    expect(fetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    const result = validate(tinyBoard, layout, [operation]);
+    expect(result.ok).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body))).toEqual({ baseRevisionId: "one", ops: [operation] });
+    await act(async () => first.resolve(Response.json({ validation: result })));
+    expect(submit()).toBeNull();
+    await act(async () => second.resolve(Response.json({ validation: result })));
+    expect(document.querySelector(".move-preview-row")?.textContent).toContain("Tap B, hold Left Command");
+    expect(submit()?.textContent).toBe("Copy hold");
+    await act(() => submit()?.click());
+    expect(drops).toEqual([[]]);
+    await root.render(render(true, true));
+    expect(submit()).toBeNull();
+    expect(document.body.textContent).toContain("The layout changed");
+    await root.render(null);
+  } finally {
+    fetch.mockRestore();
+  }
+});
+
+test("the same hold with different timing shows both terms and cancels a pending check on close", async () => {
+  const layout = config();
+  layout.holdTapProfiles[0]!.options.TAPPING_TERM = 220;
+  layout.holdTapProfiles.push({ id: "fast", name: "Fast", firmware: "qmk", options: { TAPPING_TERM: 155 } });
+  layout.layers[0]!.bindings[1] = { kind: "holdTap", tap: { code: "B" }, hold: { mods: ["LGUI"] }, profileId: "fast" };
+  const fetch = spyOn(globalThis, "fetch").mockReturnValue(new Promise(() => {}));
+  try {
+    const root = await mount(<HoldCopyPreview {...props} stale={false} from={source} layout={layout} targets={[dest]} onConfirm={() => {}} />);
+    const row = document.querySelector(".move-preview-row")!.textContent;
+    expect(row).toContain("Fast · 155 ms");
+    expect(row).toContain("P · 220 ms");
+    expect(row?.match(/Left Command/g)).toHaveLength(1);
+    await root.render(null);
+    expect(fetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+  } finally {
+    fetch.mockRestore();
+  }
+});
+
+test("the preview shows repeated and unavailable targets before one save", async () => {
+  const layout = config();
+  const other = { layerId: "base", position: 3 };
+  const ops = [operation, { ...operation, to: other }];
+  const result = validate(tinyBoard, layout, ops);
+  expect(result.ok).toBe(true);
+  const fetch = spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ validation: result }));
+  let saves = 0;
+  const render = (positions: number[]) => <HoldCopyPreview
+    {...props} stale={false} from={source} layout={layout}
+    targets={positions.map((position) => ({ layerId: "base", position }))}
+    onConfirm={() => saves++}
+  />;
+  try {
+    const root = await mount(render([0, 2]));
+    expect(fetch).not.toHaveBeenCalled();
+    expect(submit()).toBeNull();
+    expect(document.body.textContent).toContain("No keys would change");
+    await root.render(render([0, 1, 1, 2, 3]));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({ baseRevisionId: "one", ops });
+    expect(document.querySelectorAll(".move-preview-row")).toHaveLength(2);
+    expect(document.body.textContent).toContain("One key already");
+    expect(document.body.textContent).toContain("Skipped");
+    expect(submit()?.textContent).toBe("Copy to 2 keys");
+    expect(saves).toBe(0);
+    await act(() => submit()?.click());
+    expect(saves).toBe(1);
+    await root.render(null);
+  } finally {
+    fetch.mockRestore();
+  }
+});

@@ -1,7 +1,7 @@
 // Moving and copying keys (16#moving-and-copying-keys, D-091). Each function returns the ops for
 // one change set, so a swap, a drag, a paste and a quick-assign run each undo in one step.
 import type { ChangeOp, Slot } from "../../layout/change.ts";
-import { simpleTap, swapTaps } from "../../layout/rewrap.ts";
+import { copyHold, simpleTap, swapTaps } from "../../layout/rewrap.ts";
 import type { Binding, Layout } from "../../layout/schema.ts";
 import { physicalKeyName } from "../card/card-words.ts";
 import { bindingSummary, sameBinding } from "./draft.ts";
@@ -23,6 +23,45 @@ function transferable(layout: Layout, from: Slot, to: Slot): Binding | null {
 }
 
 export type Swap = Extract<ChangeOp, { op: "swapBindings" | "swapTaps" }>;
+export type MoveMode = Swap["op"] | "copy" | "copyHold";
+
+export function isCopy(mode: MoveMode) {
+  return mode === "copy" || mode === "copyHold";
+}
+
+export function holdCopy(layout: Layout, from: Slot, to: Slot) {
+  if (sameSlot(from, to)) return null;
+  const source = bindingAt(layout, from);
+  const before = bindingAt(layout, to);
+  if (source?.kind !== "holdTap" || !before) return null;
+  const after = copyHold(source, before);
+  if ("skip" in after || after.kind !== "holdTap" || sameBinding(before, after)) return null;
+  const op = { op: "copyHold", from, to } as const;
+  return { source, before, after, op };
+}
+
+export function planHolds(layout: Layout, from: Slot, targets: readonly Slot[]) {
+  const source = bindingAt(layout, from);
+  if (source?.kind !== "holdTap") return null;
+  const changes: NonNullable<ReturnType<typeof holdCopy>>[] = [];
+  const skipped: Slot[] = [];
+  let same = 0;
+  const seen = new Set<string>();
+  for (const to of targets) {
+    const id = `${to.layerId}:${to.position}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const change = holdCopy(layout, from, to);
+    if (change) changes.push(change);
+    else if (bindingAt(layout, to)?.kind === "holdTap") same++;
+    else skipped.push(to);
+  }
+  const target = changes.length === 1 ? slotName(layout, changes[0]!.op.to) : `${changes.length} keys`;
+  return {
+    source, changes, skipped, same, ops: changes.map(({ op }) => op),
+    summary: `Copied the hold from ${slotName(layout, from)} to ${target}`,
+  };
+}
 
 export function swapOps(layout: Layout, a: Slot, b: Slot): Extract<Swap, { op: "swapBindings" }>[] | null {
   return transferable(layout, a, b) === null ? null : [{ op: "swapBindings", a, b }];
