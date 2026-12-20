@@ -10,10 +10,10 @@ function tapLabel(key: HTMLButtonElement) {
 }
 
 function path(from: HTMLButtonElement, to: HTMLButtonElement, unit: number, tapsOnly: boolean): Keyframe[] {
+  if (tapsOnly && (from.matches('[data-shaped="true"]') || to.matches('[data-shaped="true"]'))) return [];
   const start = (tapsOnly ? tapLabel(from) : from)?.getBoundingClientRect();
   const end = (tapsOnly ? tapLabel(to) : to)?.getBoundingClientRect();
   if (!start || !end) return [];
-  if (tapsOnly && (from.dataset.shaped === "true" || to.dataset.shaped === "true")) return [];
   const dx = start.x + start.width / 2 - end.x - end.width / 2;
   const dy = start.y + start.height / 2 - end.y - end.height / 2;
   const distance = Math.hypot(dx, dy);
