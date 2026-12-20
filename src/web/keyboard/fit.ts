@@ -112,6 +112,7 @@ export type PrintSurface = keyof typeof PRINT_FACE;
 export type LineBox = { top: number; bottom: number };
 
 export type PrintPlan = {
+  tapLift?: number;
   /** What the top face prints: the tap, its short form, or the tap alone when the front had to go. */
   tap: string;
   fit: LegendFit;
@@ -176,9 +177,22 @@ export function planPrint(
     const fit = oneLine(tap);
     if (!fit.fits) return null;
     const first = plan(tap, fit, true);
-    if (first.frontBox === null || first.tapBox.bottom <= first.frontBox.top + 1e-9) return first;
-    const clear = 2 * (first.frontBox.top - (first.tapBox.top + first.tapBox.bottom) / 2);
+    if (first.frontBox === null) return first;
     const min = Math.max(tapRange(tap).min, floor);
+    if (surface === "deck") {
+      const gap = 1 / px.unit;
+      const room = first.frontBox.top - PRINT_FACE.deck.top - 2 * gap;
+      if (room < min - 1e-9) return null;
+      const size = Math.min(fit.size, room);
+      const result = size === fit.size ? first : plan(tap, { size, fits: true }, true);
+      const lift = result.tapBox.bottom + gap - first.frontBox.top;
+      if (lift <= 0) return result;
+      result.tapLift = lift;
+      result.tapBox = { top: result.tapBox.top - lift, bottom: result.tapBox.bottom - lift };
+      return result;
+    }
+    if (first.tapBox.bottom <= first.frontBox.top + 1e-9) return first;
+    const clear = 2 * (first.frontBox.top - (first.tapBox.top + first.tapBox.bottom) / 2);
     return clear >= min - 1e-9 ? plan(tap, { size: Math.max(min, Math.min(fit.size, clear)), fits: true }, true) : null;
   };
   const full = oneLine(legend.tap);
