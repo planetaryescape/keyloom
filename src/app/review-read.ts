@@ -13,7 +13,7 @@ import {
    type AiStatus, type BoardReviewRow, type ReviewItemRow, type ReviewTrigger, dismissals, latestReview, listReviewItems, reviewBehavior,
 } from "../persistence/reviews.ts";
 import { type FixedItem, type ReviewItem } from "../validation/review-item.ts";
-import { reviewChecks } from "../validation/review-checks.ts";
+import { layerTrapWords, reviewChecks } from "../validation/review-checks.ts";
 import { rollRepair } from "../validation/roll-repair.ts";
 import type { App } from "./context.ts";
 import { NotFoundError } from "./errors.ts";
@@ -55,6 +55,14 @@ export function toReview(app: App, row: BoardReviewRow): BoardReview {
   const hidden = dismissals(app.db, row.layoutId);
   const workload = reviewWorkload(app.db, row.id);
   const freshness = reviewFreshness(app, row);
+  let layout: Layout | undefined;
+  const read = (item: ReviewItemRow) => {
+    const finding = itemOf(item, hidden);
+    const layerId = item.layers[0];
+    if (item.source !== "check" || item.code !== "layer_trap" || !layerId) return finding;
+    layout ??= getLayout(app, row.layoutId, row.revisionId).document;
+    return { ...finding, ...layerTrapWords(layout, layerId, item.keys) };
+  };
   return {
     id: row.id, layoutId: row.layoutId, revisionId: row.revisionId, trigger: row.trigger, checkedAt: row.checkedAt,
     checks: { status: "done", summary: row.summary },
@@ -62,7 +70,7 @@ export function toReview(app: App, row: BoardReviewRow): BoardReview {
     freshness,
     ...(freshness.current ? { behavior: reviewBehavior(app.db, row) } : {}),
     ...(workload && freshness.current ? { workload } : {}),
-    items: listReviewItems(app.db, row.id).filter((r) => freshness.current || r.source === "check").map((r) => itemOf(r, hidden)),
+    items: listReviewItems(app.db, row.id).filter((r) => freshness.current || r.source === "check").map(read),
     fixed: row.fixed.flatMap((f) => (row.previousReviewId === null || (!freshness.current && f.source !== "check") ? [] : [{ ...itemOf(f, hidden), fixedSince: row.previousReviewId }])),
   };
 }

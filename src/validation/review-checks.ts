@@ -4,6 +4,7 @@
 import type { BoardDefinition } from "../boards/schema.ts";
 import type { Slot } from "../layout/change.ts";
 import type { Layout } from "../layout/schema.ts";
+import { layerReturn } from "./layer-return.ts";
 import type { Issue } from "./result.ts";
 import { type ReviewItem, itemId } from "./review-item.ts";
 import { standingIssues } from "./validate.ts";
@@ -34,6 +35,24 @@ const TITLES: Readonly<Record<string, string>> = {
 /** A finding's first sentence, so a row has a title whose full words are in the body. */
 const firstSentence = (text: string): string => (/^.*?[.!?](?=\s|$)/.exec(text)?.[0] ?? text).slice(0, 120);
 
+export function layerTrapWords(doc: Layout, layerId: string, slots: readonly Slot[]) {
+  const base = doc.layers[0];
+  const home = base ? layer(base.id) : "the base layer";
+  const route = layerReturn(doc, layerId);
+  const title = `${layer(layerId)} has no direct return key`;
+  if (!route) {
+    const entry = slots.length ? ` You enter it from ${keys(slots)}.` : "";
+    return { title, body: `You could get stuck on ${layer(layerId)}.${entry} Add a key that switches back to ${home}.` };
+  }
+  const down = key({ layerId: route.baseId, position: route.hold });
+  const back = key({ layerId: route.baseId, position: route.tap });
+  const wait = route.waitMs ? ` for over ${route.waitMs} ms` : "";
+  return {
+    title,
+    body: `With only ${layer(layerId)} active over ${home}, hold ${down}${wait} to open ${layer(route.viaId)}. Keep holding, tap ${back}, then let go. That returns you to ${home}.`,
+  };
+}
+
 function wording(doc: Layout, issue: Issue): { title: string; body: string } {
   const base = doc.layers[0]?.id;
   if (issue.code === "layer_unreachable" && issue.layerId !== undefined) {
@@ -43,10 +62,7 @@ function wording(doc: Layout, issue: Issue): { title: string; body: string } {
     };
   }
   if (issue.code === "layer_trap" && issue.layerId !== undefined) {
-    return {
-      title: `${layer(issue.layerId)} has no way back`,
-      body: `${layer(issue.layerId)} has no key that gets back to ${base === undefined ? "the base layer" : layer(base)}, so you could get stuck on it.${issue.slots?.length ? ` It is entered from ${keys(issue.slots)}.` : ""}`,
-    };
+    return layerTrapWords(doc, issue.layerId, issue.slots ?? []);
   }
   const plain = issue.plain ?? issue.message;
   return { title: TITLES[issue.code] ?? firstSentence(plain), body: plain };

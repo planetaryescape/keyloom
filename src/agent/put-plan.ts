@@ -190,7 +190,7 @@ export function planLayoutPut(from: LayoutSnapshot, target: Board, choices: Read
     if (!trapped.has(key) || from_ === undefined) return true;
     from_.report.carried--;
     from_.report.notCarried++;
-    notCarried.push({ layerName: from_.layerName, source: from_.source, sourceName: from_.sourceName, why: "the layer it enters has no key that leads back to the base layer on the new board" });
+    notCarried.push({ layerName: from_.layerName, source: from_.source, sourceName: from_.sourceName, why: "the layer it enters needs a direct return key on the new board" });
     return false;
   });
   // Conditions name layers, which come across by id, so they need no key mapping. Carried even to a board that can't write them: the
@@ -260,7 +260,7 @@ export function planLayoutPut(from: LayoutSnapshot, target: Board, choices: Read
     const trial = [...structure, ...dedupe([...transfer.prerequisiteOps(), ...comboPlan.ops.filter((o) => o.op !== "upsertCombo")]), ...carriedOps.filter((o) => !(o.op === "setBinding" && o.at.layerId === "base" && (replaced.has(o.at.position) || o.at.position === first.target))), ...placementOps, op, ...comboOps];
     if (evaluate(target.definition, blank, trial).result.errors.some((e) => e.code === "layer_trap")) {
       transfer.rollback(checkpoint);
-      placement.blocked = "the layer it enters has no key that leads back to the base layer on the new board";
+      placement.blocked = "the layer it enters needs a direct return key on the new board";
       continue;
     }
     taken.add(first.target);
