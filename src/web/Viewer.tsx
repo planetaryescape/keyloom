@@ -578,16 +578,19 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     const count = findings ? markerWords(findings) ?? "No issues found in the layout" : undefined;
     return { first, headline, detail: headline ?? count, problems: on("problem"), hints: on("hint"), layers: new Set(problems.flatMap((item) => item.layers)) };
   }, [findings, layer?.id, layout, board, geometry]);
-  const [reviewFocus, setReviewFocus] = useState<{ revision: string; keys: readonly Slot[] } | null>(null);
+  const [reviewFocus, setReviewFocus] = useState<{ revision: string; keys: readonly Slot[]; guide?: { id: string; demo: Demonstration } } | null>(null);
+  const guide = reviewFocus?.guide;
+  if (guide && (!reviewShown || reviewLoading || activeRoll || boardReview.busy || reviewFocus.revision !== revision.id ||
+    reviewFocus.keys[0]?.layerId !== layer?.id || !findings?.items.some((item) => item.id === guide.id && item.dismissedAt === null))) setReviewFocus(null);
   useEffect(() => {
     if (!reviewFocus) return;
     const first = reviewFocus.keys[0];
     const frame = window.requestAnimationFrame(() => {
       if (!first) return;
       keyboard.current?.scrollKeyIntoView(first.position);
-      if (narrow) keyboard.current?.focusKey(first.position);
+      if (narrow && !reviewFocus.guide) keyboard.current?.focusKey(first.position);
     });
-    const timer = window.setTimeout(() => setReviewFocus(null), 2200);
+    const timer = window.setTimeout(() => setReviewFocus(null), 2200 + (reviewFocus.guide?.demo.waitMs ?? 0));
     return () => {
       window.cancelAnimationFrame(frame);
       window.clearTimeout(timer);
@@ -2695,7 +2698,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             scale={!narrow && editing !== null && !keyOverChat ? boardLayout.scale : 1}
             chatSelected={chatSelected}
             highlighted={libraryHighlight}
-            demo={activeRoll?.example?.layerId === layer.id ? rollPreview?.demo ?? undefined : path?.kind === "choose-key" ? path.demo : undefined}
+            demo={activeRoll?.example?.layerId === layer.id ? rollPreview?.demo ?? undefined : path?.kind === "choose-key" ? path.demo : guide?.demo}
             arrows={path?.kind === "key-move" ? path.mode === "copy" ? [path] : [path, { from: path.to, to: path.from }] : []}
             marks={marks}
             remembered={remembered}
@@ -2991,13 +2994,13 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 setLayerId(key.layerId);
                 openEditor(key.position, key.layerId);
               }}
-              onShowLayer={(id, slots) => {
+              onShowLayer={(id, slots, guide) => {
                 const keys = slots.filter((slot) => slot.layerId === id && geometry.keys[slot.position] !== undefined);
                 setLayerId(id);
-                setReviewFocus({ revision: revision.id, keys });
+                setReviewFocus({ revision: revision.id, keys, ...(guide && { guide }) });
                 const first = keys[0];
                 if (phoneHands && first) setHalf(phoneHands.left.includes(first.position) ? "left" : "right");
-                if (narrow) setReviewOpen(false);
+                if (narrow && !guide) setReviewOpen(false);
               }}
               onPlanRepair={(item) => {
                  if (repairDraft) { setRepairNotice("Finish or dismiss the existing repair request first. It has been kept."); return; }

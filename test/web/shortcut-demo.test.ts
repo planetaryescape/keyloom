@@ -6,6 +6,15 @@ import { demonstration } from "../../src/web/chat/ShortcutDemo.tsx";
 import { pressTiming } from "../../src/web/keyboard/demonstration.ts";
 import { key, none, tinyLayout } from "../helpers/workload.ts";
 
+test("the guide waits out the hold before the tap and lets the tap come back up first", () => {
+  for (const ms of [0, 200, 750, 1800]) {
+    const { first, second, result } = pressTiming("hold", ms);
+    expect(second.delay).toBeGreaterThan(first.delay + 76 + ms);
+    expect(result).toBeGreaterThan(second.delay);
+    expect(first.delay + first.duration - 120).toBeGreaterThan(second.delay + second.duration);
+  }
+});
+
 test("the second tap in a roll overlaps the first before the letters appear", () => {
   const { first, second, result } = pressTiming("roll");
   expect(second.delay).toBeGreaterThan(first.delay);

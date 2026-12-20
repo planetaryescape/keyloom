@@ -312,6 +312,76 @@
   line-height: 1.55;
 }
 
+.br-return ol {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  margin: var(--space-3) 0;
+  list-style: none;
+}
+
+.br-return li {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.br-return li > span:first-child {
+  display: flex;
+  position: relative;
+}
+
+.br-return [data-step]::before,
+.keyboard button.cap[data-step]::before {
+  content: attr(data-step);
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  top: -4px;
+  left: -4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font: var(--weight-semibold) 11px/1 var(--font-ui);
+  color: var(--surface);
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--surface);
+  pointer-events: none;
+}
+
+.keyboard button.cap[data-step] {
+  z-index: 4;
+}
+
+.keyboard button.cap[data-step]::before {
+  transform: rotate(var(--step-turn, 0deg));
+  width: clamp(11px, calc(var(--u) * .36), 16px);
+  height: clamp(11px, calc(var(--u) * .36), 16px);
+  font-size: clamp(10px, calc(var(--u) * .27), 12px);
+}
+
+.keyboard button.cap[data-step] .cap-body {
+  box-shadow: 0 0 0 2px var(--ink), 0 0 calc(var(--u) * .45) color-mix(in oklab, var(--ink) 32%, transparent);
+}
+
+.br-return strong {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--ink);
+}
+
+.br-return .bar-apply {
+  min-height: 44px;
+  gap: var(--space-2);
+}
+
 .br-tick {
   color: var(--ok);
   vertical-align: -2px;
