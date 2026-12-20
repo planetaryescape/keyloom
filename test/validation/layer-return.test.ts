@@ -90,9 +90,17 @@ describe("a way back through a held layer", () => {
     profile.options = {};
     doc.passthrough = [{ firmware: "zmk", file: "keymap", refersToLayerIndices: false, anchor: "top:lt", source: "&lt { quick-tap-ms = <300>; };" }];
     expect(layerReturn(doc, "magic")).toBeUndefined();
+    doc.passthrough = [{ firmware: "zmk", file: "keymap", refersToLayerIndices: false, anchor: "include:local", source: '#include "custom.dtsi"' }];
+    expect(layerReturn(doc, "magic")).toBeUndefined();
     doc.passthrough = [];
     doc.conditionalLayers = [{ id: "more", ifLayerIds: ["nav", "magic"], thenLayerId: "extra" }];
     expect(layerReturn(doc, "magic")).toBeUndefined();
+  });
+
+  test("ambiguous profiles or layer numbers cannot identify a reliable hold", () => {
+    const doc = keyboard();
+    expect(layerReturn({ ...doc, holdTapProfiles: [...doc.holdTapProfiles, doc.holdTapProfiles[0]!] }, "magic")).toBeUndefined();
+    expect(layerReturn({ ...doc, layers: [...doc.layers, doc.layers[1]!] }, "magic")).toBeUndefined();
   });
 
   test("declines a second hold on the same key, a toggle, an unsafe tap and a different firmware", () => {

@@ -225,7 +225,7 @@ export function layerTrap(doc: Layout): Issue[] {
   return trappedLayers(doc).map(({ layerId, entered }) => ({
     // The layer rides along so the board review can mark its tab, as it does for layer_unreachable.
     layerId, ...issue("layer_trap", `layer "${layerId}" is entered with toggle or to but has no direct return key`,
-      `${layerName(doc, layerId)} has no direct return key. Add a key that switches back to ${doc.layers[0]?.name ?? "the base layer"}.`,
+      `${layerName(doc, layerId)} has no direct return key. To return in one tap, add a key that switches to ${doc.layers[0]?.name ?? "the base layer"}.`,
       entered.flatMap((e) => (e.slot ? [e.slot] : []))) }));
 }
 
