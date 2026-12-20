@@ -1,7 +1,9 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { importOryxSource } from "../../src/firmware/qmk/import.ts";
-import type { ChangeOp } from "../../src/layout/change.ts";
+import { applyOps } from "../../src/layout/apply-ops.ts";
+import { type ChangeOp, ChangeOpSchema } from "../../src/layout/change.ts";
+import { staleConflicts } from "../../src/layout/stale.ts";
 import { type ChangeSetRow, findChangeSet, insertChangeSet, listChangeSets, markApplied, markRejected } from "../../src/persistence/change-sets.ts";
 import { migrate, openDatabase } from "../../src/persistence/db.ts";
 import { createLayout, findRevision } from "../../src/persistence/layouts.ts";
@@ -75,6 +77,34 @@ describe("migration 0002", () => {
   });
 });
 
+test("a tap swap stays one change and an earlier reader sees equivalent bindings in order", () => {
+  const { db, layout: row, revision } = fresh();
+  const a = { layerId: "layer-0", position: 26 };
+  const b = { layerId: "layer-0", position: 30 };
+  const c = { layerId: "layer-0", position: 6 };
+  const requested: ChangeOp[] = [
+    { op: "setBinding", at: c, binding: { kind: "key", code: "F17" } },
+    { op: "swapTaps", a, b },
+    { op: "swapTaps", a: b, b: c },
+    { op: "setBinding", at: a, binding: { kind: "key", code: "P" } },
+  ];
+  for (const source of ["editor", "agent"] as const) {
+    const cs = insertChangeSet(db, { layoutId: row.id, baseRevisionId: revision.id, source, ops: requested, explanation: "Keep the holds", validation: { ok: true }, status: source === "editor" ? "applied" : "proposed" });
+    expect(findChangeSet(db, cs.id)?.ops).toEqual(requested);
+    const raw = db.query<{ ops: string }, [string]>("SELECT ops FROM change_sets WHERE id = ?").get(cs.id);
+    if (!raw) throw new Error("Missing change set");
+    const earlier = ChangeOpSchema.array().parse(JSON.parse(raw.ops));
+    expect(earlier.map((op) => op.op)).toEqual(Array(6).fill("setBinding"));
+    const expected = applyOps(layout, requested);
+    expect(expected.ok).toBe(true);
+    expect(applyOps(layout, earlier)).toEqual(expected);
+    const edited = applyOps(layout, [{ op: "setBinding", at: b, binding: { kind: "key", code: "Z" } }]);
+    if (!edited.ok) throw new Error(edited.error.message);
+    expect(staleConflicts(layout, edited.layout, earlier)).toEqual(staleConflicts(layout, edited.layout, requested));
+  }
+  db.close();
+});
+
 describe("appendRevision", () => {
   test("writes a child of the head and moves the head, in a way a later read sees", () => {
     const { db, layout: row, revision } = fresh();
@@ -140,6 +170,19 @@ describe("change set repository", () => {
     expect(findChangeSet(db, b.id)?.status).toBe("superseded");
     expect(findChangeSet(db, c.id)?.status).toBe("rejected");
     expect(findChangeSet(db, other.id)?.status).toBe("proposed");
+    db.close();
+  });
+
+  test("only the writer can mark a pair and a broken pair cannot silently turn into a one-key edit", () => {
+    const { db, layout: row, revision } = fresh();
+    const one = { op: "setBinding", at: { layerId: "layer-0", position: 26 }, binding: { kind: "key", code: "P" } } as const;
+    const tagged = { ...one, tapSwap: "first" };
+    const cs = insertChangeSet(db, { layoutId: row.id, baseRevisionId: revision.id, source: "editor", ops: [tagged], explanation: "Keep P", validation: { ok: true }, status: "applied" });
+    expect(cs.ops).toEqual([one]);
+    for (const malformed of [[tagged], [{ ...one, tapSwap: "second" }], [tagged, one], [tagged, tagged]]) {
+      db.query("UPDATE change_sets SET ops = ? WHERE id = ?").run(JSON.stringify(malformed), cs.id);
+      expect(() => findChangeSet(db, cs.id)).toThrow("Incomplete tap swap");
+    }
     db.close();
   });
 

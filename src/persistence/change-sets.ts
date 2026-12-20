@@ -2,13 +2,43 @@
 // row that fails to parse is a bug and throws.
 import type { Database } from "bun:sqlite";
 import { z } from "zod";
+import { expandTapSwaps } from "../layout/apply-ops.ts";
 import { type ChangeOp, ChangeOpSchema, DecisionDraftSchema } from "../layout/change.ts";
 import { newId } from "./ids.ts";
+import { findRevision } from "./layouts.ts";
 
 export type ChangeSetStatus = "proposed" | "applied" | "rejected" | "superseded";
 export type ChangeSetSource = "editor" | "agent";
 
 const OpsSchema = z.array(ChangeOpSchema);
+const StoredOpsSchema = z.array(ChangeOpSchema.and(z.object({ tapSwap: z.enum(["first", "second"]).optional() })));
+
+function readOps(json: string): ChangeOp[] {
+  const stored = StoredOpsSchema.parse(JSON.parse(json));
+  const ops: ChangeOp[] = [];
+  for (let i = 0; i < stored.length; i++) {
+    const a = stored[i]!;
+    if (!a.tapSwap) {
+      ops.push(a);
+      continue;
+    }
+    const b = stored[++i];
+    if (a.op !== "setBinding" || a.tapSwap !== "first" || b?.op !== "setBinding" || b.tapSwap !== "second") {
+      throw new Error("Incomplete tap swap in saved change");
+    }
+    ops.push({ op: "swapTaps", a: a.at, b: b.at });
+  }
+  return ops;
+}
+
+function writeOps(db: Database, input: InsertChangeSetInput): string {
+  const ops = OpsSchema.parse(input.ops);
+  if (!ops.some((op) => op.op === "swapTaps")) return JSON.stringify(ops);
+  const base = findRevision(db, input.layoutId, input.baseRevisionId);
+  if (!base) throw new Error("Missing base revision for tap swap");
+  return JSON.stringify(expandTapSwaps(base.layout, ops));
+}
+
 const TradeoffsSchema = z.object({
   gains: z.array(z.string()),
   costs: z.array(z.string()),
@@ -65,7 +95,7 @@ const toRow = (r: Db): ChangeSetRow => ({
   baseRevisionId: r.base_revision_id,
   proposalGroup: r.proposal_group,
   source: r.source,
-  ops: OpsSchema.parse(JSON.parse(r.ops)),
+  ops: readOps(r.ops),
   explanation: r.explanation,
   tradeoffs: TradeoffsSchema.parse(JSON.parse(r.tradeoffs)),
   decisionDraft: r.decision_draft === null ? null : StoredDraftSchema.parse(JSON.parse(r.decision_draft)),
@@ -101,7 +131,7 @@ export function insertChangeSet(db: Database, input: InsertChangeSetInput): Chan
     `INSERT INTO change_sets (id, layout_id, base_revision_id, proposal_group, source, ops, explanation, tradeoffs, decision_draft, validation, status, conversation_id, title, created_at, decided_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
-    id, input.layoutId, input.baseRevisionId, input.proposalGroup ?? null, input.source, JSON.stringify(input.ops), input.explanation,
+    id, input.layoutId, input.baseRevisionId, input.proposalGroup ?? null, input.source, writeOps(db, input), input.explanation,
     JSON.stringify(input.tradeoffs ?? { gains: [], costs: [] }), input.decisionDraft ? JSON.stringify(input.decisionDraft) : null, JSON.stringify(input.validation), input.status, input.conversationId ?? null, input.title ?? null, now, input.status === "applied" ? now : null,
   );
   return findChangeSet(db, id) as ChangeSetRow;

@@ -35,6 +35,7 @@ function touchesOf(op: ChangeOp, base: Layout): Touch[] {
     case "setSensorBindings": return [presenceTouch(op.layerId), { label: `layer ${op.layerId} (encoder turns)`, read: (d) => d.layers.find((l) => l.id === op.layerId)?.sensorBindings }];
     case "setBinding": return [slotTouch(op.at)];
     case "moveBinding": return [slotTouch(op.from), slotTouch(op.to)];
+    case "swapTaps":
     case "swapBindings": return [slotTouch(op.a), slotTouch(op.b)];
     // Adding reads the new id's absence and the anchor layer's presence; renaming the anchor doesn't matter.
     case "addLayer": return [presenceTouch(op.layer.id), presenceTouch(op.afterLayerId)];

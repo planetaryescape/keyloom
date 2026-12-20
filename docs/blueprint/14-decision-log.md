@@ -3901,3 +3901,11 @@ You need to see the other key before you can swap. Put the light behind the keyb
 Give the card's connecting line its own light state. Setting that state above the keyboard made the browser recalculate styles across the board on every change. A key can reuse its drawing while its labels, position, appearance and state stay the same. Its controls must still respond to the latest selection and visible half.
 
 When a letter would disappear, show the choices directly under the key so the footer leaves both in view. Offer to move it before dropping it. Either choice stays in the draft. After Drop or Keep it, return focus to the card so Enter still works. See the [four-board checks](../research/ui-audit/key-response/README.md).
+
+### D-729. Swap the letters and keep the holds under the same fingers (2026-12-20)
+
+Someone who wants P on the home row may still want Command under their left middle finger. Keep dragging and **Swap** as whole-key exchanges. Offer **Swap taps** for a simple tap edit with one matching partner and no other edits to either key. Ask can preview both choices. Show where each tap goes and keep each hold visible.
+
+Use a distinct `swapTaps` operation. A server that only understands whole-key swaps must reject a request to swap taps. Read both bindings from the checked revision, exchange the two plain key codes and keep each hold and timing profile. Validate both changes together. Save them as one revision with one Undo. See the [before and after layouts](../research/ui-audit/swap-taps/README.md).
+
+The installed CLI and desktop can be on different versions during an update. Store the results as two marked assignments in the same change set. Compute them at the point of the exchange, including earlier operations on those keys. A reader on 0.90.1 can list the change, reopen the conversation, apply it and undo it. The current reader recognises the pair as one tap swap. Reject an incomplete pair.

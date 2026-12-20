@@ -80,9 +80,9 @@ export function KeyShortcuts({ layout, board, geometry, layerId, selection, comp
       <div className="chat-pair-actions">
       {[swap, moveBetween(layout, layerId, a, b, true), moveBetween(layout, layerId, b, a, true)].map((move) => {
         if (!move) return null;
-        const Arrow = move.copy ? ArrowRight : ArrowLeftRight;
-        const direction = sameTap && move.copy ? `From ${name(move.from)}` : null;
-        return <button type="button" key={`${move.copy}-${move.from}-${move.to}`} className="local-pair" onClick={() => onPreview(move)} aria-label={`${move.label} ${direction ?? move.detail}`}>
+        const Arrow = move.mode === "copy" ? ArrowRight : ArrowLeftRight;
+        const direction = sameTap && move.mode === "copy" ? `From ${name(move.from)}` : null;
+        return <button type="button" key={`${move.mode}-${move.from}-${move.to}`} className="local-pair" onClick={() => onPreview(move)} aria-label={`${move.label} ${direction ?? move.detail}`}>
           <span className="transfer-pair" aria-hidden="true">{cap(move.from)}<Arrow size={16} />{cap(move.to)}</span>
           <span>{move.label}{direction && <small>{direction}</small>}</span><ArrowRight size={15} aria-hidden="true" />
         </button>;

@@ -2,20 +2,27 @@ import { useLayoutEffect, useRef, type RefObject } from "react";
 
 export type KeyTravel = {
   positions: readonly number[];
-  transfer?: { from: number; to: number };
+  transfer?: { from: number; to: number; tapsOnly?: boolean };
 };
 
-function path(from: HTMLButtonElement, to: HTMLButtonElement, unit: number): Keyframe[] {
-  const start = from.getBoundingClientRect();
-  const end = to.getBoundingClientRect();
+function tapLabel(key: HTMLButtonElement) {
+  return key.querySelector<HTMLElement>(".cap-print:not(.cap-out):not([data-detail=true]) .cap-tap:not(.cap-compact-probe), .cap-print:not(.cap-out)[data-detail=true] .cap-detail");
+}
+
+function path(from: HTMLButtonElement, to: HTMLButtonElement, unit: number, tapsOnly: boolean): Keyframe[] {
+  if (tapsOnly && (from.matches('[data-shaped="true"]') || to.matches('[data-shaped="true"]'))) return [];
+  const start = (tapsOnly ? tapLabel(from) : from)?.getBoundingClientRect();
+  const end = (tapsOnly ? tapLabel(to) : to)?.getBoundingClientRect();
+  if (!start || !end) return [];
   const dx = start.x + start.width / 2 - end.x - end.width / 2;
   const dy = start.y + start.height / 2 - end.y - end.height / 2;
   const distance = Math.hypot(dx, dy);
   if (distance < 1 || !start.width || !end.width) return [];
-  const rotation = new DOMMatrixReadOnly(to.style.transform || undefined).inverse();
+  const upright = tapsOnly && to.dataset.upright === "true";
+  const rotation = new DOMMatrixReadOnly(upright ? undefined : to.style.transform || undefined).inverse();
   const { x, y } = rotation.transformPoint({ x: dx, y: dy, w: 0 });
   const bend = Math.min(0.6, 0.68 * unit / distance);
-  const scale = Math.min(1.15, Math.max(0.8, start.width / end.width));
+  const scale = tapsOnly ? 1 : Math.min(1.15, Math.max(0.8, start.width / end.width));
   return [
     { transform: `translate(${x}px, ${y}px) scale(${scale})`, offset: 0, easing: "cubic-bezier(.3,0,.64,.49)" },
     { transform: `translate(${x / 2 - y * bend}px, ${y / 2 + x * bend}px) scale(1.1)`, offset: 0.35, easing: "cubic-bezier(.33,.51,.71,1)" },
@@ -29,20 +36,22 @@ export function useKeyTravel(keys: RefObject<(HTMLButtonElement | null)[]>, trav
     if (!travel || travel === last.current) return;
     last.current = travel;
     if (typeof matchMedia !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const pair = travel.transfer;
+    const tapsOnly = pair?.tapsOnly === true;
     const moves = travel.positions.flatMap((position) => {
       const key = keys.current[position];
-      const body = key?.querySelector<HTMLElement>(".cap-body");
-      if (!key || !body?.animate) return [];
-      const pair = travel.transfer;
+      if (!key) return [];
+      const part = tapsOnly ? tapLabel(key) : key.querySelector<HTMLElement>(".cap-body");
+      if (!part?.animate) return [];
       const origin = pair && keys.current[position === pair.to ? pair.from : pair.to];
       const unit = Number.parseFloat(key.style.getPropertyValue("--u"));
-      const arc = origin ? path(origin, key, unit) : [];
-      return [{ key, body, arc, unit }];
+      const arc = origin ? path(origin, key, unit, tapsOnly) : [];
+      return [{ key, part, arc, unit }];
     });
-    const stops = moves.map(({ key, body, arc, unit }) => {
+    const stops = moves.map(({ key, part, arc, unit }) => {
       const crossing = arc.length > 0;
-      if (crossing) key.dataset.travelling = "";
-      const animation = body.animate([
+      if (crossing) key.dataset.travelling = tapsOnly ? "tap" : "";
+      const animation = part.animate([
         ...arc,
         { transform: `translateY(${unit * 0.085}px) scale(0.96)`, offset: crossing ? 0.77 : 0.25 },
         { transform: `translateY(${unit * -0.022}px) scale(1.006)`, offset: crossing ? 0.91 : 0.68 },

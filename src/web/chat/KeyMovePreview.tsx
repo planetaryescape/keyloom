@@ -6,12 +6,13 @@ import type { Layout } from "../../layout/schema.ts";
 import { ConfirmDialog } from "../configs/ConfigDialogs.tsx";
 import { Silhouette } from "../keyboard/Silhouette.tsx";
 import { functionName } from "../editor/function-label.ts";
+import { ChoiceGroup } from "../editor/ChoiceGroup.tsx";
 import { dropsToAllow } from "../editor/lost-functions.ts";
-import { copyOps } from "../editor/move-ops.ts";
+import { copyOps, tapSwap } from "../editor/move-ops.ts";
 import { type CheckState, useOpsCheck } from "../editor/useCheck.ts";
 import { MoveChange, moveCap, movePlace } from "./MoveKeys.tsx";
 import { RetryOrRestart } from "../shell/UnexpectedWayOut.tsx";
-import { moveAction, type KeyMove } from "./key-move.ts";
+import { moveAction, moveTitle, type KeyMove } from "./key-move.ts";
 import { layerName } from "./proposal-facts.ts";
 
 function confirmWords(copy: boolean, names: readonly string[]) {
@@ -22,18 +23,19 @@ function confirmWords(copy: boolean, names: readonly string[]) {
   return name.length <= 13 ? `Drop ${name}` : "Drop this action";
 }
 
-function CopyCheck({ state, token, recheck, names, onPreviewSwap }: {
+function MoveCheck({ state, token, recheck, names, onPreviewSwap, tapsOnly }: {
   state: CheckState;
   token: string;
   recheck: () => void;
   names: readonly string[];
   onPreviewSwap: () => void;
+  tapsOnly: boolean;
 }) {
   if (state.status === "error") return <>
     <p>{state.message}</p>
     <RetryOrRestart token={token} failure={state} onRetry={recheck} />
   </>;
-  if (state.status !== "done") return <p>Checking what this copy replaces…</p>;
+  if (state.status !== "done") return <p>{tapsOnly ? "Checking both taps…" : "Checking what this copy replaces…"}</p>;
   const { errors, warnings } = state.result;
   return <>
     {names.length > 0 ? <p className="move-loss">
@@ -58,14 +60,20 @@ export function KeyMovePreview({ move, board, geometry, layout, token, layoutRef
   layoutRef: string;
   revisionId: string;
   stale: boolean;
-  onPreviewSwap: () => void;
+  onPreviewSwap: (tapsOnly: boolean) => void;
   onConfirm: (drops: readonly string[]) => void;
   onClose: () => void;
 }) {
-  const { from, to, copy, layerId } = move;
+  const { from, to, mode, layerId } = move;
+  const copy = mode === "copy";
+  const tapsOnly = mode === "swapTaps";
   const index = layout.layers.findIndex((candidate) => candidate.id === layerId);
   const layer = layout.layers[index];
-  const ops = copy && !stale ? copyOps(layout, { layerId, position: from }, { layerId, position: to }) : null;
+  const a = { layerId, position: from };
+  const b = { layerId, position: to };
+  const exchange = !copy && !stale ? tapSwap(layout, a, b) : null;
+  const chooseHolds = exchange && (layer?.bindings[from]?.kind === "holdTap" || layer?.bindings[to]?.kind === "holdTap");
+  const ops = tapsOnly ? exchange?.ops ?? null : copy && !stale ? copyOps(layout, a, b) : null;
   const { state, recheck, checkNow } = useOpsCheck({ token, layoutRef, revisionId, ops });
   const cancel = useRef<HTMLButtonElement>(null);
   const retry = () => {
@@ -75,22 +83,34 @@ export function KeyMovePreview({ move, board, geometry, layout, token, layoutRef
   useEffect(() => {
     if (state.status === "checking") void checkNow();
   }, [state.status, checkNow]);
-  const blocked = stale || !layer?.bindings[from] || !layer.bindings[to] || (copy && !ops) || (state.status === "error" && state.stale);
-  const drops = !copy ? [] : state.status === "done" ? dropsToAllow(state.result) : null;
+  const blocked = stale || !layer?.bindings[from] || !layer.bindings[to] || ((copy || tapsOnly) && !ops) || (state.status === "error" && state.stale);
+  const drops = tapsOnly ? (state.status === "done" && state.result.ok ? [] : null)
+    : !copy ? [] : state.status === "done" ? dropsToAllow(state.result) : null;
   const names = drops?.map((fn) => fn.startsWith("key:") && !fn.includes("+") ? keyWords(fn.slice(4)) : functionName(fn, layout)) ?? [];
   const change = (before: number, after: number) => (
-    <MoveChange board={board} geometry={geometry} layout={layout} at={{ layerId, position: before }} source={{ layerId, position: after }} />
+    <MoveChange board={board} geometry={geometry} layout={layout} at={{ layerId, position: before }} source={{ layerId, position: after }}
+      replacement={tapsOnly ? (before === from ? exchange?.first : exchange?.second) : undefined} />
   );
+  const scope = tapsOnly ? "Holds and timing stay in place."
+    : chooseHolds ? "Holds and timing move with the taps." : "The keys trade all their actions.";
   return (
     <ConfirmDialog
-      title={blocked ? "Check the keys again" : `${copy ? "Copy" : "Swap"} on ${layerName(layout, layerId)}?`}
-      lines={blocked ? ["The layout changed. Close this preview and check the keys again."] : copy ? [] : ["The keys trade all their actions, including holds."]}
+      title={blocked ? "Check the keys again" : `${moveTitle[mode]} on ${layerName(layout, layerId)}?`}
+      lines={blocked ? ["The layout changed. Close this preview and check the keys again."] : copy || chooseHolds ? [] : [scope]}
       blocked={blocked || !drops}
       cancelRef={cancel}
       danger={names.length > 0}
       extra={blocked ? null : <div className="move-preview">
-        {copy && <div className="move-check" role="status">
-          <CopyCheck state={state} token={token} recheck={retry} names={names} onPreviewSwap={onPreviewSwap} />
+        {chooseHolds && !copy && <div className="move-scope">
+          <ChoiceGroup
+            legend="What to swap" legendHidden variant="pills"
+            choices={[{ value: "swapTaps", label: "Taps only" }, { value: "swapBindings", label: "Whole keys" }]}
+            value={mode} onChange={(value) => onPreviewSwap(value === "swapTaps")}
+          />
+          <p role="status">{scope}</p>
+        </div>}
+        {(copy || tapsOnly) && <div className="move-check" role="status">
+          <MoveCheck state={state} token={token} recheck={retry} names={names} onPreviewSwap={() => onPreviewSwap(false)} tapsOnly={tapsOnly} />
         </div>}
         {copy && layer?.bindings[from] ? <div className="move-origin">
           <span aria-hidden="true">{moveCap(layout, index, from, 40)}</span>
@@ -102,7 +122,7 @@ export function KeyMovePreview({ move, board, geometry, layout, token, layoutRef
         </div> : change(from, to)}
         {change(to, from)}
       </div>}
-      confirmLabel={confirmWords(copy, names)}
+      confirmLabel={tapsOnly ? "Swap taps" : confirmWords(copy, names)}
       onConfirm={async () => { if (!blocked && drops) onConfirm(drops); }}
       onClose={onClose}
     />

@@ -1,6 +1,7 @@
 // Moving and copying keys (16#moving-and-copying-keys, D-091). Each function returns the ops for
 // one change set, so a swap, a drag, a paste and a quick-assign run each undo in one step.
 import type { ChangeOp, Slot } from "../../layout/change.ts";
+import { simpleTap, swapTaps } from "../../layout/rewrap.ts";
 import type { Binding, Layout } from "../../layout/schema.ts";
 import { physicalKeyName } from "../card/card-words.ts";
 import { bindingSummary, sameBinding } from "./draft.ts";
@@ -21,8 +22,24 @@ function transferable(layout: Layout, from: Slot, to: Slot): Binding | null {
   return binding;
 }
 
-export function swapOps(layout: Layout, a: Slot, b: Slot): ChangeOp[] | null {
+export type Swap = Extract<ChangeOp, { op: "swapBindings" | "swapTaps" }>;
+
+export function swapOps(layout: Layout, a: Slot, b: Slot): Extract<Swap, { op: "swapBindings" }>[] | null {
   return transferable(layout, a, b) === null ? null : [{ op: "swapBindings", a, b }];
+}
+
+export function tapSwap(layout: Layout, a: Slot, b: Slot) {
+  const first = bindingAt(layout, a);
+  const second = bindingAt(layout, b);
+  if (!first || !second) return null;
+  const pair = swapTaps(first, second);
+  if (!pair || pair.from === pair.to) return null;
+  const op = { op: "swapTaps", a, b } as const;
+  const fromLabel = physicalKeyName(pair.from);
+  const toLabel = physicalKeyName(pair.to);
+  const where = a.layerId === b.layerId ? layerName(layout, a.layerId) : `${layerName(layout, a.layerId)} and ${layerName(layout, b.layerId)}`;
+  const summary = `Swapped ${fromLabel} and ${toLabel} taps on ${where}, keeping holds in place`;
+  return { ops: [op], first: pair.first, second: pair.second, summary, fromLabel, toLabel };
 }
 
 export function swapForCopy(layout: Layout, from: Slot, ops: readonly ChangeOp[]) {
@@ -38,17 +55,24 @@ export function matchingSwap(layout: Layout, ops: readonly ChangeOp[] | null) {
   if (!ops || ops.length !== 1 || change?.op !== "setBinding") return null;
   const { at, binding } = change;
   const layer = layout.layers.find((item) => item.id === at.layerId);
-  const before = singleKeyCode(layer?.bindings[at.position]);
-  const after = singleKeyCode(binding);
-  if (!layer || !before || !after || before === after) return null;
+  const original = layer?.bindings[at.position];
+  const before = singleKeyCode(original) ?? simpleTap(original);
+  const after = singleKeyCode(binding) ?? simpleTap(binding);
+  if (!layer || !original || !before || !after || before === after) return null;
   const fromLabel = physicalKeyName(before);
   const toLabel = physicalKeyName(after);
   const position = keysOnLayer(layout, layer.id)(toLabel);
   if (position === null || position === at.position) return null;
-  if (singleKeyCode(layer.bindings[position]) !== after) return null;
   const to = { layerId: at.layerId, position };
+  const partner = layer.bindings[position];
+  if (original.kind === "holdTap" || partner?.kind === "holdTap") {
+    const swap = tapSwap(layout, at, to);
+    if (!swap || !sameBinding(swap.first, binding)) return null;
+    return { ...swap, to, tapsOnly: true };
+  }
+  if (binding.kind === "holdTap" || singleKeyCode(partner) !== after) return null;
   const swap = swapOps(layout, at, to);
-  return swap && { to, ops: swap, summary: swapSummary(layout, at, to), fromLabel, toLabel };
+  return swap && { to, ops: swap, summary: swapSummary(layout, at, to), fromLabel, toLabel, tapsOnly: false, second: original };
 }
 
 export function swapSummary(layout: Layout, a: Slot, b: Slot): string {

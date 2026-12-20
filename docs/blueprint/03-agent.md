@@ -1,5 +1,7 @@
 # 03: Agent
 
+Source update, 2026-12-20. Ask accepts **swap taps on D and P** and **swap what D and P type** locally. With two keys selected, **swap their taps** uses that pair. When a key has a hold, choose **Taps only** or **Whole keys** and compare both keys before saving. See [the preview and Undo](../research/ui-audit/swap-taps/README.md) (D-729).
+
 Source update, 2026-12-15. Function lookup covers key gestures, combos and encoder turns. Review reads use the current saved layout (D-725, D-726).
 
 Source update, 2026-11-01: encoder edits use the same checked proposals as key edits (D-471). `get_layout` includes effective per-layer sensor bindings and their press positions; `find_function` includes understood encoder turns and accepts firmware aliases and media labels. Invalid calls carry public failure codes, not proof of a keyboard limitation (D-472).
@@ -77,6 +79,7 @@ type ChangeOp =
   | { op: "setSensorBindings"; layerId: string; sensorBindings: SensorBinding[] | null } // replace all turns on one layer; null restores board defaults
   | { op: "moveBinding"; from: Slot; to: Slot }        // what was at `to` is displaced
   | { op: "swapBindings"; a: Slot; b: Slot }
+  | { op: "swapTaps"; a: Slot; b: Slot }
   | { op: "addLayer"; layer: { id: string; name: string }; afterLayerId: string } // filled with transparent
   | { op: "removeLayer"; layerId: string }
   | { op: "renameLayer"; layerId: string; name: string }
@@ -93,6 +96,8 @@ type ChangeOp =
 ```
 
 Ops apply in order to a copy of the head document. `src/layout/apply-ops.ts` is a pure function, `(Layout, ChangeOp[]) => Layout | OpError`, shared by the editor, the agent, the CLI and the validator.
+
+`swapBindings` exchanges all actions. `swapTaps` exchanges two plain tap codes. Each position keeps its hold and timing profile. A shortcut, macro, modifier or gesture needs a different edit. If a tap cannot move, ask before proposing a whole-key swap.
 
 For encoder edits, read the sensor count and order first. On the Keebart Corne, four sensor slots represent two physical knobs; the key card changes alternate footprints together, but a CLI or agent proposal must provide all four entries. Presses use ordinary `setBinding` ops. [The encoder recipe](../encoder-layers.md) checks and applies a complete example without flashing.
 

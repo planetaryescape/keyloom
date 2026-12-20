@@ -5,13 +5,15 @@ import { LONG_PRESS_MS, TOUCH_SLOP_PX } from "../keyboard/useKeyDrag.ts";
 interface Props {
   from: string;
   to: string;
+  tapsOnly?: boolean;
   disabled: boolean;
   onPreview: (show: boolean) => void;
   onSwap: () => void;
 }
 
-export function SwapButton({ from, to, disabled, onPreview, onSwap }: Props) {
-  const name = `Swap ${from} and ${to}`;
+export function SwapButton({ from, to, tapsOnly, disabled, onPreview, onSwap }: Props) {
+  const name = `${tapsOnly ? "Swap taps on" : "Swap"} ${from} and ${to}`;
+  const label = tapsOnly ? "Swap taps" : name.length > 15 ? "Swap instead" : name;
   const press = useRef<{ id: number; x: number; y: number; at: number; timer: number } | null>(null);
   const skipClick = useRef(false);
   useLayoutEffect(() => () => window.clearTimeout(press.current?.timer), []);
@@ -46,7 +48,7 @@ export function SwapButton({ from, to, disabled, onPreview, onSwap }: Props) {
       type="button"
       disabled={disabled}
       aria-label={name}
-      aria-description={`${from} sends ${to}. ${to} sends ${from}.`}
+      aria-description={`${from} sends ${to}. ${to} sends ${from}.${tapsOnly ? " Holds and timing stay in place." : ""}`}
       onPointerDown={begin}
       onPointerMove={track}
       onPointerUp={track}
@@ -61,7 +63,7 @@ export function SwapButton({ from, to, disabled, onPreview, onSwap }: Props) {
         else onSwap();
       }}
     >
-      <ArrowLeftRight size={14} aria-hidden="true" />{name.length > 15 ? "Swap instead" : name}
+      <ArrowLeftRight size={14} aria-hidden="true" />{label}
     </button>
   );
 }

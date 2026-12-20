@@ -2,11 +2,13 @@ import type { BoardSync } from "../../api/http.ts";
 import { applyOps } from "../../layout/apply-ops.ts";
 import type { ChangeOp, Slot } from "../../layout/change.ts";
 import type { Binding, Combo, Layout } from "../../layout/schema.ts";
-import { bindingAt, sameSlot } from "./move-ops.ts";
-
-type Swap = Extract<ChangeOp, { op: "swapBindings" }>;
+import { bindingAt, sameSlot, type Swap } from "./move-ops.ts";
 
 export type SavedKeys = Swap | { op: "setBinding"; at: Slot; before: Binding } | { op: "combo"; combo: Combo };
+
+export function isSwap(change: SavedKeys | ChangeOp | undefined): change is Swap {
+  return change?.op === "swapBindings" || change?.op === "swapTaps";
+}
 
 export interface SavedEdit {
   revisionId: string;
@@ -54,7 +56,7 @@ export function savedKeys(layout: Layout, slots: readonly Slot[], ops: readonly 
     }
   }
   const swap = ops[0];
-  if (ops.length === 1 && swap?.op === "swapBindings" && slots.length === 2
+  if (ops.length === 1 && isSwap(swap) && slots.length === 2
       && slots.some((s) => sameSlot(s, swap.a)) && slots.some((s) => sameSlot(s, swap.b))) return swap;
   const at = slots[0];
   if (!at || slots.length !== 1) return;

@@ -13,7 +13,7 @@ import { fetchOpenProposals } from "../keyboards/api-keyboards.ts";
 import { DecisionsView } from "../decisions/DecisionsView.tsx";
 import { OutcomeQuestions } from "../decisions/OutcomeQuestions.tsx";
 import { useDecisions, useOutcomeQuestions } from "../decisions/useDecisions.ts";
-import { moveBetween, movePath, type KeyMove, type MovePath, type PickKey } from "./key-move.ts";
+import { moveBetween, movePath, tapMove, type KeyMove, type MovePath, type PickKey } from "./key-move.ts";
 import { keySearch } from "./key-search.ts";
 import { focusChoice, KeyChoices } from "./KeyChoices.tsx";
 import { DraftKeys, KeyShortcuts } from "./KeyShortcuts.tsx";
@@ -257,12 +257,12 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   const route = movePath(move, currentCommand?.kind === "key-move" || currentCommand?.kind === "remap" ? currentCommand : null, revisionId, moveLayer);
   const showMove = commands?.showMove;
   const { layerId, from } = route ?? {};
-  const { to, copy } = route?.kind === "key-move" ? route : {};
+  const { to, mode } = route?.kind === "key-move" ? route : {};
   useLayoutEffect(() => {
     if (!showMove || collapsed || layerId === undefined || from === undefined) return;
-    showMove(to === undefined || copy === undefined ? { kind: "remap", layerId, from } : { kind: "key-move", layerId, from, to, copy });
+    showMove(to === undefined || mode === undefined ? { kind: "remap", layerId, from } : { kind: "key-move", layerId, from, to, mode });
     return () => showMove(null);
-  }, [showMove, collapsed, layerId, from, to, copy]);
+  }, [showMove, collapsed, layerId, from, to, mode]);
   const runCommand = (command: Command) => {
     if (command.kind === "key-move") {
       setMove({ command, revision: revisionId });
@@ -973,13 +973,13 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             </ul>
           )}
           {move && createPortal(<KeyMovePreview
-            key={move.command.copy ? "copy" : "swap"}
+            key={move.command.mode === "copy" ? "copy" : "swap"}
             move={move.command} layout={layout} board={board} geometry={commands?.geometry}
             token={token} layoutRef={layoutRef} revisionId={revisionId}
             stale={route === null}
-            onPreviewSwap={() => {
+            onPreviewSwap={(tapsOnly) => {
               if (route?.kind !== "key-move") return;
-              const swap = moveBetween(layout, route.layerId, route.from, route.to, false);
+              const swap = tapsOnly ? tapMove(layout, route.layerId, route.from, route.to) : moveBetween(layout, route.layerId, route.from, route.to, false);
               if (swap) runCommand(swap);
             }}
             onConfirm={(drops) => {

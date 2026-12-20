@@ -1,6 +1,7 @@
 // "Same behaviour, this key's own letter": the shared half of mirroring (mirror.ts) and repeating
 // an edit on a selection (repeat.ts). A key's own tap is what it types now; only the hold around it
 // changes, because a tap is the key's identity and a hold is the behaviour BK wants to copy.
+import { isKeyCode, keyCodeInfo, type KeyCode } from "./keycodes.ts";
 import type { Binding, HoldAction, TapAction } from "./schema.ts";
 
 /** What copying a behaviour onto a key came to: the new binding, nothing to do, or why the key can't take it. */
@@ -16,6 +17,24 @@ export function ownTap(binding: Binding): TapAction | null {
 
 export const tapOnly = (tap: TapAction): Binding =>
   tap.macroId ? { kind: "macro", macroId: tap.macroId } : { kind: "key", code: tap.code, ...(tap.mods ? { mods: tap.mods } : {}) };
+
+export function simpleTap(binding: Binding | undefined): KeyCode | null {
+  if (!binding || (binding.kind !== "key" && binding.kind !== "holdTap")) return null;
+  const tap = binding.kind === "holdTap" ? binding.tap : binding;
+  if (tap.mods || !isKeyCode(tap.code) || keyCodeInfo(tap.code).category === "modifier") return null;
+  return tap.code;
+}
+
+function withTap(binding: Binding, code: KeyCode): Binding {
+  return binding.kind === "holdTap" ? { ...binding, tap: { code } } : { kind: "key", code };
+}
+
+export function swapTaps(a: Binding, b: Binding) {
+  const from = simpleTap(a);
+  const to = simpleTap(b);
+  if (!from || !to) return null;
+  return { from, to, first: withTap(a, to), second: withTap(b, from) };
+}
 
 export const NO_TAP = "it has no key of its own to keep as the tap";
 

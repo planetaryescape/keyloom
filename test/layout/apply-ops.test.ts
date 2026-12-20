@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { applyOps } from "../../src/layout/apply-ops.ts";
-import type { ChangeOp } from "../../src/layout/change.ts";
-import { LayoutSchema } from "../../src/layout/schema.ts";
+import { ChangeOpSchema, type ChangeOp } from "../../src/layout/change.ts";
+import { LayoutSchema, type Binding } from "../../src/layout/schema.ts";
 import { T, key, tiny } from "../helpers/tiny.ts";
 
 const run = (ops: ChangeOp[], layout = tiny()) => {
@@ -33,6 +33,46 @@ describe("applyOps", () => {
 
   test("moveBinding onto itself changes nothing", () => {
     expect(run([{ op: "moveBinding", from: at("base", 0), to: at("base", 0) }])).toEqual(tiny());
+  });
+
+  test("swapTaps trades the two taps and leaves each layer, modifier and timing at its position", () => {
+    const layout = tiny();
+    const left = { kind: "holdTap", tap: { code: "A" }, hold: { mods: ["LGUI"] }, profileId: "p" } satisfies Binding;
+    const right = { kind: "holdTap", tap: { code: "N2" }, hold: { layerId: "nav" }, profileId: "slow" } satisfies Binding;
+    layout.layers[0]!.bindings[0] = left;
+    layout.layers[1]!.bindings[1] = right;
+    layout.holdTapProfiles.push({ id: "slow", name: "Slow", firmware: "qmk", options: { tappingTerm: 250 } });
+    const op = ChangeOpSchema.parse({ op: "swapTaps", a: at("base", 0), b: at("num", 1) });
+    const out = run([op], layout);
+    expect(out.layers[0]!.bindings[0]).toEqual({ ...left, tap: { code: "N2" } });
+    expect(out.layers[1]!.bindings[1]).toEqual({ ...right, tap: { code: "A" } });
+    expect(run([op], out)).toEqual(layout);
+    expect(run([op, op], layout)).toEqual(layout);
+    expect(left.tap.code).toBe("A");
+    expect(right.tap.code).toBe("N2");
+  });
+
+  test("a tap swap fails as a unit if either side has no simple key", () => {
+    const op = { op: "swapTaps", a: at("base", 0), b: at("base", 1) } as const;
+    const skipped: Binding[] = [
+      T, { kind: "none" }, { kind: "modifier", mods: ["LGUI"] }, key("LEFT_GUI"), key("UNKNOWN"),
+      { kind: "key", code: "C", mods: ["LCTL"] }, { kind: "macro", macroId: "m1" },
+      { kind: "holdTap", tap: { code: "", macroId: "m1" }, hold: { mods: ["LGUI"] }, profileId: "p" },
+      { kind: "holdTap", tap: { code: "B", mods: ["LCTL"] }, hold: { layerId: "num" }, profileId: "p" },
+      { kind: "tapDance", tapDanceId: "td" }, { kind: "layer", layerId: "nav", action: "momentary" },
+      { kind: "native", firmware: "qmk", source: "CUSTOM", label: "Custom" },
+    ];
+    for (const binding of skipped) {
+      for (const at of [op.a, op.b]) {
+        const error = failure([{ op: "setBinding", at, binding }, op]);
+        expect(error).toMatchObject({ index: 1, code: "schema" });
+        expect(error.message).toContain("Swap taps");
+      }
+    }
+    expect(failure([{ ...op, b: at("base", 5) }]).code).toBe("unknown_ref");
+    expect(failure([{ ...op, a: at("missing", 0) }]).code).toBe("unknown_ref");
+    expect(ChangeOpSchema.safeParse({ ...op, a: at("base", -1) }).success).toBe(false);
+    expect(run([{ ...op, b: op.a }])).toEqual(tiny());
   });
 
   test("swapBindings works across layers and onto itself", () => {

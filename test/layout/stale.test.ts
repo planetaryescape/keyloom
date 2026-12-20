@@ -35,6 +35,10 @@ describe("staleConflicts", () => {
     expect(staleConflicts(base, moved, [{ op: "moveBinding", from: at("base", 0), to: at("num", 1) }])).toHaveLength(1);
     expect(staleConflicts(base, moved, [{ op: "swapBindings", a: at("num", 1), b: at("base", 0) }])).toHaveLength(1);
     expect(staleConflicts(base, moved, [{ op: "swapBindings", a: at("base", 0), b: at("base", 1) }])).toEqual([]);
+    const taps = { op: "swapTaps", a: at("base", 0), b: at("num", 1) } as const;
+    expect(staleConflicts(base, moved, [taps])).toHaveLength(1);
+    expect(staleConflicts(base, head(base, [set("base", 0, "F")]), [taps])).toHaveLength(1);
+    expect(staleConflicts(base, head(base, [set("base", 1, "Q")]), [taps])).toEqual([]);
   });
 
   test("a head that wrote back the same binding is not a change", () => {
