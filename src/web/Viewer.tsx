@@ -1950,7 +1950,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   // reload or carried in from another page never gets here, because the chat only announces replies it sent.
   const openedForAgent = useRef(new Set<string>());
   const busyHere = editing !== null || draft.dirty || pendingCombo !== null || comboDraft !== null || comboPicking || placing !== null || swapping !== null || quick !== null
-    || pendingDrop !== null || parked.size > 0 || changing || renamingId !== null || configDialog !== null || lightingDraft.size > 0 || newBoardPanel;
+    || holdPreview !== null || pendingDrop !== null || parked.size > 0 || changing || renamingId !== null || configDialog !== null || lightingDraft.size > 0 || newBoardPanel;
   function onReplyCompleted(presentation: ChatPresentation, turns: readonly Turn[]) {
     const id = autoOpenTarget(presentation, { currentId: layoutRef, opened: openedForAgent.current, busy: busyHere });
     if (id === null) return;
