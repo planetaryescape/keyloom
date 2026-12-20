@@ -20,12 +20,44 @@ export const KeyboardCase = memo(function KeyboardCase({ parts, viewBox, display
   const caseId = useId().replace(/:/g, "");
   const generatedBody = (display?.case?.length ?? 0) === 0 && parts.some((part) => part.kind === "body");
   const physicalMaterials = display?.materials !== undefined;
-  const parts2 = parts.some((part) => part.hand !== null);
+  const split = parts.some((part) => part.hand !== null);
   return (
     <svg className="keyboard-case" aria-hidden="true" viewBox={viewBox} data-surface={display?.surface ?? "slab"}>
+      <CaseMaterials caseId={caseId} parts={parts} generatedBody={generatedBody} physicalMaterials={physicalMaterials} />
+      {parts.map((part, i) => (
+        <CasePiece key={i} part={part} caseId={caseId} generatedBody={generatedBody} physicalMaterials={physicalMaterials} wells={display?.surface === "wells"} />
+      ))}
+      {(display?.statusLeds ?? []).map((led, i) => {
+        const delay = rippleOrigin === null ? 0 : Math.hypot(led.x - canvas.minX - rippleOrigin.x, led.y - canvas.minY - rippleOrigin.y) * RIPPLE_MS_PER_UNIT;
+        const ledHand = split ? statusLedHand(led.x, keys, hands) : null;
+        const style: CSSProperties & Record<`--${string}`, string> = { "--led-colour": light ?? "transparent", "--ripple": `${Math.round(delay)}ms` };
+        return <circle key={`led-${i}`} data-hand={ledHand ?? undefined} className="case-led" data-lit={light !== null} cx={led.x} cy={led.y} r={0.055} style={style} />;
+      })}
+    </svg>
+  );
+});
+
+function statusLedHand(x: number, keys: readonly GeometryKey[], hands: { left: readonly number[]; right: readonly number[] }): "left" | "right" | null {
+  const xs = (positions: readonly number[]) => positions.flatMap((position) => {
+    const key = keys[position];
+    return key ? [key.x] : [];
+  });
+  const leftMax = Math.max(...xs(hands.left), Number.NEGATIVE_INFINITY);
+  const rightMin = Math.min(...xs(hands.right), Number.POSITIVE_INFINITY);
+  if (!Number.isFinite(leftMax) || !Number.isFinite(rightMin)) return null;
+  return x <= (leftMax + rightMin + 1) / 2 ? "left" : "right";
+}
+
+interface FinishProps {
+  caseId: string;
+  generatedBody: boolean;
+  physicalMaterials: boolean;
+}
+
+function CaseMaterials({ caseId, parts, generatedBody, physicalMaterials }: FinishProps & Pick<Props, "parts">) {
+  return (
+    <>
       {generatedBody || physicalMaterials ? <defs><linearGradient id={`${caseId}-body`} x1="0" y1="0" x2={physicalMaterials ? "0.65" : "0.2"} y2="1"><stop offset="0" className="case-top-hi" /><stop offset="1" className="case-top-lo" /></linearGradient><pattern id={`${caseId}-grain`} width={0.035} height={0.035} patternUnits="userSpaceOnUse"><path d="M0,0.0175 H0.035" stroke="#603600" strokeOpacity="0.08" strokeWidth={0.007} /></pattern></defs> : null}
-      {/* Shared materials (D-674): every board's case is lit from above with a bright top edge, a display cover is glass, and a leg or
-          knob is turned metal. Bounding-box gradients, so one set lights any part of any board. */}
       <defs>
         <CaseFinish id={caseId} />
         <linearGradient id={`${caseId}-lit`} x1="0.28" y1="0" x2="0.58" y2="1"><stop offset="0" className="mat-lit-hi" /><stop offset="0.58" className="mat-lit-mid" /><stop offset="1" className="mat-lit-lo" /></linearGradient>
@@ -75,11 +107,9 @@ export const KeyboardCase = memo(function KeyboardCase({ parts, viewBox, display
       </defs>
       {parts.some((part) => part.kind === "grille" || part.kind === "ball") ? (
         <defs>
-          {/* A speaker grille's holes, as a pattern in key units: drawn one by one they would be a thousand paths. */}
           <pattern id={`${caseId}-grille`} width={0.09} height={0.09} patternUnits="userSpaceOnUse">
             <circle className="case-grille-hole" cx={0.045} cy={0.045} r={0.022} />
           </pattern>
-          {/* A trackball's shading, in the ball's own box so one gradient lights any size of ball from the same side. */}
           <radialGradient id={`${caseId}-ball`} cx="0.36" cy={physicalMaterials ? "0.28" : "0.3"} r={physicalMaterials ? "0.73" : "0.75"} fx={physicalMaterials ? "0.3" : "0.32"} fy={physicalMaterials ? "0.24" : "0.26"}>
             <stop offset="0" className="case-ball-hi" />
             {physicalMaterials ? <stop offset="0.46" stopColor="var(--ball-lo)" /> : null}
@@ -95,52 +125,64 @@ export const KeyboardCase = memo(function KeyboardCase({ parts, viewBox, display
           </radialGradient>
         </defs>
       ) : null}
-      {parts.map((part, i) =>
-        (generatedBody && part.kind === "body") || (physicalMaterials && (part.kind === "body" || part.kind === "module")) ? (
-          <g key={i} data-hand={part.hand ?? undefined}>
-            <path className="case-edge" d={part.d} transform="translate(0 0.12)" />
-            <path className="case-body" d={part.d} style={{ fill: `url(#${caseId}-body)` }} />
-            {physicalMaterials ? <path d={part.d} fill={`url(#${caseId}-grain)`} /> : null}
-          </g>
-        ) : part.kind === "ball" ? (
-          <g key={i} data-hand={part.hand ?? undefined}>
-            <path className="case-ball-socket" d={part.d} />
-            <path className="case-ball" d={part.d} style={{ fill: `url(#${caseId}-ball)` }} />
-            {physicalMaterials ? <path d={part.d} fill={`url(#${caseId}-reflection)`} /> : null}
-            <path className="case-ball-rim" d={part.d} />
-          </g>
-        ) : part.kind === "body" || part.kind === "module" || part.kind === "plate" || part.kind === "deck" ? (
-          // A drawn case piece: its sidewall below, the top lit from above, and a bright edge where the light catches it (D-674).
-          <g key={i} data-hand={part.hand ?? undefined}>
-            <path className="case-side" d={part.d} transform={`translate(0 ${part.kind === "deck" ? 0.1 : display?.surface === "wells" ? 0.15 : 0.13})`} style={{ fill: `url(#${caseId}-edge)` }} />
-            <path className={`case-${part.kind}`} d={part.d} style={{ fill: `url(#${caseId}-${part.kind === "deck" ? "alu" : "lit"})` }} />
-            {part.kind === "plate" ? null : <path className="case-bevel" d={part.d} stroke={`url(#${caseId}-bevel)`} />}
-            <path className="case-rimlight" d={part.d} style={{ stroke: `url(#${caseId}-rim)` }} />
-          </g>
-        ) : part.kind === "screen" ? (
-          <g key={i} data-hand={part.hand ?? undefined}>
-            <path className="case-screen" d={part.d} style={{ fill: `url(#${caseId}-screen)` }} />
-            <path className="case-glass" d={part.d} style={{ fill: `url(#${caseId}-glass)` }} />
-          </g>
-        ) : (
-          <path key={i} className={`case-${part.kind}`} d={part.d} data-hand={part.hand ?? undefined} style={part.kind === "bolt" ? { fill: `url(#${caseId}-bolt-${part.hand ?? "left"})` } : ["grille", "leg", "hinge", "foot", "knob", "inset"].includes(part.kind) ? { fill: `url(#${caseId}-${part.kind})` } : undefined} />
-        ),
-      )}
-      {(display?.statusLeds ?? []).map((led, i) => {
-        // The LEDs change with the ripple, at the delay a key in their place would have.
-        const delay = rippleOrigin === null ? 0 : Math.hypot(led.x - canvas.minX - rippleOrigin.x, led.y - canvas.minY - rippleOrigin.y) * RIPPLE_MS_PER_UNIT;
-        const ledHand = parts2 ? statusLedHand(led.x, keys, hands) : null;
-        return <circle key={`led-${i}`} data-hand={ledHand ?? undefined} className="case-led" data-lit={light !== null} cx={led.x} cy={led.y} r={0.055} style={{ "--led-colour": light ?? "transparent", "--ripple": `${Math.round(delay)}ms` } as CSSProperties} />;
-      })}
-    </svg>
+    </>
   );
-});
+}
 
-// A status LED belongs to the hand whose keys it sits over, so it parts with that half.
-function statusLedHand(x: number, keys: readonly GeometryKey[], hands: { left: readonly number[]; right: readonly number[] }): "left" | "right" | null {
-  const xs = (positions: readonly number[]) => positions.flatMap((p) => (keys[p] === undefined ? [] : [(keys[p] as GeometryKey).x]));
-  const leftMax = Math.max(...xs(hands.left), Number.NEGATIVE_INFINITY);
-  const rightMin = Math.min(...xs(hands.right), Number.POSITIVE_INFINITY);
-  if (!Number.isFinite(leftMax) || !Number.isFinite(rightMin)) return null;
-  return x <= (leftMax + rightMin + 1) / 2 ? "left" : "right";
+interface PieceProps extends FinishProps {
+  part: CasePart;
+  wells: boolean;
+}
+
+function CasePiece({ part, caseId, generatedBody, physicalMaterials, wells }: PieceProps) {
+  const { kind, d } = part;
+  const hand = part.hand ?? undefined;
+  const fill = (name: string) => ({ fill: `url(#${caseId}-${name})` });
+  if ((generatedBody && kind === "body") || (physicalMaterials && (kind === "body" || kind === "module"))) {
+    return (
+      <g data-hand={hand}>
+        <path className="case-edge" d={d} transform="translate(0 0.12)" />
+        <path className="case-body" d={d} style={fill("body")} />
+        {physicalMaterials ? <path d={d} fill={`url(#${caseId}-grain)`} /> : null}
+      </g>
+    );
+  }
+  if (kind === "ball") {
+    return (
+      <g data-hand={hand}>
+        <path className="case-ball-socket" d={d} />
+        <path className="case-ball" d={d} style={fill("ball")} />
+        {physicalMaterials ? <path d={d} fill={`url(#${caseId}-reflection)`} /> : null}
+        <path className="case-ball-rim" d={d} />
+      </g>
+    );
+  }
+  if (kind === "body" || kind === "module" || kind === "plate" || kind === "deck") {
+    return <CaseShell part={part} caseId={caseId} wells={wells} />;
+  }
+  if (kind === "screen") {
+    return (
+      <g data-hand={hand}>
+        <path className="case-screen" d={d} style={fill("screen")} />
+        <path className="case-glass" d={d} style={fill("glass")} />
+      </g>
+    );
+  }
+  const finish = kind === "bolt"
+    ? fill(`bolt-${hand ?? "left"}`)
+    : ["grille", "leg", "hinge", "foot", "knob", "inset"].includes(kind) ? fill(kind) : undefined;
+  return <path className={`case-${kind}`} d={d} data-hand={hand} style={finish} />;
+}
+
+function CaseShell({ part, caseId, wells }: Pick<PieceProps, "part" | "caseId" | "wells">) {
+  const { kind, d } = part;
+  const depth = kind === "deck" ? 0.1 : wells ? 0.15 : 0.13;
+  return (
+    <g data-hand={part.hand ?? undefined}>
+      <path className="case-side" d={d} transform={`translate(0 ${depth})`} style={{ fill: `url(#${caseId}-edge)` }} />
+      <path className={`case-${kind}`} d={d} style={{ fill: `url(#${caseId}-${kind === "deck" ? "alu" : "lit"})` }} />
+      {kind === "plate" ? null : <path className="case-bevel" d={d} stroke={`url(#${caseId}-bevel)`} />}
+      <path className="case-rimlight" d={d} style={{ stroke: `url(#${caseId}-rim)` }} />
+    </g>
+  );
 }

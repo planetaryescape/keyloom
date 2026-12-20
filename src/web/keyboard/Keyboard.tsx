@@ -256,7 +256,7 @@ export function Keyboard({
     if (demo) return demonstrate(demo.action, buttons.current[demo.first], buttons.current[demo.second]);
   }, [demo, half]);
   const profiles = useMemo(() => keyProfiles(keys, display), [keys, display]);
-  const shapes = display?.keyShapes;
+  const contours = display?.keyShapes;
   const physicalMaterials = display?.materials !== undefined;
   const { delays, outgoing, origin: rippleOrigin, previousLeds } = useRipple(keys, canvas, layerKey, descriptions, legendOverrides, ledColors, rippleFrom);
   // Only a board whose case is in two pieces can part; a laptop's keys belong to hands but sit on one deck.
@@ -371,27 +371,28 @@ export function Keyboard({
 
   const seats = useMemo(() => keys.map((key, index) => {
     const rect = keyRect(key, canvas);
-    const shape = shapes?.[String(index)];
-    const gap = shape?.profile === "flat" ? 0 : GAP;
+    const contour = contours?.[String(index)];
+    const gap = contour?.profile === "flat" ? 0 : GAP;
     const style = keyStyle(rect, unit, gap);
     const heat = lab?.heat?.get(index);
     if (heat !== undefined) Object.assign(style, { "--heat": String(heat) });
     if (display?.surface === "choc") Object.assign(style, { "--column": key.x });
     const profile = profiles?.[index];
     if (profile) Object.assign(style, profile);
-    return {
+    const seat = {
+      shape: contour?.outline && { outline: contour.outline, w: (rect.width - gap) * unit, h: (rect.height - gap) * unit },
       width: key.w,
       height: key.h,
       gap,
       style,
-      printArea: shape?.printArea,
-      "data-rotary": shape?.kind === "rotary-encoder" || undefined,
-      "data-profile": shape?.profile,
+      printArea: contour?.printArea,
+      "data-rotary": contour?.kind === "rotary-encoder" || undefined,
+      "data-profile": contour?.profile,
       "data-lab-heat": heat === undefined ? undefined : "true",
-      ...(shape?.outline === undefined ? {} : { shape: { outline: shape.outline, w: (rect.width - gap) * unit, h: (rect.height - gap) * unit } }),
-      ...(Math.abs(rect.rotate) > UPRIGHT_ABOVE_DEG ? { legendTurn: -rect.rotate, ...uprightBox(rect) } : {}),
     };
-  }), [keys, canvas, shapes, unit, lab?.heat, display?.surface, profiles]);
+    if (Math.abs(rect.rotate) <= UPRIGHT_ABOVE_DEG) return seat;
+    return { ...seat, legendTurn: -rect.rotate, ...uprightBox(rect) };
+  }), [keys, canvas, contours, unit, lab?.heat, display?.surface, profiles]);
 
   const boardStyle: CSSProperties & Record<`--${string}`, string> = {
     ...materialStyle(display?.materials),
