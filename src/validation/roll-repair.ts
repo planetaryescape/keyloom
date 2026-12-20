@@ -55,8 +55,8 @@ function exampleFor(board: BoardDefinition, layout: Layout, letters: HomeLetter[
 function zmkOptions(board: BoardDefinition, profile: HoldTapProfile, hand: HomeLetter["hand"]) {
   const options = { ...ZMK_HOLD_TAP_OPTIONS.get(profile.id), ...profile.options };
   if (options.bindings !== undefined && options.bindings !== "&kp &kp") return null;
-  const onPress = zmkPressDecides(profile);
-  if (!onPress && options.flavor !== "balanced") return null;
+  const flavor = options.flavor ?? "hold-preferred";
+  if (flavor !== "hold-preferred" && flavor !== "balanced") return null;
   const opposite = new Set(board.hands[hand === "left" ? "right" : "left"]);
   const allowed = new Set([...opposite, ...(board.rows.thumb ?? [])]);
   const old = options["hold-trigger-key-positions"];
@@ -64,7 +64,7 @@ function zmkOptions(board: BoardDefinition, profile: HoldTapProfile, hand: HomeL
   const triggers = old?.length ? old.filter((p) => allowed.has(p)) : [...allowed];
   if (!triggers.some((p) => opposite.has(p))) return null;
   options["hold-trigger-key-positions"] = triggers;
-  if (onPress) delete options["hold-trigger-on-release"];
+  if (flavor === "hold-preferred") delete options["hold-trigger-on-release"];
   return options;
 }
 
@@ -83,6 +83,10 @@ function kanataOptions(profile: HoldTapProfile) {
 
 function splitProfiles(board: BoardDefinition, layout: Layout, profile: HoldTapProfile, letters: HomeLetter[]) {
   const taken = new Set([...layout.holdTapProfiles, ...layout.macros, ...layout.tapDances].map((p) => labelOf(p.id)));
+  for (const part of layout.passthrough) {
+    if (part.firmware !== "zmk") continue;
+    for (const [name] of part.source.matchAll(/\bkl_roll_\w+/g)) taken.add(name);
+  }
   const ops: ChangeOp[] = [];
   const groups = layout.firmware === "kanata" ? ["both"] as const : ["left", "right"] as const;
   for (const hand of groups) {

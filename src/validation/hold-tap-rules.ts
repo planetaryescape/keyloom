@@ -155,7 +155,8 @@ const handOf = (board: BoardDefinition, position: number): "left" | "right" | un
   board.hands.left.includes(position) ? "left" : board.hands.right.includes(position) ? "right" : undefined;
 
 export function zmkPressDecides(profile: HoldTapProfile): boolean {
-  return (profile.options.flavor ?? ZMK_HOLD_TAP_OPTIONS.get(profile.id)?.flavor ?? "hold-preferred") === "hold-preferred";
+  const flavor = profile.options.flavor ?? ZMK_HOLD_TAP_OPTIONS.get(profile.id)?.flavor ?? "hold-preferred";
+  return flavor === "hold-preferred" || flavor === "tap-unless-interrupted";
 }
 
 function protectsSameHandRolls(board: BoardDefinition, doc: Layout, at: HoldTapAt): boolean {

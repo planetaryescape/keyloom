@@ -75,6 +75,28 @@ describe("Local home row preview", () => {
     }
   });
 
+  test("keeps the names of imported ZMK behaviours, macros and nested labels free", () => {
+    const world = sample();
+    const keep = (anchor: string, source: string) => world.layout.passthrough.push({ firmware: "zmk", file: "glove80.keymap", anchor, source, refersToLayerIndices: false });
+    keep("behavior:kl_roll_left", "kl_roll_left: custom { compatible = \"zmk,behavior-sticky-key\"; };");
+    keep("macro:kl_roll_left_2", "kl_roll_left_2: custom_macro { compatible = \"zmk,behavior-macro\"; };");
+    keep("root:extra", "extra { kl_roll_right: nested {}; };");
+    keep("define:kl_roll_right_2", "#define kl_roll_right_2 1");
+    const { after } = repair(world);
+    expect(after.holdTapProfiles.slice(1).map((p) => p.id)).toEqual(["kl-roll-left-3", "kl-roll-right-3"]);
+    expect(after.passthrough).toEqual(world.layout.passthrough);
+  });
+
+  test("tap-unless-interrupted decides on press, but keeps its custom timing for manual review", () => {
+    const { board, layout } = sample("zmk", { flavor: "tap-unless-interrupted", "hold-trigger-key-positions": [2, 3], "hold-trigger-on-release": true });
+    layout.layers[0]!.bindings[3] = key("J");
+    const item = rolls(board, layout);
+    expect(item).toBeDefined();
+    expect(rollRepair(board, layout, item!)).toBeNull();
+    delete layout.holdTapProfiles[0]!.options["hold-trigger-on-release"];
+    expect(rolls(board, layout)).toBeUndefined();
+  });
+
   test("a custom restriction with no remaining opposite-hand key has no automatic edit", () => {
     const { board, layout } = sample("zmk", { "hold-trigger-key-positions": [1] });
     expect(rollRepair(board, layout, rolls(board, layout)!)).toBeNull();
