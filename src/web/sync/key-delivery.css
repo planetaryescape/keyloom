@@ -367,8 +367,8 @@ button.saved-combo:hover {
   .stage-floor .saved-strip:has(.saved-move) {
     grid-template-columns: minmax(0, 1fr) 48px;
     justify-items: center;
-    gap: 0 2px;
-    padding: 2px var(--space-1) var(--space-1);
+    gap: 0 calc(var(--space-1) / 2);
+    padding: calc(var(--space-1) / 2) var(--space-1) var(--space-1);
   }
 
   .stage-floor .saved-move + .key-delivery {

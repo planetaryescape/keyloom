@@ -2252,9 +2252,11 @@ ul.proposal-chips,
   }
 
   .config-dialog:has(.move-preview) .sheet-close {
-    width: 44px;
-    height: 44px;
-    margin: -7px -7px -7px 0;
+    --hit-size: 44px;
+    --offset: calc((var(--close-size) - var(--hit-size)) / 2);
+    width: var(--hit-size);
+    height: var(--hit-size);
+    margin: var(--offset) var(--offset) var(--offset) 0;
   }
 
   .move-loss .link-button {

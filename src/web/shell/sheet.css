@@ -31,9 +31,10 @@
 }
 
 .sheet-close {
+  --close-size: 30px;
   display: grid;
-  width: 30px;
-  height: 30px;
+  width: var(--close-size);
+  height: var(--close-size);
   flex: none;
   place-items: center;
   padding: 0;

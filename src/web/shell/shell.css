@@ -1895,11 +1895,11 @@ a.menu-item {
         flex: 1 1 50px;
         align-self: stretch;
         justify-content: center;
-        padding: var(--space-1) 2px;
+        padding: var(--space-1) calc(var(--space-1) / 2);
       }
 
       .layer-tab-name {
-        gap: 3px;
+        gap: calc(var(--space-1) * 0.75);
         max-width: 100%;
         font-size: var(--text-xs);
         line-height: 1.1;
