@@ -14,7 +14,7 @@ On the [earlier MacBook screen](before-ask.png), asking Keyloom to watch typing 
 | MacBook preview | Three keys would change | [Light](fix-1440l.png) · [Dark](fix-1440d.png) | [Light](fix-390l.png) · [Dark](fix-390d.png) |
 | Corne | F can turn into Shift while typing G | [Light](Corne-1440l.png) · [Dark](Corne-1440d.png) | [Light](Corne-390l.png) · [Dark](Corne-390d.png) |
 | Moonlander | S can turn into Option while typing A | [Light](Moonlander-1440l.png) · [Dark](Moonlander-1440d.png) | [Light](Moonlander-390l.png) · [Dark](Moonlander-390d.png) |
-| Glove80 | The Magic layer has no way back. This takes priority. | [Light](Glove80-1440l.png) · [Dark](Glove80-1440d.png) | [Light](Glove80-390l.png) · [Dark](Glove80-390d.png) |
+| Glove80 | This build missed [the way back from Magic](../layer-return/README.md). Its warning took priority. | [Light](Glove80-1440l.png) · [Dark](Glove80-1440d.png) | [Light](Glove80-390l.png) · [Dark](Glove80-390d.png) |
 
 I typed **Watch me type and suggest improvements** for the MacBook and **Review my layout** for the other three. None of the 16 examples sent a POST request. On desktop, replaying an example depressed the second key 166 ms after the first. Both keys came back up. Reduced motion left the explanation in place.
 

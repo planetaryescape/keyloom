@@ -11,7 +11,7 @@ These were synthetic layouts with automatic sync off. I removed the Moonlander's
 | Sample | What the preview covered | What stayed put |
 | --- | --- | --- |
 | Corne, ZMK | Seven letters on Base | Semicolon kept the shared profile. |
-| Glove80, ZMK | Seven letters on Base | Layer Magic still had no way back. |
+| Glove80, ZMK | Seven letters on Base | This build missed [the two-key way back from Magic](../layer-return/README.md). |
 | MacBook, Kanata | A, D and K on Base | The hold time stayed at 250 ms. |
 | Moonlander, QMK | 13 tap-holds on Layer 1 and four on Layer 5 | The six letters in the warning kept their taps and holds. The rule for deciding between them changed. |
 

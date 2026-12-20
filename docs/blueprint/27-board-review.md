@@ -1,5 +1,7 @@
 # 27: Board review
 
+Source update, 2026-12-20. A layer without a direct return key can still have a [two-key way back](#return-to-base-with-two-keys). Ask and Review use the same check (D-733).
+
 Source update, 2026-12-20. A home-row warning can offer a [local preview and save](#keep-quick-rolls-as-letters). Review contract 3 rechecks which ZMK profiles decide a hold on press (D-727).
 
 Source update, 2026-12-15. Local checks cover the saved layout when the full review is missing or stale. Dismissals carry across windows. Blank imports wait for a copy (D-726).
@@ -61,6 +63,14 @@ type ReviewItem = {
 ## The checks
 
 `reviewChecks` (`src/validation/review-checks.ts`, pure) turns `standingIssues` into items: every rule the validator applies to a change, read against the layout alone. `layer_unreachable` and `layer_trap` mark the layer. The advice-shaped findings (`homerow_same_hand_mods`, `doubled_letter_tapdance`, `tap_dance_same_action`) are hints, and the rest are problems. The one check the validator had no rule for is `keys_do_nothing`: keys that are empty or transparent on the base layer, as one hint.
+
+## Return to Base with two keys
+
+The Glove80 example has two Space keys. Only the left one opens Nav. With just Magic active over Base and all keys up, hold the left thumb Space key for over 200 ms. Keep holding it, tap 3, then let go. Magic lets the press reach the Nav key that switches to Base.
+
+`layerReturn` checks the saved ZMK bindings in priority order. It looks for a transparent position over a momentary hold or a built-in layer tap. The held layer must put a direct switch to Base on a letter or number key the user can identify. A higher layer can block that switch. The check skips ambiguous timing, a hold shared with a combo and configurations with conditional layers.
+
+Ask can answer “How do I get back from Magic?” locally when one layer matches a current, visible warning and the check finds a route. Review can play the steps on the keyboard. The CLI gives the same sequence in words. All three describe the saved layout. They cannot tell which layers are active on the device.
 
 ## The agent's part
 

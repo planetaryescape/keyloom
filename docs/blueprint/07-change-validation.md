@@ -1,5 +1,7 @@
 # 07: Change validation
 
+Source update, 2026-12-20. Review can show a [two-key return to Base](27-board-review.md#return-to-base-with-two-keys). The check for a direct return key still applies (D-733).
+
 Source update, 2026-12-15. The same-hand roll check recognises Kanata’s `tap-hold-tap-keys` protection (D-726).
 
 Status: validator built. The audit closeout adds combo-conflict and ZMK identifier-clash checks, with table and integration regressions. Rules below describe code behavior, not new hardware evidence.
@@ -46,7 +48,7 @@ An identical document-rule problem already present before the change is reported
 | `layer_unreachable` | Every layer can be reached from the base layer through layer actions, layer-taps or combos | A layer nobody can reach is a lost function |
 | `conditional_layer_invalid` | A conditional layer names three different layers, and the layer it turns on is not one of the two it waits for | It could never fire (D-386) |
 | `conditional_layer_blocked` | On QMK, no conditional layer sits beside kept code that defines `layer_state_set_user` | The generated function would be a second definition (D-386) |
-| `layer_trap` | A layer entered with `toggle` or `to` has a binding that leads back | Otherwise the keyboard gets stuck on it |
+| `layer_trap` | A layer entered with `toggle` or `to` has a binding that leads back | A user may need to hold another layer to get back. Check for a direct return key even when a longer route exists. |
 | `firmware_unsupported` | Every binding kind and option exists in the board's firmware ([05](05-firmware-qmk.md), [06](06-firmware-zmk.md)). That includes hold-tap profile options: on QMK only `TAPPING_TERM`, `QUICK_TAP_TERM`, `PERMISSIVE_HOLD` and `HOLD_ON_OTHER_KEY_PRESS` can differ per profile, and keys with the same tap and hold must agree; on ZMK the flavor, millisecond and trigger-position values must be valid (D-057) | D-024. The firmware decides what's expressible |
 | `qmk_modtap_basic` | On QMK, a hold-tap's tap side is a basic keycode with no mods | QMK limits `MT()` to basic keycodes (qmk/qmk_firmware `7a1bbf3` `docs/mod_tap.md:65`) |
 | `qmk_modtap_mixed_hands` | On QMK, a mod-tap's mods are all left-hand or all right-hand | One right-hand mod makes all of them right-handed (same source) |
