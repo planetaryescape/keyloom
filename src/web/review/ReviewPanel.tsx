@@ -235,16 +235,18 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
   const activeProvider = provider.status?.active?.provider;
   const creditsUrl = activeProvider === "anthropic" || activeProvider === "openrouter" ? CREDITS_PAGES[activeProvider] : undefined;
   const { loading, local } = reviewDisplay(r);
-  const origin = useRef<{ id: string; top: number } | null>(null);
+  const origin = useRef<{ id: string; top: number; revision: string } | null>(null);
   const restored = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    if (rolls?.preview || !origin.current) return;
+    if (rolls?.preview || loading || !origin.current) return;
     const button = restored.current;
-    const scroller = button?.closest(".br-body");
-    if (scroller) scroller.scrollTop = origin.current.top;
-    button?.focus({ preventScroll: true });
+    const previous = origin.current;
     origin.current = null;
-  }, [rolls?.preview]);
+    if (previous.revision !== rolls?.revisionId || !button?.isConnected || document.activeElement !== document.body) return;
+    const scroller = button.closest(".br-body");
+    if (scroller) scroller.scrollTop = previous.top;
+    button.focus({ preventScroll: true });
+  }, [rolls?.preview, rolls?.revisionId, loading]);
   const readFailed = loading && r.readFailed;
   const now = Date.now();
   const card = (item: ReviewItem) => (item.proposalId === null ? undefined : proposals?.find((p) => p.changeSetId === item.proposalId && p.status === "proposed"));
@@ -286,7 +288,7 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
     </header>
   );
 
-  if (rolls?.preview) return <RollPreview token={token} controls={rolls} fix={rolls.preview} board={board} geometry={geometry} layout={layout} name={configName} />;
+  if (!loading && rolls?.preview) return <RollPreview token={token} controls={rolls} fix={rolls.preview} board={board} geometry={geometry} layout={layout} name={configName} />;
 
   if (loading) return (
     <section className="br-panel" aria-label="Board review" aria-busy={!readFailed}>
@@ -321,14 +323,19 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
 
   const findingCard = (item: ReviewItem) => {
     const fix = rolls?.fixes.find((candidate) => candidate.findingId === item.id);
+    const remember = (button: HTMLButtonElement) => {
+      if (rolls) origin.current = { id: item.id, top: button.closest(".br-body")?.scrollTop ?? 0, revision: rolls.revisionId };
+    };
     return (
     <article key={item.id} className="br-item" data-kind={item.kind} data-stale={stale} data-only-fix={oneFix || undefined}>
       {!oneFix && <h4><i className="br-kind" data-kind={item.kind} aria-hidden="true" /><ReviewText text={item.title} layout={layout} rows={rows} /></h4>}
       <p>{fix ? rollRisk(layout, fix.example) : <ReviewText text={bodyOf(item, rows)} layout={layout} rows={rows} />}</p>
       {fix && rolls && canNavigate && <button type="button" className="bar-apply br-preview-fix" ref={(button) => {
         if (origin.current?.id === item.id) restored.current = button;
-      }} disabled={rolls.busy} onClick={(event) => {
-        origin.current = { id: item.id, top: event.currentTarget.closest(".br-body")?.scrollTop ?? 0 };
+      }} disabled={rolls.busy} onFocus={(event) => remember(event.currentTarget)} onBlur={(event) => {
+        if (event.relatedTarget) origin.current = null;
+      }} onClick={(event) => {
+        remember(event.currentTarget);
         rolls.onShow(fix);
       }}>
         Preview fix <ArrowRight size={16} aria-hidden="true" />

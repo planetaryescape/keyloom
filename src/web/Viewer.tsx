@@ -547,14 +547,15 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   // The review's own suggestions are proposals too; the caption counts the others, so one change isn't announced twice.
   const waitingCount = waiting?.filter((p) => p.status === "proposed" && !reviewSuggestionIds.has(p.changeSetId)).length ?? 0;
   const proposalsShown = proposalsOpen && !newBoardPanel && !labPanelShown && !reviewShown;
-  const { findings } = reviewDisplay(boardReview);
+  const { findings, loading: reviewLoading } = reviewDisplay(boardReview);
   const [rollPreview, setRollPreview] = useState<{ id: string; revision: string; layerId: string; half: Half; demo: Demonstration | null } | null>(null);
   const rollFixes = useMemo(() => {
     if (!reviewShown || !findings || boardReview.busy) return [];
     return findings.items.flatMap((item) => rollRepair(board, layout, item) ?? []);
   }, [reviewShown, findings, boardReview.busy, board, layout]);
   const activeRoll = rollPreview?.revision === revision.id ? rollFixes.find((fix) => fix.findingId === rollPreview.id) ?? null : null;
-  if (rollPreview && !activeRoll) setRollPreview(null);
+  const awaitingRoll = reviewShown && reviewLoading && !boardReview.readFailed && rollPreview?.revision === revision.id;
+  if (rollPreview && !activeRoll && !awaitingRoll) setRollPreview(null);
   const reviewMarks = useMemo(() => {
     const items = (findings?.items ?? []).filter((i) => i.dismissedAt === null);
     const on = (kind: "problem" | "hint") => new Set(items.filter((i) => i.kind === kind).flatMap((i) => i.keys.filter((k) => k.layerId === layer?.id).map((k) => k.position)));

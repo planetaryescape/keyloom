@@ -131,7 +131,9 @@ export function RollPreview({ token, name, controls, ...context }: Context & { t
   const [failure, setFailure] = useState<Failure | null>(null);
   const back = useRef<HTMLButtonElement>(null);
   const problem = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => { back.current?.focus({ preventScroll: true }); }, []);
+  useLayoutEffect(() => {
+    if (document.activeElement === document.body) back.current?.focus({ preventScroll: true });
+  }, []);
   const { ready, blocked, uncertain, details } = rollReadiness(state, failure);
   useLayoutEffect(() => {
     if (failure || blocked) problem.current?.scrollIntoView({ block: "nearest" });
