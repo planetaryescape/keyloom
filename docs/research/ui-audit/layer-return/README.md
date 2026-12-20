@@ -23,6 +23,12 @@ I captured the four pairs above in Chromium on a Mac with the first integrated g
 
 On a 568 × 320 screen, the button [started at y = 410](landscape-first.png), below the screen. The [shorter panel](landscape.png) put all 44 pixels within reach, from y = 245 to 289. The first [320 × 568 view](portrait-first.png) still cut into the thumb cluster. That led to a shorter caption and compact Space and Home legends.
 
+## Both keys fit after the change
+
+I checked the guide again at `2474c410` in one Chromium tab. The [320 × 568 portrait view](portrait.png) now shows the whole thumb cluster and the button, which runs from y = 497 to 541. At [480 × 320](small-wide.png), the button runs from y = 262 to 306. In all 12 Glove80 views, I could reach every visible key at its centre. Only the left half was on screen in the smaller views.
+
+I also [used the keyboard alone](by-keyboard.png). Tab and Enter opened the Glove80. Command K opened Ask. I typed the question and pressed Enter to open the guide, then Enter again to show the keys. Escape cleared both marks. I repeated the question on Corne, Moonlander and MacBook at 1440 × 900 and 390 × 844 in both themes. None of those 12 checks offered the Glove80 route.
+
 ## The order matters
 
 This is a prediction for the [sample layout](../../../../test/fixtures/zmk/layout-editor-style/Sample.keymap#L113-L144). Start with all keys up and only Magic active over Base.

@@ -23,6 +23,10 @@ Each link gives the sample, comparison build and screens from that round. The fi
 | [Repeat an edit on W and E](repeat-selection/README.md) | The selection offered no Repeat. An early prompt covered 15 of 21 keys in landscape. | Undo preserved the first edit in 16 of 16 cases. All 21 keys stayed reachable through nine steps at 568 × 320. |
 | [Tell which keys reached the board](key-delivery/README.md) | The saved card marked 0 of 8 keys that shared a timing change. | It marked all 8. Only the 16 matching confirmations among 256 simulated reports showed **Verified**. |
 
+## The Glove80 sample has a way back from Magic
+
+In 0.91.0, eight questions about leaving Magic led to chat setup. The [local guide](layer-return/README.md) answered all eight in both themes on desktop and phone. It shows which Space key to hold and which number to tap. All 12 checks on the other three samples left the question alone.
+
 ## A single edit now updates one key
 
 In [72 replacements](key-response/README.md#editing-d-no-longer-updates-the-whole-keyboard), each edit changed the React properties of one key button. Earlier builds updated 42 on Corne, 80 on Glove80, 72 on Moonlander and 77 on MacBook. Chromium’s style calculation on Moonlander fell from 9.82 to 0.52 ms per replacement, about 19 times faster. On MacBook it fell from 0.63 to 0.34 ms, about 1.9 times faster.
