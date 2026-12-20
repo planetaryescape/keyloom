@@ -3893,3 +3893,11 @@ Keep separate [ZMK profiles](https://zmk.dev/docs/keymaps/behaviors/hold-tap#pos
 The CLI requires the hint ID even for one hint. Keep the whole checked edit inside `rollPreview` on the wire. Older servers ignore unknown fields in ordinary edits, so a single extra field would let them write without checking the hint.
 
 Keep [Kanata's decision point](https://github.com/jtroo/kanata/blob/main/docs/config.adoc#defhands-and-tap-hold-opposite-hand) when changing the affected letters. [QMK chordal hold](https://docs.qmk.fm/tap_hold#chordal-hold) applies across the layout. List the actual tap-holds by layer and leave custom handedness rules alone. See the [four-board checks](../research/ui-audit/roll-repair/README.md).
+
+### D-728. Keep the other keys readable while editing one (2026-12-20)
+
+You need to see the other key before you can swap. Put the light behind the keyboard and draw the selected outline against the key face. On a Mac, use Command and Option in the card as on the keys. Keep firmware names in Advanced.
+
+Give the card's connecting line its own light state. Setting that state above the keyboard made the browser recalculate styles across the board on every change. A key can reuse its drawing while its labels, position, appearance and state stay the same. Its controls must still respond to the latest selection and visible half.
+
+When a letter would disappear, show the choices directly under the key so the footer leaves both in view. Offer to move it before dropping it. Either choice stays in the draft. After Drop or Keep it, return focus to the card so Enter still works. See the [four-board checks](../research/ui-audit/key-response/README.md).

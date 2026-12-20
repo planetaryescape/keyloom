@@ -1,5 +1,7 @@
 # 23: Design concept: the keyboard under the light
 
+Source update, 2026-12-20. Opening the key card lights the space behind the keyboard. The keys keep their contrast. The MacBook has a light outline around the selected key. See the [measurements and screenshots](../research/ui-audit/key-response/README.md) (D-728).
+
 Source update, 2026-12-20. [Two quick taps](../research/ui-audit/roll-repair/README.md) play together on the keyboard and in the review. Reduced motion leaves the keys still and shows both letters (D-727).
 
 Source update, 2026-12-15. The selected key lifts from the press point. The board and its previews use the same light. Regenerate the strip with `bun run gen:keycap-light`.
