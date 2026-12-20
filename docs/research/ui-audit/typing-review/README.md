@@ -24,6 +24,19 @@ For a supported keyboard, the same typing request opens the [exercise picker](st
 
 On a phone, compare the [earlier screen](before-phone.png) with the [saved review](after-phone.png) and [landscape view](landscape.png). I opened and closed the review by touch in 17 combinations of size, theme and keyboard. None started a recording.
 
+## Losing USB leaves the saved review available
+
+On 0.95.1, I asked Keyloom to watch my typing on the Corne sample and selected **Start listening**. I simulated a missing USB connection, then narrowed the window. The [old card](usb-before.png) hid the passage but kept **Try again**. That button sent a second request to start recording.
+
+At `c0bbfc86` I repeated the check on Corne, Glove80 and Moonlander in both themes. All six runs sent one start request. **Review saved layout** opened the findings in all six. I intercepted the requests before they reached a keyboard.
+
+| Corne sample | Light | Dark |
+| --- | --- | --- |
+| 1440 × 900 | [Exercise and saved review](usb-light-desktop.png) | [Exercise and saved review](usb-dark-desktop.png) |
+| 390 × 844 | [Review without recording](usb-light-phone.png) | [Review without recording](usb-dark-phone.png) |
+
+In a [1280 × 624 window](usb-short.png), the first version left only 22 pixels of the 67-pixel review button visible. The whole button now fits. At that size and at 1136 × 507 I edited my passage, narrowed the window and widened it again. **Start listening** used the revised text both times. [The interaction tests](../../../../test/web/lab-start.test.tsx) also check a failed deletion, a held Enter key and a recording ended from another window.
+
 ## A setting can reach further than the two keys in the example
 
 I ran the [scripted keyboard](../../../../test/helpers/demo-lab.ts) against the sample Everyday layout. The app analysed the events, proposed the setting and replayed the trace. The outline shows which keys the setting reaches. Opening the list on [desktop](scope-wide.png) or [phone](scope-phone.png) gave 13 bindings on Layer 1 and four on Layer 5.

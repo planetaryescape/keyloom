@@ -71,8 +71,8 @@ function StartCard({ lab, initialPassage = "starter", onGuide, boardName, phone,
   const root = useRef<HTMLElement>(null);
   useFocusOnOpen(root, "lab");
   const group = useId();
-  const [chosenId, setChosenId] = useState<string>(initialPassage);
-  const [own, setOwn] = useState("");
+  const [chosenId, setChosenId] = useState<string>(lab.interrupted?.text !== undefined ? "own" : lab.interrupted?.passageId ?? initialPassage);
+  const [own, setOwn] = useState(lab.interrupted?.text ?? "");
   // The built-in passages: the starter, home row rolls and holds, each finger on its own, and BK's own text.
   const offered = ["starter", "home-row-rolls", "home-row-holds", "finger-drill"].flatMap((id) => lab.passages.filter((p) => p.id === id));
   const shown = offered.length > 0 ? offered : lab.passages.slice(0, 4);
@@ -81,6 +81,12 @@ function StartCard({ lab, initialPassage = "starter", onGuide, boardName, phone,
   const needsText = choice === "own" && own.trim() === "";
   const pending = lab.startPending || lab.discardPending;
   const blocked = pending || lab.problemCode === "cancel_failed" || lab.problemCode === "cancel_stuck" || lab.problemCode === "recording_running";
+  const disconnected = lab.problemCode === "not_connected" || lab.problemCode === "connection_lost";
+  const offerReview = !blocked && !lab.loadFailed && (disconnected || (lab.problem === null && (phone || lab.canRecord?.ok === false)));
+  const reviewAction = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (disconnected && offerReview) reviewAction.current?.scrollIntoView?.({ block: "nearest" });
+  }, [disconnected, offerReview, phone]);
   return (
     <section ref={root} className="lab-card lab-start" aria-label="Typing lab">
       <header className="lab-head">
@@ -117,7 +123,9 @@ function StartCard({ lab, initialPassage = "starter", onGuide, boardName, phone,
           <div className="lab-actions">
             <span className="lab-note">Start listening records this keyboard. Press Esc to discard. Never type a password here.</span>
             <button type="button" className="sheet-action" onClick={onClose}>Not now</button>
-            <button type="button" className="bar-apply" disabled={blocked || needsText} aria-describedby={needsText ? "lab-own-why" : undefined} onClick={() => void lab.start(choice === "own" ? { text: own } : { passageId: choice })}>
+            <button type="button" className="bar-apply" disabled={blocked || needsText} aria-describedby={needsText ? "lab-own-why" : undefined}
+              onKeyDown={(event) => { if (event.key === "Enter" && event.repeat) event.preventDefault(); }}
+              onClick={() => void lab.start(choice === "own" ? { text: own } : { passageId: choice })}>
               {lab.discardPending ? "Discarding…" : lab.startPending ? "Starting…" : "Start listening"}
             </button>
           </div>
@@ -132,7 +140,7 @@ function StartCard({ lab, initialPassage = "starter", onGuide, boardName, phone,
       {lab.problem === null ? null : (() => {
         const shown = labFixes(lab.problemCode, lab.loadFailed).filter((fix) => fix.id !== "read_again" || lab.readAgain !== null);
         if (shown.length === 0) return null;
-        const run = { sync_now: fixes.onSync, open_release: fixes.onOpenRelease, reload: lab.reload, open_input_monitoring: fixes.onOpenInputMonitoring, retry: () => void lab.retry(), read_again: () => lab.readAgain?.(), stop_recording: () => void lab.cancel() };
+        const run = { sync_now: fixes.onSync, open_release: fixes.onOpenRelease, reload: lab.reload, open_input_monitoring: fixes.onOpenInputMonitoring, read_again: () => lab.readAgain?.(), stop_recording: () => void lab.cancel() };
         return (
           <div className="lab-fixes">
             {shown.map((fix, i) => fix.id === "restart"
@@ -142,8 +150,8 @@ function StartCard({ lab, initialPassage = "starter", onGuide, boardName, phone,
           </div>
         );
       })()}
-      {review && (phone || lab.canRecord?.ok === false) && !blocked && lab.problem === null && (
-        <button type="button" className="lab-review" onClick={review.open}>
+      {review && offerReview && (
+        <button ref={reviewAction} type="button" className="lab-review" onClick={review.open}>
           <ClipboardCheck size={16} aria-hidden="true" />
           <span>Review saved layout<small>{review.detail ?? "Check for problems without recording"}</small></span>
           <ArrowRight size={16} aria-hidden="true" />

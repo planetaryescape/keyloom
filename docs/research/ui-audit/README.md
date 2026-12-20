@@ -35,4 +35,12 @@ In 0.91.0, eight questions about leaving Magic led to chat setup. The [local gui
 
 In [72 replacements](key-response/README.md#editing-d-no-longer-updates-the-whole-keyboard), each edit changed the React properties of one key button. Earlier builds updated 42 on Corne, 80 on Glove80, 72 on Moonlander and 77 on MacBook. Chromium’s style calculation on Moonlander fell from 9.82 to 0.52 ms per replacement, about 19 times faster. On MacBook it fell from 0.63 to 0.34 ms, about 1.9 times faster.
 
-Those ratios describe one part of an edit. The time between pressing a key and the next frame on Moonlander varied between runs. Opening [Board review](roll-repair/README.md#a-phone-layout-rule-slowed-down-desktop-review) still took 122 ms in one comparison, up from 111.5 ms. Track that separately from firmware build time, time to confirm a physical write and how long it takes a new user to complete a task. Those three measures remain open.
+Those ratios describe one part of an edit. The time between pressing a key and the next frame on Moonlander varied between runs. Opening [Board review](roll-repair/README.md#a-phone-layout-rule-slowed-down-desktop-review) still took 122 ms in one comparison, up from 111.5 ms. A [separate test of repeat opens](roll-repair/README.md#reopening-a-review-now-reuses-its-repair) measured the panel alone. We still need to time a new user completing the task.
+
+## A physical Corne confirmed the new build on both halves
+
+On 20 December, Keyloom 0.95.1 rebuilt a Keebart Corne Choc Pro BT layout in 292 seconds, including fetching the pinned sources and image. The new keymap matched the old one byte for byte. The new build ID let us check each half independently.
+
+The first attempt waited 135 seconds for the right boot drive and wrote nothing. With both halves still on the earlier build, a second attempt wrote the right and then the left and verified both in 15.7 seconds. Both USB markers changed. Keyloom reported **In sync**. This measures one repeat of the same layout. It leaves unattended sync after an edit and typing performance open.
+
+The [disconnected lab checks](typing-review/README.md#losing-usb-leaves-the-saved-review-available) used simulated replies. They needed no access to this keyboard.

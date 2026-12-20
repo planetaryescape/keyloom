@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { LabPassage, LabReadout, LabSession } from "../../api/lab.ts";
+import type { LabPassage, LabReadout, LabSession, StartRecordingRequest } from "../../api/lab.ts";
 import { ApiError } from "../api.ts";
 import * as api from "./api-lab.ts";
 import { labCancelCode, labProblemCode } from "./lab-words.ts";
@@ -46,8 +46,7 @@ export function useLab(token: string, layoutRef: string, open: boolean) {
   const [startPending, setStartPending] = useState(false);
   const [discardPending, setDiscardPending] = useState(false);
   const [discardProblem, setDiscardProblem] = useState<{ message: string; code: string } | null>(null);
-  // What was last asked for, so Try again after a refusal (an Input Monitoring prompt, a busy keyboard) starts the same passage.
-  const lastChoice = useRef<{ passageId?: string; text?: string }>({});
+  const [exercise, setExercise] = useState<StartRecordingRequest | null>(null);
 
   const refreshSessions = useCallback(async (signal?: AbortSignal) => {
     const removed = new Set<string>();
@@ -85,6 +84,7 @@ export function useLab(token: string, layoutRef: string, open: boolean) {
 
   useLayoutEffect(() => {
     setCanRecord(null);
+    setExercise(null);
     if (!open) return;
     return () => {
       if (starting.current !== null) starting.current.abandoned = true;
@@ -125,14 +125,13 @@ export function useLab(token: string, layoutRef: string, open: boolean) {
     setProblemCode(labProblemCode(error));
   };
 
-  const start = useCallback(async (choice: { passageId?: string; text?: string }) => {
+  const start = useCallback(async (choice: StartRecordingRequest) => {
     if (!open || canRecord?.ok !== true || starting.current !== null || listening.current || cancelling.current || discardProblem !== null) return;
     const attempt = { abandoned: false };
     const abandon = () => { attempt.abandoned = true; };
     window.addEventListener("blur", abandon);
     starting.current = attempt;
     setStartPending(true);
-    lastChoice.current = choice;
     setProblem(null);
     setProblemCode(null);
     setLoadFailed(false);
@@ -144,6 +143,7 @@ export function useLab(token: string, layoutRef: string, open: boolean) {
         return;
       }
       listening.current = true;
+      setExercise(choice);
       setPhase({ kind: "listening", passage: r.recording.passage, startedAt: r.recording.startedAt });
     } catch (error) {
       if (lostReply(error)) setDiscardProblem(discardFailure(error));
@@ -214,7 +214,8 @@ export function useLab(token: string, layoutRef: string, open: boolean) {
 
   return {
     token, phase, passages, canRecord, sessions, problem: discardProblem?.message ?? problem, problemCode: discardProblem?.code ?? problemCode,
-    loadFailed: discardProblem === null && loadFailed, startPending, discardPending, reload: () => setLoads((n) => n + 1), start, retry: () => start(lastChoice.current),
+    loadFailed: discardProblem === null && loadFailed, startPending, discardPending, reload: () => setLoads((n) => n + 1), start,
+    interrupted: problemCode === "not_recording" ? exercise : null,
     stop, cancel, showSession, remove, deleting, openFinding, tryFix, again: () => setPhase({ kind: "start" }),
     readAgain: failedRead === null || failedRead === deleting ? null : () => void showSession(failedRead, true),
   };
