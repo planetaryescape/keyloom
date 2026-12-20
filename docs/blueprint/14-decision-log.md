@@ -3937,3 +3937,21 @@ When a letter would disappear, ask where to move it or whether to drop it. Movin
 The Glove80 sample has no key on Magic that goes straight to Base. Its left thumb Space still opens Nav, where 3 goes to Base. Calling Magic a dead end sent people to edit a layout they could already use.
 
 Keep the direct return check for changes and transfers. When the [saved ZMK bindings](27-board-review.md#return-to-base-with-two-keys) support a two-key route, show both keys and the order to press and release them. Ask can answer the question locally. A saved warning uses its own revision for the wording and keeps its identity and dismissal. Leave the layout, sync and device alone.
+
+### D-734. Copy the hold and keep the tap (2026-12-20)
+
+D types D when tapped and acts as Control when held. To put Control under W too, choose **Copy** on D then **Paste hold…** on W. The W stays. Both keys now share the same timing profile, so a later edit to that profile affects both. Show that link before saving. Keep **Paste** and the clipboard shortcut for whole keys.
+
+Use a separate `copyHold` operation. The validator reads both slots and checks the result on that board. If the base revision changes, check the timing at the point of each copy. A swap earlier in the proposal can change which profile a key uses. On QMK, a profile may inherit the tapping term and other settings. A change to an inherited setting needs another preview too.
+
+A selection can include a blank key or one with the same hold and timing. Show which keys will stay as they are. Save only the changes and any drops the person agreed to in one revision. An older server rejects an unknown operation. An older reader can still show the saved destination binding (D-729).
+
+[Compare the preview and the saved keys](../research/ui-audit/copy-hold/README.md).
+
+### D-735. Leave room to tap the keys on a short screen (2026-12-20)
+
+On a screen 480 pixels wide and 320 tall, the Glove80 thumb keys fell below the layer buttons. Between 480 and 569 pixels wide, a short screen now gives the keyboard 306 pixels and puts the layers, view controls and save confirmation on the right. The layer list still scrolls when it needs to. The key card has its own width limit. On the MacBook, make room for the hold legend by moving the tap up inside the key. Keep both labels at or above the minimum font size.
+
+On a touch screen a mouse can point straight at a small key. When a finger takes over, the press can land on that key and the click on the larger touch target that just came back. Remember the input and previous focus at the press so the first tap opens the chooser (D-687).
+
+[Compare the same Glove80 on a short screen](../research/ui-audit/copy-hold/README.md#the-layer-buttons-no-longer-cover-the-thumb-keys).

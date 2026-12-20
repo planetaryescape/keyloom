@@ -23,6 +23,10 @@ Each link gives the sample, comparison build and screens from that round. The fi
 | [Repeat an edit on W and E](repeat-selection/README.md) | The selection offered no Repeat. An early prompt covered 15 of 21 keys in landscape. | Undo preserved the first edit in 16 of 16 cases. All 21 keys stayed reachable through nine steps at 568 × 320. |
 | [Tell which keys reached the board](key-delivery/README.md) | The saved card marked 0 of 8 keys that shared a timing change. | It marked all 8. Only the 16 matching confirmations among 256 simulated reports showed **Verified**. |
 
+## W can share D’s hold and still type W
+
+In 0.93.0 none of six requests opened a local hold preview. [Copying just the hold](copy-hold/README.md) worked in all 16 cases from Ask and all 16 from the key card. Each Undo restored the entire layout.
+
 ## The Glove80 sample has a way back from Magic
 
 In 0.91.0, eight questions about leaving Magic led to chat setup. The [local guide](layer-return/README.md) answered all eight in both themes on desktop and phone. It shows which Space key to hold and which number to tap. All 12 checks on the other three samples left the question alone.

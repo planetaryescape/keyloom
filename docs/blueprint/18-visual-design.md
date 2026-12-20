@@ -1,5 +1,7 @@
 # 18: Visual and interaction design
 
+Source update, 2026-12-20. The [hold preview](../research/ui-audit/copy-hold/README.md) puts the old and new keycaps next to each other. When the hold action stays the same, compare the profile names and delays below the caps (D-734). On a short phone in landscape, controls sit alongside the keyboard. Save and Undo leave the key in view (D-735).
+
 Source update, 2026-12-20. [Returning from a layer](../research/ui-audit/layer-return/README.md) pairs the two keycaps in the instructions with numbered marks on the keyboard. With reduced motion, both marks appear together (D-733).
 
 Source update, 2026-12-20. [Repeating an edit](../research/ui-audit/repeat-selection/README.md) shows the original and proposed keys. The [saved card](../research/ui-audit/key-delivery/README.md) uses the keyboard's outline to show where the pending keys are (D-731, D-732).

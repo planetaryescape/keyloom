@@ -1,5 +1,7 @@
 # 16: Key editor: everything about a key is built on the key
 
+Source update, 2026-12-20. **Paste hold…** keeps the key’s tap. The preview shows the source, each target and the timing they will share. It names any action you would lose (D-734). A key can inherit its hold delay from the board. When Keyloom cannot read a delay, the profile name stands on its own.
+
 Source update, 2026-12-20. Select the keys and choose **Repeat…** to see the previous edit on each key. Move or drop any letter that would disappear. One Undo restores all of them (D-732).
 
 Source update, 2026-12-20. **Swap taps** exchanges what two keys type and leaves their holds under the same fingers. [See the four boards](../research/ui-audit/swap-taps/README.md) (D-729).
@@ -189,6 +191,7 @@ The layer tabs gain the actions that [09](09-web-editor.md#interactions) promise
 - **Swap taps.** Select D and type P. If either key has a hold, the card offers **Swap taps** when it can identify a single P on this layer and reproduce the draft exactly. Hover, focus or press and hold to preview. Click or tap to save both changes together. Undo restores both. An unfinished edit on the other key takes priority.
 - **Swap.** Choose "Swap" in the panel, then click the destination, on this layer or another. The two keys exchange bindings in one change set (D-091). Oryx takes three clicks for this; keyloom takes two from an open panel.
 - **Drag.** Dragging a key onto another swaps them. Holding Option while dropping copies instead.
+- **Paste hold…** Copy D, open W and choose **Paste hold…** to keep W and give it the same hold as D. For several keys, select them and choose **Paste hold only…**. Review each key and confirm once.
 - **Copy and paste.** Copy in the panel, then Paste onto each selected key, or use Cmd-C and Cmd-V with keys selected. One paste is one change set.
 - **Type to assign.** Select the keys, choose **Type to assign** and type the replacements in order. One Undo restores the whole set.
 

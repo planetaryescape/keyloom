@@ -1,5 +1,7 @@
 # 02: Layout model
 
+Source update, 2026-12-20. A hold copy stays readable in 0.93.0 (D-734). For each `copyHold`, save the destination’s resulting `setBinding` with the source slot in `holdFrom`. Reconstruct the operation when reading it. Check the source, destination and both timing profiles before applying a saved proposal to a newer revision.
+
 Source update, 2026-12-20. A tap swap stays readable in 0.90.1 (D-729). The editor and Ask save two consecutive `setBinding` operations in one change set. The first carries `tapSwap: "first"` and the second `tapSwap: "second"`. Readers that know the pair show one exchange. Earlier readers see the two assignments. Both check the same positions and undo the whole change.
 
 Status update, 2026-11-01: per-layer ZMK encoder turns are implemented (D-471). `Layer.sensorBindings` optionally stores firmware-ordered rotation pairs (clockwise/counterclockwise key, none or native actions), or whole imported sensor calls. Absence retains board defaults; `setSensorBindings` with null restores them. Presses remain ordinary key bindings. Validation includes reachable encoder functions, and duplicate, stale-check, export, undo and history paths retain the turns.
