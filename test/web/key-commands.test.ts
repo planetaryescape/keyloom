@@ -246,6 +246,40 @@ test("questions, ambiguous keys, compound requests and unsupported outputs stay 
   expect(keyRemap("Make Q Print Screen", layout, "base", null)?.binding).toEqual(key("PRINT_SCREEN"));
 });
 
+test("Ask keeps taps separate from whole keys for named and selected swaps", () => {
+  const keys = tinyLayout([
+    { kind: "holdTap", tap: { code: "D" }, hold: { mods: ["LGUI"] }, profileId: "home" },
+    key("P"), key("R"), key("R"),
+  ]);
+  const search = keySearch(keys);
+  const taps = { kind: "key-move", from: 0, to: 1, copy: false, tapsOnly: true, label: "Preview tap swap", detail: "D ⇄ P · Holds stay in place" };
+  for (const phrase of ["Swap taps on D and P", "swap taps D and P", "please exchange just the taps of D with P.", "swap what D and P type"]) {
+    expect(search(phrase, "base", null, true)).toMatchObject(taps);
+  }
+  for (const phrase of ["swap taps", "Swap just the taps", "exchange their taps"]) {
+    expect(search(phrase, "base", { layerId: "base", positions: [0, 1] }, true)).toMatchObject(taps);
+  }
+  expect(keyMove("swap D with P", keys, "base", null)?.tapsOnly).toBeUndefined();
+  const choice = search("swap taps on D and R", "base", null, true);
+  if (choice?.kind !== "choose-key") throw new Error("Expected both copies of R");
+  expect(choice.positions).toEqual([2, 3]);
+  expect(choice.choose(3)).toMatchObject({ ...taps, to: 3, detail: "D ⇄ R · Holds stay in place" });
+  expect(choice.choose(1)).toBeNull();
+  expect(keyMove("swap taps D and P?", keys, "base", null)).toBeNull();
+  expect(keyMove("don't swap taps D and P", keys, "base", null)).toBeNull();
+  expect(keyMove("swap taps", keys, "base", { layerId: "base", positions: [2, 3] })).toBeNull();
+});
+
+test("a request to swap taps cannot turn into a whole swap on an unsupported key or another layer", () => {
+  const keys = tinyLayout([key("D"), key("LEFT_CTRL"), key("S"), none], [key("R"), key("X"), key("Z"), none]);
+  const search = keySearch(keys);
+  expect(search("swap taps D and Left Control", "base", null, true)?.kind).toBe("no-match");
+  expect(search("swap taps on R and X", "base", null, true)).toMatchObject({
+    kind: "choose-layer", options: [{ kind: "key-move", layerId: "symbols", tapsOnly: true }],
+  });
+  expect(keyMove("swap taps", keys, "base", { layerId: "base", positions: [0, 1] })).toBeNull();
+});
+
 test("only exact requests for distinct, unambiguous keys on this layer offer a local move", () => {
   expect(keyMove(" Please swap Q and W. ", layout, "base", null)).toEqual({
     kind: "key-move", copy: false, layerId: "base", from: 0, to: 1, label: "Preview swap", detail: "Q ⇄ W · Base",
@@ -343,7 +377,7 @@ test("printed symbols and full names find the same key, including a key with a h
   expect(request("swap Caps Lock and Escape")).toMatchObject({ from: 3, to: 4 });
   expect(request("copy ; to /")).toMatchObject({ from: 6, to: 5, copy: true });
   expect(request("copy semicolon to slash")).toEqual(request("copy ; to /"));
-  expect(moveAction(keys.layers[0]!.bindings[6]!, keys)).toBe("Tap Semicolon, hold Shift");
+  expect(moveAction(keys.layers[0]!.bindings[6]!, keys)).toBe("Tap Semicolon, hold Left Shift");
   expect(moveAction(keys.layers[0]!.bindings[5]!, keys)).toBe("Slash");
   expect(request("exchange / with .")).toMatchObject({ from: 5, to: 7 });
   expect(request("swap Comma and Period")).toMatchObject({ from: 8, to: 7 });

@@ -29,10 +29,11 @@ function withTap(binding: Binding, code: KeyCode): Binding {
   return binding.kind === "holdTap" ? { ...binding, tap: { code } } : { kind: "key", code };
 }
 
-export function swapTaps(a: Binding, b: Binding): [Binding, Binding] | null {
-  const first = simpleTap(a);
-  const second = simpleTap(b);
-  return first && second ? [withTap(a, second), withTap(b, first)] : null;
+export function swapTaps(a: Binding, b: Binding) {
+  const from = simpleTap(a);
+  const to = simpleTap(b);
+  if (!from || !to) return null;
+  return { from, to, first: withTap(a, to), second: withTap(b, from) };
 }
 
 export const NO_TAP = "it has no key of its own to keep as the tap";

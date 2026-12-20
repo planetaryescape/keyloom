@@ -2,10 +2,10 @@ import { expect, spyOn, test } from "bun:test";
 import { validate } from "../../src/validation/validate.ts";
 import { moveCap } from "../../src/web/chat/MoveKeys.tsx";
 import { KeyMovePreview } from "../../src/web/chat/KeyMovePreview.tsx";
-import { moveBetween } from "../../src/web/chat/key-move.ts";
+import { moveBetween, tapMove } from "../../src/web/chat/key-move.ts";
 import { copyOps } from "../../src/web/editor/move-ops.ts";
 import { KeySamples } from "../../src/web/keyboard/KeySample.tsx";
-import { act, mount, setUpDom } from "../helpers/dom.tsx";
+import { act, button, mount, setUpDom } from "../helpers/dom.tsx";
 import { tiny, tinyBoard } from "../helpers/tiny.ts";
 
 await setUpDom();
@@ -172,6 +172,53 @@ test("the swap changes the legends and leaves the red keycap and the light on th
     expect(edit.requests).toEqual([]);
   } finally {
     edit.restore();
+  }
+});
+
+test("Ask can preview either exchange, with the hold on the same position for taps", async () => {
+  const doc = tiny();
+  doc.layers[0]!.bindings[0] = { kind: "holdTap", tap: { code: "A" }, hold: { mods: ["LGUI"] }, profileId: "p" };
+  const plain = moveBetween(doc, "base", 0, 1, false)!;
+  const taps = tapMove(doc, "base", 0, 1)!;
+  const changes: string[][] = [];
+  const choices: boolean[] = [];
+  const pending = Promise.withResolvers<Response>();
+  const fetch = spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
+  const render = (move: typeof plain, stale = false) => <KeyMovePreview
+    key={move.label} board={tinyBoard} geometry={undefined} layout={doc} move={move}
+    layoutRef="daily" revisionId="one" token="test" stale={stale}
+    onPreviewSwap={(only) => choices.push(only)} onConfirm={(drops) => changes.push([...drops])} onClose={() => {}}
+  />;
+  const rows = () => [...document.querySelectorAll(".move-preview-row p")].map((row) => row.textContent?.replace(/\s+/g, " "));
+  try {
+    const root = await mount(render(plain));
+    expect(rows()[1]).toContain("hold Left Command");
+    await act(() => button("Preview swapping taps only")?.click());
+    expect(choices).toEqual([true]);
+    expect(fetch).not.toHaveBeenCalled();
+    await root.render(render(taps));
+    expect(document.body.textContent).toContain("Holds and timing stay in place.");
+    expect(rows()[0]?.match(/hold Left Command/g)).toHaveLength(2);
+    expect(rows()[1]).not.toContain("hold");
+    expect(submit()).toBeNull();
+    const op = { op: "swapTaps", a: { layerId: "base", position: 0 }, b: { layerId: "base", position: 1 } } as const;
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(String(fetch.mock.calls[0]?.[0])).toEndWith("/check");
+    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({ baseRevisionId: "one", ops: [op] });
+    await act(async () => pending.resolve(Response.json({ validation: validate(tinyBoard, doc, [op]) })));
+    expect(submit()?.textContent).toBe("Swap taps");
+    await act(() => button("Preview swapping whole keys")?.click());
+    expect(choices).toEqual([true, false]);
+    expect(changes).toEqual([]);
+    await act(() => submit()?.click());
+    expect(changes).toEqual([[]]);
+    await root.render(render(taps, true));
+    expect(submit()).toBeNull();
+    expect(button("Preview swapping whole keys")).toBeUndefined();
+    expect(document.body.textContent).toContain("The layout changed");
+    await root.render(null);
+  } finally {
+    fetch.mockRestore();
   }
 });
 

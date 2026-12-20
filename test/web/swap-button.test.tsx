@@ -5,10 +5,10 @@ import { mount, setUpDom } from "../helpers/dom.tsx";
 
 await setUpDom();
 
-async function start() {
+async function start(tapsOnly = false) {
   const events: string[] = [];
   const root = await mount(<SwapButton
-    from="Q" to="R" disabled={false}
+    from="Q" to="R" disabled={false} tapsOnly={tapsOnly}
     onPreview={(show) => events.push(show ? "preview" : "return")}
     onSwap={() => events.push("swap")}
   />);
@@ -18,8 +18,17 @@ async function start() {
     pointerId: 1, pointerType: "touch", isPrimary: true, bubbles: true, clientX: x, button: 0,
   }));
   const click = (detail = 1) => offer.dispatchEvent(new window.MouseEvent("click", { bubbles: true, detail }));
-  return { events, touch, click, root };
+  return { events, touch, click, root, offer };
 }
+
+test("Swap taps names the keys and explains what stays in place", async () => {
+  const { offer, click, events } = await start(true);
+  expect(offer.textContent).toBe("Swap taps");
+  expect(offer.getAttribute("aria-label")).toBe("Swap taps on Q and R");
+  expect(offer.getAttribute("aria-description")).toContain("Holds and timing stay in place.");
+  click(0);
+  expect(events).toEqual(["swap"]);
+});
 
 test("holding previews both keys and releasing does not swap, even when the browser sends a click", async () => {
   const { events, touch, click } = await start();

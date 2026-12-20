@@ -29,6 +29,7 @@ const cases: Array<{ op: ChangeOp; category: string }> = [
   { op: { op: "setSensorBindings", layerId: "base", sensorBindings: [{ kind: "rotation", clockwise: { kind: "key", code: "A" }, counterclockwise: { kind: "key", code: "B" } }] }, category: "blocked" },
   { op: { op: "moveBinding", from: { layerId: "base", position: 0 }, to: { layerId: "base", position: 2 } }, category: "binding" },
   { op: { op: "swapBindings", a: { layerId: "base", position: 0 }, b: { layerId: "base", position: 3 } }, category: "binding" },
+  { op: { op: "swapTaps", a: { layerId: "base", position: 0 }, b: { layerId: "base", position: 3 } }, category: "binding" },
   { op: { op: "addLayer", layer: { id: "extra", name: "Extra" }, afterLayerId: "base" }, category: "Layers" },
   { op: { op: "removeLayer", layerId: "tools" }, category: "Layers" },
   { op: { op: "renameLayer", layerId: "tools", name: "Utilities" }, category: "Layers" },
@@ -51,7 +52,7 @@ const cases: Array<{ op: ChangeOp; category: string }> = [
 ];
 
 const supportedOps = [
-  "setBinding", "setSensorBindings", "moveBinding", "swapBindings", "addLayer", "removeLayer",
+  "setBinding", "setSensorBindings", "moveBinding", "swapBindings", "swapTaps", "addLayer", "removeLayer",
   "renameLayer", "duplicateLayer", "moveLayer", "setLayerStyle", "setLayerLighting", "upsertMacro",
   "removeMacro", "upsertTapDance", "removeTapDance", "upsertCombo", "removeCombo",
   "upsertConditionalLayer", "removeConditionalLayer", "upsertHoldTapProfile", "setFirmwareSetting",

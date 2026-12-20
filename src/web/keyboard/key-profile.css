@@ -166,7 +166,31 @@ button.cap[data-travelling] .cap-body {
   pointer-events: none;
 }
 
-button.cap[data-travelling] .cap-seat::before {
+button.cap[data-travelling="tap"] .cap-body {
+  overflow: visible;
+}
+
+button.cap[data-travelling="tap"] .cap-face :is(.cap-tap, .cap-detail) {
+  isolation: isolate;
+}
+
+button.cap[data-travelling="tap"] .cap-face :is(.cap-tap, .cap-detail)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -0.28em -0.42em;
+  border-radius: 0.35em;
+  background: var(--top-hi);
+  box-shadow: 0 0 0 1px var(--pending-ink), 0 3px 8px rgb(0 0 0 / 25%);
+  animation: carry-tap 390ms ease-in-out both;
+}
+
+@keyframes carry-tap {
+  0%, 73%, 100% { opacity: 0; }
+  15%, 50% { opacity: 1; }
+}
+
+button.cap[data-travelling=""] .cap-seat::before {
   content: "";
   position: absolute;
   inset: 22%;

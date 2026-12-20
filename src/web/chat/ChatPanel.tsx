@@ -13,7 +13,7 @@ import { fetchOpenProposals } from "../keyboards/api-keyboards.ts";
 import { DecisionsView } from "../decisions/DecisionsView.tsx";
 import { OutcomeQuestions } from "../decisions/OutcomeQuestions.tsx";
 import { useDecisions, useOutcomeQuestions } from "../decisions/useDecisions.ts";
-import { moveBetween, movePath, type KeyMove, type MovePath, type PickKey } from "./key-move.ts";
+import { moveBetween, movePath, tapMove, type KeyMove, type MovePath, type PickKey } from "./key-move.ts";
 import { keySearch } from "./key-search.ts";
 import { focusChoice, KeyChoices } from "./KeyChoices.tsx";
 import { DraftKeys, KeyShortcuts } from "./KeyShortcuts.tsx";
@@ -973,13 +973,13 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             </ul>
           )}
           {move && createPortal(<KeyMovePreview
-            key={move.command.copy ? "copy" : "swap"}
+            key={move.command.tapsOnly ? "taps" : move.command.copy ? "copy" : "swap"}
             move={move.command} layout={layout} board={board} geometry={commands?.geometry}
             token={token} layoutRef={layoutRef} revisionId={revisionId}
             stale={route === null}
-            onPreviewSwap={() => {
+            onPreviewSwap={(tapsOnly) => {
               if (route?.kind !== "key-move") return;
-              const swap = moveBetween(layout, route.layerId, route.from, route.to, false);
+              const swap = tapsOnly ? tapMove(layout, route.layerId, route.from, route.to) : moveBetween(layout, route.layerId, route.from, route.to, false);
               if (swap) runCommand(swap);
             }}
             onConfirm={(drops) => {

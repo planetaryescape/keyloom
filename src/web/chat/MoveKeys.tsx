@@ -21,16 +21,17 @@ export function moveCap(layout: Layout, index: number, position: number, unit: n
   return legend && <KeySample position={position} unit={unit} tone={legend.kind} legend={legend} layer={layout.layers[index]} />;
 }
 
-export function MoveChange({ layout, board, geometry, at, source }: {
+export function MoveChange({ layout, board, geometry, at, source, replacement }: {
   layout: Layout;
   board: BoardDefinition;
   geometry: Geometry | undefined;
   at: Slot;
   source: Slot;
+  replacement?: Binding | undefined;
 }) {
   const index = layout.layers.findIndex((layer) => layer.id === at.layerId);
   const before = layout.layers[index]?.bindings[at.position];
-  const after = layout.layers.find((layer) => layer.id === source.layerId)?.bindings[source.position];
+  const after = replacement ?? layout.layers.find((layer) => layer.id === source.layerId)?.bindings[source.position];
   if (!before || !after) return null;
   return (
     <div className="move-preview-row">
@@ -54,7 +55,7 @@ export function MoveKeys({ board, geometry, layout, move, compact: sheet }: {
   const { layerId, from } = move;
   const index = layout.layers.findIndex((candidate) => candidate.id === layerId);
   const layer = layout.layers[index];
-  const operation = move.kind === "remap" ? "Remap" : move.copy ? "Copy" : "Swap";
+  const operation = move.kind === "remap" ? "Remap" : move.tapsOnly ? "Swap taps" : move.copy ? "Copy" : "Swap";
   const Arrow = move.kind === "remap" || move.copy ? ArrowRight : ArrowLeftRight;
   const note = move.kind === "remap" && move.binding.kind === "key" && move.binding.mods?.length
     ? macMeaning(move.binding.code, move.binding.mods, bindingLegend(move.binding, layout).tap)
@@ -78,6 +79,7 @@ export function MoveKeys({ board, geometry, layout, move, compact: sheet }: {
         {move.kind === "remap" ? key(from, move.binding) : key(move.to)}
       </div>
       {note && !compact && <p className="chat-draft-hint">{note}</p>}
+      {move.kind === "key-move" && move.tapsOnly && <p className="chat-draft-hint">Holds stay in place.</p>}
     </div>
   );
 }

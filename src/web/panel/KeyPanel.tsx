@@ -24,7 +24,7 @@ import { usersOf } from "../editor/tuning.ts";
 import {
   type LostFunction, type Placement, canDrop, dropReason, keyName, lostFunctionsIn, placeableBinding, splitLost,
 } from "../editor/lost-functions.ts";
-import { matchingSwap } from "../editor/move-ops.ts";
+import { matchingSwap, type Swap } from "../editor/move-ops.ts";
 import type { PanelSnapshot } from "../editor/parked-drafts.ts";
 import { useOpsCheck } from "../editor/useCheck.ts";
 import { Validation } from "../editor/Validation.tsx";
@@ -82,7 +82,7 @@ export interface KeyPanelHandle {
   snapshot: () => PanelSnapshot | null;
 }
 
-export type KeyHint = Slot & { swapWith?: number };
+export type KeyHint = Slot & { swapWith?: number; replacement?: Binding };
 
 interface Props {
   board?: BoardDefinition;
@@ -113,7 +113,7 @@ interface Props {
   onClose: () => void;
   /** Shows the new layout. Never rejects for a failed read: the change is written, so the Viewer says so with Show the new layout (R6-03). `change` is what the key was and became, for "repeat on selection". */
   hasDraft?: (slot: Slot) => boolean;
-  onApplied: (result: ApplyResponse, change: { before: Binding; after: Binding }, exchanged?: Slot) => Promise<void>;
+  onApplied: (result: ApplyResponse, change: { before: Binding; after: Binding }, exchanged?: Swap) => Promise<void>;
   /** A hold-tap's timing was tuned. Never rejects for a failed read, like `onApplied`. */
   onTuned: (summary: string) => Promise<void>;
   /** The layout moved on under this panel; the parent reloads and closes it. */
@@ -239,7 +239,7 @@ export function KeyPanel(props: Props) {
   const match = useMemo(() => matchingSwap(layout, ops), [layout, ops]);
   const swap = match && !props.hasDraft?.(match.to) && picker === null ? match : null;
   const preview = props.previewSwap ? swap : null;
-  useLayoutEffect(() => () => onPointAt?.(null), [onPointAt, swap?.to.layerId, swap?.to.position]);
+  useLayoutEffect(() => () => onPointAt?.(null), [onPointAt, swap?.to.layerId, swap?.to.position, swap?.tapsOnly]);
   // The last answer's lost functions stay on screen while the next check runs, so the buttons don't flicker away.
   const [lostNow, setLostNow] = useState<LostRow[]>([]);
   const [strandedNow, setStrandedNow] = useState<LostFunction[]>([]);
@@ -417,7 +417,7 @@ export function KeyPanel(props: Props) {
       if (why) request.reason = why;
       const result = await applyChange(token, layoutRef, request);
       if (turnsOnly) await onTuned(summary);
-      else await onApplied(result, { before: original, after: binding }, exchange?.to);
+      else await onApplied(result, { before: original, after: binding }, exchange?.ops[0]);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && error.code?.startsWith("stale")) {
         onStale();
@@ -672,6 +672,7 @@ export function KeyPanel(props: Props) {
     : null;
   const where2 = [fingerWords(finger), layerDisplayName(layer.name)].filter(Boolean).join(" · ");
   const toolsNote = !swap ? actionsNote
+    : swap.tapsOnly ? "Holds stay in place."
     : preview ? "Swap preview"
       : props.touch ? "Hold to preview. Tap to swap."
         : lostExplains ? "Swap to keep both keys." : `${swap.toLabel} is already on this layer.`;
@@ -708,6 +709,7 @@ export function KeyPanel(props: Props) {
   };
   // The slots this change touches, lit on the hero; everything else stays as it was.
   const originalLegend = bindingLegend(macroAsKey ?? original, { layers: layout.layers, macros: layout.macros, tapDances: layout.tapDances, passthrough: layout.passthrough });
+  const partnerLegend = preview ? bindingLegend(preview.second, ctx) : null;
   const changedSlots = new Set<HeroSlot>(
     binding === null
       ? []
@@ -736,8 +738,9 @@ export function KeyPanel(props: Props) {
               key={swap.to.position}
               from={swap.fromLabel}
               to={swap.toLabel}
+              tapsOnly={swap.tapsOnly}
               disabled={applying}
-              onPreview={(show) => onPointAt?.(show ? { ...swap.to, swapWith: position } : null)}
+              onPreview={(show) => onPointAt?.(show ? { ...swap.to, swapWith: position, replacement: swap.second } : null)}
               onSwap={() => void apply(swap)}
             />
           ) : actions}
@@ -975,11 +978,11 @@ export function KeyPanel(props: Props) {
           {whyNot === null ? null : <span id="apply-why" className={whyShort === null ? "card-foot-why" : "sr-only"}>{whyNot}</span>}
         </footer>
       ) : null}
-      {preview && <div className="card-exchange" aria-hidden="true" onPointerMove={() => onPointAt?.(null)}>
+      {preview && partnerLegend && <div className="card-exchange" aria-hidden="true" onPointerMove={() => onPointAt?.(null)}>
         <div className="card-exchange-pair">
           <KeySample position={position} unit={96} legend={shownLegend} tone={shownTone} />
           <ArrowLeftRight size={22} />
-          <KeySample position={preview.to.position} unit={96} legend={originalLegend} tone={originalLegend.kind} />
+          <KeySample position={preview.to.position} unit={96} legend={partnerLegend} tone={partnerLegend.kind} />
           <span>{preview.fromLabel} sends <strong>{preview.toLabel}</strong></span>
           <span>{preview.toLabel} sends <strong>{preview.fromLabel}</strong></span>
           <KeyLocation position={position} />

@@ -57,10 +57,10 @@ export function SavedMove({ keys, openCombo, ...props }: Props & { keys: SavedKe
         onClick={() => openCombo(combo.id)}><span>{action}</span></button>
     ) : <span className="saved-move saved-combo">{action}</span>;
   }
-  if (keys.op === "swapBindings") {
+  if (keys.op === "swapBindings" || keys.op === "swapTaps") {
     const across = keys.a.layerId !== keys.b.layerId;
     return (
-      <span className="saved-move" role="group" aria-label="Swapped keys">
+      <span className="saved-move" role="group" aria-label={keys.op === "swapTaps" ? "Swapped taps" : "Swapped keys"}>
         <SavedKey {...props} slot={keys.b} showLayer={across} />
         <ArrowLeftRight size={16} aria-hidden="true" />
         <SavedKey {...props} slot={keys.a} showLayer={across} />

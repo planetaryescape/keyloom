@@ -77,8 +77,8 @@ function applyOp(doc: Layout, op: ChangeOp): void {
       const second = b.bindings[op.b.position];
       const pair = first && second && swapTaps(first, second);
       if (!pair) throw new OpFailure("schema", "Swap taps needs two keys that each type a single key without modifiers.");
-      a.bindings[op.a.position] = pair[0];
-      b.bindings[op.b.position] = pair[1];
+      a.bindings[op.a.position] = pair.first;
+      b.bindings[op.b.position] = pair.second;
       return;
     }
     case "swapBindings": {

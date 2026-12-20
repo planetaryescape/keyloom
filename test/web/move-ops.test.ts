@@ -107,14 +107,54 @@ describe("swapping", () => {
     expect(matchingSwap(layout, [{ ...change, at: at("base", 1), binding: key("ESCAPE") }])).toBeNull();
   });
 
-  test("a matching tap alone cannot swap away a hold or choose between duplicate destinations", () => {
+  test("a tap swap leaves the destination hold at its original position", () => {
     const edit = { op: "setBinding", at: at("base", 0), binding: key("B") } as const;
-    for (const position of [1, 3]) {
-      const layout = tiny();
-      layout.layers[0]!.bindings[position] = { kind: "holdTap", tap: { code: "B" }, hold: { mods: ["LSFT"] }, profileId: "home" };
-      expect(matchingSwap(layout, [edit])).toBeNull();
-    }
     const layout = tiny();
+    const keys = layout.layers[0]!.bindings;
+    keys[1] = { kind: "holdTap", tap: { code: "B" }, hold: { mods: ["LSFT"] }, profileId: "p" };
+    const swapped = matchingSwap(layout, [edit]);
+    const partner = { ...keys[1], tap: { code: "A" } };
+    const op = { op: "swapTaps", a: edit.at, b: at("base", 1) } as const;
+    expect(swapped).toMatchObject({ tapsOnly: true, fromLabel: "A", toLabel: "B", ops: [op], second: partner });
+    const result = applyOps(layout, swapped!.ops);
+    expect(result.ok && result.layout.layers[0]?.bindings).toEqual([key("B"), partner, ...keys.slice(2)]);
+    const checked = validate(tinyBoard, layout, swapped!.ops);
+    expect(checked.ok).toBe(true);
+    expect(checked.diff.changed).toEqual([op.a, op.b]);
+    const saved = savedKeys(layout, checked.diff.changed, swapped!.ops);
+    expect(saved).toEqual(op);
+    if (saved?.op !== "swapTaps") throw new Error("Expected a saved tap swap");
+    expect(swapPartner(saved, op.b)).toEqual(op.a);
+    expect(swapPartner(saved, op.a)).toEqual(op.b);
+    expect(matchingSwap(layout, [{ ...edit, binding: { ...keys[1] } }])).toBeNull();
+  });
+
+  test("a tap swap offers exactly the draft and never discards a hold, a timing edit or a shortcut", () => {
+    const layout = tiny();
+    const keys = layout.layers[0]!.bindings;
+    keys[0] = { kind: "holdTap", tap: { code: "A" }, hold: { mods: ["LGUI"] }, profileId: "p" };
+    const binding = { ...keys[0], tap: { code: "B" } };
+    const edit = { op: "setBinding", at: at("base", 0), binding } as const;
+    expect(matchingSwap(layout, [edit])).toMatchObject({ tapsOnly: true, second: key("A") });
+    keys[1] = { kind: "holdTap", tap: { code: "B" }, hold: { layerId: "nav" }, profileId: "p" };
+    const offer = matchingSwap(layout, [edit]);
+    expect(offer).toMatchObject({ tapsOnly: true, first: binding, second: { ...keys[1], tap: { code: "A" } } });
+    expect(offer?.summary).toBe("Swapped A and B taps on Base, keeping holds in place");
+    expect(matchingSwap(layout, [{ ...edit, binding: key("B") }])).toBeNull();
+    expect(matchingSwap(layout, [{ ...edit, binding: { ...binding, profileId: "other" } }])).toBeNull();
+    expect(matchingSwap(layout, [{ ...edit, binding: { ...binding, hold: { mods: ["RGUI"] } } }])).toBeNull();
+    expect(matchingSwap(layout, [{ ...edit, binding: { ...binding, tap: { code: "B", mods: ["LALT"] } } }])).toBeNull();
+    keys[1] = key("LEFT_GUI");
+    expect(matchingSwap(layout, [{ ...edit, binding: { ...binding, tap: { code: "LEFT_GUI" } } }])).toBeNull();
+    keys[1] = { kind: "key", code: "B", mods: ["LALT"] };
+    expect(matchingSwap(layout, [edit])).toBeNull();
+  });
+
+  test("a tap swap cannot choose between duplicate destinations", () => {
+    const edit = { op: "setBinding", at: at("base", 0), binding: key("B") } as const;
+    const layout = tiny();
+    layout.layers[0]!.bindings[3] = { kind: "holdTap", tap: { code: "B" }, hold: { mods: ["LSFT"] }, profileId: "p" };
+    expect(matchingSwap(layout, [edit])).toBeNull();
     layout.layers[0]!.bindings[3] = key("B");
     expect(matchingSwap(layout, [edit])).toBeNull();
   });
