@@ -36,7 +36,7 @@ interface Props {
   onApplying: (active: boolean) => void;
   onClose: () => void;
   /** Shows the new layout. Never rejects for a failed read: the change is written, so the Viewer says so with Show the new layout (R6-03). */
-  onApplied: (result: ApplyResponse) => Promise<void>;
+  onApplied: (result: ApplyResponse, refocus: boolean) => Promise<void>;
   onStale: () => void;
 }
 
@@ -87,14 +87,14 @@ export function RepeatPanel({ token, layoutRef, layout, revisionId, layerId, pla
   const canApply = plan.ops.length > 0 && placing === null && result !== null && result.ok && !applying && !applyStopped(applyError);
   const idleNote = plan.transform === null ? "There’s no change to repeat." : "None of these keys would change.";
 
-  async function apply() {
+  async function apply(refocus: boolean) {
     if (!canApply) return;
     const summary = repeatSummary(layout, layerId, plan, placements, drops);
     onApplying(true);
     setApplyError(null);
     try {
       const result = await applyChange(token, layoutRef, { baseRevisionId: revisionId, ops, summary });
-      await onApplied(result);
+      await onApplied(result, refocus);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && error.code?.startsWith("stale")) onStale();
       else setApplyError(pageFailure(error, "The change could not be applied."));
@@ -145,7 +145,7 @@ export function RepeatPanel({ token, layoutRef, layout, revisionId, layerId, pla
       </div>
       <footer className="repeat-actions">
         <button type="button" className="button" onClick={onClose} disabled={applying}>Cancel</button>
-        <button type="button" className="button button-primary" disabled={!canApply} onClick={() => void apply()}>
+        <button type="button" className="button button-primary" disabled={!canApply} onClick={(event) => void apply(event.detail === 0)}>
           {applying ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : null}
           {applyWords(applying, result?.ok ? warnings : 0, touched)}
         </button>

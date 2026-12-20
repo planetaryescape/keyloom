@@ -1828,12 +1828,19 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     requestAnimationFrame(() => workbenchRef.current?.querySelector<HTMLElement>(".selection-trigger, .selection-actions [aria-label='Repeat the last change']")?.focus({ preventScroll: true }));
   }
 
-  async function onRepeated(result: ApplyResponse) {
+  async function onRepeated(result: ApplyResponse, refocus: boolean) {
     const slots = rememberSavedSlots(result);
+    const target = repeat?.ops.find(({ at }) => !phoneHands || phoneHands[half].includes(at.position)) ?? repeat?.ops[0];
     setRepeating(false);
     setChatSelection(null);
     setSelectMode(false);
-    if (await readAfterApply(onChanged, showAppliedNotShown)) lightChanged(slots);
+    if (!(await readAfterApply(onChanged, showAppliedNotShown))) return;
+    lightChanged(slots, target?.at.layerId);
+    if (refocus && target) {
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) keyboard.current?.focusKey(target.at.position);
+      });
+    }
   }
 
   // The layout moved on (another tab, the CLI): nothing was written, so say so and show the latest. The toast says the latest version
