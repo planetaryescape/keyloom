@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.95.2](https://github.com/planetaryescape/keyloom/compare/v0.95.1...v0.95.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* keep typing retries on the selected exercise ([111cc13](https://github.com/planetaryescape/keyloom/commit/111cc13c098d1091d671a83155bba478958f5deb))
+* require Start listening before recording a typing exercise ([c0bbfc8](https://github.com/planetaryescape/keyloom/commit/c0bbfc86c5cbccd0241e022de477cf5cd4303df9))
+
 ## [0.95.1](https://github.com/planetaryescape/keyloom/compare/v0.95.0...v0.95.1) (2026-12-20)
 
 
