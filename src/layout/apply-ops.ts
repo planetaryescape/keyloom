@@ -31,6 +31,19 @@ export function applyOps(layout: Layout, ops: readonly ChangeOp[]): ApplyOpsResu
   return { ok: true, layout: doc };
 }
 
+export function expandTapSwaps(layout: Layout, ops: readonly ChangeOp[]) {
+  const doc = structuredClone(layout);
+  return ops.flatMap((op): (ChangeOp & { tapSwap?: "first" | "second" })[] => {
+    applyOp(doc, op);
+    if (op.op !== "swapTaps") return [op];
+    return [op.a, op.b].map((at, i) => {
+      const binding = checkSlot(doc, at).bindings[at.position];
+      if (!binding) throw new Error("Missing binding after tap swap");
+      return { op: "setBinding", at, binding, tapSwap: i === 0 ? "first" : "second" };
+    });
+  });
+}
+
 const find = <T extends { id: string }>(items: T[], id: string) => items.findIndex((i) => i.id === id);
 
 function layerOf(doc: Layout, id: string): Layer {

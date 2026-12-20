@@ -30,6 +30,10 @@ I used isolated sample layouts with automatic sync off in Chromium on a Mac. The
 
 I repeated the 16 saves and undos with D and P. This covers a hold on just one key and the ordinary exchange when neither key has a hold. The CLI also checked, proposed, applied and undid the two-hold edit for all four layouts. The earlier CLI rejected the new operation and left the layout alone.
 
+## An older copy can still undo the edit
+
+I saved a proposal on the sample Corne and linked it to a test conversation. With the first storage format, 0.90.1 failed to list changes, show the proposal, reopen the conversation or undo the applied change. All four succeeded with the [paired assignments](../../../blueprint/02-layout-model.md). I also applied a second proposal in 0.90.1 and undid it with the new CLI. The resulting layout matched the original.
+
 ## Ask lets you compare the two outcomes
 
 Type **swap taps on D and P**. Switch between **Taps only** and **Whole keys** to see what happens to Command. Use the arrow keys to change the choice. Confirm the preview to save.
