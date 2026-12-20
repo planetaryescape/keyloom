@@ -188,8 +188,13 @@ describe("non-text contrast", () => {
     const start = keyboardCss.indexOf(selector);
     const block = keyboardCss.slice(start, keyboardCss.indexOf("}", start) + 1);
     const resolved = (values: Map<string, string>) => block.replace(/var\(--([\w-]+)\)/g, (_, name: string) => need(values, name));
+    const badge = keyboardCss.match(/\.cap-mark-selected\s*\{([^}]+)\}/)?.[1];
+    expect(badge).toContain("background: var(--ink)");
+    expect(badge).toContain("color: var(--selection-check, var(--room))");
     for (const [, values] of themeList) {
       const palette = tokens(selector, resolved(values));
+      expect(ratio(need(palette, "ink"), need(palette, "selection-check"))).toBeGreaterThanOrEqual(UI);
+      expect(ratio(need(values, "ink"), need(values, "room"))).toBeGreaterThanOrEqual(UI);
       for (const surface of ["mac-key", "mac-top"]) {
         for (const mark of ["ink", "ink-2", "ink-3", "pending"]) {
           expect(ratio(need(palette, mark), need(values, surface))).toBeGreaterThanOrEqual(UI);
