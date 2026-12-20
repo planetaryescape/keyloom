@@ -63,16 +63,19 @@ export function toReview(app: App, row: BoardReviewRow): BoardReview {
     layout ??= getLayout(app, row.layoutId, row.revisionId).document;
     return { ...finding, ...layerTrapWords(layout, layerId, item.keys) };
   };
-  return {
+  const review: BoardReview = {
     id: row.id, layoutId: row.layoutId, revisionId: row.revisionId, trigger: row.trigger, checkedAt: row.checkedAt,
     checks: { status: "done", summary: row.summary },
     ai: { status: row.ai.status, reason: row.ai.reason, model: row.ai.model, code: row.ai.code },
     freshness,
-    ...(freshness.current ? { behavior: reviewBehavior(app.db, row) } : {}),
-    ...(workload && freshness.current ? { workload } : {}),
     items: listReviewItems(app.db, row.id).filter((r) => freshness.current || r.source === "check").map(read),
     fixed: row.fixed.flatMap((f) => (row.previousReviewId === null || (!freshness.current && f.source !== "check") ? [] : [{ ...itemOf(f, hidden), fixedSince: row.previousReviewId }])),
   };
+  if (freshness.current) {
+    review.behavior = reviewBehavior(app.db, row);
+    if (workload) review.workload = workload;
+  }
+  return review;
 }
 
 export function waitingForCopy(app: App, revision: RevisionRow, document: Layout): boolean {

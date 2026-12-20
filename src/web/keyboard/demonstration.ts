@@ -16,7 +16,7 @@ export function pressTiming(action: Demonstration["action"], waitMs = 0) {
 }
 
 export function demonstrate(action: Demonstration["action"], first?: Element | null, second?: Element | null, output?: Element | null, waitMs = 0) {
-  if (typeof matchMedia !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!globalThis.matchMedia || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const timing = pressTiming(action, waitMs);
   const press = (key: Element | null | undefined, { delay, duration }: typeof timing.first) => {
     const body = key?.querySelector(".cap-body");

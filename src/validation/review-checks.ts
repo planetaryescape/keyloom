@@ -53,7 +53,7 @@ export function layerTrapWords(doc: Layout, layerId: string, slots: readonly Slo
   };
 }
 
-function wording(doc: Layout, issue: Issue): { title: string; body: string } {
+function wording(doc: Layout, issue: Issue) {
   const base = doc.layers[0]?.id;
   if (issue.code === "layer_unreachable" && issue.layerId !== undefined) {
     return {

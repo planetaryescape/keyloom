@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { ZMK_HOLD_TAP_OPTIONS } from "../layout/firmware-names.ts";
 import type { Binding, Layout } from "../layout/schema.ts";
 import { resolveBinding } from "./reachability.ts";
@@ -10,16 +11,21 @@ export type LayerReturn = {
   waitMs: number;
 };
 
-function heldLayer(layout: Layout, binding: Binding) {
-  if (binding.kind === "layer" && binding.action === "momentary") return { viaId: binding.layerId, waitMs: 0 };
-  if (binding.kind !== "holdTap" || !("layerId" in binding.hold) || binding.profileId !== "lt" || binding.tap.macroId || binding.tap.mods?.length) return;
-  const profiles = layout.holdTapProfiles.filter((p) => p.id === binding.profileId);
+const tappingTerm = z.number().int().positive().max(65535);
+
+function layerTapDelay(layout: Layout) {
+  const profiles = layout.holdTapProfiles.filter((p) => p.id === "lt");
   const profile = profiles[0];
-  const defaults = ZMK_HOLD_TAP_OPTIONS.get(binding.profileId);
+  const defaults = ZMK_HOLD_TAP_OPTIONS.get("lt");
   if (!defaults || profiles.length !== 1 || profile?.firmware !== "zmk") return;
   if (Object.entries(profile.options).some(([key, value]) => key !== "tapping-term-ms" && defaults[key] !== value)) return;
   const waitMs = profile.options["tapping-term-ms"] ?? defaults["tapping-term-ms"];
-  if (typeof waitMs !== "number" || !Number.isInteger(waitMs) || waitMs <= 0 || waitMs > 65535) return;
+  return tappingTerm.safeParse(waitMs).data;
+}
+
+function heldLayer(binding: Binding, waitMs: number | undefined) {
+  if (binding.kind === "layer" && binding.action === "momentary") return { viaId: binding.layerId, waitMs: 0 };
+  if (waitMs === undefined || binding.kind !== "holdTap" || !("layerId" in binding.hold) || binding.profileId !== "lt" || binding.tap.macroId || binding.tap.mods?.length) return;
   return { viaId: binding.hold.layerId, waitMs };
 }
 
@@ -41,19 +47,22 @@ function comboPositions(layout: Layout) {
 
 export function layerReturn(layout: Layout, layerId: string): LayerReturn | undefined {
   const base = layout.layers[0];
-  const from = layout.layers.findIndex((l) => l.id === layerId);
+  if (layout.firmware !== "zmk" || !base || layout.conditionalLayers.length) return;
+  const indices = new Map(layout.layers.map((layer, index) => [layer.id, index]));
+  const from = indices.get(layerId);
+  if (from === undefined || from < 1 || indices.size !== layout.layers.length) return;
   const target = layout.layers[from];
-  if (layout.firmware !== "zmk" || !base || from < 1 || !target || layout.conditionalLayers.length) return;
-  if (new Set(layout.layers.map((l) => l.id)).size !== layout.layers.length) return;
   const combos = comboPositions(layout);
-  if (!combos) return;
+  if (!target || !combos) return;
+  const waitMs = layerTapDelay(layout);
   for (const [hold, binding] of base.bindings.entries()) {
     if (combos.has(hold) || target.bindings[hold]?.kind !== "transparent") continue;
-    const held = heldLayer(layout, binding);
+    const held = heldLayer(binding, waitMs);
     if (!held || held.viaId === layerId) continue;
-    const via = layout.layers.findIndex((l) => l.id === held.viaId);
+    const via = indices.get(held.viaId);
+    if (via === undefined || via < 1) continue;
     const helper = layout.layers[via];
-    if (!helper || via < 1) continue;
+    if (!helper) continue;
     for (const [tap, physical] of base.bindings.entries()) {
       if (tap === hold || physical.kind !== "key" || physical.mods?.length || !/^(?:[A-Z]|N\d)$/.test(physical.code)) continue;
       if (from > via && target.bindings[tap]?.kind !== "transparent") continue;
