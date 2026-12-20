@@ -6,7 +6,7 @@ import { defaultOf, OPTIONS, type OptionBoard } from "../../layout/firmware-opti
 import { readKanataProfile } from "../../layout/kanata/profiles.ts";
 import { kanataName, keyCodeInfo, type KeyCode } from "../../layout/keycodes.ts";
 import type { Binding, HoldTapProfile, Layer, Layout, Mod } from "../../layout/schema.ts";
-import { keyPressTitle, physicalKeyName, sidedModWords } from "../card/card-words.ts";
+import { keyPressTitle, physicalKeyName, sidedModWords, tapPhrase } from "../card/card-words.ts";
 import { readChord } from "../editor/chord.ts";
 import { bindingSummary, sameBinding, sortMods } from "../editor/draft.ts";
 import { holdCopy, tapSwap, type MoveMode } from "../editor/move-ops.ts";
@@ -290,10 +290,11 @@ export function holdTiming(binding: Extract<Binding, { kind: "holdTap" }>, layou
 export function moveAction(binding: Binding, layout: Layout): string {
   const code = singleKeyCode(binding);
   if (code) return physicalKeyName(code);
-  if (binding.kind === "holdTap" && !binding.tap.macroId && !binding.tap.mods?.length) {
-    return `Tap ${keyWords(binding.tap.code)}, hold ${heldAction(binding, layout)}`;
+  if (binding.kind === "holdTap") {
+    const tap = binding.tap.macroId || binding.tap.mods?.length ? tapPhrase(binding.tap, layout) : keyWords(binding.tap.code);
+    return `Tap ${tap}, hold ${heldAction(binding, layout)}`;
   }
-  if (binding.kind === "tapDance" || binding.kind === "holdTap" || binding.kind === "key" || binding.kind === "modifier") return keyPressTitle(binding, layout);
+  if (binding.kind === "tapDance" || binding.kind === "key" || binding.kind === "modifier") return keyPressTitle(binding, layout);
   return bindingSummary(binding, layout);
 }
 

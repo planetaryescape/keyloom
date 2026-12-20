@@ -3,7 +3,8 @@ import { applyOps } from "../../src/layout/apply-ops.ts";
 import { ChangeOpSchema } from "../../src/layout/change.ts";
 import type { Binding } from "../../src/layout/schema.ts";
 import { staleConflicts } from "../../src/layout/stale.ts";
-import { holdTiming } from "../../src/web/chat/key-move.ts";
+import { holdTiming, moveAction } from "../../src/web/chat/key-move.ts";
+import { bindingSummary } from "../../src/web/editor/draft.ts";
 import { keySearch } from "../../src/web/chat/key-search.ts";
 import { planHolds } from "../../src/web/editor/move-ops.ts";
 import { key, none, tinyLayout } from "../helpers/workload.ts";
@@ -63,6 +64,16 @@ test("a tap dance and a custom key keep their actions, and a macro keeps its tap
   expect(plan?.skipped).toEqual([to, { ...to, position: 2 }]);
   expect(plan?.changes.map((change) => change.after.tap)).toEqual([{ code: "", macroId: "address" }]);
   expect(applyOps(doc, [copy])).toMatchObject({ ok: false, error: { message: expect.stringContaining("tap dance") } });
+});
+
+test("the copied key names a macro or a shortcut and the side of its modifier", () => {
+  const doc = setup();
+  doc.macros.push({ id: "address", name: "Address", steps: [{ op: "tap", code: "A" }] });
+  const binding = { ...control, tap: { code: "", macroId: "address" }, hold: { mods: ["RGUI"] } } satisfies Binding;
+  expect(moveAction(binding, doc)).toBe("Tap Address, hold Right Command");
+  expect(bindingSummary(binding, doc)).toBe("Tap Address, hold Right GUI");
+  expect(moveAction({ ...binding, tap: { code: "W", mods: ["LCTL"] } }, doc)).toBe("Tap Control + W, hold Right Command");
+  expect(moveAction({ ...binding, tap: { code: "D" }, hold: { mods: ["LGUI"] } }, doc)).toBe("Tap D, hold Left Command");
 });
 
 test("copying the hold to two positions shares timing, keeps taps and leaves the source intact", () => {

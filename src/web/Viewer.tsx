@@ -28,7 +28,7 @@ import { LabPanel, LabStage } from "./lab/LabScreens.tsx";
 import type { PracticePassage } from "./lab/practice-prompt.ts";
 import { matchCommands, type Command } from "./chat/commands.ts";
 import { layerAnswer } from "./review/layer-question.ts";
-import type { MovePath, PickKey } from "./chat/key-move.ts";
+import { moveAction, type MovePath, type PickKey } from "./chat/key-move.ts";
 import { ChatPanel } from "./chat/ChatPanel.tsx";
 import { ChatStopButton } from "./chat/Composer.tsx";
 import { sidebarAfterUpdate, type Sidebar } from "./shell/sidebars.ts";
@@ -1313,7 +1313,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     const binding = bindingAt(layout, slot);
     if (binding === undefined) return;
     setClipboard({ binding, from: slot });
-    if (!editing) toasts.show({ kind: "info", message: "Copied", detail: bindingSummary(binding, layout) });
+    if (!editing) toasts.show({ kind: "info", message: "Copied", detail: moveAction(binding, layout) });
   }
 
   function parkedKeyBlocks(slots: readonly Slot[]) {
@@ -2423,6 +2423,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const keyPending = editing !== null && unsynced.some((s) => sameSlot(s, editing));
   const keyVerified = savedInCard && synced && (!currentSave?.restore || currentSave.restore.some((slot) => editing && sameSlot(slot, editing)));
   const keyLight = draft.dirty ? "pending" : keyVerified ? "ok" : keyPending ? "pending" : undefined;
+  const copied = clipboard ? moveAction(clipboard.binding, layout) : null;
   const savedNote = <AfterApplyNote ref={receipt} board={afterApplyKeyboard.board} onOpenRelease={() => onOpenRelease()} compact positions={markedKeys}
     history={revision.undoable ? { direction: step.direction, completed: currentSave?.completed, busy: undoing, run: () => stepRevision(step.direction) } : null} />;
   const deliveryVisible = mode === "summary" && sidebar === null && !chatSelection && preview === null && !selectMode;
@@ -2447,7 +2448,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       onSelectMode={setSelectMode}
       onClear={() => setChatSelection(null)}
       onCombo={makeCombo}
-      copied={clipboard === null ? null : bindingSummary(clipboard.binding, layout)}
+      copied={copied}
       onPaste={() => void paste()}
       onPasteHold={clipboard?.binding.kind === "holdTap" ? previewCopiedHold : undefined}
       onRepeat={lastChange && !chatOpen ? previewRepeat : undefined}
@@ -2537,14 +2538,14 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 onPointAt={setPointAt}
                 previewSwap={exchange !== null}
                 touch={touch}
-                actionsNote={draft.dirty ? KEY_MOVES_BLOCKED : clipboard === null ? null : `Copied · ${bindingSummary(clipboard.binding, layout)}`}
+                actionsNote={draft.dirty ? KEY_MOVES_BLOCKED : copied === null ? null : `Copied · ${copied}`}
                 notice={detail.upgrade?.tapDances !== true || !/^TD\(/.test(editedNativeSource(layout, editing)) ? null : offer}
                 actions={
                   <>
                   <KeyMoves
                     onSwap={beginSwap}
                     onCopy={() => copyKey({ layerId: editing.layerId, position: editing.position })}
-                    copied={clipboard === null ? null : bindingSummary(clipboard.binding, layout)}
+                    copied={copied}
                     pasteTargets={Math.max(1, chatSelection?.positions.length ?? 0)}
                     onPaste={() => void paste()}
                     onPasteHold={clipboard?.binding.kind === "holdTap" && holdCopy(layout, clipboard.from, editing) ? previewCopiedHold : undefined}
