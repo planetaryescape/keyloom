@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.92.0](https://github.com/planetaryescape/keyloom/compare/v0.91.0...v0.92.0) (2026-12-20)
+
+
+### Features
+
+* show a saved typing example and let the phone lab open a review ([3a8db97](https://github.com/planetaryescape/keyloom/commit/3a8db97ad4f2b455721b09b9445e34ef1424aad5))
+* show how a typing fix affects the keys before saving ([a9053d0](https://github.com/planetaryescape/keyloom/commit/a9053d0cbd81b67f5322e3eed153ee9f4fb560e3))
+
+
+### Bug Fixes
+
+* explain the timing change and keep its keys visible across window sizes ([47931cf](https://github.com/planetaryescape/keyloom/commit/47931cfb0f7f482df4b9057e4c188513d7a1cf93))
+* keep a saved recording clear of duplicate proposals and enlarge touch controls ([39bf28e](https://github.com/planetaryescape/keyloom/commit/39bf28eb9e1d159935f8b22208331832ef2a1834))
+* keep preview legends readable and replay both keys against the chart ([af1ad91](https://github.com/planetaryescape/keyloom/commit/af1ad9144fd11fe757a044b22329f604820e8ae5))
+* show one copy of each replay beside the typing problem ([2df2de1](https://github.com/planetaryescape/keyloom/commit/2df2de146ffed1423654baff5f7364b1bc8637e5))
+
 ## [0.91.0](https://github.com/planetaryescape/keyloom/compare/v0.90.1...v0.91.0) (2026-12-20)
 
 
