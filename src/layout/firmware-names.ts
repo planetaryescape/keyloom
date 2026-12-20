@@ -2,7 +2,7 @@
 // (07#warnings `identifier_clash`). Shared by src/firmware/zmk, which writes them, and src/validation, which
 // warns about them before a build, so the writer and the check can't drift. Pure: no imports beyond the IR.
 
-import type { Combo } from "./schema.ts";
+import type { Combo, HoldTapProfile } from "./schema.ts";
 
 /** A devicetree label or node name ZMK accepts: letters, digits and underscores. */
 export const labelOf = (id: string): string => id.replace(/[^A-Za-z0-9_]/g, "_");
@@ -28,4 +28,9 @@ export const ZMK_BEHAVIOR_LABELS: ReadonlySet<string> = new Set([
  * defining a node, so a hold-tap profile with one of these ids is that override, not a clash
  * (src/firmware/zmk/builtins.ts, whose BUILTIN_PROFILES keys a test pins to this set).
  */
-export const ZMK_BUILTIN_HOLD_TAPS: ReadonlySet<string> = new Set(["mt", "lt"]);
+export const ZMK_HOLD_TAP_OPTIONS: ReadonlyMap<string, HoldTapProfile["options"]> = new Map([
+  ["mt", { bindings: "&kp &kp", flavor: "hold-preferred", "tapping-term-ms": 200 }],
+  ["lt", { bindings: "&mo &kp", flavor: "tap-preferred", "tapping-term-ms": 200 }],
+]);
+
+export const ZMK_BUILTIN_HOLD_TAPS: ReadonlySet<string> = new Set(ZMK_HOLD_TAP_OPTIONS.keys());

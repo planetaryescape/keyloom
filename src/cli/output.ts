@@ -7,6 +7,8 @@ export type Format = (typeof FORMATS)[number];
 
 export const SCHEMA_VERSION = 1;
 
+export const shellWord = (word: string): string => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`);
+
 export type Io = {
   out: (text: string) => void; err: (text: string) => void; isTTY: boolean;
   /** Standard input, for a secret piped in (`provider key set`); tests pass their own. */

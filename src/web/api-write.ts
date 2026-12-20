@@ -10,6 +10,7 @@ import {
   ParseBindingResponseSchema,
   UndoResponseSchema,
   UpgradeResponseSchema,
+  type ApplyPayload,
   type ApplyRequest,
   type ApplyResponse,
   type Build,
@@ -116,7 +117,9 @@ export function parseBinding(token: string, ref: string, body: ParseBindingReque
 }
 
 export function applyChange(token: string, ref: string, body: ApplyRequest): Promise<ApplyResponse> {
-  return request("POST", layoutPath(ref, "apply"), token, ApplyResponseSchema, undefined, body);
+  const { rollFindingId, ...edit } = body;
+  const payload: ApplyPayload = rollFindingId === undefined ? edit : { rollPreview: { ...edit, rollFindingId } };
+  return request("POST", layoutPath(ref, "apply"), token, ApplyResponseSchema, undefined, payload);
 }
 
 // Applies a proposal the agent stored. The server re-validates it against the head, so a stale one is a 409 stale_base.

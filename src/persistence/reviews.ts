@@ -8,7 +8,7 @@ import { BehaviorEvidenceSchema, type BehaviorEvidence } from "../layout/review-
 export type ReviewTrigger = "connect" | "apply" | "import" | "manual";
 export type AiStatus = "pending" | "running" | "done" | "unavailable" | "failed";
 export const REVIEW_AI_STALE_MS = 10 * 60_000;
-export const REVIEW_CONTRACT_VERSION = 2;
+export const REVIEW_CONTRACT_VERSION = 3;
 
 export function reviewDevice(db: Database, layoutId: string): { identity: string | null; connected: boolean } | undefined {
   const row = db.query("SELECT identity, connected FROM review_devices WHERE layout_id = ?").get(layoutId) as { identity: string | null; connected: number } | null;

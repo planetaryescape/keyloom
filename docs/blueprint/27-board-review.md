@@ -1,5 +1,7 @@
 # 27: Board review
 
+Source update, 2026-12-20. A home-row warning can offer a [local preview and save](#keep-quick-rolls-as-letters). Review contract 3 rechecks which ZMK profiles decide a hold on press (D-727).
+
 Source update, 2026-12-15. Local checks cover the saved layout when the full review is missing or stale. Dismissals carry across windows. Blank imports wait for a copy (D-726).
 
 Source update, 2026-12-13. The marker names a current finding. A person can edit an affected key or prepare a repair request with the chosen model (D-703).
@@ -137,11 +139,27 @@ Passing these cases does not establish all timing interactions, lighting effects
 
 ## Fixing what it found
 
+### Keep quick rolls as letters
+
+Open **Board review** and choose **Preview fix** on the home-row hint. The example shows how two quick taps with the same hand would type both letters. Use **Replay** to see the keys move again. With reduced motion you see the result immediately. If the key pair could mean something else, such as a combo, keyloom skips that example.
+
+Check the highlighted keys and the hold time for one-handed shortcuts. On ZMK and Kanata, the fix gives those letters their own timing profile and keeps the existing tap and hold times. On QMK, chordal hold affects every tap-hold, including keys you hold to reach another layer. Expand **Key names and positions** under each layer to check the full list.
+
+Choose **Save for 7 keys** on the [sample Corne](../research/ui-audit/roll-repair/corne-l390-preview.webp). The number changes with the layout. **Undo** reverses the whole change. Saving follows your usual sync settings. **Saved here** means the change is in the config. Check the keyboard status to see whether it reached your device.
+
+The preview and save work without a chat provider. They use the visible hint on the saved revision, including a local check when a full review is missing or old. A hidden hint, an unfinished review or a custom rule keyloom cannot safely change gets no local fix. If the save reply goes missing, the page can still pick up the new revision. If it cannot confirm what happened, choose **Check saved layout** before trying again.
+
+For an API client, check the operations with `POST /api/layouts/:ref/check`. To save the preview, send a single `rollPreview` object containing `rollFindingId`, `baseRevisionId`, `ops` and `summary` to `POST /api/layouts/:ref/apply`. Use `keyloom live apply <layout> --schema` for the full request shape. The wrapper ensures older servers refuse the request. Keep it intact when retrying.
+
+In the save transaction keyloom checks the revision and regenerates the operations from the visible hint. A mismatch returns HTTP 409 (`stale_base`). Open a fresh preview before saving again.
+
+### Ask for a different repair
+
 Choose **Plan a repair** on one current problem or hint to open an editable request in Chat. Opening it starts no run and makes no config change. Review the finding and its named key/layer scope, then explicitly choose **Send request**; keyloom starts a separate conversation when chat is idle. This request asks the agent to focus on that finding but does not enforce tool scope. Review the normal proposal on the board, preview it, and explicitly Apply it (D-479).
 
 - The action is offered on visible problems and hints. Hidden findings remain the person's choice; suggestions are already proposals. Stale, refreshing, hidden or missing findings cannot be used to send the request. A stale request remains visible with an explanation until it is canceled or replaced by a current finding.
 - The request is separate from the ordinary composer, so opening it leaves typed text, an open question and active work alone. Its single **Send request** action starts a new conversation only while chat is idle and the ordinary composer and board drafts are empty. An explicit provider refusal keeps the editable repair request; an uncertain accepted request stays marked sent and is not replayed. The request draft and edits survive Home navigation only for the same config; they are not saved to disk or carried to other configs. Cancel explicitly discards that request context.
-- The CLI's additive `keyloom review fix [layout] --finding <id>` requests one visible problem or hint using the shared formatter. Add `--draft` to print that request without starting a model run or writing a proposal/history/layout. Without `--finding`, the existing broad CLI command is retained for compatibility.
+- [`keyloom review rolls`](10-cli.md#stop-a-quick-pair-of-letters-from-turning-into-a-shortcut) previews a local fix. `keyloom review fix [layout] --finding <id>` asks for a proposal for one visible problem or hint. Add `--draft` to read the request before sending it. Omitting `--finding` keeps the original broad request.
 - `get_review` returns the non-hidden items with their plain words (the markers written as key and layer names, as `reviewWords` writes them), the keys by position, and a suggestion's `proposalId` and validated `ops` while its change set is still `proposed`; one that was applied, superseded or rejected is named with that status and no ops. Hidden findings are counted and left out, because hiding is BK's decision (D-340).
 - A scoped GUI request names one finding; the agent prompt says not to expand it into a fix-all task. This wording does not technically confine tools. The legacy no-flag CLI request still asks for one change covering visible findings, because applying a proposal moves the head under the next. Where two findings cannot both be fixed, the agent asks one question that refines the proposal (D-452).
 - A review of an earlier revision is a pointer: the tool says `current: false` with both revision ids, and the agent uses the findings while the validator decides against the current head (D-458). Nothing is applied without BK.
@@ -149,7 +167,8 @@ Choose **Plan a repair** on one current problem or hint to open an editable requ
 
 ## API, events and CLI
 
-- `GET /api/layouts/:ref/review` gives `{ layoutId, headRevisionId, review }`, the newest review of the config. It is stale when revisions differ **or** `review.freshness.current` is false. Stale model recommendations and their measurements are withheld; historical source checks remain visible as such.
+- `GET /api/layouts/:ref/review` returns `layoutId`, `headRevisionId` and the latest `review`, or `null` in that field if there is none. A review is stale when revisions differ or `review.freshness.current` is false. The response can include `workloadActivities` and a `local` check with its own `revisionId`, `summary` and `items`. Local checks cover the saved revision and contain no proposals. Stale recommendations and their measurements stay hidden.
+- `keyloom review rolls [layout] [--finding <id>] [--json]` previews eligible fixes. Use [the printed save command](10-cli.md#stop-a-quick-pair-of-letters-from-turning-into-a-shortcut) to apply one.
 - `POST /api/layouts/:ref/review/run` (202) stores the head's checks and answers with them; measurement and the agent's part continue. Body `{ force?: boolean, activities?: ("prose"|"typescript"|"python"|"json"|"shell"|"shortcuts")[] }`. Supplying activities remembers the profile and reruns the same revision; `[]` disables tests. Unknown/duplicate IDs fail schema validation before writes. The response's optional `workloadActivities` names the current profile, while `review.workload.activities` names the profile that produced that evidence.
 - `POST /api/layouts/:ref/review/stop` `{}` stops the run going on the config, activity tests included, and answers once it has stopped, or after 5 s while it is still ending (D-524). The review ends `failed`, saying the person stopped it. With nothing running it answers with the review as it is.
 - `POST /api/layouts/:ref/review/items/:id/dismiss` and `…/restore` (`:id` URL-encoded). 404 for an id the latest review doesn't have.
@@ -166,5 +185,7 @@ Long source-derived settings wrap inside the panel instead of increasing its min
 While loading or rerunning, the panel and marker say **Looking over…**. Previous findings, suggestions, counts and Show/Hide/Fix/Apply controls are withheld until the current run finishes; Close remains available. Stale findings outside a run are read-only. Board marks are withheld for stale or unfinished reviews too. A review event locks the old results before its GET returns, and older responses cannot overwrite a newer snapshot or another config. Other configs' events cannot unlock a failed refresh. If loading fails, the panel and openable marker say **Review unavailable** without a running spinner; **Try loading again** repeats only the read, not the model call. Hiding or restoring a finding keeps the results and unsaved activity choices mounted while the request completes.
 
 ## What the screens need
+
+If an automatic review starts while a home-row preview is open, remember the finding ID and revision. Hide the result and controls during the review. On completion, reopen only a matching visible fix on the same revision and check it again before enabling Save. Closing review during the wait cancels that return.
 
 The marker by the config name, the cap and tab marks, the panel, the "looking over your change" state and the tick are the designer's half. They read `GET …/review`, listen for `event: review`, and mark keys from `keys` and tabs from `layers`. The web events parser takes an `onReview` callback and ignores review frames when it has none.

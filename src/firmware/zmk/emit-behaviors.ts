@@ -45,7 +45,7 @@ export function renderProfile(profile: HoldTapProfile, layerHold: boolean): stri
 /** A hold-tap forwards numeric arguments, never a phandle in a parameter cell. The macro ignores its dummy tap argument. */
 export function renderMacroHoldTap(profile: HoldTapProfile, label: string, layerHold: boolean, macroLabel: string): string[] {
   return renderHoldTap(label, profile.name, `bindings = <&${layerHold ? "mo" : "kp"}>, <&${macroLabel}>;`, {
-    ...BUILTIN_OPTIONS[profile.id], ...profile.options,
+    ...BUILTIN_OPTIONS.get(profile.id), ...profile.options,
   });
 }
 
@@ -65,7 +65,7 @@ const same = (a: OptionValue | undefined, b: OptionValue | undefined): boolean =
 
 /** `&mt { tapping-term-ms = <150>; };` for the options of a built-in that differ from ZMK's, or nothing. */
 export function renderBuiltinOverride(profile: HoldTapProfile): string[] {
-  const defaults = BUILTIN_OPTIONS[profile.id] ?? {};
+  const defaults = BUILTIN_OPTIONS.get(profile.id) ?? {};
   const changed: Record<string, OptionValue> = {};
   for (const [k, v] of Object.entries(profile.options)) if (k !== "bindings" && !same(v, defaults[k])) changed[k] = v;
   const lines = propLines(changed, new Set());

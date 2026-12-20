@@ -2,6 +2,8 @@
 // (02#applying-undoing-and-stale-bases, 07). The agent proposes and the validator decides (D-014):
 // every path that writes a revision runs `evaluate` against the head it is about to extend.
 import { plainSummary, revisionStep } from "../layout/history-summary.ts";
+import { deepEqual } from "../layout/equal.ts";
+import { rollRepairs } from "./review-read.ts";
 import { proposalReview } from "../persistence/reviews.ts";
 import { reviewFreshness } from "./review-freshness.ts";
 import { automaticReviewErrors } from "../validation/review-policy.ts";
@@ -239,11 +241,17 @@ export function editorDraft(summary: string, reason: string | undefined): Stored
 export function applyOps(
   app: App,
   ref: string,
-  input: { baseRevisionId: string; ops: ChangeOp[]; summary: string; reason?: string | undefined },
+  input: { baseRevisionId: string; ops: ChangeOp[]; summary: string; reason?: string | undefined; rollFindingId?: string | undefined },
 ): ApplyOutcome {
   requireText(input.summary, "the summary");
   const applied = transact(app.db, () => {
     const view = getLayout(app, ref);
+    if (input.rollFindingId !== undefined) {
+      const [repair] = rollRepairs(app, view, input.rollFindingId);
+      if (view.revision.id !== input.baseRevisionId || !repair || !deepEqual(repair.ops, input.ops)) {
+        throw new StaleBaseError("This preview no longer matches the saved layout and its review. Open the review again.");
+      }
+    }
     const resolved = resolveAgainstHead(app, view, input.baseRevisionId, input.ops);
     const { result, after } = resolved;
     const draft = editorDraft(input.summary, input.reason);

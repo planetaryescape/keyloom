@@ -8,7 +8,7 @@ export const DEFAULT_TERM_MS = 200;
 export function tappingTermOf(layout: Layout, profileId: string): number {
   const profile = layout.holdTapProfiles.find((p) => p.id === profileId);
   if (profile?.firmware === "zmk") {
-    const own = profile.options["tapping-term-ms"] ?? BUILTIN_OPTIONS[profile.id]?.["tapping-term-ms"];
+    const own = profile.options["tapping-term-ms"] ?? BUILTIN_OPTIONS.get(profile.id)?.["tapping-term-ms"];
     return typeof own === "number" ? own : DEFAULT_TERM_MS;
   }
   const own = profile?.options.TAPPING_TERM;

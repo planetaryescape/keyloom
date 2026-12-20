@@ -5,6 +5,7 @@
 import type { BoardDefinition } from "../boards/schema.ts";
 import type { Slot } from "../layout/change.ts";
 import { deepEqual } from "../layout/equal.ts";
+import { ZMK_HOLD_TAP_OPTIONS } from "../layout/firmware-names.ts";
 import { isOppositeHand, readKanataProfile } from "../layout/kanata/profiles.ts";
 import type { Binding, HoldTapProfile, Layout } from "../layout/schema.ts";
 import type { Issue } from "./result.ts";
@@ -153,6 +154,11 @@ const isLetter = (code: string) => /^[A-Z]$/.test(code);
 const handOf = (board: BoardDefinition, position: number): "left" | "right" | undefined =>
   board.hands.left.includes(position) ? "left" : board.hands.right.includes(position) ? "right" : undefined;
 
+export function zmkPressDecides(profile: HoldTapProfile): boolean {
+  const flavor = profile.options.flavor ?? ZMK_HOLD_TAP_OPTIONS.get(profile.id)?.flavor ?? "hold-preferred";
+  return flavor === "hold-preferred" || flavor === "tap-unless-interrupted";
+}
+
 function protectsSameHandRolls(board: BoardDefinition, doc: Layout, at: HoldTapAt): boolean {
   const profile = profileOf(doc, at.binding.profileId);
   if (doc.firmware === "qmk") {
@@ -166,6 +172,7 @@ function protectsSameHandRolls(board: BoardDefinition, doc: Layout, at: HoldTapA
   }
   const positions = profile?.options["hold-trigger-key-positions"];
   if (!Array.isArray(positions) || positions.length === 0) return false;
+  if (profile?.options["hold-trigger-on-release"] === true && zmkPressDecides(profile)) return false;
   const own = handOf(board, at.slot.position);
   const thumbs = new Set(board.rows.thumb ?? []);
   return positions.every((p) => thumbs.has(p) || handOf(board, p) !== own);

@@ -50,6 +50,7 @@ import type { CarriedThread } from "./chat/CarriedThread.tsx";
 import { withoutRepeats } from "./chat/transcript.ts";
 import type { Turn } from "./chat/transcript.ts";
 import { formatFindingRepairRequest, type FindingRepairDraft } from "../api/review.ts";
+import { rollRepair, type RollRepair } from "../validation/roll-repair.ts";
 import { formatProposalRecoveryRequest, type RecoveryContext, type RecoverySource } from "../validation/proposal-recovery.ts";
 import { proposalContext } from "./chat/recovery-context.ts";
 import { PreviewBanner } from "./chat/PreviewBanner.tsx";
@@ -84,6 +85,7 @@ import type { LastChange } from "./editor/repeat-plan.ts";
 import { advancedLegend } from "./keyboard/advanced-legend.ts";
 import type { ComboLine } from "./keyboard/ComboLines.tsx";
 import { Keyboard, type KeyboardHandle } from "./keyboard/Keyboard.tsx";
+import type { Demonstration } from "./keyboard/demonstration.ts";
 import { KeySamples } from "./keyboard/KeySample.tsx";
 import type { KeyTravel } from "./keyboard/useKeyTravel.ts";
 import { tonesOf, useColourway } from "./keyboard/colourway.ts";
@@ -545,7 +547,15 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   // The review's own suggestions are proposals too; the caption counts the others, so one change isn't announced twice.
   const waitingCount = waiting?.filter((p) => p.status === "proposed" && !reviewSuggestionIds.has(p.changeSetId)).length ?? 0;
   const proposalsShown = proposalsOpen && !newBoardPanel && !labPanelShown && !reviewShown;
-  const { findings } = reviewDisplay(boardReview);
+  const { findings, loading: reviewLoading } = reviewDisplay(boardReview);
+  const [rollPreview, setRollPreview] = useState<{ id: string; revision: string; layerId: string; half: Half; demo: Demonstration | null } | null>(null);
+  const rollFixes = useMemo(() => {
+    if (!reviewShown || !findings || boardReview.busy) return [];
+    return findings.items.flatMap((item) => rollRepair(board, layout, item) ?? []);
+  }, [reviewShown, findings, boardReview.busy, board, layout]);
+  const activeRoll = rollPreview?.revision === revision.id ? rollFixes.find((fix) => fix.findingId === rollPreview.id) ?? null : null;
+  const awaitingRoll = reviewShown && reviewLoading && !boardReview.readFailed && rollPreview?.revision === revision.id;
+  if (rollPreview && !activeRoll && !awaitingRoll) setRollPreview(null);
   const reviewMarks = useMemo(() => {
     const items = (findings?.items ?? []).filter((i) => i.dismissedAt === null);
     const on = (kind: "problem" | "hint") => new Set(items.filter((i) => i.kind === kind).flatMap((i) => i.keys.filter((k) => k.layerId === layer?.id).map((k) => k.position)));
@@ -718,6 +728,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   }, [comparing, layer]);
   const marks = useMemo(() => {
     const own = new Map(marksOn(preview, layer?.id ?? ""));
+    for (const slot of activeRoll?.slots ?? []) if (slot.layerId === layer?.id) own.set(slot.position, "changed");
     if (exchange) own.set(exchange.position, "changed");
     // A kept draft is dashed amber: changed on screen, not applied (D-317). The open key's own draft keeps the solid mark.
     for (const position of draftsOn(parked, layer?.id ?? "")) if (!own.has(position)) own.set(position, "draft");
@@ -734,8 +745,12 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       if (at !== undefined && at.layerId === layer?.id) withPlaced.set(at.position, "changed");
     });
     return withPlaced;
-  }, [preview, layer, placements, quick, quickTargets, compareThen, parked, exchange]);
-  const markedLayers = useMemo(() => otherMarkedLayers(preview, layer?.id ?? ""), [preview, layer]);
+  }, [preview, activeRoll, layer, placements, quick, quickTargets, compareThen, parked, exchange]);
+  const markedLayers = useMemo(() => {
+    const marked = otherMarkedLayers(preview, layer?.id ?? "");
+    for (const slot of activeRoll?.slots ?? []) if (slot.layerId !== layer?.id) marked.add(slot.layerId);
+    return marked;
+  }, [preview, activeRoll, layer]);
   const remembered = useMemo(() => rememberedOn(preview, decisionFocus, layer?.id ?? ""), [preview, decisionFocus, layer]);
   const reminders = preview !== null && proposal !== null ? proposal.validation.diff.reminders : [];
   const chatSelected = useMemo(
@@ -916,18 +931,19 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const change = useChange({ token, layoutRef, revisionId: revision.id, onChanged: (result, ops) => {
     rememberSavedSlots(result, ops);
     return onChanged();
-  }, onNotShown: showAppliedNotShown, onStale });
+  }, onNotShown: showAppliedNotShown, onStale: (finding) => finding ? rereadRoll() : onStale() });
 
   // `onSuccess` is what the caller does once the change lands. It rides in the options, so the toast's Try again runs it too (PR #305 review).
-  async function perform(ops: ChangeOp[], summary: string, options: ChangeFeedback & { dropReason?: string } = {}): Promise<ChangeOutcome> {
+  async function perform(ops: ChangeOp[], summary: string, options: ChangeFeedback & { dropReason?: string; rollFindingId?: string } = {}): Promise<ChangeOutcome> {
     setChanging(true);
-    const outcome = await change(ops, summary);
+    const outcome = await change(ops, summary, options.rollFindingId);
     setChanging(false);
     if (outcome.ok) {
       options.onSuccess?.();
       // A change that landed but couldn't be shown already has its toast, with Show the new layout (R6-03).
       if (outcome.shown && options.transfer) setAppliedKeys(options.transfer);
-      if (outcome.shown && (!options.transfer || outcome.warnings.length > 0)) {
+      const receiptVisible = options.rollFindingId && !busyHere && mode === "summary" && !chatSelection && !selectMode;
+      if (outcome.shown && ((!options.transfer && !receiptVisible) || outcome.warnings.length > 0)) {
         toasts.show({ kind: "info", message: "Saved to this layout", detail: [summary, outcome.warnings[0]].filter(Boolean).join(". ") });
       }
     } else if (outcome.lost.length > 0 && options.dropReason !== undefined) {
@@ -950,6 +966,49 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     if (editing === null || !draft.dirty) return false;
     toasts.show({ kind: "info", message: "Save or discard the key you’re editing first." });
     return true;
+  }
+
+  function showRoll(fix: RollRepair | null) {
+    if (changing) return;
+    if (!fix) {
+      if (rollPreview) {
+        setLayerId(rollPreview.layerId);
+        setHalf(rollPreview.half);
+      }
+      setRollPreview(null);
+      return;
+    }
+    if (!layer || draftBlocks() || parkedKeyBlocks(fix.slots)) return;
+    setPinnedProposal(null);
+    setHoveredProposal(null);
+    const example = fix.example;
+    const origin = rollPreview ?? { id: fix.findingId, revision: revision.id, layerId: layer.id, half };
+    setRollPreview({ ...origin, demo: example && { first: example.first, second: example.next, action: "roll" } });
+    focusSlots(example ? [{ layerId: example.layerId, position: example.first }] : fix.slots);
+  }
+
+  async function saveRoll(fix: RollRepair) {
+    if (fix !== activeRoll || changing || draftBlocks() || parkedKeyBlocks(fix.slots)) return null;
+    const outcome = await perform(fix.ops, fix.summary, { rollFindingId: fix.findingId, quiet: true });
+    if (outcome.ok) {
+      setRollPreview(null);
+      setReviewOpen(false);
+      if (outcome.shown) lightChanged(fix.slots);
+    }
+    return outcome;
+  }
+
+  function rereadRoll(uncertain = false) {
+    setRollPreview(null);
+    boardReview.reload();
+    if (uncertain) {
+      void readAfterApply(onChanged, (error) => toasts.show(rereadToast({
+        message: "Couldn’t confirm the save", lead: "Check the saved layout before trying again.", error, label: "Check saved layout",
+        again: () => rereadRoll(true), open: setUnexpected, showOthers: chrome.onHome,
+      })));
+    } else {
+      showLatest({ words: "The layout or review changed", shown: "Nothing was saved from this preview. Check the latest review." });
+    }
   }
 
   // All sidebars share one slot. Their data stays mounted where needed; their visibility cannot stack.
@@ -1574,6 +1633,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
         else if (libraryOpen) setLibraryOpen(false);
         else if (settingsOpen) setSettingsOpen(false);
         else if (combosOpen) setCombosOpen(false);
+        else if (activeRoll) showRoll(null);
         else if (reviewOpen) setReviewOpen(false);
         else if (proposalsOpen) setProposalsOpen(false);
         else if (chatSelection !== null) setChatSelection(null);
@@ -1661,13 +1721,19 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     return slots;
   }
 
-  function lightChanged(slots: readonly Slot[], preferred = layer?.id) {
+  function focusSlots(slots: readonly Slot[], preferred = layer?.id) {
     const here = slots.find((slot) => slot.layerId === preferred) ?? slots[0];
     if (!here) return;
     const positions = slots.filter((slot) => slot.layerId === here.layerId).map((slot) => slot.position);
     setLayerId(here.layerId);
-    if (phoneHands && !positions.some((pos) => phoneHands[half].includes(pos))) setHalf(half === "left" ? "right" : "left");
-    setAppliedKeys({ layerId: here.layerId, positions });
+    const visible = phoneHands && new Set(phoneHands[half]);
+    if (visible && !positions.some((pos) => visible.has(pos))) setHalf(half === "left" ? "right" : "left");
+    return { layerId: here.layerId, positions };
+  }
+
+  function lightChanged(slots: readonly Slot[], preferred = layer?.id) {
+    const lit = focusSlots(slots, preferred);
+    if (lit) setAppliedKeys(lit);
   }
 
   // The panel stays on the key after an apply, so the next slot can be filled straight away (16#the-key-panel).
@@ -2435,7 +2501,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
           ...(chrome.release === undefined ? {} : { release: chrome.release }),
         }}
       />
-      <div ref={workbenchRef} className="workbench" data-tool={mode} data-key-light={keyLight} data-newboard={newBoardDrawn !== null || undefined} data-lab={labOpen ? lab.phase.kind : undefined} data-side={(choosingPassage && !narrow) || labPanelShown || (newBoardPanel && !narrow) || (proposalsShown && !narrow) || (reviewShown && !narrow) ? "chat" : chatPanel && !keyOverChat ? "chat" : keyOverChat ? "open" : mode === "summary" || (!narrow && (mode === "key" || mode === "chat")) ? "closed" : "open"} data-sheet={narrow && mode !== "summary" ? sheet : undefined} data-over-chat={keyOverChat || undefined} style={workbenchStyle}>
+      <div ref={workbenchRef} className="workbench" data-roll-review={(narrow && rollFixes.length > 0) || undefined} data-tool={mode} data-key-light={keyLight} data-newboard={newBoardDrawn !== null || undefined} data-lab={labOpen ? lab.phase.kind : undefined} data-side={(choosingPassage && !narrow) || labPanelShown || (newBoardPanel && !narrow) || (proposalsShown && !narrow) || (reviewShown && !narrow) ? "chat" : chatPanel && !keyOverChat ? "chat" : keyOverChat ? "open" : mode === "summary" || (!narrow && (mode === "key" || mode === "chat")) ? "closed" : "open"} data-sheet={narrow && mode !== "summary" ? sheet : undefined} data-over-chat={keyOverChat || undefined} style={workbenchStyle}>
         <section
           ref={stageRef}
           className="stage"
@@ -2533,7 +2599,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             scale={!narrow && editing !== null && !keyOverChat ? boardLayout.scale : 1}
             chatSelected={chatSelected}
             highlighted={libraryHighlight}
-            demo={path?.kind === "choose-key" ? path.demo : undefined}
+            demo={activeRoll?.example?.layerId === layer.id ? rollPreview?.demo ?? undefined : path?.kind === "choose-key" ? path.demo : undefined}
             arrows={path?.kind === "key-move" ? path.copy ? [path] : [path, { from: path.to, to: path.from }] : []}
             marks={marks}
             remembered={remembered}
@@ -2811,6 +2877,10 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             <ReviewPanel
               token={token}
               review={boardReview}
+              rolls={{
+                fixes: rollFixes, preview: activeRoll, layoutId: summary.id, revisionId: revision.id,
+                demo: rollPreview?.demo ?? null, busy: changing, onShow: showRoll, onSave: saveRoll, onLatest: rereadRoll,
+              }}
               onPractice={narrow || board.firmware === "kanata" ? undefined : () => openPractice("home-row-rolls")}
               layout={layout}
               board={board}

@@ -1,13 +1,16 @@
+import { resolve } from "node:path";
 import type { Command } from "commander";
 import {
   type BoardReview, EmulateFailedError, PROVIDERS, type ProviderId, type ReviewItem, type ReviewView, type WorkloadDeps, ReviewEngine, UsageError, defaultAgentModel, dismissReviewItem, fixableFindings, listLayouts, restoreReviewItem, reviewWords, showReview,
+  applyOps, checkChange, getLayout, reviewKeyName, rollRepairs, rollTradeoff, StaleBaseError,
 } from "../../app/index.ts";
 import { startAgentRun } from "../../app/agent-runs.ts";
 import { formatFindingRepairRequest, REVIEW_FIX_REQUEST, REVIEW_ACTIVITIES, ReviewActivitiesSchema, workloadVerdictWords, isReviewCurrent, selectableFinding } from "../../api/review.ts";
 import { followAgentRun, parseProvider, type ChatDeps } from "./chat.ts";
-import { type Format, print } from "../output.ts";
+import { type Format, print, shellWord } from "../output.ts";
 import type { CliContext } from "./context.ts";
 import { untilInterrupted } from "./firmware.ts";
+import { printingValidationFailure } from "./change.ts";
 
 const itemJson = (i: ReviewItem) => ({
   id: i.id, source: i.source, kind: i.kind, severity: i.severity, code: i.code, title: i.title, body: i.body,
@@ -139,6 +142,53 @@ export function registerReviewCommand(program: Command, ctx: CliContext, deps: C
         const view = engine.show(ref);
         const name = listLayouts(app).find((l) => l.id === view.layoutId)?.name ?? ref;
         print(ctx.io, format, { json: viewJson(view), table: reviewText(app, view, name), ids: (view.local ?? view.review)?.items.map((i) => i.id) ?? [] });
+      });
+    });
+
+  review
+    .command("rolls")
+    .description("preview a local fix for accidental home-row modifiers")
+    .argument("[layout]", "config ID or name")
+    .option("--finding <id>", "select one of the listed hints")
+    .option("--base <revision>", "the saved revision from the preview")
+    .option("--apply", "save the preview as one change (requires --finding and --base)")
+    .option("--json", "print JSON, whatever the output format")
+    .action(async (layoutArg: string | undefined, opts: { apply?: boolean; base?: string; finding?: string; json?: boolean }) => {
+      if (opts.apply && (!opts.base || !opts.finding)) throw new UsageError("Preview the change first, then use --finding <id> --apply --base <revision>.");
+      const format = opts.json ? "json" : ctx.format();
+      await ctx.withApp(async (app) => {
+        const head = getLayout(app, resolveLayoutArg(app, layoutArg));
+        const layoutId = head.layout.id;
+        const baseRevisionId = head.revision.id;
+        if (opts.base !== undefined && opts.base !== baseRevisionId) throw new StaleBaseError("The layout changed. Preview the fix again.");
+        const fixes = rollRepairs(app, head, opts.finding);
+        const first = fixes[0];
+        if (opts.apply) {
+          if (!first) throw new UsageError("No current home-row fix matches this preview. Check the layout again.");
+          const out = await printingValidationFailure(ctx, async () => applyOps(app, layoutId, { baseRevisionId, rollFindingId: first.findingId, ops: first.ops, summary: first.summary }));
+          print(ctx.io, format, {
+            json: { layout_id: layoutId, revision_id: out.revisionId, change_set_id: out.changeSetId, validation: out.validation },
+            table: `Saved to ${head.layout.name}. ${first.summary}.\n${out.revisionId}`, ids: [out.revisionId],
+          });
+          return;
+        }
+        const previews = fixes.map((fix) => ({
+          finding_id: fix.findingId, summary: fix.summary, scope: fix.scope, tradeoff: rollTradeoff(fix),
+          keys: fix.slots.map((slot) => reviewKeyName(head, slot)),
+          ops: fix.ops, validation: checkChange(app, layoutId, { baseRevisionId, ops: fix.ops }),
+        }));
+        const dataOption = program.opts<{ dataDir?: string }>().dataDir ? ` --data-dir ${shellWord(resolve(app.dataDir))}` : "";
+        const lines = previews.flatMap((p) => [
+          p.summary, p.tradeoff, ...p.keys.map((key) => `  ${key}`),
+          ...p.validation.errors.map((issue) => issue.plain ?? issue.message),
+          ...p.validation.warnings.map((issue) => issue.plain ?? issue.message),
+          ...(p.validation.ok ? [`To save this change, run keyloom${dataOption} review rolls ${shellWord(layoutId)} --finding ${shellWord(p.finding_id)} --apply --base ${shellWord(baseRevisionId)}`] : []),
+        ]);
+        print(ctx.io, format, {
+          json: { layout_id: layoutId, base_revision_id: baseRevisionId, previews },
+          ids: previews.map((p) => p.finding_id),
+          table: lines.length ? lines.join("\n") : "No visible home-row hint has a local fix for this layout.",
+        });
       });
     });
 

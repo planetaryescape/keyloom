@@ -46,7 +46,8 @@ type Resolved = { term: number; permissive: boolean; holdOnOther: boolean; chord
 
 function resolve(layout: Layout, profileId: string): Resolved {
   const profile = layout.holdTapProfiles.find((p) => p.id === profileId);
-  const options = { ...(profile?.firmware === "zmk" ? (BUILTIN_OPTIONS[profileId] ?? {}) : {}), ...(profile?.options ?? {}) };
+  const defaults = profile?.firmware === "zmk" ? BUILTIN_OPTIONS.get(profileId) : undefined;
+  const options = { ...defaults, ...profile?.options };
   const global = (k: string) => layout.settings.find((s) => s.firmware === "qmk" && s.key === k)?.value;
   const zmk = profile?.firmware === "zmk" || layout.firmware === "zmk";
   const flavor = String(options.flavor ?? "hold-preferred");
