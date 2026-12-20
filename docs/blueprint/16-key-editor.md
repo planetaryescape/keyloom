@@ -1,5 +1,7 @@
 # 16: Key editor: everything about a key is built on the key
 
+Source update, 2026-12-20. If a change would remove D, **Move D first** and **Drop D** appear under the key, above extra actions such as Double tap. After Drop or Keep it, the key card keeps focus. Enter checks the draft and saves it if the check passes. See the [phone and keyboard checks](../research/ui-audit/key-response/README.md) (D-728).
+
 Source update, 2026-12-15. A paste that would lose an action can offer a swap. A combo shows what would disappear before replacement or deletion (D-724).
 
 Source update, 2026-12-15. Click a key and press its replacement, including an arrow, Backspace or Delete. Enter can start the check. Point at **Swap**, focus it or hold it on a touch screen to see both actions and their locations. Leaving the preview restores the draft. Returning from Ask restores its reason and timing choice too. A tap change names the hold once. A modifier keeps its side (D-699 to D-701, D-709 to D-712, D-715 to D-719).
@@ -193,11 +195,11 @@ When a change would drop a function, the panel says so before Apply:
 
 ```
 F16 won't be on your keyboard any more.
-[ Drop F16 ]   [ Put F16 somewhere first ]
+[ Move F16 first ]   [ Drop F16 ]
 ```
 
 - "Drop F16" adds the `dropFunction` op to the change set, and Apply goes through as normal.
-- "Put F16 somewhere first" opens the picker in "place" mode: the next key clicked gets F16, in the same change set.
+- **Move F16 first** asks you to pick another key on the board. That key gets F16 when you save the change.
 - The validator's internal text, with its layer IDs and 0-based positions, never reaches the screen. Each rule gets a sentence written for people (D-101). The raw text stays in the log and the CLI's JSON.
 
 ### The library lists what keys share and is never a required step

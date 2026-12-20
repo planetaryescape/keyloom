@@ -53,8 +53,6 @@ function unmoved(element: Element, origin: DOMRect, m: BoardMotion): Box {
   return { x: x - origin.left, y: y - origin.top, w: rect.width / m.scale, h: rect.height / m.scale };
 }
 
-// The key card floats in the stage and never covers the board (BK, P2: the halves part only when needed). A spotlight dims the board
-// around the key, a thread runs from the card to the key, and the card springs in as the halves part.
 export function FloatingCard({ light, stage, keys, display, position, exchange, placeKey, layout, onLayout, children }: Props) {
   const threadMask = useId();
   const card = useRef<HTMLDivElement>(null);
@@ -216,7 +214,7 @@ export function FloatingCard({ light, stage, keys, display, position, exchange, 
     <>
       <div className="card-spotlight" aria-hidden="true" style={spot} />
       {thread === null ? null : (
-        <svg className="card-thread" aria-hidden="true">
+        <svg className="card-thread" data-key-light={light} aria-hidden="true">
           <defs>
             <mask id={threadMask} maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
               <rect width="100%" height="100%" fill="white" />

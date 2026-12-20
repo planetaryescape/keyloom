@@ -18,16 +18,19 @@
   transition: transform 0.36s var(--ease-out);
 }
 
-/* The rest of the board steps back while one key is open. */
 .stage[data-card="true"] .stage-hint {
   visibility: hidden;
 }
 
+.stage[data-card="true"] .keyboard-well {
+  z-index: 1;
+}
+
 .card-spotlight {
   position: absolute;
-  z-index: 6;
+  z-index: 0;
   inset: 0;
-  background: radial-gradient(circle at var(--sx) var(--sy), transparent 0, transparent 40px, var(--spot-dim) 320px);
+  background: radial-gradient(ellipse 520px 420px at var(--sx) var(--sy), transparent 10%, color-mix(in srgb, var(--spot-dim) 65%, transparent));
   opacity: 1;
   pointer-events: none;
   transition: opacity 0.3s ease;
@@ -953,16 +956,16 @@
   pointer-events: none;
 }
 
-.workbench[data-key-light="pending"] {
-  --key-light: var(--pending);
+.card-thread[data-key-light="pending"] {
+  --thread-light: var(--pending);
 }
 
-.workbench[data-key-light="ok"] {
-  --key-light: var(--ok);
+.card-thread[data-key-light="ok"] {
+  --thread-light: var(--ok);
 }
 
 .card-thread line {
-  stroke: var(--key-light, var(--ink-3));
+  stroke: var(--thread-light, var(--ink-3));
   stroke-width: 1;
 }
 
@@ -972,14 +975,14 @@
     animation: draw-move 190ms var(--ease-out);
   }
 
-  .workbench[data-key-light] .card-thread .thread-pulse {
+  .card-thread[data-key-light] .thread-pulse {
     stroke-width: 3;
     stroke-linecap: round;
     stroke-dasharray: 0.16 1;
     animation: carry-light 440ms var(--ease-out) both;
   }
 
-  .workbench[data-key-light="ok"] .card-thread .thread-pulse {
+  .card-thread[data-key-light="ok"] .thread-pulse {
     animation-direction: reverse;
   }
 
@@ -991,7 +994,9 @@
 }
 
 .card-thread circle {
-  fill: var(--key-light, var(--ink));
+  fill: var(--thread-light, var(--ink));
+  stroke: var(--room);
+  stroke-width: 1;
 }
 
 /* The card is capped to the board's row and its body scrolls; the head and the footer stay. */
@@ -1371,7 +1376,7 @@
   box-shadow: inset 0 1px 2px #0003;
 }
 
-.app:has(.key-card .card-tools-note) :is(#topbar-undo-why, #layer-tab-why) {
+.workspace[data-key-draft] :is(#topbar-undo-why, #layer-tab-why) {
   display: none;
 }
 

@@ -904,8 +904,8 @@
         "name": "Home row mods",
         "firmware": "qmk",
         "options": {
-          "tapping_term": 180,
-          "permissive_hold": true
+          "TAPPING_TERM": 180,
+          "PERMISSIVE_HOLD": true
         }
       }
     ],

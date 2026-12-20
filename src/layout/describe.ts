@@ -111,9 +111,10 @@ function describeBinding(binding: Binding, layout: Layout, modifierName?: Modifi
     case "holdTap": {
       const tap = binding.tap.macroId
         ? (layout.macros.find((m) => m.id === binding.tap.macroId)?.name ?? binding.tap.macroId)
-        : outputWords(binding.tap.code, binding.tap.mods);
-      const hold =
-        "mods" in binding.hold ? modsWords(binding.hold.mods) : layerName(layout, binding.hold.layerId);
+        : modifierName?.({ kind: "key", code: binding.tap.code, mods: binding.tap.mods }) ?? outputWords(binding.tap.code, binding.tap.mods);
+      const hold = "mods" in binding.hold
+        ? modifierName?.({ kind: "modifier", mods: binding.hold.mods }) ?? modsWords(binding.hold.mods)
+        : layerName(layout, binding.hold.layerId);
       const profile = layout.holdTapProfiles.find((candidate) => candidate.id === binding.profileId);
       return {
         ...base,

@@ -36,6 +36,18 @@ describe("the key card's words", () => {
     expect(applyWords(left, right, layout)).toBe("Make it Right Control");
   });
 
+  test("single modifiers keep their side and name on either slot of a hold-tap", () => {
+    const board = tiny();
+    const binding: Binding = { kind: "holdTap", tap: { code: "D" }, hold: { mods: ["LGUI"] }, profileId: "p" };
+    board.layers[0]!.bindings[0] = binding;
+    expect(describeKey(board, 0, 0, modifierName)?.headline).toBe("Tap for D, hold for Left Command");
+    expect(describeKey(board, 0, 0)?.headline).toBe("Tap for D, hold for Left GUI");
+    board.layers[0]!.bindings[0] = { ...binding, tap: { code: "RIGHT_ALT" }, hold: { layerId: board.layers[1]!.id } };
+    expect(describeKey(board, 0, 0, modifierName)?.headline).toStartWith("Tap for Right Option, hold for ");
+    board.layers[0]!.bindings[0] = { ...binding, tap: { code: "S", mods: ["LGUI"] }, hold: { mods: ["RCTL", "RALT"] } };
+    expect(describeKey(board, 0, 0, modifierName)).toEqual(describeKey(board, 0, 0));
+  });
+
   test("spoken labels follow the card, including through a transparent key, without rewriting shortcuts", () => {
     const board = tiny();
     board.layers[0]!.bindings[0] = { kind: "modifier", mods: ["RALT"] };

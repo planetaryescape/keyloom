@@ -2432,7 +2432,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     <AfterApplyContext.Provider value={afterApplyKeyboard}>
     <OtherLayoutsContext.Provider value={chrome.onHome ?? null}>
     <KeySamples board={board} keys={keys} tone={tones.caps} layerId={layer.id} lights={ledColors}>
-    <div className="workspace">
+    <div className="workspace" data-key-draft={(undoBlock !== null && (!narrow || mode === "key")) || undefined}>
       <TopBar
         onHome={chrome.onHome}
         onManageKeyboards={chrome.onManageKeyboards}
@@ -2501,7 +2501,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
           ...(chrome.release === undefined ? {} : { release: chrome.release }),
         }}
       />
-      <div ref={workbenchRef} className="workbench" data-roll-review={(narrow && rollFixes.length > 0) || undefined} data-tool={mode} data-key-light={keyLight} data-newboard={newBoardDrawn !== null || undefined} data-lab={labOpen ? lab.phase.kind : undefined} data-side={(choosingPassage && !narrow) || labPanelShown || (newBoardPanel && !narrow) || (proposalsShown && !narrow) || (reviewShown && !narrow) ? "chat" : chatPanel && !keyOverChat ? "chat" : keyOverChat ? "open" : mode === "summary" || (!narrow && (mode === "key" || mode === "chat")) ? "closed" : "open"} data-sheet={narrow && mode !== "summary" ? sheet : undefined} data-over-chat={keyOverChat || undefined} style={workbenchStyle}>
+      <div ref={workbenchRef} className="workbench" data-roll-review={(narrow && rollFixes.length > 0) || undefined} data-tool={mode} data-newboard={newBoardDrawn !== null || undefined} data-lab={labOpen ? lab.phase.kind : undefined} data-side={(choosingPassage && !narrow) || labPanelShown || (newBoardPanel && !narrow) || (proposalsShown && !narrow) || (reviewShown && !narrow) ? "chat" : chatPanel && !keyOverChat ? "chat" : keyOverChat ? "open" : mode === "summary" || (!narrow && (mode === "key" || mode === "chat")) ? "closed" : "open"} data-sheet={narrow && mode !== "summary" ? sheet : undefined} data-over-chat={keyOverChat || undefined} style={workbenchStyle}>
         <section
           ref={stageRef}
           className="stage"

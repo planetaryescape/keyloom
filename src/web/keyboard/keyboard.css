@@ -79,7 +79,6 @@
 .case-top-hi { stop-color: var(--case-hi); }
 .case-top-lo { stop-color: color-mix(in oklab, var(--case-hi) 35%, var(--case-lo)); }
 
-/* Shared materials (D-674): the stops of Keyboard.tsx's gradients, from the room's and the colourway's own tokens. */
 .mat-lit-hi { stop-color: color-mix(in srgb, var(--case-hi), white 14%); }
 .mat-lit-mid { stop-color: color-mix(in srgb, var(--case-hi) 44%, var(--case-lo)); }
 .mat-lit-lo { stop-color: color-mix(in srgb, var(--case-lo), #0e1118 7%); }
@@ -561,6 +560,15 @@ button.cap[data-shaped="true"]:hover .cap-outline {
   --cap-macro: var(--mac-macro);
 }
 
+.keyboard[data-surface="deck"] button.cap {
+  --ink: var(--mac-legend);
+  --selection-check: var(--mac-key);
+  --ink-2: #c6cad2;
+  --ink-3: #a7abb2;
+  --pending: #ffb340;
+  --pending-ink: #ffb340;
+}
+
 .keyboard[data-surface="deck"] .cap-body,
 .cap[data-surface="deck"] .cap-body {
   --key-radius: calc(var(--u) * 0.1);
@@ -714,6 +722,14 @@ button.cap[data-current="true"] {
   z-index: 4;
 }
 
+button.cap[data-current="true"] .cap-top::after {
+  visibility: visible;
+}
+
+button.cap[data-current="true"]:not([data-pending="true"]) > .cap-seat {
+  --lift-shadow: 0 0 calc(var(--u) * 0.38) color-mix(in srgb, var(--ink) 38%, transparent);
+}
+
 button.cap[data-current="true"] .cap-body {
   box-shadow: 0 0 0 2px var(--ink), 0 calc(var(--u) * 0.25) calc(var(--u) * 0.4) var(--cap-drop);
 }
@@ -793,7 +809,7 @@ button.cap[data-found="true"] .cap-body {
   top: -5px;
   right: -5px;
   background: var(--ink);
-  color: var(--room);
+  color: var(--selection-check, var(--room));
 }
 
 .cap-mark-draft {
