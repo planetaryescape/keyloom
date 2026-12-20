@@ -88,6 +88,7 @@ describe("deriveState", () => {
   test("behind says how many changes and why nothing is happening", () => {
     expect(deriveState(base())).toMatchObject({ kind: "behind", changes: 2, why: "waiting" });
     expect(deriveState(base({ auto: { on: true, paused: true, proven: true } }))).toMatchObject({ why: "paused" });
+    expect(deriveState(base({ auto: { on: false, paused: true, proven: true } }))).toMatchObject({ why: "auto_off" });
     expect(deriveState(base({ auto: { on: false, paused: false, proven: true } }))).toMatchObject({ why: "auto_off" });
     expect(deriveState(base({ auto: { on: false, paused: false, proven: false } }))).toMatchObject({ why: "unproven" });
     expect(deriveState(base({ running: { kind: "unknown" } }))).toMatchObject({ why: "unknown_build", changes: null });

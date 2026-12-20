@@ -132,7 +132,7 @@ export function deriveState(f: SyncFacts): SyncState {
   if (f.running.kind === "unknown") return { kind: "behind", changes: null, why: "unknown_build", error: null };
   if (f.running.kind === "other_config") return { kind: "behind", changes: null, why: "other_config", error: null };
   if (h?.status === "succeeded") return { kind: "behind", changes, why: "changed_since", error: null };
-  if (f.auto.paused) return { kind: "behind", changes, why: "paused", error: h?.error ?? null };
+  if (f.auto.on && f.auto.paused) return { kind: "behind", changes, why: "paused", error: h?.error ?? null };
   if (!f.auto.proven) return { kind: "behind", changes, why: "unproven", error: null };
   if (!f.auto.on) return { kind: "behind", changes, why: "auto_off", error: null };
   return { kind: "behind", changes, why: "waiting", error: h?.error ?? null };

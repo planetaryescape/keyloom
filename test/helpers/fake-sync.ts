@@ -48,7 +48,7 @@ export async function waitFor(cond: () => boolean, what: string, ms = 15_000): P
  * retry restarts it just as the stop arrives, so the flasher says `inBootloader` and refuses the stop, and then the half's drive
  * goes away before the copy.
  */
-export type FlashMode = "ok" | "unverified" | "fail" | "write_timeout" | "unplug" | "needs_hand" | "wrong_marker" | "reset_at_stop" | "restart_at_stop" | "tool_missing";
+export type FlashMode = "ok" | "unverified" | "fail" | "write_timeout" | "unplug" | "no_reply" | "needs_hand" | "wrong_marker" | "reset_at_stop" | "restart_at_stop" | "tool_missing";
 
 export async function syncWorld(opts: { engine?: SyncOptions; proven?: boolean } = {}) {
   const app: App = openApp({ dataDir: tempDir() });
@@ -181,6 +181,12 @@ export async function syncWorld(opts: { engine?: SyncOptions; proven?: boolean }
           return { ok: false, flashId, error };
         }
         switch (world.flashMode) {
+          case "no_reply": {
+            const error = "The keyboard did not come back after writing.";
+            world.reading = { state: "absent" };
+            finishFlash(app.db, flashId, { error, errorCode: "not_confirmed" });
+            return { ok: false, flashId, error };
+          }
           case "fail":
             return fail("zapp exited with code 1");
           case "unplug":

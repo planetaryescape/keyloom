@@ -28,7 +28,7 @@ const kind = (w: SyncWorld, e: SyncEngine) => w.stateOf(e)?.kind;
 const settled = async (w: SyncWorld, e: SyncEngine, want = "in_sync") => waitFor(() => kind(w, e) === want, `state ${want}; it is ${JSON.stringify(w.stateOf(e))}`);
 
 describe("a keyboard that runs the head", () => {
-  test("reading the completed write again clears its own failed confirmation without another flash", async () => {
+  test.each(["flash", "disconnected"] as const)("reading the completed write again clears its own failed confirmation (%s) without another flash", async (failure) => {
     const w = await world({ proven: false });
     const { db } = w.app;
     const buildId = w.flashed();
@@ -42,7 +42,7 @@ describe("a keyboard that runs the head", () => {
     createFlash(db, { id: flashId, buildId, logPath });
     progressSync(db, id, { status: "flashing", step: "verifying", buildId, flashId });
     finishFlash(db, flashId, { error: "No reply", errorCode: "not_confirmed" }, now + 10);
-    finishSync(db, id, { status: "failed", failure: "flash", error: "No reply" }, now + 20);
+    finishSync(db, id, { status: "failed", failure, error: "No reply" }, now + 20);
     const engine = w.engine();
     await engine.start();
     expect(w.stateOf(engine)).toMatchObject({ kind: "behind", why: "failed" });
@@ -53,6 +53,7 @@ describe("a keyboard that runs the head", () => {
     expect(w.stateOf(engine)).toEqual({ kind: "in_sync" });
     expect(engine.views()[0]?.last).toMatchObject({ id, status: "failed", errorCode: null });
     expect(lastSyncOfBoard(db, BOARD)?.finishedAt).toBe(now + 20);
+    expect(lastSyncOfBoard(db, BOARD)?.failure).toBe(failure);
     expect(getBoardSync(db, BOARD).provenAt).toBeNull();
     expect(w.calls.builds).toEqual([]);
     expect(w.calls.flashes).toEqual([]);
@@ -282,6 +283,24 @@ describe("failures leave the keyboard alone and say why", () => {
 });
 
 describe("a keyboard that goes away", () => {
+  test("a completed write without a reply waits for verification when the keyboard returns", async () => {
+    const w = await world();
+    const old = w.flashed();
+    w.world.flashMode = "no_reply";
+    const e = w.engine();
+    await e.start();
+    w.apply();
+    await settled(w, e, "not_connected");
+    const attempt = lastSyncOfBoard(w.app.db, BOARD);
+    expect(attempt).toMatchObject({ status: "failed", failure: "flash" });
+    w.world.flashMode = "ok";
+    w.world.reading = { state: "keyloom", keys: [old.slice(-12)], boardRevision: "reva" };
+    await settled(w, e, "behind");
+    expect(w.stateOf(e)).toMatchObject({ why: "failed" });
+    expect(e.views()[0]?.last).toMatchObject({ flashId: attempt?.flashId, errorCode: "not_confirmed" });
+    expect(w.calls.flashes).toHaveLength(1);
+  });
+
   test("unplugged mid-flash: not connected, and when it is plugged back in it is synced again", async () => {
     const w = await world();
     const old = w.flashed();
