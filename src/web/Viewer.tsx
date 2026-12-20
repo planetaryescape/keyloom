@@ -38,7 +38,7 @@ import { SetupCard } from "./keyboards/SetupCard.tsx";
 import { NewBoardPanel, type PutSource } from "./keyboards/NewBoardPanel.tsx";
 import { NewBoardKeyboard, newBoardHalf } from "./keyboards/NewBoardKeyboard.tsx";
 import { OpenProposals } from "./keyboards/OpenProposals.tsx";
-import { reviewDisplay, useReview } from "./review/useReview.ts";
+import { reviewDisplay, useReview, useRollRepairs } from "./review/useReview.ts";
 import { ReviewMarker, ReviewPanel, reviewTextWords } from "./review/ReviewPanel.tsx";
 import { APPLIED_NOT_SHOWN, markerWords } from "./review/review-words.ts";
 import { affectedSlots, confirmedPositions, isSwap, localReversal, reconcileSavedSlots, savedKeys, swapPartner, type SavedEdit, type SavedSlots } from "./editor/saved-slots.ts";
@@ -51,7 +51,7 @@ import type { CarriedThread } from "./chat/CarriedThread.tsx";
 import { withoutRepeats } from "./chat/transcript.ts";
 import type { Turn } from "./chat/transcript.ts";
 import { formatFindingRepairRequest, type FindingRepairDraft } from "../api/review.ts";
-import { rollRepair, type RollRepair } from "../validation/roll-repair.ts";
+import type { RollRepair } from "../validation/roll-repair.ts";
 import { formatProposalRecoveryRequest, type RecoveryContext, type RecoverySource } from "../validation/proposal-recovery.ts";
 import { proposalContext } from "./chat/recovery-context.ts";
 import { PreviewBanner } from "./chat/PreviewBanner.tsx";
@@ -575,10 +575,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const proposalsShown = proposalsOpen && !newBoardPanel && !labPanelShown && !reviewShown;
   const { findings, loading: reviewLoading } = reviewDisplay(boardReview);
   const [rollPreview, setRollPreview] = useState<{ id: string; revision: string; layerId: string; half: Half; demo: Demonstration | null } | null>(null);
-  const rollFixes = useMemo(() => {
-    if (!reviewShown || !findings || boardReview.busy) return [];
-    return findings.items.flatMap((item) => rollRepair(board, layout, item) ?? []);
-  }, [reviewShown, findings, boardReview.busy, board, layout]);
+  const rollFixes = useRollRepairs(board, layout, findings?.items, reviewShown && !boardReview.busy);
   const guideOpen = narrow && reviewShown && !boardReview.busy && (rollFixes.length > 0 ||
     findings?.items.some((item) => item.source === "check" && item.code === "layer_trap" && item.dismissedAt === null));
   const activeRoll = rollPreview?.revision === revision.id ? rollFixes.find((fix) => fix.findingId === rollPreview.id) ?? null : null;

@@ -52,6 +52,21 @@ On the Moonlander at 1440 × 900 the first candidate searched the editor for the
 
 Each build ran twice in Chromium, in opposite orders, on a shared Mac. Each pass discarded two warm-ups, then timed ten opens and ten closes with reduced motion. I measured from the button click to the next animation frame after the panel appeared or disappeared. Open was still 10.5 ms slower than the installed version in this sample. Load varied during the tests.
 
+## Reopening a review now reuses its repair
+
+At `57ecdf8e`, opening the same review twice calculated the same fix twice. Keyloom now waits until you open the panel, then keeps just that result. A different keyboard, layout or set of findings [invalidates the result](../../../../test/web/roll-preview.test.tsx). Save still [checks the repair against the current layout](../../../../src/app/changes.ts).
+
+We compared the React panel on the same four samples with Bun 1.3.14 and Happy DOM. Two runs alternated the old and new code and reversed the order of the boards. Each run discarded four warm-ups and measured 22 repeat opens per board. The text, controls and proposed edits matched in every pair.
+
+| Median render time for 44 repeat opens | Before | After |
+| --- | ---: | ---: |
+| Corne | 5.44 ms | 3.30 ms |
+| Glove80 | 10.97 ms | 7.41 ms |
+| Moonlander | 9.93 ms | 3.45 ms |
+| MacBook | 3.41 ms | 1.22 ms |
+
+These times cover rendering the panel in a test document. They exclude the first open, browser layout and painting. The earlier Chromium figures above measure the whole interaction.
+
 ## Compare the same warning at two sizes
 
 The desktop window was 1440 × 900 and the phone viewport was 390 × 844. The table shows the first working preview with reduced motion. I repeated the 16 checks at `e493d951` after the small-screen and save fixes. The recording uses the normal animation and the synthetic Corne.
