@@ -3957,3 +3957,9 @@ On a screen 480 pixels wide and 320 tall, the Glove80 thumb keys fell below the 
 On a touch screen a mouse can point straight at a small key. When a finger takes over, the press can land on that key and the click on the larger touch target that just came back. Remember the input and previous focus at the press so the first tap opens the chooser (D-687).
 
 [Compare the same Glove80 on a short screen](../research/ui-audit/copy-hold/README.md#the-layer-buttons-no-longer-cover-the-thumb-keys).
+
+### D-736. Only Start listening can start an exercise (2026-12-20)
+
+After a refused start, **Try again** could send the old passage even if the person had edited it. The button could also appear in a narrow window or after a failed deletion. Keep one way to start recording in the lab. It uses the visible exercise and ignores a held Enter key. A retry for loading sessions only reloads the list and passages.
+
+If the keyboard disconnects, show how to reconnect it and offer **Review saved layout**. That review needs no key presses. If another window ended a recording before Stop arrived, restore the exercise so the person can choose whether to start over. Closing the lab clears the exercise text. See the [recovery checks](../research/ui-audit/typing-review/README.md#losing-usb-leaves-the-saved-review-available).
