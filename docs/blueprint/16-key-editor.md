@@ -1,5 +1,7 @@
 # 16: Key editor: everything about a key is built on the key
 
+Source update, 2026-12-20. **Swap taps** exchanges what two keys type and leaves their holds under the same fingers. [See the four boards](../research/ui-audit/swap-taps/README.md) (D-729).
+
 Source update, 2026-12-20. If a change would remove D, **Move D first** and **Drop D** appear under the key, above extra actions such as Double tap. After Drop or Keep it, the key card keeps focus. Enter checks the draft and saves it if the check passes. See the [phone and keyboard checks](../research/ui-audit/key-response/README.md) (D-728).
 
 Source update, 2026-12-15. A paste that would lose an action can offer a swap. A combo shows what would disappear before replacement or deletion (D-724).
@@ -182,10 +184,11 @@ The layer tabs gain the actions that [09](09-web-editor.md#interactions) promise
 
 ### Moving and copying keys
 
+- **Swap taps.** Select D and type P. If either key has a hold, the card offers **Swap taps** when it can identify a single P on this layer and reproduce the draft exactly. Hover, focus or press and hold to preview. Click or tap to save both changes together. Undo restores both. An unfinished edit on the other key takes priority.
 - **Swap.** Choose "Swap" in the panel, then click the destination, on this layer or another. The two keys exchange bindings in one change set (D-091). Oryx takes three clicks for this; keyloom takes two from an open panel.
 - **Drag.** Dragging a key onto another swaps them. Holding Option while dropping copies instead.
 - **Copy and paste.** Copy in the panel, then Paste onto each selected key, or use Cmd-C and Cmd-V with keys selected. One paste is one change set.
-- **Quick assign.** With keys selected, typed keystrokes are assigned to them in order. [09](09-web-editor.md#interactions) promised this and it's still missing. It's kept, and each run is one change set.
+- **Type to assign.** Select the keys, choose **Type to assign** and type the replacements in order. One Undo restores the whole set.
 
 ### Replacing a key whose function exists nowhere else asks in plain words
 
