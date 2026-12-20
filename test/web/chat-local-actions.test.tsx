@@ -1,6 +1,9 @@
 import { expect, spyOn, test } from "bun:test";
 import { createRef } from "react";
 import type { Slot } from "../../src/layout/change.ts";
+import type { Layout } from "../../src/layout/schema.ts";
+import { reviewChecks } from "../../src/validation/review-checks.ts";
+import type { ReviewItem } from "../../src/validation/review-item.ts";
 import { ChatPanel } from "../../src/web/chat/ChatPanel.tsx";
 import type { ChatDrafts } from "../../src/web/chat/useChat.ts";
 import { matchCommands, type Command } from "../../src/web/chat/commands.ts";
@@ -18,13 +21,15 @@ async function enter() {
   await act(async () => document.querySelector(draftInput)?.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
 }
 
-async function localChat({ ready = false, blocked = false, kanata = false, selected = false, drafts = [], draftSlots = drafts }: {
+async function localChat({ ready = false, blocked = false, kanata = false, selected = false, drafts = [], draftSlots = drafts, layout = fixture.document, reviewItem }: {
   ready?: boolean;
   blocked?: boolean;
   kanata?: boolean;
   selected?: boolean;
   drafts?: ChatDrafts;
   draftSlots?: Slot[];
+  layout?: Layout;
+  reviewItem?: ReviewItem;
 } = {}) {
   const paths: string[] = [];
   const calls: string[] = [];
@@ -51,7 +56,7 @@ async function localChat({ ready = false, blocked = false, kanata = false, selec
         token="fixture"
         layoutRef="daily"
         configName="Daily"
-        layout={fixture.document}
+        layout={layout}
         board={kanata ? { ...fixture.board, firmware: "kanata" } : fixture.board}
         revisionId={fixture.revision.id}
         onHighlightDecision={() => {}}
@@ -69,7 +74,7 @@ async function localChat({ ready = false, blocked = false, kanata = false, selec
         drafts={drafts}
         commands={{
           draftSlots,
-          layerId: fixture.document.layers[0]?.id,
+          layerId: layout.layers[0]?.id,
           find: (text) => matchCommands(text, { configs: [], currentId: "daily", boardName: fixture.board.name }).filter((command) => !kanata || command.kind !== "lab"),
           run: (command: Command) => {
             calls.push(command.kind);
@@ -79,6 +84,7 @@ async function localChat({ ready = false, blocked = false, kanata = false, selec
           pickKey,
           showMove: (move) => highlights.push(move?.kind === "choose-key" ? move.positions : move?.from ?? null),
           reviewDetail: "1 problem",
+          reviewItem,
         }}
       />,
     );
@@ -510,19 +516,76 @@ test("the composer button can open the lab with a model off", async () => {
   }
 });
 
-test("the MacBook explains that it cannot record and keeps the explicit watch request local", async () => {
+test("Review names the current finding before Enter without asking a provider", async () => {
+  const chat = await localChat({ ready: true });
+  try {
+    await type(draftInput, "Review my layout");
+    expect(document.querySelector("[data-review] .bar-command-detail")?.textContent).toBe("1 problem");
+    expect(chat.calls).toEqual([]);
+    await enter();
+    expect(chat.calls).toEqual(["review"]);
+    expect(chat.paths).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
+
+test("Ask shows two real keys for a current roll hint and clears the example when the question changes", async () => {
+  const layout = structuredClone(fixture.document);
+  layout.layers[0]!.bindings[32] = { kind: "key", code: "S" };
+  const reviewItem = reviewChecks(fixture.board, layout).items.find((item) => item.code === "homerow_same_hand_mods")!;
+  const chat = await localChat({ ready: true, layout, reviewItem });
+  try {
+    await type(draftInput, "Review my layout");
+    expect([...document.querySelectorAll(".br-roll-hint .cap-tap")].map((cap) => cap.textContent)).toEqual(["D", "S"]);
+    expect(document.querySelector(".br-roll-hint")?.textContent).toContain("D can act as Left Command");
+    await type(draftInput, "Typing lab");
+    expect(document.querySelector(".br-roll-hint")).toBeNull();
+    expect(chat.calls).toEqual([]);
+    expect(chat.paths).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
+
+test("a MacBook watch request stays local with chat connected and changing the question clears the review", async () => {
+  const chat = await localChat({ ready: true, kanata: true });
+  try {
+    await type(draftInput, explicitWatch);
+    await enter();
+    expect(document.querySelector(".bar-command[aria-current=true]")?.textContent).toContain("Review saved layout");
+    expect(chat.calls).toEqual([]);
+    await enter();
+    expect(chat.calls).toEqual(["review"]);
+    await type(draftInput, explicitWatch);
+    await enter();
+    await type(draftInput, "Does this save my typing?");
+    expect(document.querySelector(".chat-local-notice")).toBeNull();
+    expect(document.querySelector("[data-review]")).toBeNull();
+    expect(chat.paths).toEqual([]);
+  } finally {
+    chat.restore();
+  }
+});
+
+test("the MacBook explains the missing timing data before offering a saved layout review", async () => {
   const chat = await localChat({ kanata: true });
   try {
     expect(document.querySelector('nav[aria-label="For this config"]')?.textContent).not.toContain("Typing lab");
     await type(draftInput, explicitWatch);
     await enter();
-    expect(document.body.textContent).toContain("cannot record typing from this keyboard");
+    expect(document.body.textContent).toContain("press and release times");
+    expect(document.querySelector(".bar-command-label")?.textContent).toBe("Review saved layout");
+    expect(document.querySelector(".bar-command-detail")?.textContent).toBe("1 problem");
     expect(document.querySelector<HTMLTextAreaElement>(draftInput)?.value).toBe(explicitWatch);
     await type(draftInput, "Typing lab");
-    expect(document.querySelector(".bar-command-label")?.textContent).toBe("Typing lab unavailable");
+    expect(document.querySelector(".bar-command-label")?.textContent).toBe("Typing options");
     await enter();
-    expect(document.body.textContent).toContain("cannot record typing from this keyboard");
+    expect(document.body.textContent).toContain("Review works without recording");
     expect(chat.calls).toEqual([]);
+    await enter();
+    expect(chat.calls).toEqual(["review"]);
+    expect(document.querySelector<HTMLTextAreaElement>(draftInput)?.value).toBe("");
     expect(chat.paths).toEqual([]);
   } finally {
     chat.restore();

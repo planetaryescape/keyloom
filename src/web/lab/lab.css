@@ -67,6 +67,37 @@
   line-height: 1.5;
 }
 
+.lab-review {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.lab-review small {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: normal;
+}
+
+.lab-review:is(:hover, :focus-visible) {
+  box-shadow: inset 0 0 0 1px var(--ink-2);
+}
+
 .lab-note {
   margin: 0;
   color: var(--ink-3);
@@ -785,10 +816,77 @@
 }
 
 /* A phone: the card is the bottom of the screen, the passages don't show (recording needs a keyboard on the Mac). */
-@media (max-width: 600px) {
-  .lab-card {
-    top: auto;
-    bottom: var(--space-3);
+@media (max-width: 900px) {
+  .workbench[data-lab="start"] {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .workbench[data-lab="start"] > .lab-start {
+    position: relative;
+    inset: auto;
+    grid-area: 2 / 1;
+    margin: 0 auto var(--space-3);
+    max-height: 48dvh;
+    transform: none;
+  }
+
+  .workbench[data-lab="start"] .keyboard-well {
+    padding-block: var(--space-1);
+  }
+}
+
+@media (max-width: 900px) and (max-height: 720px) {
+  .workbench[data-lab="start"] :is(.caption-layout, .caption-reach, .film-mini, .stage-hint) {
+    display: none;
+  }
+
+  .workbench[data-lab="start"] :is(.caption, .caption-aside) {
+    padding-top: 0;
+  }
+
+  .workbench[data-lab="start"] .stage-floor {
+    padding-bottom: var(--space-1);
+    gap: var(--space-1);
+  }
+
+  .workbench[data-lab="start"] .layer-tab {
+    min-height: 44px;
+    min-width: 72px;
+    justify-content: center;
+  }
+}
+
+@media (min-width: 540px) and (max-width: 900px) and (max-height: 590px) {
+  .workbench[data-lab="start"]:has(> .lab-start) {
+    grid-template-columns: minmax(0, 1fr) clamp(304px, 44vw, 360px);
+  }
+
+  .workbench[data-lab="start"] > .lab-start {
+    grid-area: 1 / 2;
+    align-self: center;
+    width: auto;
+    min-width: 0;
+    max-height: calc(100% - var(--space-2));
+    margin: 0 var(--space-3) 0 0;
+  }
+
+  .workbench[data-lab="start"] > .stage {
+    grid-area: 1 / 1 / -1 / -1;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+  }
+
+  .workbench[data-lab="start"] .stage > .caption {
+    grid-area: 2 / 1;
+    align-self: center;
+  }
+
+  .workbench[data-lab="start"] .stage > .keyboard-well {
+    grid-area: 1 / 1;
+  }
+
+  .workbench[data-lab="start"] .stage > .stage-floor {
+    grid-area: 2 / 2;
   }
 }
 

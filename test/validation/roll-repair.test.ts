@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { BoardDefinition } from "../../src/boards/schema.ts";
 import type { Binding, Firmware, HoldTapProfile, Layout } from "../../src/layout/schema.ts";
 import { reviewChecks } from "../../src/validation/review-checks.ts";
-import { rollRepair } from "../../src/validation/roll-repair.ts";
+import { rollExample, rollRepair } from "../../src/validation/roll-repair.ts";
 import { evaluate } from "../../src/validation/validate.ts";
 import { key, tiny, tinyBoard } from "../helpers/tiny.ts";
 
@@ -24,6 +24,7 @@ function repair({ board, layout }: ReturnType<typeof sample>) {
   const item = rolls(board, layout)!;
   const change = rollRepair(board, layout, item);
   expect(change).not.toBeNull();
+  expect(rollExample(board, layout, item)).toEqual(change!.example);
   const { result, after } = evaluate(board, layout, change!.ops);
   expect(result.errors).toEqual([]);
   expect(result.diff.displaced).toEqual([]);
@@ -156,9 +157,11 @@ describe("Local home row preview", () => {
     const item = rolls(board, layout)!;
     for (const v of [{ dismissedAt: 10 }, { source: "agent" as const }, { keys: [] }, { id: "unrelated" }, { code: "something-else" }]) {
       expect(rollRepair(board, layout, { ...item, ...v })).toBeNull();
+      expect(rollExample(board, layout, { ...item, ...v })).toBeNull();
     }
     layout.layers[0]!.bindings[3] = key("J");
     expect(rollRepair(board, layout, item)).toBeNull();
+    expect(rollExample(board, layout, item)).toBeNull();
   });
 
   test("does not promise two letters if those keys make a combo", () => {

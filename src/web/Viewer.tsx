@@ -563,7 +563,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     const first = problems[0] ?? items.find((item) => item.kind === "suggestion") ?? items[0];
     const headline = first && reviewTextWords(first.title, layout, board, geometry);
     const count = findings ? markerWords(findings) ?? "No issues found in the layout" : undefined;
-    return { headline, detail: headline ?? count, problems: on("problem"), hints: on("hint"), layers: new Set(problems.flatMap((item) => item.layers)) };
+    return { first, headline, detail: headline ?? count, problems: on("problem"), hints: on("hint"), layers: new Set(problems.flatMap((item) => item.layers)) };
   }, [findings, layer?.id, layout, board, geometry]);
   const [reviewFocus, setReviewFocus] = useState<{ revision: string; keys: readonly Slot[] } | null>(null);
   useEffect(() => {
@@ -1872,6 +1872,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     pickKey: pickChatKey,
     geometry,
     reviewDetail: reviewMarks.detail,
+    reviewItem: boardReview.busy ? undefined : reviewMarks.first,
     layerId: preview === null && !editing && !changing ? layer?.id : undefined,
     run: (command: Command, drops?: readonly string[]) => {
       if (command.kind === "key-move" || command.kind === "remap") {
@@ -2438,7 +2439,13 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             )
   );
 
-  const labStage = labOpen ? <LabStage lab={lab} initialPassage={initialPassage} boardName={boardDisplayName(board.name)} phone={narrow} onClose={() => toggleLab()} {...practice} onGuide={layer.id === layout.layers[0]?.id && !preview ? practice.onGuide : undefined} fixes={{ onSync: () => void sync.syncNow(summary.id), onOpenRelease: () => onOpenRelease(), onOpenInputMonitoring: openInputMonitoring }} /> : null;
+  const labStage = labOpen ? <LabStage
+    lab={lab} initialPassage={initialPassage} boardName={boardDisplayName(board.name)} phone={narrow}
+    onClose={() => toggleLab()} {...practice}
+    onGuide={layer.id === layout.layers[0]?.id && !preview ? practice.onGuide : undefined}
+    review={{ detail: reviewMarks.detail, open: () => setReviewOpen(true) }}
+    fixes={{ onSync: () => void sync.syncNow(summary.id), onOpenRelease: () => onOpenRelease(), onOpenInputMonitoring: openInputMonitoring }}
+  /> : null;
 
   return (
     <AfterApplyContext.Provider value={afterApplyKeyboard}>

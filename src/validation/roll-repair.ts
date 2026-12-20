@@ -123,7 +123,7 @@ function tappingTerm(profile: HoldTapProfile): number | null {
   return positiveTerm.safeParse(value).data ?? null;
 }
 
-export function rollRepair(board: BoardDefinition, layout: Layout, item: ReviewItem): RollRepair | null {
+function matchingRoll(board: BoardDefinition, layout: Layout, item: ReviewItem) {
   if (item.source !== "check" || item.code !== "homerow_same_hand_mods" || item.kind !== "hint" || item.dismissedAt !== null) return null;
   const slots = homerowSameHandMods(board, layout).find((issue) => issue.slots &&
     item.id === itemId({ source: "check", code: issue.code, layers: [], keys: issue.slots }))?.slots;
@@ -140,6 +140,18 @@ export function rollRepair(board: BoardDefinition, layout: Layout, item: ReviewI
   }
   const profile = layout.holdTapProfiles.find((p) => p.id === letters[0]?.binding.profileId);
   if (!profile || profile.firmware !== layout.firmware || board.firmware !== layout.firmware) return null;
+  return { slots, profile, letters, thumbs };
+}
+
+export function rollExample(board: BoardDefinition, layout: Layout, item: ReviewItem): RollExample | null {
+  const match = matchingRoll(board, layout, item);
+  return match && exampleFor(board, layout, match.letters, match.profile, match.thumbs);
+}
+
+export function rollRepair(board: BoardDefinition, layout: Layout, item: ReviewItem): RollRepair | null {
+  const match = matchingRoll(board, layout, item);
+  if (!match) return null;
+  const { slots, profile, letters, thumbs } = match;
   const global = layout.firmware === "qmk";
   const ops = global ? qmkOps(board, layout) : splitProfiles(board, layout, profile, letters);
   if (!ops?.length) return null;

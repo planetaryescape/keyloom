@@ -1,4 +1,4 @@
-import { ArrowLeft, LoaderCircle, Play, RotateCw, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ClipboardCheck, LoaderCircle, Play, RotateCw, X } from "lucide-react";
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FingerReadout, LabPassage, LabReadout } from "../../api/lab.ts";
 import type { ProposalCard } from "../../api/http.ts";
@@ -29,9 +29,21 @@ const fingerWords = (f: string) => f.replace("-", " ");
  */
 type LabFixHandlers = { onSync: () => void; onOpenRelease: () => void; onOpenInputMonitoring: () => void };
 
-export function LabStage({ lab, initialPassage = "starter", onGuide, boardName, phone, onClose, onType, onPrompt, fixes }: { lab: Lab; initialPassage?: PracticePassage; onGuide?: ShowGuide | undefined; boardName: string; phone: boolean; onClose: () => void; onType: (ch: string) => void; onPrompt?: (pair: Pair) => () => void; fixes: LabFixHandlers }) {
+type LabStart = {
+  lab: Lab;
+  initialPassage?: PracticePassage;
+  onGuide?: ShowGuide | undefined;
+  boardName: string;
+  phone: boolean;
+  onClose: () => void;
+  review?: { open: () => void; detail: string | undefined };
+  fixes: LabFixHandlers;
+};
+
+export function LabStage({ onType, onPrompt, ...start }: LabStart & { onType: (ch: string) => void; onPrompt?: (pair: Pair) => () => void }) {
+  const { lab, boardName } = start;
   const { phase } = lab;
-  if (phase.kind === "start") return <StartCard key={initialPassage} onGuide={onGuide} initialPassage={initialPassage} lab={lab} boardName={boardName} phone={phone} onClose={onClose} fixes={fixes} />;
+  if (phase.kind === "start") return <StartCard key={start.initialPassage ?? "starter"} {...start} />;
   if (phase.kind === "listening") return <Listening lab={lab} boardName={boardName} startedAt={phase.startedAt} passage={phase.passage} onType={onType} onPrompt={onPrompt} />;
   if (phase.kind === "reading") {
     return (
@@ -55,7 +67,7 @@ function PassageExample({ passage, onGuide }: { passage: LabPassage; onGuide: Sh
   );
 }
 
-function StartCard({ lab, initialPassage, onGuide, boardName, phone, onClose, fixes }: { lab: Lab; initialPassage: PracticePassage; onGuide: ShowGuide | undefined; boardName: string; phone: boolean; onClose: () => void; fixes: LabFixHandlers }) {
+function StartCard({ lab, initialPassage = "starter", onGuide, boardName, phone, onClose, review, fixes }: LabStart) {
   const root = useRef<HTMLElement>(null);
   useFocusOnOpen(root, "lab");
   const group = useId();
@@ -78,7 +90,7 @@ function StartCard({ lab, initialPassage, onGuide, boardName, phone, onClose, fi
       {canRecord ? (
         <p className="lab-lead">Choose what to try on your {boardName}. Your recording stays on this computer.</p>
       ) : (
-        phone ? <p className="lab-lead">You can read earlier sessions here. To record, open the Typing lab on the computer that runs keyloom.</p> :
+        phone ? <p className="lab-lead">To record, open the typing lab in a wider window on the computer running keyloom.</p> :
           lab.canRecord?.why ? <p className="lab-lead">{lab.canRecord.why}</p> :
           lab.problem === null ? <p className="lab-lead" role="status">Loading passages…</p> : null
       )}
@@ -130,6 +142,13 @@ function StartCard({ lab, initialPassage, onGuide, boardName, phone, onClose, fi
           </div>
         );
       })()}
+      {review && (phone || lab.canRecord?.ok === false) && !blocked && lab.problem === null && (
+        <button type="button" className="lab-review" onClick={review.open}>
+          <ClipboardCheck size={16} aria-hidden="true" />
+          <span>Review saved layout<small>{review.detail ?? "Check for problems without recording"}</small></span>
+          <ArrowRight size={16} aria-hidden="true" />
+        </button>
+      )}
       <SessionHistory lab={lab} blocked={blocked} />
     </section>
   );
