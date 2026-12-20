@@ -33,7 +33,7 @@ import { KeyLocation, KeySample } from "../keyboard/KeySample.tsx";
 import type { BoardDefinition, KeycapColour } from "../../boards/schema.ts";
 import { EncoderTurns } from "./EncoderTurns.tsx";
 import { layerDisplayName } from "../../layout/cap-words.ts";
-import { applyWords, beforeTitle, keyPressTitle, keyPhrase, macMeaning, modWords, slotPhrase } from "../card/card-words.ts";
+import { applyWords, beforeTitle, keyPressTitle, keyPhrase, macMeaning, modifierName, modWords, slotPhrase } from "../card/card-words.ts";
 import { layerLight } from "../light/layer-light.ts";
 import { capMods } from "../../layout/cap-words.ts";
 import { tapSlotAction } from "./dance.ts";
@@ -263,7 +263,7 @@ export function KeyPanel(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [changeKey, dirty]);
 
-  const current = useMemo(() => describeKey(layout, layerIndex, position), [layout, layerIndex, position]);
+  const current = useMemo(() => describeKey(layout, layerIndex, position, advanced ? undefined : modifierName), [layout, layerIndex, position, advanced]);
   const where = useMemo(() => (original === undefined ? [] : whereElse(layout, slot, original)), [layout, slot, original]);
 
   const update = (next: Draft | ((previous: Draft) => Draft)) => {
