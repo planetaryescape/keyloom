@@ -32,6 +32,8 @@ I selected D on the MacBook and checked P, 396 px away. I calculated the contras
 | Selected rim against the key face in light mode | 1.06 to 1 | 11.85 to 1 |
 | Selected rim against the key face in dark mode | 13.08 to 1 | 11.85 to 1 |
 
+Review caught a separate problem in the first build. Shift-click put a light check on a light badge, about 1 to 1 in light mode. At `0149207f`, the check uses the key colour. On Q and W the SVG strokes against the badge measured 13.67 to 1 in light mode and 13.96 to 1 in dark mode. See the desktop in [light](multi-post-light.webp) and [dark](multi-post-dark.webp) and the phone in [light](multi-phone-light.webp) and [dark](multi-phone-dark.webp).
+
 ## Editing D no longer updates the whole keyboard
 
 I used a 1440 × 900 viewport, reduced motion and the same sample data. I alternated which build went first. I opened D and pressed the 18 letters in `ptafqxjkzmcbnuelwv` one at a time in light mode. For selection in dark mode I cycled through `QWERTASDFGVCXZ`, warmed up with three clicks and measured 24 more. All 72 replacements and 96 selections agreed with the card in each build.
