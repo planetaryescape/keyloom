@@ -184,7 +184,7 @@ function TransferArtifactView({ transfer }: { transfer: Extract<AgentArtifact, {
         </p>
       )}
       {placed > 0 ? <p className="ask-description">{placed === 1 ? "1 layer key had nowhere of its own and was placed on a free key." : `${placed} layer keys had nowhere of their own and were placed on free keys.`}</p> : null}
-      {blocked > 0 ? <p className="ask-description">{blocked === 1 ? "1 layer key could not be placed: the layer it enters has no way back on this board." : `${blocked} layer keys could not be placed: the layers they enter have no way back on this board.`}</p> : null}
+      {blocked > 0 ? <p className="ask-description">{blocked === 1 ? "1 layer key could not be placed. Its layer needs a direct return key on this board." : `${blocked} layer keys could not be placed. Their layers need a direct return key on this board.`}</p> : null}
       {notes.length > 0 ? (
         <div className="transfer-notes">
           <p className="transfer-label">Left out</p>

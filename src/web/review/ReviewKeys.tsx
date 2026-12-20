@@ -8,12 +8,13 @@ import { layerName } from "../chat/proposal-facts.ts";
 import { physicalKeyName } from "../card/card-words.ts";
 import { KeySample } from "../keyboard/KeySample.tsx";
 
-export function ReviewKeys({ slots, board, layout, geometry, onEdit }: {
+export function ReviewKeys({ slots, board, layout, geometry, onEdit, entryLayer }: {
   slots: readonly ReviewKey[];
   board: BoardDefinition;
   layout: Layout;
   geometry: Geometry;
   onEdit: (slot: ReviewKey) => void;
+  entryLayer?: string | undefined;
 }) {
   const positions = new Set<string>();
   const keys = slots.filter(({ layerId, position }) => {
@@ -52,7 +53,9 @@ export function ReviewKeys({ slots, board, layout, geometry, onEdit }: {
     return (
       <button type="button" className="br-edit-key" key={`${slot.layerId}:${slot.position}`} onClick={() => onEdit(slot)} aria-description={name} title={name}>
         <Pencil size={13} aria-hidden="true" />
-        <span>Edit {place}{multiple ? ` · ${layerName(layout, slot.layerId)}` : ""}</span>
+        {entryLayer && keys.length === 1
+          ? <span>Edit the key that opens {layerName(layout, entryLayer)}</span>
+          : <span>Edit {place}{multiple ? ` · ${layerName(layout, slot.layerId)}` : ""}</span>}
       </button>
     );
   };

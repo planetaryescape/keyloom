@@ -42,26 +42,28 @@ export function rollRisk(layout: Layout, example: RollRepair["example"]): string
   return "When two letters overlap on the same hand, the first key can act as a modifier. You can keep both letters and still use shortcuts.";
 }
 
-export function RollHint({ layout, example }: { layout: Layout; example: NonNullable<RollRepair["example"]> }) {
+export function KeyExample({ layout, layerId, first, second, action, waitMs, words }: Demonstration & {
+  layout: Layout; layerId: string; words: string;
+}) {
   const group = useRef<HTMLDivElement>(null);
   const [play, replay] = useState(0);
-  const layer = layout.layers.findIndex((l) => l.id === example.layerId);
+  const layer = layout.layers.findIndex((l) => l.id === layerId);
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
   const unit = useMediaQuery("(max-width: 900px), (max-height: 560px)") ? 54 : 84;
   useLayoutEffect(() => {
     const caps = group.current?.querySelectorAll(".cap");
-    if (!reduced && caps) return demonstrate("roll", caps[0], caps[1]);
-  }, [example, play, reduced]);
+    if (!reduced && caps) return demonstrate(action, caps[0], caps[1], null, waitMs);
+  }, [action, first, second, layerId, waitMs, play, reduced]);
   return (
     <div className="br-roll-hint">
       <figure>
-        <h3>Example from {layerName(layout, example.layerId)}</h3>
+        <h3>{action === "hold" ? "Hold, then tap" : `Example from ${layerName(layout, layerId)}`}</h3>
         <div className="br-roll-pair" ref={group} aria-hidden="true">
-          {moveCap(layout, layer, example.first, unit)}
-          {moveCap(layout, layer, example.next, unit)}
+          {moveCap(layout, layer, first, unit)}
+          {moveCap(layout, layer, second, unit)}
         </div>
         <figcaption>
-          {rollRisk(layout, example)}
+          {words}
           {!reduced && <button type="button" className="sheet-action" onClick={() => replay((n) => n + 1)}>
             <RotateCcw size={14} aria-hidden="true" />Replay example
           </button>}

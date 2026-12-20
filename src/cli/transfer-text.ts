@@ -49,7 +49,7 @@ export function transferReportText(report: Transfer, opts: { continues: boolean 
   if (placed > 0) lines.push(placed === 1
     ? "1 layer key had nowhere of its own and was placed on a free key"
     : `${placed} layer keys had nowhere of their own and were placed on free keys`);
-  if (blocked > 0) lines.push(`${blocked} ${blocked === 1 ? "layer key" : "layer keys"} could not be placed: the layer has no way back on this board`);
+  if (blocked > 0) lines.push(`${blocked} ${blocked === 1 ? "layer key" : "layer keys"} could not be placed. ${blocked === 1 ? "Its layer needs" : "Their layers need"} a direct return key on this board.`);
   if (opts.continues) lines.push("adapting it continues in the new config's own conversation");
   return lines;
 }

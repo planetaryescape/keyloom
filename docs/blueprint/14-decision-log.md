@@ -3931,3 +3931,9 @@ The outline in the saved card marks the keys that still need syncing, including 
 The selection bar offers **Repeat…** after a key edit. The same preview opens from Ask. Show the actual caps and the affected positions before saving. Repeat a hold without changing the tap, or copy the new binding when the original edit replaced the key (D-061).
 
 When a letter would disappear, ask where to move it or whether to drop it. Moving it can displace another letter. Apply the same rule to that letter. Keep the only way into a layer (D-113). Every choice invalidates the previous check. Save the repeated bindings, moves and agreed drops together so one Undo restores the whole selection and leaves the previous edit alone. [See the selection checks](../research/ui-audit/repeat-selection/README.md).
+
+### D-733. Show a way back through a held layer (2026-12-20)
+
+The Glove80 sample has no key on Magic that goes straight to Base. Its left thumb Space still opens Nav, where 3 goes to Base. Calling Magic a dead end sent people to edit a layout they could already use.
+
+Keep the direct return check for changes and transfers. When the [saved ZMK bindings](27-board-review.md#return-to-base-with-two-keys) support a two-key route, show both keys and the order to press and release them. Ask can answer the question locally. A saved warning uses its own revision for the wording and keeps its identity and dismissal. Leave the layout, sync and device alone.

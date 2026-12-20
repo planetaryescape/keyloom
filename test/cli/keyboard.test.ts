@@ -176,7 +176,7 @@ describe("keyloom keyboard add and put", () => {
     expect(body.schema_version).toBe(1);
     expect(body.config).toMatchObject({ name: "my-glove80 on Corne", board_id: "local/corne" });
     expect(body.proposals).toHaveLength(2);
-    expect(body.placements[0]).toMatchObject({ key: expect.stringContaining("Space hold Layer"), candidates: [{ place: "right thumb, inner" }, { place: "right thumb, middle" }, { place: "right thumb, outer" }] });
+    expect(body.placements[0]).toMatchObject({ key: expect.stringContaining("Space hold Magic"), candidates: [{ place: "right thumb, inner" }, { place: "right thumb, middle" }, { place: "right thumb, outer" }] });
     expect(body.layers).toHaveLength(3);
     expect(body.not_carried.length).toBeGreaterThan(0);
     expect(glove80.layoutId).toMatch(/^lay_/);

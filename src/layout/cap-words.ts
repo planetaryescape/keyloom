@@ -36,7 +36,9 @@ export function layerLegend(layerId: string, ctx: GridContext): string {
   if (layer.shortLabel !== undefined) return layer.shortLabel;
   const name = layerDisplayName(layer.name);
   if (name.length <= LAYER_NAME_ROOM) return name;
-  const first = name.split(/\s+/)[0] ?? name;
+  const label = layerDisplayName(name.replace(/^layer\s+(?=\S)/i, ""));
+  if (label.length <= LAYER_NAME_ROOM) return label;
+  const first = label.split(/\s+/)[0] ?? label;
   return first.length <= LAYER_NAME_ROOM ? first : first.slice(0, 3);
 }
 

@@ -1,5 +1,7 @@
 # 09: Web editor
 
+Source update, 2026-12-20. Ask and Board review can [show which two keys get you back to Base](27-board-review.md#return-to-base-with-two-keys). The demonstration uses the current layout and leaves it unchanged (D-733).
+
 Source update, 2026-12-20. [Repeat](../research/ui-audit/repeat-selection/README.md) shows each proposed key and asks how to keep the ones it displaces. [The saved card](../research/ui-audit/key-delivery/README.md) marks the positions still waiting for sync (D-731, D-732).
 
 Source update, 2026-12-15. The saved key keeps Undo and Redo in view. A combo draft survives opening Ask or another key (D-723, D-724).

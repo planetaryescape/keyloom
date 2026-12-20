@@ -1,5 +1,7 @@
 # 18: Visual and interaction design
 
+Source update, 2026-12-20. [Returning from a layer](../research/ui-audit/layer-return/README.md) pairs the two keycaps in the instructions with numbered marks on the keyboard. With reduced motion, both marks appear together (D-733).
+
 Source update, 2026-12-20. [Repeating an edit](../research/ui-audit/repeat-selection/README.md) shows the original and proposed keys. The [saved card](../research/ui-audit/key-delivery/README.md) uses the keyboard's outline to show where the pending keys are (D-731, D-732).
 
 Source update, 2026-12-20. The [home-row checks](../research/ui-audit/roll-repair/README.md) cover the warning, preview, affected keys and save on four keyboards (D-727).
@@ -202,6 +204,8 @@ Kept: one tab stop for the board, arrow keys moving by geometry, the ARIA tablis
 Typing a character while a key's panel is open and its picker is closed fills the tap slot. Oryx does this by accident; keyloom does it on purpose, because it makes "click the key, press A" a complete edit.
 
 ## How a rung proves it looks good
+
+The [editor scorecard](../research/ui-audit/README.md) compares reading a key, remapping it, fixing a typing problem and checking what reached the board. Record how much work an edit triggers and how long the user waits separately.
 
 A visual change is done only when these have been checked against the released binary on BK's layouts (D-100):
 

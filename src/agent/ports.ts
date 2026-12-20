@@ -143,7 +143,7 @@ export type ReviewFindings = {
 
 export type PlacementCandidate = { target: number; name: string; replaces?: string };
 export type PlacementProposal = {
-  /** Set when no candidate can take the key: the validator would refuse it (a layer it enters has no way back on the new board). */
+  /** Set when no candidate can take the key: the validator would refuse it (a layer it enters needs a direct return key on the new board). */
   blocked?: string;
   /** The key on the source layout and the layer it is on. */
   layerId: string;

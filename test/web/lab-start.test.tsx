@@ -11,7 +11,7 @@ const fixes = { onSync: () => {}, onOpenRelease: () => {}, onOpenInputMonitoring
 
 function Harness({ open, onClose = () => {}, phone = false, onReview = () => {} }: { open: boolean; onClose?: () => void; phone?: boolean; onReview?: () => void }) {
   const lab = useLab("token", "daily", open);
-  return open ? <LabStage lab={lab} boardName="Moonlander" phone={phone} onClose={onClose} onType={() => {}} fixes={fixes} review={{ open: onReview, detail: "Layer Magic has no way back" }} /> : null;
+  return open ? <LabStage lab={lab} boardName="Moonlander" phone={phone} onClose={onClose} onType={() => {}} fixes={fixes} review={{ open: onReview, detail: "Layer Magic has no direct return key" }} /> : null;
 }
 
 function fakeLab({ delayedPassages = false, failCancel = false, loseStop = false, earlier = 0, delayReload = false } = {}) {
@@ -62,7 +62,7 @@ test("the phone shows the saved finding and earlier sessions without starting a 
     expect(button("Start listening")).toBeUndefined();
     expect(document.querySelector(".lab-past")).toBeTruthy();
     const review = document.querySelector<HTMLButtonElement>(".lab-review");
-    expect(review?.textContent).toContain("Layer Magic has no way back");
+    expect(review?.textContent).toContain("Layer Magic has no direct return key");
     expect(reviews).toBe(0);
     await act(() => review?.click());
     expect(reviews).toBe(1);

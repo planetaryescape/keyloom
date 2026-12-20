@@ -252,7 +252,7 @@ export function Keyboard({
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   useKeyTravel(buttons, travel);
   useLayoutEffect(() => {
-    if (demo) return demonstrate(demo.action, buttons.current[demo.first], buttons.current[demo.second]);
+    if (demo) return demonstrate(demo.action, buttons.current[demo.first], buttons.current[demo.second], null, demo.waitMs);
   }, [demo, half]);
   const profiles = useMemo(() => keyProfiles(keys, display), [keys, display]);
   const contours = display?.keyShapes;
@@ -373,6 +373,7 @@ export function Keyboard({
     const contour = contours?.[String(index)];
     const gap = contour?.profile === "flat" ? 0 : GAP;
     const style = keyStyle(rect, unit, gap);
+    if (rect.rotate) Object.assign(style, { "--step-turn": `${-rect.rotate}deg` });
     const heat = lab?.heat?.get(index);
     if (heat !== undefined) Object.assign(style, { "--heat": String(heat) });
     if (display?.surface === "choc") Object.assign(style, { "--column": key.x });
@@ -469,6 +470,7 @@ export function Keyboard({
               data-hand={parts2 ? handOf.get(index) : undefined}
               data-combo-hover={comboLit?.has(index) ?? false}
               data-highlight={highlighted?.has(index) ?? false}
+              data-step={demo?.waitMs === undefined ? undefined : demo.first === index ? 1 : demo.second === index ? 2 : undefined}
             />
           );
         })}

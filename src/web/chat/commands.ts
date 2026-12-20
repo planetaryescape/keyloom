@@ -2,11 +2,12 @@
 // "Ask keyloom", and Enter runs it. Matching is plain words, not a model, so it works with no model set up and never guesses wide.
 
 import type { KeyEdit } from "./key-move.ts";
+import type { LayerReturn } from "../../validation/layer-return.ts";
 import type { PracticePassage } from "../lab/practice-prompt.ts";
 
 export type Command =
   | KeyEdit
-  | { kind: "review"; label: string; detail: string }
+  | { kind: "review"; label: string; detail: string; guide?: LayerReturn & { findingId: string; layerId: string } }
   | { kind: "sync-status"; label: string; detail: string }
   | { kind: "proposals"; label: string; detail: string }
   | { kind: "settings"; label: string; detail: string }
@@ -123,7 +124,7 @@ export function defaultCommandIndex(text: string, rows: readonly Command[]): num
   if (rows.length === 0) return 0;
   if (rows[0]?.kind === "key-move" || rows[0]?.kind === "remap") return 0;
   if (rows[0]?.kind === "lab" && isWatchTypingRequest(draft)) return 0;
-  if (rows[0]?.kind === "review" && REVIEW_QUESTION.test(words(draft))) return 0;
+  if (rows[0]?.kind === "review" && (rows[0].guide || REVIEW_QUESTION.test(words(draft)))) return 0;
   if (/[?？]/.test(draft) || draft.split(/\s+/).length > 6) return rows.length;
   if (rows[0]?.kind === "lab" && /^how fast\b.*\bfingers?[.!]*$/i.test(draft)) return 0;
   return /^(who|what|where|when|why|which|whose|can|could|would|should|is|are|am|does|do|did|has|have|will|how)\b/i.test(draft) ? rows.length : 0;

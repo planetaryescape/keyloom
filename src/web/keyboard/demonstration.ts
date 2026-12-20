@@ -2,21 +2,22 @@ export type Demonstration = {
   first: number;
   second: number;
   action: "hold" | "toggle" | "tap" | "together" | "roll";
+  waitMs?: number;
 };
 
-export function pressTiming(action: Demonstration["action"]) {
+export function pressTiming(action: Demonstration["action"], waitMs = 0) {
   if (action === "roll") return { first: { delay: 270, duration: 440 }, second: { delay: 436, duration: 260 }, result: 580 };
-  const second = action === "together" ? 120 : 470;
+  const second = action === "together" ? 120 : action === "hold" ? Math.max(470, waitMs + 300) : 470;
   return {
-    first: { delay: 120, duration: action === "hold" ? 700 : 260 },
+    first: { delay: 120, duration: action === "hold" ? second + 330 : 260 },
     second: { delay: second, duration: 260 },
     result: second + 72,
   };
 }
 
-export function demonstrate(action: Demonstration["action"], first?: Element | null, second?: Element | null, output?: Element | null) {
-  if (typeof matchMedia !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const timing = pressTiming(action);
+export function demonstrate(action: Demonstration["action"], first?: Element | null, second?: Element | null, output?: Element | null, waitMs = 0) {
+  if (!globalThis.matchMedia || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const timing = pressTiming(action, waitMs);
   const press = (key: Element | null | undefined, { delay, duration }: typeof timing.first) => {
     const body = key?.querySelector(".cap-body");
     if (!body?.animate) return;

@@ -78,6 +78,20 @@ describe("a cap's tap and front never overprint", () => {
     expect(plan).toMatchObject({ tap: "L3", front: true, fit: { fits: true } });
   });
 
+  test("a compact mark replaces a clipped word with or without a hold", () => {
+    const box = { w: 1, h: 0.91 };
+    const small = { unit: 20, floor: 10 };
+    const large = { unit: 55, floor: 11 };
+    const space = { tap: "Space", short: "␣" };
+    for (const front of [null, 0.5]) {
+      const plan = planPrint(space, front, box, small);
+      expect(plan).toMatchObject({ tap: "␣", fit: { fits: true } });
+      expect(plan.fit.size * small.unit).toBeGreaterThanOrEqual(10);
+    }
+    expect(planPrint(space, HOLD_SIZE.max, box, large)).toMatchObject({ tap: "Space", front: true });
+    expect(planPrint({ tap: "Home", short: "↖" }, null, box, small).tap).toBe("↖");
+  });
+
   test("a tap with no short form prints alone when it can't sit above the front", () => {
     const px = { unit: 30, floor: 10 };
     const plan = planPrint({ tap: "Space" }, 10 / 30, { w: 1, h: 0.6 }, px);

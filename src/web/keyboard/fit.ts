@@ -182,10 +182,11 @@ export function planPrint(
     return clear >= min - 1e-9 ? plan(tap, { size: Math.max(min, Math.min(fit.size, clear)), fits: true }, true) : null;
   };
   const full = oneLine(legend.tap);
-  if (frontSize === null || legend.tap === "") return plan(legend.tap, full, false);
   const short = legend.short === undefined || legend.short === legend.tap ? null : legend.short;
-  const kept = stacked(legend.tap) ?? (short === null ? null : stacked(short));
-  if (kept !== null) return kept;
+  if (frontSize !== null && legend.tap !== "") {
+    const kept = stacked(legend.tap) ?? (short === null ? null : stacked(short));
+    if (kept !== null) return kept;
+  }
   if (full.fits || short === null) return plan(legend.tap, full, false);
   const alone = oneLine(short);
   return alone.fits ? plan(short, alone, false) : plan(legend.tap, full, false);

@@ -1,5 +1,7 @@
 # 10: CLI
 
+Source update, 2026-12-20. `keyloom review show` can name the keys to hold and tap when a ZMK layer lacks a direct return key (D-733).
+
 Source update, 2026-12-20. If keyloom finished writing the current revision but could not confirm it, `keyloom sync status` gives the command to check that write (D-731).
 
 Source update, 2026-12-13. QMK now gets the same 100 ms before the first key in `keyloom emulate` and Typing lab. Report times still start at the first keypress (D-708).
@@ -472,7 +474,7 @@ Moonlander -> Corne
   and 104 more
 8 combos copied
 4 layer keys had nowhere of their own and were placed on free keys
-2 layer keys could not be placed: the layer has no way back on this board
+2 layer keys could not be placed. Their layers need a direct return key on this board.
 left out:
   LED colours were not carried: ...
   5 firmware settings on Moonlander daily (timings, features) were not carried; set them for this board once it works

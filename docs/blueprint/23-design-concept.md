@@ -1,5 +1,7 @@
 # 23: Design concept: the keyboard under the light
 
+Source update, 2026-12-20. [The return guide](../research/ui-audit/layer-return/README.md) numbers both keys in the instructions and on the keyboard. Each number stays upright on a turned thumb key (D-733).
+
 Source update, 2026-12-20. The part of the key that moves tells you what changed. A whole-key swap moves both caps. **Swap taps** moves the letters and leaves the holds on the front edges. With reduced motion, the two labels change in place. [See the two kinds of swap](../research/ui-audit/swap-taps/README.md) (D-729).
 
 Source update, 2026-12-20. Opening the key card lights the space behind the keyboard. The keys keep their contrast. The MacBook has a light outline around the selected key. See the [measurements and screenshots](../research/ui-audit/key-response/README.md) (D-728).
