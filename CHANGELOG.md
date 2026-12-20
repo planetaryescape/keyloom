@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.91.0](https://github.com/planetaryescape/keyloom/compare/v0.90.1...v0.91.0) (2026-12-20)
+
+
+### Features
+
+* compare taps and whole keys before confirming a swap ([9878fa7](https://github.com/planetaryescape/keyloom/commit/9878fa7174dded1b8722e0aba3ed3ba418b18c9a))
+* preview tap swaps on the board and in Ask ([86e3963](https://github.com/planetaryescape/keyloom/commit/86e3963a2707ce99972dd1ebf6c9ee6c72986ad8))
+* swap the letters on two keys and keep their holds ([b7c7447](https://github.com/planetaryescape/keyloom/commit/b7c74470e88cc5e7741131ae99d6e13ac7c47240))
+* swap two taps while keeping holds and timing in place ([897306b](https://github.com/planetaryescape/keyloom/commit/897306b0af0480939c13089fee9447343dd3ee9a))
+
+
+### Bug Fixes
+
+* keep holds still in the swap preview and show touch gestures ([82286ce](https://github.com/planetaryescape/keyloom/commit/82286cea8977c5b9d074433080de8a09faa0d676))
+* keep tap swaps readable and reversible in earlier versions ([4805984](https://github.com/planetaryescape/keyloom/commit/480598474994954b777e9627e97aa9747f877c36))
+* use the key card’s modifier names in saved edits ([a55f526](https://github.com/planetaryescape/keyloom/commit/a55f5267b815537df1c56755c74b98fc29cd57ca))
+
+
+### Performance Improvements
+
+* skip measuring letter paths that a key outline would clip ([db195d9](https://github.com/planetaryescape/keyloom/commit/db195d9a253cb2c0c3d704bdd0314579ba92a706))
+
 ## [0.90.1](https://github.com/planetaryescape/keyloom/compare/v0.90.0...v0.90.1) (2026-12-20)
 
 
