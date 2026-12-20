@@ -55,6 +55,9 @@ interface FinishProps {
 }
 
 function CaseMaterials({ caseId, parts, generatedBody, physicalMaterials }: FinishProps & Pick<Props, "parts">) {
+  const ball = physicalMaterials
+    ? { cy: "0.28", r: "0.73", fx: "0.3", fy: "0.24" }
+    : { cy: "0.3", r: "0.75", fx: "0.32", fy: "0.26" };
   return (
     <>
       {generatedBody || physicalMaterials ? <defs><linearGradient id={`${caseId}-body`} x1="0" y1="0" x2={physicalMaterials ? "0.65" : "0.2"} y2="1"><stop offset="0" className="case-top-hi" /><stop offset="1" className="case-top-lo" /></linearGradient><pattern id={`${caseId}-grain`} width={0.035} height={0.035} patternUnits="userSpaceOnUse"><path d="M0,0.0175 H0.035" stroke="#603600" strokeOpacity="0.08" strokeWidth={0.007} /></pattern></defs> : null}
@@ -110,10 +113,12 @@ function CaseMaterials({ caseId, parts, generatedBody, physicalMaterials }: Fini
           <pattern id={`${caseId}-grille`} width={0.09} height={0.09} patternUnits="userSpaceOnUse">
             <circle className="case-grille-hole" cx={0.045} cy={0.045} r={0.022} />
           </pattern>
-          <radialGradient id={`${caseId}-ball`} cx="0.36" cy={physicalMaterials ? "0.28" : "0.3"} r={physicalMaterials ? "0.73" : "0.75"} fx={physicalMaterials ? "0.3" : "0.32"} fy={physicalMaterials ? "0.24" : "0.26"}>
+          <radialGradient id={`${caseId}-ball`} cx="0.36" {...ball}>
             <stop offset="0" className="case-ball-hi" />
-            {physicalMaterials ? <stop offset="0.46" stopColor="var(--ball-lo)" /> : null}
-            {physicalMaterials ? <stop offset="0.8" stopColor="#080b69" /> : null}
+            {physicalMaterials && <>
+              <stop offset="0.46" stopColor="var(--ball-lo)" />
+              <stop offset="0.8" stopColor="#080b69" />
+            </>}
             <stop offset="1" className="case-ball-lo" />
           </radialGradient>
           <radialGradient id={`${caseId}-reflection`} cx="0.3" cy="0.22" r="0.7">
@@ -134,11 +139,20 @@ interface PieceProps extends FinishProps {
   wells: boolean;
 }
 
+const shellKinds = new Set<CasePart["kind"]>(["body", "module", "plate", "deck"]);
+const texturedKinds = new Set<CasePart["kind"]>(["grille", "leg", "hinge", "foot", "knob", "inset"]);
+
+function surfaceTexture(part: CasePart) {
+  if (part.kind === "bolt") return `bolt-${part.hand ?? "left"}`;
+  return texturedKinds.has(part.kind) ? part.kind : null;
+}
+
 function CasePiece({ part, caseId, generatedBody, physicalMaterials, wells }: PieceProps) {
   const { kind, d } = part;
   const hand = part.hand ?? undefined;
   const fill = (name: string) => ({ fill: `url(#${caseId}-${name})` });
-  if ((generatedBody && kind === "body") || (physicalMaterials && (kind === "body" || kind === "module"))) {
+  const litBody = kind === "body" && (generatedBody || physicalMaterials);
+  if (litBody || (physicalMaterials && kind === "module")) {
     return (
       <g data-hand={hand}>
         <path className="case-edge" d={d} transform="translate(0 0.12)" />
@@ -157,7 +171,7 @@ function CasePiece({ part, caseId, generatedBody, physicalMaterials, wells }: Pi
       </g>
     );
   }
-  if (kind === "body" || kind === "module" || kind === "plate" || kind === "deck") {
+  if (shellKinds.has(kind)) {
     return <CaseShell part={part} caseId={caseId} wells={wells} />;
   }
   if (kind === "screen") {
@@ -168,10 +182,8 @@ function CasePiece({ part, caseId, generatedBody, physicalMaterials, wells }: Pi
       </g>
     );
   }
-  const finish = kind === "bolt"
-    ? fill(`bolt-${hand ?? "left"}`)
-    : ["grille", "leg", "hinge", "foot", "knob", "inset"].includes(kind) ? fill(kind) : undefined;
-  return <path className={`case-${kind}`} d={d} data-hand={hand} style={finish} />;
+  const texture = surfaceTexture(part);
+  return <path className={`case-${kind}`} d={d} data-hand={hand} style={texture ? fill(texture) : undefined} />;
 }
 
 function CaseShell({ part, caseId, wells }: Pick<PieceProps, "part" | "caseId" | "wells">) {
