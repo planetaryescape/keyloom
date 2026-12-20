@@ -3,15 +3,16 @@ import { applyOps } from "../../src/layout/apply-ops.ts";
 import { ChangeOpSchema } from "../../src/layout/change.ts";
 import type { Binding } from "../../src/layout/schema.ts";
 import { staleConflicts } from "../../src/layout/stale.ts";
+import { holdTiming } from "../../src/web/chat/key-move.ts";
 import { keySearch } from "../../src/web/chat/key-search.ts";
 import { planHolds } from "../../src/web/editor/move-ops.ts";
 import { key, none, tinyLayout } from "../helpers/workload.ts";
 
-const control: Binding = { kind: "holdTap", tap: { code: "D" }, hold: { mods: ["LCTL"] }, profileId: "home" };
+const control = { kind: "holdTap", tap: { code: "D" }, hold: { mods: ["LCTL"] }, profileId: "home" } satisfies Binding;
 const held = (code: string): Binding => ({ ...control, tap: { code } });
 const setup = () => {
   const layout = tinyLayout([control, key("W"), key("E"), key("T")], [key("W"), none, key("R"), held("S")]);
-  layout.holdTapProfiles = [{ id: "home", name: "Home row", firmware: "qmk", options: { "tapping-term-ms": 200 } }];
+  layout.holdTapProfiles = [{ id: "home", name: "Home row", firmware: "qmk", options: { TAPPING_TERM: 200 } }];
   return layout;
 };
 const from = { layerId: "base", position: 0 };
@@ -82,7 +83,7 @@ test("a changed source, target or shared timing makes a copy stale", () => {
     expect(staleConflicts(before, next, [copy])).toHaveLength(index === 2 ? 0 : 1);
   }
   const later = setup();
-  later.holdTapProfiles[0]!.options["tapping-term-ms"] = 250;
+  later.holdTapProfiles[0]!.options.TAPPING_TERM = 250;
   expect(staleConflicts(before, later, [copy])).toHaveLength(1);
 });
 
@@ -120,7 +121,49 @@ test("a timing change at a destination with a different profile is a conflict to
   doc.holdTapProfiles.push({ id: "other", name: "Fast", firmware: "qmk", options: {} });
   doc.layers[0]!.bindings[1] = { ...control, profileId: "other", tap: { code: "W" } };
   const next = structuredClone(doc);
-  next.holdTapProfiles[1]!.options["tapping-term-ms"] = 160;
+  next.holdTapProfiles[1]!.options.TAPPING_TERM = 160;
   expect(staleConflicts(doc, next, [copy])).toHaveLength(1);
   expect(planHolds(doc, from, [to])?.ops).toEqual([copy]);
+});
+
+test("a copy checks inherited QMK timing but ignores unrelated or overridden settings", () => {
+  const original = setup();
+  const changed = setup();
+  changed.settings.push({ firmware: "qmk", key: "RGBLIGHT_LIMIT_VAL", value: 115 });
+  changed.settings.push({ firmware: "qmk", key: "TAPPING_TERM", value: 170 });
+  expect(staleConflicts(original, changed, [copy])).toEqual([]);
+  const inherit = { op: "upsertHoldTapProfile", profile: { ...original.holdTapProfiles[0]!, options: {} } } as const;
+  const conflict = [{ label: "setting qmk:TAPPING_TERM" }];
+  expect(staleConflicts(original, changed, [inherit, copy])).toEqual(conflict);
+  expect(staleConflicts(original, changed, [copy, inherit])).toEqual([]);
+  original.holdTapProfiles[0]!.options = {};
+  changed.holdTapProfiles[0]!.options = {};
+  expect(staleConflicts(original, changed, [copy])).toEqual(conflict);
+  const replace = { ...control, tap: { code: "W" }, profileId: "other" };
+  for (const doc of [original, changed]) {
+    doc.layers[0]!.bindings[1] = replace;
+    doc.holdTapProfiles.push({ id: "other", name: "Other", firmware: "qmk", options: {} });
+    doc.holdTapProfiles[0]!.options.TAPPING_TERM = 200;
+  }
+  expect(staleConflicts(original, changed, [copy])).toEqual(conflict);
+});
+
+test("the preview uses the profile or its inherited timing and leaves unreadable terms alone", () => {
+  const doc = setup();
+  const profile = doc.holdTapProfiles[0]!;
+  doc.settings.push({ firmware: "qmk", key: "TAPPING_TERM", value: 176 });
+  expect(holdTiming(control, doc)).toBe("Home row · 200 ms");
+  profile.options = {};
+  expect(holdTiming(control, doc)).toBe("Home row · 176 ms");
+  profile.options.TAPPING_TERM = "custom";
+  expect(holdTiming(control, doc)).toBe("Home row");
+  doc.firmware = "zmk";
+  profile.firmware = "zmk";
+  profile.options = {};
+  profile.id = "mt";
+  expect(holdTiming({ ...control, profileId: "mt" }, doc)).toBe("Home row · 200 ms");
+  doc.firmware = "kanata";
+  profile.firmware = "kanata";
+  profile.id = "home";
+  expect(holdTiming(control, doc)).toBe("Home row · 200 ms");
 });

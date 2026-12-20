@@ -5,7 +5,7 @@
 import type { BoardDefinition } from "../boards/schema.ts";
 import type { Slot } from "../layout/change.ts";
 import { deepEqual } from "../layout/equal.ts";
-import { ZMK_HOLD_TAP_OPTIONS } from "../layout/firmware-names.ts";
+import { QMK_TAP_HOLD_SETTINGS, ZMK_HOLD_TAP_OPTIONS } from "../layout/firmware-names.ts";
 import { isOppositeHand, readKanataProfile } from "../layout/kanata/profiles.ts";
 import type { Binding, HoldTapProfile, Layout } from "../layout/schema.ts";
 import type { Issue } from "./result.ts";
@@ -24,13 +24,6 @@ function* holdTaps(doc: Layout): Generator<HoldTapAt> {
 }
 
 const profileOf = (doc: Layout, id: string): HoldTapProfile | undefined => doc.holdTapProfiles.find((p) => p.id === id);
-
-/** QMK's tap-hold settings; a change to one retunes every hold-tap (05). */
-const QMK_TAP_HOLD_SETTINGS = new Set([
-  "TAPPING_TERM", "TAPPING_TERM_PER_KEY", "PERMISSIVE_HOLD", "PERMISSIVE_HOLD_PER_KEY", "CHORDAL_HOLD", "FLOW_TAP_TERM",
-  "QUICK_TAP_TERM", "QUICK_TAP_TERM_PER_KEY", "HOLD_ON_OTHER_KEY_PRESS", "HOLD_ON_OTHER_KEY_PRESS_PER_KEY", "RETRO_TAPPING",
-  "RETRO_TAPPING_PER_KEY", "TAPPING_FORCE_HOLD", "IGNORE_MOD_TAP_INTERRUPT",
-]);
 
 /**
  * Hold-tap keys whose binding is unchanged but whose feel is not: their profile's options differ

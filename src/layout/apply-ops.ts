@@ -1,6 +1,7 @@
 // Applies change ops to a layout document (03#proposals). Pure and shared by the editor, the
 // agent, the CLI and the validator, so all of them agree on what an op means.
 import type { ChangeOp, OpError, Slot } from "./change.ts";
+import { QMK_TAP_HOLD_SETTINGS } from "./firmware-names.ts";
 import { copyHold, swapTaps } from "./rewrap.ts";
 import type { Binding, Layer, Layout } from "./schema.ts";
 
@@ -22,17 +23,29 @@ export function applyOps(layout: Layout, ops: readonly ChangeOp[]): ApplyOpsResu
   return runOps(layout, ops);
 }
 
-export function profilesReadByHoldCopies(layout: Layout, ops: readonly ChangeOp[]): Set<string> {
-  const profiles = new Set<string>();
-  if (ops.some((op) => op.op === "copyHold")) runOps(layout, ops, profiles);
-  return profiles;
+type HoldReads = { profiles: Set<string>; settings: Set<string> };
+
+export function timingReadByHoldCopies(layout: Layout, ops: readonly ChangeOp[]): HoldReads {
+  const reads: HoldReads = { profiles: new Set(), settings: new Set() };
+  if (ops.some((op) => op.op === "copyHold")) runOps(layout, ops, reads);
+  return reads;
 }
 
-function runOps(layout: Layout, ops: readonly ChangeOp[], profiles?: Set<string>): ApplyOpsResult {
+function readHoldTiming(doc: Layout, binding: Binding, reads: HoldReads) {
+  if (binding.kind !== "holdTap") return;
+  reads.profiles.add(binding.profileId);
+  if (doc.firmware !== "qmk") return;
+  const profile = doc.holdTapProfiles.find((p) => p.id === binding.profileId);
+  for (const key of QMK_TAP_HOLD_SETTINGS) {
+    if (profile?.options[key] === undefined) reads.settings.add(key);
+  }
+}
+
+function runOps(layout: Layout, ops: readonly ChangeOp[], reads?: HoldReads): ApplyOpsResult {
   const doc = structuredClone(layout);
   for (const [index, op] of ops.entries()) {
     try {
-      applyOp(doc, op, profiles);
+      applyOp(doc, op, reads);
     } catch (err) {
       if (err instanceof OpFailure) return { ok: false, error: { index, code: err.code, message: err.message } };
       throw err;
@@ -77,7 +90,7 @@ function checkSlot(doc: Layout, at: Slot): Layer {
 
 const slotsEqual = (a: Slot, b: Slot) => a.layerId === b.layerId && a.position === b.position;
 
-function applyOp(doc: Layout, op: ChangeOp, profiles?: Set<string>): void {
+function applyOp(doc: Layout, op: ChangeOp, reads?: HoldReads): void {
   switch (op.op) {
     case "setSensorBindings": {
       const layer = layerOf(doc, op.layerId);
@@ -103,8 +116,10 @@ function applyOp(doc: Layout, op: ChangeOp, profiles?: Set<string>): void {
       const target = checkSlot(doc, op.to);
       const before = target.bindings[op.to.position];
       if (!source || !before) throw new OpFailure("unknown_ref", "Choose two keys to copy a hold.");
-      if (source.kind === "holdTap") profiles?.add(source.profileId);
-      if (before.kind === "holdTap") profiles?.add(before.profileId);
+      if (reads) {
+        readHoldTiming(doc, source, reads);
+        readHoldTiming(doc, before, reads);
+      }
       const after = copyHold(source, before);
       if ("skip" in after) throw new OpFailure("schema", `Cannot copy the hold. ${after.skip}`);
       target.bindings[op.to.position] = structuredClone(after);

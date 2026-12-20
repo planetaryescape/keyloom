@@ -4,6 +4,12 @@
 
 import type { Combo, HoldTapProfile } from "./schema.ts";
 
+export const QMK_TAP_HOLD_SETTINGS: ReadonlySet<string> = new Set([
+  "TAPPING_TERM", "TAPPING_TERM_PER_KEY", "PERMISSIVE_HOLD", "PERMISSIVE_HOLD_PER_KEY", "CHORDAL_HOLD", "FLOW_TAP_TERM",
+  "QUICK_TAP_TERM", "QUICK_TAP_TERM_PER_KEY", "HOLD_ON_OTHER_KEY_PRESS", "HOLD_ON_OTHER_KEY_PRESS_PER_KEY", "RETRO_TAPPING",
+  "RETRO_TAPPING_PER_KEY", "TAPPING_FORCE_HOLD", "IGNORE_MOD_TAP_INTERRUPT",
+]);
+
 /** A devicetree label or node name ZMK accepts: letters, digits and underscores. */
 export const labelOf = (id: string): string => id.replace(/[^A-Za-z0-9_]/g, "_");
 

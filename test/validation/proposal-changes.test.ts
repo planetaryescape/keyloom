@@ -19,7 +19,7 @@ function seeded(): Layout {
   layout.tapDances = [{ id: "esc-caps", name: "Escape or Caps", tap: { kind: "key", code: "ESCAPE" }, hold: { kind: "modifier", mods: ["LSFT"] }, termMs: 200 }];
   layout.combos = [{ id: "go-tools", name: "Tools", positions: [1, 3], layerIds: "all", output: { kind: "layer", action: "momentary", layerId: "tools" } }];
   layout.conditionalLayers = [{ id: "tri", ifLayerIds: ["symbols", "tools"], thenLayerId: "base" }];
-  layout.holdTapProfiles = [{ id: "home", name: "Home row", firmware: "qmk", options: { "tapping-term-ms": 200 } }];
+  layout.holdTapProfiles = [{ id: "home", name: "Home row", firmware: "qmk", options: { TAPPING_TERM: 200 } }];
   layout.settings = [{ firmware: "qmk", key: "TAPPING_TERM", value: 200 }];
   return layout;
 }
@@ -46,7 +46,7 @@ const cases: Array<{ op: ChangeOp; category: string }> = [
   { op: { op: "removeCombo", comboId: "go-tools" }, category: "Combos" },
   { op: { op: "upsertConditionalLayer", conditionalLayer: { id: "tri", ifLayerIds: ["symbols", "tools"], thenLayerId: "tools" } }, category: "Conditional layers" },
   { op: { op: "removeConditionalLayer", conditionalLayerId: "tri" }, category: "Conditional layers" },
-  { op: { op: "upsertHoldTapProfile", profile: { id: "home", name: "Home row revised", firmware: "zmk", options: { "tapping-term-ms": 240 } } }, category: "profile" },
+  { op: { op: "upsertHoldTapProfile", profile: { id: "home", name: "Home row revised", firmware: "qmk", options: { TAPPING_TERM: 240 } } }, category: "profile" },
   { op: { op: "setFirmwareSetting", setting: { firmware: "qmk", key: "TAPPING_TERM", value: 240 } }, category: "Firmware settings" },
   { op: { op: "removeFirmwareSetting", firmware: "qmk", key: "TAPPING_TERM" }, category: "Firmware settings" },
   { op: { op: "dropFunction", function: "key:F13", reason: "Synthetic allowance" }, category: "blocked" },

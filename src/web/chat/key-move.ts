@@ -1,7 +1,10 @@
+import { z } from "zod";
 import type { ChatSelection } from "../../api/http.ts";
 import { keyWords } from "../../layout/describe.ts";
+import { ZMK_HOLD_TAP_OPTIONS } from "../../layout/firmware-names.ts";
+import { readKanataProfile } from "../../layout/kanata/profiles.ts";
 import { kanataName, keyCodeInfo, type KeyCode } from "../../layout/keycodes.ts";
-import type { Binding, Layer, Layout, Mod } from "../../layout/schema.ts";
+import type { Binding, HoldTapProfile, Layer, Layout, Mod } from "../../layout/schema.ts";
 import { keyPressTitle, physicalKeyName, sidedModWords } from "../card/card-words.ts";
 import { readChord } from "../editor/chord.ts";
 import { bindingSummary, sameBinding, sortMods } from "../editor/draft.ts";
@@ -260,12 +263,24 @@ export function heldAction(binding: Extract<Binding, { kind: "holdTap" }>, layou
     : layerName(layout, binding.hold.layerId);
 }
 
+const milliseconds = z.number().int().positive();
+
+function holdTime(profile: HoldTapProfile, layout: Layout) {
+  if (profile.firmware === "kanata") {
+    const read = readKanataProfile(profile);
+    return read.ok ? read.spec.holdMs : undefined;
+  }
+  const term = profile.firmware === "zmk"
+    ? profile.options["tapping-term-ms"] ?? ZMK_HOLD_TAP_OPTIONS.get(profile.id)?.["tapping-term-ms"]
+    : profile.options.TAPPING_TERM ?? layout.settings.find((s) => s.firmware === "qmk" && s.key === "TAPPING_TERM")?.value;
+  return milliseconds.safeParse(term).data;
+}
+
 export function holdTiming(binding: Extract<Binding, { kind: "holdTap" }>, layout: Layout) {
   const profile = layout.holdTapProfiles.find((p) => p.id === binding.profileId);
   if (!profile) return "Unknown timing";
-  const term = profile.firmware === "kanata" ? profile.options["hold-ms"]
-    : profile.firmware === "zmk" ? profile.options["tapping-term-ms"] : profile.options.TAPPING_TERM;
-  return typeof term === "number" ? `${profile.name} · ${term} ms` : profile.name;
+  const term = holdTime(profile, layout);
+  return term === undefined ? profile.name : `${profile.name} · ${term} ms`;
 }
 
 export function moveAction(binding: Binding, layout: Layout): string {
