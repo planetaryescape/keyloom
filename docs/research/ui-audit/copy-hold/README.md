@@ -26,6 +26,12 @@ At 480 × 320, we checked the centre of every visible key on each of the four sa
 | --- | --- |
 | ![The lower rows on the Glove80 sit behind the layers.](landscape-before.png) | ![The Glove80, its thumb cluster, the change and three layers fit together.](landscape-saved.png) |
 
+## The first tap after a mouse hover opens the chooser
+
+In a 540 × 320 Chrome check, we hovered over D and tapped it using touch input. Chrome sent both `pointerdown` and `pointerup` to the D button, then sent `click` to the shared touch target. The first tap used to do nothing. After the fix it opened the chooser with D in focus. The next tap opened D’s key card. We captured this check before widening the keyboard on short screens.
+
+![D has focus in the MacBook key chooser after one tap.](hybrid-chooser.png)
+
 ## What passed on sample layouts
 
 - In 0.93.0, none of [six requests](../../../../test/web/copy-hold.test.ts) opened a local hold preview. During development all six worked in each of the [16 cases](../README.md#each-edit-should-work-in-all-16-cases). Use F as the source on Moonlander and D on the other boards.
