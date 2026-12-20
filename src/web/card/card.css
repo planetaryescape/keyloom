@@ -1098,6 +1098,15 @@
   line-height: 1;
 }
 
+.card-moves .card-icon.card-paste-hold {
+  width: auto;
+  min-width: 4.5rem;
+  padding-inline: var(--space-1);
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
 .card-moves .card-icon[data-ready="true"] {
   background: var(--surface-2);
   color: var(--ink);

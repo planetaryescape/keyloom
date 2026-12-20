@@ -1,7 +1,8 @@
 // Moving and copying keys (16#moving-and-copying-keys, D-091). Each function returns the ops for
 // one change set, so a swap, a drag, a paste and a quick-assign run each undo in one step.
 import type { ChangeOp, Slot } from "../../layout/change.ts";
-import { simpleTap, swapTaps } from "../../layout/rewrap.ts";
+import { bindingLegend } from "../../layout/legend.ts";
+import { copyHold, simpleTap, swapTaps } from "../../layout/rewrap.ts";
 import type { Binding, Layout } from "../../layout/schema.ts";
 import { physicalKeyName } from "../card/card-words.ts";
 import { bindingSummary, sameBinding } from "./draft.ts";
@@ -23,6 +24,55 @@ function transferable(layout: Layout, from: Slot, to: Slot): Binding | null {
 }
 
 export type Swap = Extract<ChangeOp, { op: "swapBindings" | "swapTaps" }>;
+export type MoveMode = Swap["op"] | "copy" | "copyHold";
+
+export function isCopy(mode: MoveMode) {
+  return mode === "copy" || mode === "copyHold";
+}
+
+export function holdCopy(layout: Layout, from: Slot, to: Slot) {
+  if (sameSlot(from, to)) return null;
+  const source = bindingAt(layout, from);
+  const before = bindingAt(layout, to);
+  if (source?.kind !== "holdTap" || !before) return null;
+  const after = copyHold(source, before);
+  if ("skip" in after || after.kind !== "holdTap" || sameBinding(before, after)) return null;
+  const op = { op: "copyHold", from, to } as const;
+  return { source, before, after, op };
+}
+
+export function planHolds(layout: Layout, from: Slot, targets: readonly Slot[]) {
+  const source = bindingAt(layout, from);
+  if (source?.kind !== "holdTap") return null;
+  const changes: NonNullable<ReturnType<typeof holdCopy>>[] = [];
+  const skipped: Slot[] = [];
+  let same = 0;
+  const seen = new Set<string>();
+  for (const to of targets) {
+    const id = `${to.layerId}:${to.position}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const change = holdCopy(layout, from, to);
+    if (change) changes.push(change);
+    else if (bindingAt(layout, to)?.kind === "holdTap") same++;
+    else skipped.push(to);
+  }
+  const singleLayer = changes.every(({ op }) => op.to.layerId === from.layerId);
+  const at = (binding: Binding, slot: Slot) => {
+    const tap = bindingLegend(binding, layout).tap || bindingSummary(binding, layout);
+    return singleLayer ? tap : `${tap} on ${layerName(layout, slot.layerId)}`;
+  };
+  const target = changes.length === 1 || changes.length === 2
+    ? changes.map(({ before, op }) => at(before, op.to)).join(" and ")
+    : `${changes.length} keys`;
+  const suffix = singleLayer ? ` on ${layerName(layout, from.layerId)}` : "";
+  const sourceKey = at(source, from);
+  return {
+    source, changes, skipped, same, ops: changes.map(({ op }) => op),
+    summary: `Copied the hold from ${sourceKey} to ${target}${suffix}`,
+    dropReason: `Replaced by the hold from ${sourceKey}${suffix}`,
+  };
+}
 
 export function swapOps(layout: Layout, a: Slot, b: Slot): Extract<Swap, { op: "swapBindings" }>[] | null {
   return transferable(layout, a, b) === null ? null : [{ op: "swapBindings", a, b }];

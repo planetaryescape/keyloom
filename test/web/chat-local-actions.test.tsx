@@ -1,13 +1,15 @@
 import { expect, spyOn, test } from "bun:test";
 import { createRef } from "react";
-import type { Slot } from "../../src/layout/change.ts";
+import { CheckRequestSchema } from "../../src/api/http.ts";
+import type { ChangeOp, Slot } from "../../src/layout/change.ts";
 import type { Layout } from "../../src/layout/schema.ts";
 import { reviewChecks } from "../../src/validation/review-checks.ts";
+import { validate } from "../../src/validation/validate.ts";
 import type { ReviewItem } from "../../src/validation/review-item.ts";
 import { ChatPanel } from "../../src/web/chat/ChatPanel.tsx";
 import type { ChatDrafts } from "../../src/web/chat/useChat.ts";
 import { matchCommands, type Command } from "../../src/web/chat/commands.ts";
-import type { PickKey } from "../../src/web/chat/key-move.ts";
+import type { KeyMove, PickKey } from "../../src/web/chat/key-move.ts";
 import { act, mount, setUpDom, type } from "../helpers/dom.tsx";
 import { loadFixture } from "../server/fixture.ts";
 
@@ -33,6 +35,8 @@ async function localChat({ ready = false, blocked = false, kanata = false, selec
 } = {}) {
   const paths: string[] = [];
   const calls: string[] = [];
+  const checked: ChangeOp[][] = [];
+  const moves: KeyMove[] = [];
   const highlights: (number | readonly number[] | null)[] = [];
   const pickKey = createRef<PickKey>();
   const edits: number[] = [];
@@ -40,6 +44,11 @@ async function localChat({ ready = false, blocked = false, kanata = false, selec
   const route = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const path = String(input);
     if (init?.method === "POST") paths.push(path);
+    if (path === "/api/layouts/daily/check") {
+      const body = CheckRequestSchema.parse(JSON.parse(String(init?.body)));
+      checked.push(body.ops);
+      return Response.json({ validation: validate(fixture.board, layout, body.ops) });
+    }
     if (path === "/api/chat/provider") return Response.json({
       active: { provider: "anthropic", model: "example", effort: "default" },
       lockedBy: "--provider",
@@ -78,6 +87,7 @@ async function localChat({ ready = false, blocked = false, kanata = false, selec
           find: (text) => matchCommands(text, { configs: [], currentId: "daily", boardName: fixture.board.name }).filter((command) => !kanata || command.kind !== "lab"),
           run: (command: Command) => {
             calls.push(command.kind);
+            if (command.kind === "key-move") moves.push(command);
             if (command.kind === "remap") edits.push(command.from);
             return !blocked;
           },
@@ -92,13 +102,45 @@ async function localChat({ ready = false, blocked = false, kanata = false, selec
     fetch.mockRestore();
     throw error;
   }
-  return { calls, paths, highlights, edits, pickKey, restore: () => fetch.mockRestore() };
+  return { calls, paths, highlights, edits, checked, moves, pickKey, restore: () => fetch.mockRestore() };
 }
 
 async function choiceKey(key: string, repeat = false) {
   const event = new window.KeyboardEvent("keydown", { key, repeat, bubbles: true, cancelable: true });
   await act(async () => document.activeElement?.dispatchEvent(event));
   expect(event.defaultPrevented).toBe(true);
+}
+
+for (const direct of [true, false]) {
+  test(direct ? "Ask copies just the requested hold without a provider" : "switching from the whole key to its hold checks the new preview before saving", async () => {
+    const chat = await localChat({ ready: !direct });
+    try {
+      const phrase = direct ? "Copy D's hold to W" : "Copy D to W";
+      await type(draftInput, phrase);
+      expect(document.querySelector(".bar-command")?.textContent).toContain(direct ? "Preview hold" : "Preview copy");
+      expect(chat.highlights.at(-1)).toBe(33);
+      await enter();
+      const button = () => document.querySelector<HTMLButtonElement>('dialog button[type=submit]');
+      if (!direct) {
+        const hold = document.querySelector<HTMLButtonElement>(".move-hold-choice");
+        expect(hold?.textContent).toContain("Left Command");
+        await act(async () => hold!.click());
+      }
+      expect(chat.checked.map((ops) => ops[0]?.op)).toEqual(direct ? ["copyHold"] : ["setBinding", "copyHold"]);
+      expect(chat.checked.at(-1)).toEqual([{ op: "copyHold", from: { layerId: "base", position: 33 }, to: { layerId: "base", position: 18 } }]);
+      expect(document.querySelector(".move-preview-row")?.textContent).toContain("Tap W, hold Left Command");
+      expect(button()?.textContent).toBe("Copy hold");
+      expect(chat.calls).toEqual([]);
+      await act(async () => button()!.click());
+      expect(chat.moves).toEqual([expect.objectContaining({ mode: "copyHold", from: 33, to: 18 })]);
+      expect(chat.calls).toEqual(["key-move"]);
+      expect(chat.paths).toEqual(Array(direct ? 1 : 2).fill("/api/layouts/daily/check"));
+      expect(document.querySelectorAll(".move-preview").length).toBe(0);
+      expect(document.querySelector<HTMLTextAreaElement>(draftInput)?.value).toBe("");
+    } finally {
+      chat.restore();
+    }
+  });
 }
 
 test("a pair on another layer offers a visit before a preview and keeps the request", async () => {

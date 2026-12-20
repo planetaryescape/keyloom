@@ -173,7 +173,8 @@ function Print({ legend, compactTap, unit, width, height, surface, short, floorP
         {breakable && compactTap !== undefined ? <span className="cap-tap cap-compact-probe" data-stretch={isCondensed(compactTap) ? "condensed" : undefined} style={{ fontSize: compactFit.size * unit }} aria-hidden="true">{withSpaceMark(compactTap)}</span> : null}
         {detail ? <span className="cap-detail" style={compactFits ? { fontSize: compactFit.size * unit } : undefined} data-stretch={isCondensed(compactTap ?? "") ? "condensed" : undefined} aria-hidden="true">{compactFits && compactTap !== undefined ? withSpaceMark(compactTap) : "…"}</span> : null}
         {legend.tap === "" ? null : (
-          <span className="cap-tap" data-stretch={stretch} data-one-line={plan?.fit.fits === true || undefined} style={{ fontSize: tapSize * unit }}>
+          <span className="cap-tap" data-stretch={stretch} data-one-line={plan?.fit.fits === true || undefined}
+            style={{ fontSize: tapSize * unit, translate: plan?.tapLift ? `0 ${-plan.tapLift * unit}px` : undefined }}>
             {breakable ? breakAtSeams(legend.tap) : withSpaceMark(tapText)}
           </span>
         )}

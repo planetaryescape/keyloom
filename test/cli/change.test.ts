@@ -36,6 +36,27 @@ async function setup() {
 }
 
 describe("the rung 2 loop: check, propose, apply, undo", () => {
+  test("copyHold keeps both taps and the source timing through preview, save and undo", async () => {
+    const { run, ops, cell, layoutId } = await setup();
+    const from = { layerId: "layer-0", position: 30 };
+    const to = { layerId: "layer-0", position: 26 };
+    const file = ops("hold", [{ op: "copyHold", from, to }]);
+    const source = await cell(30);
+    const dest = await cell(26);
+    const checked = json(await run(["change", "check", layoutId, "--ops", file]));
+    expect(checked).toMatchObject({ validation: { ok: true, diff: { changed: [to] } } });
+    const proposed = json(await run(["change", "propose", layoutId, "--ops", file, "--explain", "Give P the same Alt hold as S"]));
+    const preview = await run(["change", "show", proposed.change_set_id], { tty: true });
+    expect(preview.out).toContain("copy the hold and timing from layer-0:30 to layer-0:26, keeping its tap");
+    expect(await cell(26)).toEqual(dest);
+    const saved = json(await run(["change", "apply", proposed.change_set_id]));
+    expect(await cell(26)).toEqual({ ...source, tap: { code: "P" } });
+    expect(await cell(30)).toEqual(source);
+    expect((await run(["undo", layoutId, "--rev", saved.revision_id])).code).toBe(0);
+    expect(await cell(26)).toEqual(dest);
+    expect(await cell(30)).toEqual(source);
+  }, SLOW_RUNNER_MS);
+
   test("swapTaps previews a letter exchange and leaves the home row hold in place through Undo", async () => {
     const { run, ops, cell, layoutId } = await setup();
     const a = { layerId: "layer-0", position: 26 };

@@ -1,5 +1,7 @@
 # 10: CLI
 
+Source update, 2026-12-20. Use `copyHold` in `keyloom change check` to preview a hold and its timing on another key. `from` and `to` are slots. `keyloom change show` names both positions and says which tap stays put (D-734).
+
 Source update, 2026-12-20. `keyloom review show` can name the keys to hold and tap when a ZMK layer lacks a direct return key (D-733).
 
 Source update, 2026-12-20. If keyloom finished writing the current revision but could not confirm it, `keyloom sync status` gives the command to check that write (D-731).

@@ -99,6 +99,27 @@ describe("a cap's tap and front never overprint", () => {
     expect(plan.tap).toBe("Space");
   });
 
+  test("a MacBook letter and its hold both fit on the phone and the saved key", () => {
+    for (const [unit, floor, h] of [[33, 10, 0.95], [36, 11, 0.91], [30, 10, 0.91]] as const) {
+      const front = fitLegend("⌘", 1, HOLD_SIZE, { unit, floor }, true);
+      const plan = planPrint({ tap: "W" }, front.size, { w: 1, h }, { unit, floor }, "deck");
+      expect(plan.front).toBe(true);
+      expect(plan.tapBox.top - PRINT_FACE.deck.top).toBeGreaterThanOrEqual(0);
+      expect((plan.frontBox!.top - plan.tapBox.bottom) * unit).toBeGreaterThanOrEqual(0.99);
+      expect(plan.fit.size * unit).toBeGreaterThanOrEqual(floor - 1e-9);
+      expect(plan.frontBox!.bottom).toBeLessThanOrEqual(h);
+    }
+  });
+
+  test("an undersized deck still shows only the tap and a full-size one stays centred", () => {
+    const box = { w: 1, h: 0.95 };
+    const tiny = planPrint({ tap: "W" }, 10 / 20, box, { unit: 20, floor: 10 }, "deck");
+    expect(tiny.front).toBe(false);
+    const large = planPrint({ tap: "W" }, 11 / 58, box, { unit: 58, floor: 11 }, "deck");
+    expect(large.front).toBe(true);
+    expect(large.tapBox).toEqual(printBoxes(large.fit.size, null, box.h, "deck").tapBox);
+  });
+
   test("an ordinary cap keeps its hold at a laptop's sizes", () => {
     for (let unit = 34; unit <= 58; unit += 1) {
       const px = { unit, floor: unit < 44 ? 10 : LEGEND_FLOOR_PX };

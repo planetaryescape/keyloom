@@ -1,7 +1,8 @@
 // Applies change ops to a layout document (03#proposals). Pure and shared by the editor, the
 // agent, the CLI and the validator, so all of them agree on what an op means.
 import type { ChangeOp, OpError, Slot } from "./change.ts";
-import { swapTaps } from "./rewrap.ts";
+import { QMK_TAP_HOLD_SETTINGS } from "./firmware-names.ts";
+import { copyHold, swapTaps } from "./rewrap.ts";
 import type { Binding, Layer, Layout } from "./schema.ts";
 
 export type ApplyOpsResult = { ok: true; layout: Layout } | { ok: false; error: OpError };
@@ -19,10 +20,42 @@ class OpFailure extends Error {
  * here: the validator reports those on the finished document.
  */
 export function applyOps(layout: Layout, ops: readonly ChangeOp[]): ApplyOpsResult {
+  return runOps(layout, ops);
+}
+
+export type HoldReads = { profiles: Set<string>; settings: Set<string> };
+
+function finishHoldReads(doc: Layout, reads: HoldReads) {
+  for (const id of reads.profiles) readProfileTiming(doc, id, reads);
+  return reads;
+}
+
+export function timingReadByHoldCopies(layout: Layout, ops: readonly ChangeOp[]): HoldReads {
+  const reads: HoldReads = { profiles: new Set(), settings: new Set() };
+  if (!ops.some((op) => op.op === "copyHold")) return reads;
+  const result = runOps(layout, ops, reads);
+  return result.ok ? finishHoldReads(result.layout, reads) : reads;
+}
+
+function readHoldTiming(doc: Layout, binding: Binding, reads: HoldReads) {
+  if (binding.kind !== "holdTap") return;
+  reads.profiles.add(binding.profileId);
+  readProfileTiming(doc, binding.profileId, reads);
+}
+
+function readProfileTiming(doc: Layout, id: string, reads: HoldReads) {
+  if (doc.firmware !== "qmk") return;
+  const profile = doc.holdTapProfiles.find((p) => p.id === id);
+  for (const key of QMK_TAP_HOLD_SETTINGS) {
+    if (profile?.options[key] === undefined) reads.settings.add(key);
+  }
+}
+
+function runOps(layout: Layout, ops: readonly ChangeOp[], reads?: HoldReads): ApplyOpsResult {
   const doc = structuredClone(layout);
   for (const [index, op] of ops.entries()) {
     try {
-      applyOp(doc, op);
+      applyOp(doc, op, reads);
     } catch (err) {
       if (err instanceof OpFailure) return { ok: false, error: { index, code: err.code, message: err.message } };
       throw err;
@@ -31,10 +64,16 @@ export function applyOps(layout: Layout, ops: readonly ChangeOp[]): ApplyOpsResu
   return { ok: true, layout: doc };
 }
 
-export function expandTapSwaps(layout: Layout, ops: readonly ChangeOp[]) {
+export function expandKeyEdits(layout: Layout, ops: readonly ChangeOp[]) {
   const doc = structuredClone(layout);
-  return ops.flatMap((op): (ChangeOp & { tapSwap?: "first" | "second" })[] => {
-    applyOp(doc, op);
+  const reads: HoldReads = { profiles: new Set(), settings: new Set() };
+  const edits = ops.flatMap((op): (ChangeOp & { tapSwap?: "first" | "second"; holdFrom?: Slot })[] => {
+    applyOp(doc, op, reads);
+    if (op.op === "copyHold") {
+      const binding = checkSlot(doc, op.to).bindings[op.to.position];
+      if (!binding) throw new Error("Missing binding after copying a hold");
+      return [{ op: "setBinding", at: op.to, binding, holdFrom: op.from }];
+    }
     if (op.op !== "swapTaps") return [op];
     return [op.a, op.b].map((at, i) => {
       const binding = checkSlot(doc, at).bindings[at.position];
@@ -42,6 +81,7 @@ export function expandTapSwaps(layout: Layout, ops: readonly ChangeOp[]) {
       return { op: "setBinding", at, binding, tapSwap: i === 0 ? "first" : "second" };
     });
   });
+  return { edits, timing: finishHoldReads(doc, reads) };
 }
 
 const find = <T extends { id: string }>(items: T[], id: string) => items.findIndex((i) => i.id === id);
@@ -62,7 +102,7 @@ function checkSlot(doc: Layout, at: Slot): Layer {
 
 const slotsEqual = (a: Slot, b: Slot) => a.layerId === b.layerId && a.position === b.position;
 
-function applyOp(doc: Layout, op: ChangeOp): void {
+function applyOp(doc: Layout, op: ChangeOp, reads?: HoldReads): void {
   switch (op.op) {
     case "setSensorBindings": {
       const layer = layerOf(doc, op.layerId);
@@ -81,6 +121,20 @@ function applyOp(doc: Layout, op: ChangeOp): void {
       to.bindings[op.to.position] = from.bindings[op.from.position] as Binding;
       // Transparent would fall through to nothing on the base layer, so the vacated key says "none" there.
       from.bindings[op.from.position] = { kind: doc.layers[0] === from ? "none" : "transparent" };
+      return;
+    }
+    case "copyHold": {
+      const source = checkSlot(doc, op.from).bindings[op.from.position];
+      const target = checkSlot(doc, op.to);
+      const before = target.bindings[op.to.position];
+      if (!source || !before) throw new OpFailure("unknown_ref", "Choose two keys to copy a hold.");
+      if (reads) {
+        readHoldTiming(doc, source, reads);
+        readHoldTiming(doc, before, reads);
+      }
+      const after = copyHold(source, before);
+      if ("skip" in after) throw new OpFailure("schema", `Cannot copy the hold. ${after.skip}`);
+      target.bindings[op.to.position] = structuredClone(after);
       return;
     }
     case "swapTaps": {

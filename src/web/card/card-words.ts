@@ -29,6 +29,11 @@ export function keyPhrase(code: string, mods?: readonly Mod[]): string {
   return mods === undefined || mods.length === 0 ? key : `${modWords(mods)} + ${key}`;
 }
 
+export function tapPhrase(tap: Extract<Binding, { kind: "holdTap" }>["tap"], layout: Pick<Layout, "macros">): string {
+  if (tap.macroId) return layout.macros.find((macro) => macro.id === tap.macroId)?.name ?? tap.macroId;
+  return keyPhrase(tap.code, tap.mods);
+}
+
 export function physicalKeyName(code: string): string;
 export function physicalKeyName(code: string | undefined): string | undefined;
 export function physicalKeyName(code: string | undefined): string | undefined {
@@ -80,13 +85,16 @@ export function beforeTitle(before: Binding, after: Binding, layout: Parameters<
   return keyPressTitle(before, layout);
 }
 
+export function sidedModWords(mods: readonly Mod[]): string {
+  return mods.map((mod) => `${mod.startsWith("L") ? "Left" : "Right"} ${modWords([mod])}`).join(" + ");
+}
+
 export function modifierName(binding: Extract<Binding, { kind: "key" | "modifier" }>): string | undefined {
   if (binding.kind === "key") {
     if (binding.mods?.length || !isKeyCode(binding.code) || keyCodeInfo(binding.code).category !== "modifier") return undefined;
     return physicalKeyName(binding.code);
   }
-  const [only] = binding.mods;
-  return only && binding.mods.length === 1 ? `${only.startsWith("L") ? "Left" : "Right"} ${modWords(binding.mods)}` : undefined;
+  return binding.mods.length === 1 ? sidedModWords(binding.mods) : undefined;
 }
 
 /** The card's title: what the key is, said plainly ("S, or hold for Option", "Go to Navigation"). */
@@ -96,8 +104,7 @@ export function cardTitle(binding: Binding, layout: Pick<Layout, "layers" | "mac
     case "modifier": return modifierName(binding) ?? modWords(binding.mods);
     case "holdTap": {
       const hold = "mods" in binding.hold ? modWords(binding.hold.mods) : layerName(layout, binding.hold.layerId);
-      const tap = binding.tap.macroId ? (layout.macros.find((m) => m.id === binding.tap.macroId)?.name ?? binding.tap.macroId) : keyPhrase(binding.tap.code, binding.tap.mods);
-      return `${tap}, or hold for ${hold}`;
+      return `${tapPhrase(binding.tap, layout)}, or hold for ${hold}`;
     }
     case "layer": {
       const name = layerName(layout, binding.layerId);

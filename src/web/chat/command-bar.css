@@ -2245,8 +2245,22 @@ ul.proposal-chips,
 
 @media (pointer: coarse), (max-width: 900px) {
   .move-scope .choices-pills .choice,
-  .config-dialog:has(.move-scope) .config-dialog-foot button {
+  .config-dialog:has(.move-preview) .config-dialog-foot button,
+  .move-check summary,
+  .move-loss .link-button {
     min-height: 44px;
+  }
+
+  .config-dialog:has(.move-preview) .sheet-close {
+    --hit-size: 44px;
+    --offset: calc((var(--close-size) - var(--hit-size)) / 2);
+    width: var(--hit-size);
+    height: var(--hit-size);
+    margin: var(--offset) var(--offset) var(--offset) 0;
+  }
+
+  .move-loss .link-button {
+    display: block;
   }
 }
 
@@ -2275,6 +2289,12 @@ ul.proposal-chips,
   margin-left: auto;
 }
 
+.move-term {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+}
+
 @media (max-width: 360px) {
   .move-origin {
     gap: var(--space-2);
@@ -2282,6 +2302,10 @@ ul.proposal-chips,
 
   .move-origin .silhouette {
     width: 60px;
+  }
+
+  .move-hold .move-origin {
+    padding-inline: 0;
   }
 }
 
@@ -2323,6 +2347,11 @@ ul.proposal-chips,
   padding: 0;
   box-shadow: none;
   background: none;
+}
+
+.move-hold-choice {
+  min-height: 44px;
+  white-space: normal;
 }
 
 .move-check {
@@ -2378,6 +2407,12 @@ ul.proposal-chips,
   flex-wrap: wrap;
 }
 
+.config-dialog:has(.move-preview) .config-dialog-head {
+  align-items: center;
+  min-height: 30px;
+  overflow-wrap: anywhere;
+}
+
 @media (max-height: 560px) {
   .config-dialog:has(.move-preview) {
     max-height: calc(100dvh - var(--space-4));
@@ -2401,6 +2436,15 @@ ul.proposal-chips,
   .move-preview-row {
     gap: var(--space-2);
     padding: var(--space-2);
+  }
+
+  .move-hold {
+    gap: var(--space-1);
+    padding-top: var(--space-1);
+  }
+
+  .move-hold .move-preview-row {
+    padding-block: var(--space-1);
   }
 }
 

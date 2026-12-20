@@ -166,14 +166,17 @@ button.cap[data-travelling] .cap-body {
   pointer-events: none;
 }
 
-button.cap[data-travelling="tap"] .cap-body {
+button.cap:is([data-travelling="tap"], [data-travelling="hold"]) .cap-body,
+button.cap[data-travelling="hold"] .cap-front {
   overflow: visible;
 }
 
+button.cap[data-travelling="hold"] .cap-front,
 button.cap[data-travelling="tap"] .cap-face :is(.cap-tap, .cap-detail) {
   isolation: isolate;
 }
 
+button.cap[data-travelling="hold"] .cap-front::before,
 button.cap[data-travelling="tap"] .cap-face :is(.cap-tap, .cap-detail)::before {
   content: "";
   position: absolute;
@@ -183,6 +186,10 @@ button.cap[data-travelling="tap"] .cap-face :is(.cap-tap, .cap-detail)::before {
   background: var(--top-hi);
   box-shadow: 0 0 0 1px var(--pending-ink), 0 3px 8px rgb(0 0 0 / 25%);
   animation: carry-tap 390ms ease-in-out both;
+}
+
+button.cap[data-travelling="hold"] .cap-front::before {
+  inset: -0.3em 0;
 }
 
 @keyframes carry-tap {

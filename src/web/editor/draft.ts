@@ -1,7 +1,7 @@
 // The binding editor's working state. One Draft holds the parameters of every kind at once, so
 // switching Key to Hold-tap and back keeps what was typed (keymap-editor issue #225, 09-web-editor).
 // Pure, so the rules are tested without a browser.
-import { macroWords } from "../card/card-words.ts";
+import { macroWords, tapPhrase } from "../card/card-words.ts";
 import type { Binding, Layout, Macro, Mod, SlotAction, TapDance, SensorBinding } from "../../layout/schema.ts";
 import { MOD_ORDER } from "../../layout/functions.ts";
 import { modsWords } from "../../layout/describe.ts";
@@ -319,7 +319,8 @@ export function bindingSummary(binding: Binding, layout: Layout): string {
       return modsWords(sortMods(binding.mods));
     case "holdTap": {
       const hold = "mods" in binding.hold ? modsWords(sortMods(binding.hold.mods)) : layerName(binding.hold.layerId);
-      return `Tap ${keyWords(binding.tap.code, binding.tap.mods)}, hold ${hold}`;
+      const tap = binding.tap.macroId ? tapPhrase(binding.tap, layout) : keyWords(binding.tap.code, binding.tap.mods);
+      return `Tap ${tap}, hold ${hold}`;
     }
     case "layer":
       return `${ACTION_WORD[binding.action]} ${layerName(binding.layerId)}`;

@@ -169,6 +169,20 @@ test("a pen opens the chooser as a finger does", async () => {
   expect(document.querySelector(".touch-chooser")).not.toBeNull();
 });
 
+test("the first touch after a mouse hover lands on a key and clicks the restored group", async () => {
+  const calls = await board();
+  const cap = document.querySelector<HTMLButtonElement>('[data-key-index="2"]')!;
+  await act(async () => pointer("over"));
+  expect(target()?.dataset.mouseOver).toBe("true");
+  await act(async () => pointer("touch", cap));
+  expect(target()?.dataset.mouseOver).toBe("false");
+  await act(async () => cap.dispatchEvent(new window.PointerEvent("pointerup", { bubbles: true, pointerType: "touch" })));
+  expect(document.querySelector(".touch-chooser")).toBeNull();
+  await act(async () => target()?.dispatchEvent(new window.PointerEvent("click", { bubbles: true, pointerType: "touch" })));
+  expect(document.querySelector(".touch-chooser")).not.toBeNull();
+  expect(calls.filter((call) => call.startsWith("press"))).toEqual([]);
+});
+
 test("a mouse on a touch screen passes through the shared target to each key, and a finger brings the target back", async () => {
   const calls = await board();
   await act(async () => pointer("over"));

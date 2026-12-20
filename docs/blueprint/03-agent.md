@@ -1,5 +1,7 @@
 # 03: Agent
 
+Source update, 2026-12-20. Ask accepts **Copy D’s hold to W** locally. With two keys selected, **Copy hold** asks which key to copy if either would work. If a person asks for a whole key, the preview also offers just the hold when the other key has a tap to keep (D-734).
+
 Source update, 2026-12-20. Ask shows the first finding alongside **Review this config**. For a home-row timing hint it can demonstrate two letters from the saved layout. A MacBook typing request offers a local review (D-730).
 
 Source update, 2026-12-20. Ask accepts **swap taps on D and P** and **swap what D and P type** locally. With two keys selected, **swap their taps** uses that pair. When a key has a hold, choose **Taps only** or **Whole keys** and compare both keys before saving. See [the preview and Undo](../research/ui-audit/swap-taps/README.md) (D-729).
@@ -82,6 +84,7 @@ type ChangeOp =
   | { op: "moveBinding"; from: Slot; to: Slot }        // what was at `to` is displaced
   | { op: "swapBindings"; a: Slot; b: Slot }
   | { op: "swapTaps"; a: Slot; b: Slot }
+  | { op: "copyHold"; from: Slot; to: Slot }
   | { op: "addLayer"; layer: { id: string; name: string }; afterLayerId: string } // filled with transparent
   | { op: "removeLayer"; layerId: string }
   | { op: "renameLayer"; layerId: string; name: string }
@@ -100,6 +103,8 @@ type ChangeOp =
 Ops apply in order to a copy of the head document. `src/layout/apply-ops.ts` is a pure function, `(Layout, ChangeOp[]) => Layout | OpError`, shared by the editor, the agent, the CLI and the validator.
 
 `swapBindings` exchanges all actions. `swapTaps` exchanges two plain tap codes. Each position keeps its hold and timing profile. A shortcut, macro, modifier or gesture needs a different edit. If a tap cannot move, ask before proposing a whole-key swap.
+
+`copyHold` reads the hold and timing profile at `from` and keeps the tap at `to`. Operations before the copy can change which hold is there. Check the proposal on the target board. A tap dance and a custom firmware action keep their own settings.
 
 For encoder edits, read the sensor count and order first. On the Keebart Corne, four sensor slots represent two physical knobs; the key card changes alternate footprints together, but a CLI or agent proposal must provide all four entries. Presses use ordinary `setBinding` ops. [The encoder recipe](../encoder-layers.md) checks and applies a complete example without flashing.
 

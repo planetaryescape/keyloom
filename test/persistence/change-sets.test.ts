@@ -77,7 +77,7 @@ describe("migration 0002", () => {
   });
 });
 
-test("a tap swap stays one change and an earlier reader sees equivalent bindings in order", () => {
+test("a hold copy and a tap swap stay distinct and an earlier reader sees equivalent bindings in order", () => {
   const { db, layout: row, revision } = fresh();
   const a = { layerId: "layer-0", position: 26 };
   const b = { layerId: "layer-0", position: 30 };
@@ -86,6 +86,7 @@ test("a tap swap stays one change and an earlier reader sees equivalent bindings
     { op: "setBinding", at: c, binding: { kind: "key", code: "F17" } },
     { op: "swapTaps", a, b },
     { op: "swapTaps", a: b, b: c },
+    { op: "copyHold", from: b, to: c },
     { op: "setBinding", at: a, binding: { kind: "key", code: "P" } },
   ];
   for (const source of ["editor", "agent"] as const) {
@@ -94,13 +95,65 @@ test("a tap swap stays one change and an earlier reader sees equivalent bindings
     const raw = db.query<{ ops: string }, [string]>("SELECT ops FROM change_sets WHERE id = ?").get(cs.id);
     if (!raw) throw new Error("Missing change set");
     const earlier = ChangeOpSchema.array().parse(JSON.parse(raw.ops));
-    expect(earlier.map((op) => op.op)).toEqual(Array(6).fill("setBinding"));
+    expect(earlier.slice(-7).map((op) => op.op)).toEqual(Array(7).fill("setBinding"));
+    if (source === "editor") expect(earlier).toHaveLength(7);
+    else expect(earlier.length).toBeGreaterThan(7);
     const expected = applyOps(layout, requested);
     expect(expected.ok).toBe(true);
     expect(applyOps(layout, earlier)).toEqual(expected);
     const edited = applyOps(layout, [{ op: "setBinding", at: b, binding: { kind: "key", code: "Z" } }]);
     if (!edited.ok) throw new Error(edited.error.message);
     expect(staleConflicts(layout, edited.layout, earlier)).toEqual(staleConflicts(layout, edited.layout, requested));
+  }
+  db.close();
+});
+
+test("an earlier writer checks the original source, profile and inherited timing before applying a saved hold", () => {
+  const { db, layout: row, revision } = fresh();
+  const from = { layerId: "layer-0", position: 30 };
+  const to = { layerId: "layer-0", position: 6 };
+  const source = layout.layers[0]!.bindings[from.position]!;
+  if (source.kind !== "holdTap") throw new Error("Expected a hold");
+  const profile = layout.holdTapProfiles.find((p) => p.id === source.profileId)!;
+  const request: ChangeOp[] = [{ op: "copyHold", from, to }];
+  const cs = insertChangeSet(db, { layoutId: row.id, baseRevisionId: revision.id, source: "agent", ops: request, explanation: "Keep the letter", validation: { ok: true }, status: "proposed" });
+  const raw = db.query<{ ops: string }, [string]>("SELECT ops FROM change_sets WHERE id = ?").get(cs.id)!;
+  const earlier = ChangeOpSchema.array().parse(JSON.parse(raw.ops));
+  expect(earlier.some((op) => op.op === "copyHold")).toBe(false);
+  expect(applyOps(layout, earlier)).toEqual(applyOps(layout, request));
+  expect(findChangeSet(db, cs.id)?.ops).toEqual(request);
+  const check = (op: ChangeOp, conflict: boolean) => {
+    const next = applyOps(layout, [op]);
+    if (!next.ok) throw new Error(next.error.message);
+    const current = staleConflicts(layout, next.layout, request);
+    expect(current.length > 0).toBe(conflict);
+    expect(staleConflicts(layout, next.layout, earlier)).toEqual(current);
+    if (!conflict) expect(applyOps(next.layout, earlier)).toEqual(applyOps(next.layout, request));
+  };
+  check({ op: "setBinding", at: from, binding: { kind: "key", code: "Z" } }, true);
+  check({ op: "setBinding", at: to, binding: { kind: "key", code: "Y" } }, true);
+  check({ op: "upsertHoldTapProfile", profile: { ...profile, options: { ...profile.options, TAPPING_TERM: 217 } } }, true);
+  expect(profile.options.TAPPING_TERM).toBeUndefined();
+  check({ op: "setFirmwareSetting", setting: { firmware: "qmk", key: "TAPPING_TERM", value: 227 } }, true);
+  check({ op: "removeFirmwareSetting", firmware: "qmk", key: "PERMISSIVE_HOLD" }, profile.options.PERMISSIVE_HOLD === undefined);
+  check({ op: "setFirmwareSetting", setting: { firmware: "qmk", key: "RGBLIGHT_LIMIT_VAL", value: 114 } }, false);
+  markApplied(db, cs, { ok: true });
+  const saved = db.query<{ ops: string }, [string]>("SELECT ops FROM change_sets WHERE id = ?").get(cs.id)!;
+  expect(ChangeOpSchema.array().parse(JSON.parse(saved.ops))).toEqual(earlier.slice(-1));
+  expect(findChangeSet(db, cs.id)?.ops).toEqual(request);
+  db.close();
+});
+
+test("the writer owns hold checks and a misplaced check cannot hide a key edit", () => {
+  const { db, layout: row, revision } = fresh();
+  const at = { layerId: "layer-0", position: 6 };
+  const edit = { op: "setBinding", at, binding: { kind: "key", code: "F17" } } as const;
+  const marked = { ...edit, holdRead: true };
+  const cs = insertChangeSet(db, { layoutId: row.id, baseRevisionId: revision.id, source: "agent", ops: [marked], explanation: "Set F17", validation: { ok: true }, status: "proposed" });
+  expect(cs.ops).toEqual([edit]);
+  for (const malformed of [[marked], [edit, marked], [{ ...marked, holdFrom: at }], [{ ...marked, tapSwap: "first" }, edit]]) {
+    db.query("UPDATE change_sets SET ops = ? WHERE id = ?").run(JSON.stringify(malformed), cs.id);
+    expect(() => findChangeSet(db, cs.id)).toThrow(/hold (check|copy)/);
   }
   db.close();
 });

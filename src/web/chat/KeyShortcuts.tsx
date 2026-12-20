@@ -10,6 +10,7 @@ import { moveCap } from "./MoveKeys.tsx";
 import { keyLabel, layerName, slotKey } from "./proposal-facts.ts";
 import type { ChatDrafts } from "./useChat.ts";
 import { moveAction, moveBetween, type KeyMove } from "./key-move.ts";
+import { isCopy } from "../editor/move-ops.ts";
 
 export function DraftKeys({ layout, slots, drafts, canSend, onEdit }: {
   layout: Layout;
@@ -80,8 +81,8 @@ export function KeyShortcuts({ layout, board, geometry, layerId, selection, comp
       <div className="chat-pair-actions">
       {[swap, moveBetween(layout, layerId, a, b, true), moveBetween(layout, layerId, b, a, true)].map((move) => {
         if (!move) return null;
-        const Arrow = move.mode === "copy" ? ArrowRight : ArrowLeftRight;
-        const direction = sameTap && move.mode === "copy" ? `From ${name(move.from)}` : null;
+        const Arrow = isCopy(move.mode) ? ArrowRight : ArrowLeftRight;
+        const direction = sameTap && isCopy(move.mode) ? `From ${name(move.from)}` : null;
         return <button type="button" key={`${move.mode}-${move.from}-${move.to}`} className="local-pair" onClick={() => onPreview(move)} aria-label={`${move.label} ${direction ?? move.detail}`}>
           <span className="transfer-pair" aria-hidden="true">{cap(move.from)}<Arrow size={16} />{cap(move.to)}</span>
           <span>{move.label}{direction && <small>{direction}</small>}</span><ArrowRight size={15} aria-hidden="true" />

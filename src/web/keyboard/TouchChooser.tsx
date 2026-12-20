@@ -69,7 +69,12 @@ export function TouchChooser({ groups, describe, keys, magnify, onChoose }: Touc
       setMouseOver(false);
     };
     const onDown = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse") setMouseOver(false);
+      if (event.pointerType === "mouse") return;
+      if (overTarget(event.clientX, event.clientY)) {
+        pointer.current = event.pointerType;
+        opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      }
+      setMouseOver(false);
     };
     document.addEventListener("pointermove", onMove);
     document.addEventListener("pointerdown", onDown, true);
