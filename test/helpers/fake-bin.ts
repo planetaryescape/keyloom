@@ -98,7 +98,12 @@ case " $* " in *" --entrypoint sha256sum "*)
   for a in "$@"; do case "$a" in ${root}/*)
     if [ ! -f "$vol/\${a#${root}/}" ]; then echo "sha256sum: $a: No such file or directory" >&2; rc=1; continue; fi
     if [ "$n" -lt "$stale" ]; then hash=0000000000000000000000000000000000000000000000000000000000000000
-    else hash=$(shasum -a 256 "$vol/\${a#${root}/}" | cut -d' ' -f1); fi
+    else
+      file="$vol/\${a#${root}/}"
+      if command -v sha256sum >/dev/null 2>&1; then hash=$(sha256sum < "$file") || exit 1
+      else hash=$(shasum -a 256 < "$file") || exit 1; fi
+      hash=\${hash%% *}
+    fi
     printf '%s  %s\\n' "$hash" "$a";;
   esac; done
   exit $rc;;
