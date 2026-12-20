@@ -26,6 +26,10 @@ export { ZmkImportError, ZmkKeyCountError } from "./import-error.ts";
 
 export type ZmkImportResult = { layout: Layout; report: ImportReport; suggestedName: string };
 
+function builtinProfile(id: string): HoldTapProfile {
+  return { id, name: BUILTIN_NAMES[id] ?? id, firmware: "zmk", options: { ...BUILTIN_OPTIONS.get(id) } };
+}
+
 // Where each kind of verbatim block goes in the generated file; the importer sorts into the same order so
 // import, generate, import is stable (06).
 const SECTION_ORDER = ["include", "define", "cpp", "behavior", "macro", "root", "combo", "conditional", "top", "conf"] as const;
@@ -150,7 +154,7 @@ export async function importZmk(files: ZmkSourceFiles, board: BoardDefinition): 
         else options[p.name] = v;
       }
       if (ok) {
-        const base = profiles.get(target) ?? { id: target, name: BUILTIN_NAMES[target] as string, firmware: "zmk" as const, options: { ...BUILTIN_OPTIONS[target] } };
+        const base = profiles.get(target) ?? builtinProfile(target);
         profiles.set(target, { ...base, options: { ...base.options, ...options } });
         continue;
       }
@@ -194,7 +198,7 @@ export async function importZmk(files: ZmkSourceFiles, board: BoardDefinition): 
   // Built-ins are profiles only once something uses or adjusts them.
   for (const id of BUILTIN_PROFILES.keys()) {
     if (usedProfiles.has(id) && !profiles.has(id)) {
-      profiles.set(id, { id, name: BUILTIN_NAMES[id] as string, firmware: "zmk", options: { ...BUILTIN_OPTIONS[id] } });
+      profiles.set(id, builtinProfile(id));
     }
   }
   const holdTapProfiles = [

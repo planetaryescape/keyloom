@@ -3,6 +3,7 @@
 import type { ReviewFinding, ReviewFindings } from "../agent/ports.ts";
 import { keyName } from "../boards/key-names.ts";
 import { layerDisplayName } from "../layout/cap-words.ts";
+import type { Slot } from "../layout/change.ts";
 import type { ReviewActivity, ReviewWorkload } from "../layout/review-workload.ts";
 import type { Layout } from "../layout/schema.ts";
 import { type ChangeSetRow, findChangeSet, listChangeSets } from "../persistence/change-sets.ts";
@@ -13,9 +14,10 @@ import {
 } from "../persistence/reviews.ts";
 import { type FixedItem, type ReviewItem } from "../validation/review-item.ts";
 import { reviewChecks } from "../validation/review-checks.ts";
+import { rollRepair } from "../validation/roll-repair.ts";
 import type { App } from "./context.ts";
 import { NotFoundError } from "./errors.ts";
-import { getLayout } from "./layouts.ts";
+import { getLayout, type LayoutView } from "./layouts.ts";
 import { reviewFreshness } from "./review-freshness.ts";
 import type { BehaviorEvidence } from "../layout/review-evidence.ts";
 import { isReviewCurrent } from "../layout/review-evidence.ts";
@@ -90,6 +92,21 @@ export function showReview(app: App, ref: string): ReviewView {
   return result;
 }
 
+export function rollRepairs(app: App, view: LayoutView, findingId?: string) {
+  const { local, review, headRevisionId } = showReview(app, view.layout.id);
+  if (view.revision.id !== headRevisionId || review?.ai.status === "pending" || review?.ai.status === "running") return [];
+  const findings = local ?? (isReviewCurrent(review, headRevisionId) ? review : null);
+  return (findings?.items ?? []).flatMap((item) => {
+    if (findingId !== undefined && item.id !== findingId) return [];
+    const fix = rollRepair(view.board.definition, view.document, item);
+    return fix ? [fix] : [];
+  });
+}
+
+export function reviewKeyName(view: LayoutView, slot: Slot) {
+  return keyName(view.board.definition, view.document, slot, { geometry: view.board.geometry });
+}
+
 /**
  * A title or body with its key and layer markers written as words, for the CLI: "S hold ⌥ (left ring, home row, Layer 0)" and "Magic layer".
  * The review's own revision is read, so a review of an older version still names its keys as they were.
@@ -101,7 +118,7 @@ function wordsFor(app: App, review: Pick<BoardReview, "layoutId" | "revisionId">
       const layer = view.document.layers.find((l) => l.id === layerId);
       if (layer === undefined) return whole;
       if (kind === "layer" || position === undefined) return layerDisplayName(layer.name);
-      return keyName(view.board.definition, view.document, { layerId, position: Number(position) }, { geometry: view.board.geometry });
+      return reviewKeyName(view, { layerId, position: Number(position) });
     });
 }
 

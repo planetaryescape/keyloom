@@ -6,6 +6,13 @@ import { demonstration } from "../../src/web/chat/ShortcutDemo.tsx";
 import { pressTiming } from "../../src/web/keyboard/demonstration.ts";
 import { key, none, tinyLayout } from "../helpers/workload.ts";
 
+test("the second tap in a roll overlaps the first before the letters appear", () => {
+  const { first, second, result } = pressTiming("roll");
+  expect(second.delay).toBeGreaterThan(first.delay);
+  expect(second.delay + 76).toBeLessThan(first.delay + first.duration - 120);
+  expect(result).toBeGreaterThan(second.delay + 76);
+});
+
 test("every example resolves on the visible layer without a second choice", () => {
   const doc = tinyLayout([key("Q"), key("W"), key("A"), key("A")], [none, none, none, none]);
   const search = keySearch(doc);

@@ -22,7 +22,7 @@ interface Input {
   /** The change was written but the new layout couldn't be read back: say it is applied, with a way to show it. */
   onNotShown: (error: unknown) => void;
   /** The layout moved on under the change: nothing was written. */
-  onStale: () => void;
+  onStale: (rollFindingId?: string) => void;
 }
 
 // The validator marks a problem the layout already had; only news about this change is worth a toast.
@@ -33,15 +33,15 @@ const refused = (message: string, extra: Partial<Omit<Extract<ChangeOutcome, { o
 });
 
 /** One change set, applied and then shown. The read after it has its own catch (R6-03). Exported for its test. */
-export async function applyOps({ token, layoutRef, revisionId, onChanged, onNotShown, onStale }: Input, ops: ChangeOp[], summary: string): Promise<ChangeOutcome> {
+export async function applyOps({ token, layoutRef, revisionId, onChanged, onNotShown, onStale }: Input, ops: ChangeOp[], summary: string, rollFindingId?: string): Promise<ChangeOutcome> {
   try {
-    const applied = await applyChange(token, layoutRef, { baseRevisionId: revisionId, ops, summary: summary.slice(0, 200) });
+    const applied = await applyChange(token, layoutRef, { baseRevisionId: revisionId, ops, summary: summary.slice(0, 200), rollFindingId });
     // Once the change is written, a failed read must not come back as "not applied".
     const shown = await readAfterApply(() => onChanged(applied, ops), onNotShown);
     return { ok: true, shown, warnings: applied.validation.warnings.filter((issue) => !issue.message.includes(ALREADY_SO)).map((issue) => issue.plain ?? issue.message) };
   } catch (error) {
     if (error instanceof ApiError && error.status === 409 && error.code?.startsWith("stale")) {
-      onStale();
+      onStale(rollFindingId);
       return refused("The layout changed while you were editing.", { stale: true });
     }
     if (error instanceof ApiError && error.validation !== undefined) {
@@ -60,11 +60,11 @@ export async function applyOps({ token, layoutRef, revisionId, onChanged, onNotS
 export function useChange({ token, layoutRef, revisionId, onChanged, onNotShown, onStale }: Input) {
   const busy = useRef(false);
   return useCallback(
-    async (ops: ChangeOp[], summary: string): Promise<ChangeOutcome> => {
+    async (ops: ChangeOp[], summary: string, rollFindingId?: string): Promise<ChangeOutcome> => {
       if (busy.current) return refused("Another change is still being saved.");
       busy.current = true;
       try {
-        return await applyOps({ token, layoutRef, revisionId, onChanged, onNotShown, onStale }, ops, summary);
+        return await applyOps({ token, layoutRef, revisionId, onChanged, onNotShown, onStale }, ops, summary, rollFindingId);
       } finally {
         busy.current = false;
       }

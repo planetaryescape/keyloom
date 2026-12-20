@@ -1,5 +1,5 @@
-import { Check, CircleCheck, FileText, Layers, LoaderCircle, Square, X } from "lucide-react";
-import { Fragment, useState, type ReactNode } from "react";
+import { ArrowRight, Check, CircleCheck, FileText, Layers, LoaderCircle, Square, X } from "lucide-react";
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ChatProviderStatus, ProposalCard } from "../../api/http.ts";
 import type { BoardReview } from "../../api/review.ts";
 import type { Layout } from "../../layout/schema.ts";
@@ -28,6 +28,7 @@ import { APPLIED_NOT_SHOWN, type ApplyFailure, aiMissingWords, appliedNotShown, 
 import { type Review, asFailure, reviewDisplay } from "./useReview.ts";
 import { SuggestionTestResults, WorkloadTests } from "./WorkloadTests.tsx";
 import { ReviewKeys } from "./ReviewKeys.tsx";
+import { RollPreview, rollRisk, type RollControls } from "./RollPreview.tsx";
 import "./review.css";
 
 export type Rows = Readonly<Record<string, readonly number[]>>;
@@ -155,8 +156,9 @@ function bodyOf(item: ReviewItem, rows: Rows): string {
 
 // The board review in the side column (D-340): Problems, then Suggestions, then Hints, in plain words with keys as caps. Every action is
 // a visible button. A suggestion is a ready proposal: pin it to see it on the board, apply it, or say not this.
-export function ReviewPanel({ token, review: r, layout, board, rows, boardName, configName, proposals, pinnedId, onPin, onApply, geometry, onEditKey, onShowLayer, onPractice, onPlanRepair, onClose, proposalsFailure = null, onReadProposals }: {
+export function ReviewPanel({ token, review: r, layout, board, rows, boardName, configName, proposals, pinnedId, onPin, onApply, geometry, onEditKey, onShowLayer, onPractice, onPlanRepair, onClose, proposalsFailure = null, onReadProposals, rolls }: {
   token: string;
+  rolls?: RollControls;
   review: Review;
   layout: Layout;
   board: BoardDefinition;
@@ -233,6 +235,16 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
   const activeProvider = provider.status?.active?.provider;
   const creditsUrl = activeProvider === "anthropic" || activeProvider === "openrouter" ? CREDITS_PAGES[activeProvider] : undefined;
   const { loading, local } = reviewDisplay(r);
+  const origin = useRef<{ id: string; top: number } | null>(null);
+  const restored = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (rolls?.preview || !origin.current) return;
+    const button = restored.current;
+    const scroller = button?.closest(".br-body");
+    if (scroller) scroller.scrollTop = origin.current.top;
+    button?.focus({ preventScroll: true });
+    origin.current = null;
+  }, [rolls?.preview]);
   const readFailed = loading && r.readFailed;
   const now = Date.now();
   const card = (item: ReviewItem) => (item.proposalId === null ? undefined : proposals?.find((p) => p.changeSetId === item.proposalId && p.status === "proposed"));
@@ -261,16 +273,20 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
     configName,
     now,
   );
+  const oneFix = rolls?.fixes.length === 1 && (local ?? review)?.items.filter((item) => item.dismissedAt === null).length === 1;
+  const checked = oneFix && <p className="br-quiet">{headline.title.replace(/[.]$/, "")}. {headline.lead}</p>;
   const head = (
     <header className="br-head">
       <div>
         <p className="br-eyebrow"><FileText size={13} aria-hidden="true" />Board review · {boardName}</p>
-        <h2>{loading && !readFailed ? <LoaderCircle size={18} className="spin" aria-hidden="true" /> : null}{headline.title}</h2>
-        <p className="br-lead" {...(loading && !readFailed ? { role: "status" } : {})}>{headline.lead}</p>
+        <h2>{loading && !readFailed ? <LoaderCircle size={18} className="spin" aria-hidden="true" /> : null}{oneFix ? "Quick taps can trigger a hold" : headline.title}</h2>
+        {!oneFix && <p className="br-lead" {...(loading && !readFailed ? { role: "status" } : {})}>{headline.lead}</p>}
       </div>
       <button type="button" className="sheet-close" aria-label="Close the review" onClick={onClose}><X size={16} aria-hidden="true" /></button>
     </header>
   );
+
+  if (rolls?.preview) return <RollPreview token={token} controls={rolls} fix={rolls.preview} board={board} geometry={geometry} layout={layout} name={configName} />;
 
   if (loading) return (
     <section className="br-panel" aria-label="Board review" aria-busy={!readFailed}>
@@ -303,10 +319,20 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
   const toggleHidden = hidden.length === 0 ? null : <button type="button" className="sheet-action" disabled={stale} aria-expanded={showHidden} onClick={() => setShowHidden((v) => !v)}>{showHidden ? "Collapse hidden findings" : "Show hidden"}</button>;
   const canNavigate = !stale && !r.busy && !r.readFailed && !loading && applying === null;
 
-  const findingCard = (item: ReviewItem) => (
-    <article key={item.id} className="br-item" data-kind={item.kind} data-stale={stale}>
-      <h4><i className="br-kind" data-kind={item.kind} aria-hidden="true" /><ReviewText text={item.title} layout={layout} rows={rows} /></h4>
-      <p><ReviewText text={bodyOf(item, rows)} layout={layout} rows={rows} /></p>
+  const findingCard = (item: ReviewItem) => {
+    const fix = rolls?.fixes.find((candidate) => candidate.findingId === item.id);
+    return (
+    <article key={item.id} className="br-item" data-kind={item.kind} data-stale={stale} data-only-fix={oneFix || undefined}>
+      {!oneFix && <h4><i className="br-kind" data-kind={item.kind} aria-hidden="true" /><ReviewText text={item.title} layout={layout} rows={rows} /></h4>}
+      <p>{fix ? rollRisk(layout, fix.example) : <ReviewText text={bodyOf(item, rows)} layout={layout} rows={rows} />}</p>
+      {fix && rolls && canNavigate && <button type="button" className="bar-apply br-preview-fix" ref={(button) => {
+        if (origin.current?.id === item.id) restored.current = button;
+      }} disabled={rolls.busy} onClick={(event) => {
+        origin.current = { id: item.id, top: event.currentTarget.closest(".br-body")?.scrollTop ?? 0 };
+        rolls.onShow(fix);
+      }}>
+        Preview fix <ArrowRight size={16} aria-hidden="true" />
+      </button>}
       <div className="br-meta">
         <span className="br-src">{foundBy(item.source)}</span>
         {item.layers.length ? <span>{item.layers.length} {item.layers.length === 1 ? "layer" : "layers"}</span>
@@ -329,7 +355,8 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
         {review && !local && <button type="button" className="sheet-action" disabled={r.busy || r.stale || loading} onClick={() => onPlanRepair(item)}>Plan a repair</button>}
       </div>
     </article>
-  );
+    );
+  };
 
   if (review === null || local) {
     const findings = local && grouped(local);
@@ -339,6 +366,7 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
         <div className="br-body">
           {findings?.problems.map(findingCard)}
           {findings?.hints.map(findingCard)}
+          {checked}
           {toggleHidden}
           {hiddenList}
           {review && <p className="br-quiet">{local?.revisionId !== review.revisionId
@@ -471,7 +499,8 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
         ) : null}
         {g.problems.length === 0 ? null : group("Problems", g.problems.length, g.problems.map(finding))}
         {loose.length === 0 ? null : group("Suggestions", loose.length, loose.map(suggestion))}
-        {g.hints.length === 0 ? null : group("Hints", g.hints.length, g.hints.map(finding))}
+        {oneFix ? g.hints.map(finding) : g.hints.length === 0 ? null : group("Hints", g.hints.length, g.hints.map(finding))}
+        {checked}
         {fixedNow.length === 0 ? null : group("Resolved", fixedNow.length, fixedNow.map(fixed))}
         {workloadTests}
 
@@ -481,7 +510,7 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
         ) : (review.ai.status === "unavailable" || review.ai.status === "failed") && missing !== null ? (
           // Plain words and the one thing to do; the engine's reason is for whoever wants it, behind Details.
           <div className="br-ai-missing">
-            <p className="br-ai-words">{missing.words}</p>
+            <p className="br-ai-words">{rolls?.fixes.length && review.ai.status === "unavailable" && review.ai.model === null ? "You can save the fix above. Set up chat for more suggestions." : missing.words}</p>
             <div className="br-actions br-actions-start">
               {missing.actions.includes("credits") && creditsUrl !== undefined ? (
                 <a className="sheet-action" href={creditsUrl} target="_blank" rel="noreferrer">Add credits</a>

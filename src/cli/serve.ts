@@ -10,6 +10,7 @@ import type { RestartBackend } from "../server/restart-routes.ts";
 import type { LogBackend } from "../server/log-routes.ts";
 import { serverLog, showServerLog } from "../app/server-log.ts";
 import { appChatBackend } from "./chat-backend.ts";
+import { shellWord } from "./output.ts";
 import { appConfigsBackend } from "./configs-backend.ts";
 import { appKeyboardsBackend } from "./keyboards-backend.ts";
 import { appLabBackend } from "./lab-backend.ts";
@@ -89,9 +90,6 @@ export type ServeOptions = {
   /** Where keyloom's log is and how it opens (R8-09); from the desktop app's LOG_FILE_ENV and macOS's `open` when omitted. Tests pass a fake. */
   log?: LogBackend;
 };
-
-// A path with anything but these characters is quoted for a POSIX shell. The CLI may not import the firmware's shellQuote (module table).
-const shellWord = (word: string): string => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`);
 
 /** The line that starts this server again in a terminal: `keyloom serve` with the data directory, port and provider it was started with. */
 export function restartCommand(opts: { dataDir?: string | undefined; port: string; provider?: ProviderId | undefined }): string {

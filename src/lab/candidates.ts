@@ -50,7 +50,7 @@ function effective(layout: Layout, board: BoardDefinition, profile: HoldTapProfi
   const own = profile.options[key];
   if (own !== undefined) return own;
   if (profile.firmware === "qmk") return qmkGlobal(layout, key) ?? board.settingDefaults?.[key];
-  return BUILTIN_OPTIONS[profile.id]?.[key];
+  return BUILTIN_OPTIONS.get(profile.id)?.[key];
 }
 
 const num = (v: unknown, fallback: number): number => (typeof v === "number" ? v : fallback);
@@ -206,7 +206,7 @@ function zmkFlagCandidates(layout: Layout, board: BoardDefinition, profile: Hold
 function zmkChordalCandidate(layout: Layout, board: BoardDefinition, profile: HoldTapProfile): Candidate | undefined {
   if (profile.options["hold-trigger-key-positions"] !== undefined) return undefined;
   const left = new Set(board.hands.left);
-  const base = { ...(BUILTIN_OPTIONS[profile.id] ?? {}), ...profile.options };
+  const base = { ...(BUILTIN_OPTIONS.get(profile.id) ?? {}), ...profile.options };
   const ids = { left: `${profile.id}-left`, right: `${profile.id}-right` };
   if (layout.holdTapProfiles.some((p) => p.id === ids.left || p.id === ids.right)) return undefined;
   const uses = layout.layers.flatMap((layer) =>

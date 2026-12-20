@@ -1,10 +1,11 @@
 export type Demonstration = {
   first: number;
   second: number;
-  action: "hold" | "toggle" | "tap" | "together";
+  action: "hold" | "toggle" | "tap" | "together" | "roll";
 };
 
 export function pressTiming(action: Demonstration["action"]) {
+  if (action === "roll") return { first: { delay: 270, duration: 440 }, second: { delay: 436, duration: 260 }, result: 580 };
   const second = action === "together" ? 120 : 470;
   return {
     first: { delay: 120, duration: action === "hold" ? 700 : 260 },
@@ -31,8 +32,11 @@ export function demonstrate(action: Demonstration["action"], first?: Element | n
   const animations = [
     press(first, timing.first),
     press(second, timing.second),
-    output?.animate?.([{ opacity: 0.6, scale: "0.97" }, { opacity: 1, scale: "1" }],
-      { delay: timing.result, duration: 220, fill: "backwards", easing: "ease-out" }),
+    ...(action === "roll" ? Array.from(output?.children ?? [], (letter, index) =>
+      letter.animate?.([{ opacity: 0, translate: "0 12%" }, { opacity: 1, translate: "0 0%" }],
+        { delay: timing.result + index * 110, duration: 160, fill: "backwards", easing: "ease-out" }))
+      : [output?.animate?.([{ opacity: 0.6, scale: "0.97" }, { opacity: 1, scale: "1" }],
+        { delay: timing.result, duration: 220, fill: "backwards", easing: "ease-out" })]),
   ];
   return () => {
     for (const animation of animations) {

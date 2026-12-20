@@ -111,6 +111,7 @@ export const ParseBindingResponseSchema = z.discriminatedUnion("ok", [
 export type ParseBindingResponse = z.infer<typeof ParseBindingResponseSchema>;
 
 export const ApplyRequestSchema = CheckRequestSchema.extend({
+  rollFindingId: z.string().min(1).optional(),
   // One line for the revision history, such as "Layer 2, key 31: Left Alt".
   summary: z.string().min(1).max(200),
   // Why, if the person wants keyloom to remember it: a later change to these keys brings it back (08).
