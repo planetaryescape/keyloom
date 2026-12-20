@@ -17,9 +17,10 @@ test("an older Glove80 check gets the route on its own revision, with its identi
     app.db.query("UPDATE review_items SET title = ?, body = ? WHERE review_id = ? AND id = ?").run("Old title", "Old warning", review.id, id);
     expect(showReview(app, layoutId).review?.items).toEqual(review.items);
     const read = () => reviewFindings(app, layoutId).review?.items.find((item) => item.id === id);
-    expect(read()?.body).toContain("Space hold Nav (left thumb");
-    expect(read()?.body).toContain("3 (left middle");
-    expect(read()?.body).toContain("200 ms");
+    expect(read()?.body).toContain("Start with all keys up and only Layer Magic active over Base.");
+    expect(read()?.body).toContain("Press Space hold Nav (left thumb, inner, Base) and hold it for over 200 ms");
+    expect(read()?.body).toContain("While holding it, tap 3 (left middle, number row, Base) to return to Base. Then let go.");
+    expect(read()?.body).not.toContain("hold Space hold");
     dismissReviewItem(app, layoutId, id, () => 28);
     expect(read()).toBeUndefined();
     expect(showReview(app, layoutId).review?.items.find((item) => item.id === id)?.dismissedAt).toBe(28);

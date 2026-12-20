@@ -49,7 +49,7 @@ export function layerTrapWords(doc: Layout, layerId: string, slots: readonly Slo
   const wait = route.waitMs ? ` for over ${route.waitMs} ms` : "";
   return {
     title,
-    body: `With only ${layer(layerId)} active over ${home}, hold ${down}${wait} to open ${layer(route.viaId)}. Keep holding, tap ${back}, then let go. That returns you to ${home}.`,
+    body: `Start with all keys up and only ${layer(layerId)} active over ${home}. Press ${down} and hold it${wait} to open ${layer(route.viaId)}. While holding it, tap ${back} to return to ${home}. Then let go.`,
   };
 }
 
