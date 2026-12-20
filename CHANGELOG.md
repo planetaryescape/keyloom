@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.90.1](https://github.com/planetaryescape/keyloom/compare/v0.90.0...v0.90.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* keep Enter working after choosing Drop or Keep ([c2cb30b](https://github.com/planetaryescape/keyloom/commit/c2cb30b06f41b13b429ea8335851d7083d47294f))
+* keep MacBook selection checks visible in both themes ([0149207](https://github.com/planetaryescape/keyloom/commit/0149207fff369c940637789c2b591d552d711c3a))
+* keep the board legible and responsive with a key open ([83e6ef5](https://github.com/planetaryescape/keyloom/commit/83e6ef545c6d523cea8bc8dca75c569f9f80209e))
+* show choices for missing keys above the phone save bar ([dd4fdc9](https://github.com/planetaryescape/keyloom/commit/dd4fdc90d8ab43445a198b0616bed467cef89766))
+* use the same modifier names on the board and in tap and hold previews ([3714a4d](https://github.com/planetaryescape/keyloom/commit/3714a4dcd1039ee66f4d6731fa34b00ea4019d1d))
+
+
+### Performance Improvements
+
+* keep the keyboard responsive and readable while editing a key ([f4da73d](https://github.com/planetaryescape/keyloom/commit/f4da73d1f8c891a586a57c2d4811686e8832cbc6))
+* update only the keys that change during an edit ([fbb1a75](https://github.com/planetaryescape/keyloom/commit/fbb1a752266892b1fa040abaccad9bd732e93d13))
+
 ## [0.90.0](https://github.com/planetaryescape/keyloom/compare/v0.89.0...v0.90.0) (2026-12-20)
 
 
