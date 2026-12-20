@@ -247,7 +247,7 @@ function qmkLayoutWide(layout: Layout, bias: Bias): Candidate[] {
   if (bias.hold > 0 && !chordal) {
     out.push({
       id: "layout:CHORDAL_HOLD:on", scope: { kind: "layout" }, family: "layout:CHORDAL_HOLD",
-      title: "Turn on chordal hold: a tap-hold key only holds when the next key is on the other hand",
+      title: "Use chordal hold for same-hand rolls",
       ops: [{ op: "setFirmwareSetting", setting: { firmware: "qmk", key: "CHORDAL_HOLD", value: true } }],
     });
   }

@@ -6,6 +6,27 @@ import "./replay.css";
 
 type Suggestion = LabReadout["suggestions"][number];
 
+export function ReplayScope({ suggestion }: { suggestion: Suggestion }) {
+  const { affected, proposal } = suggestion;
+  if (!affected?.length || !proposal) return <p className="lab-lead">We replayed your keys with this setting.</p>;
+  const total = affected.reduce((count, layer) => count + layer.keys.length, 0);
+  const chordal = proposal.ops.some((op) => op.op === "setFirmwareSetting" && op.setting.key === "CHORDAL_HOLD" && op.setting.value === true);
+  return (
+    <div className="lab-lead">
+      <details className="lab-scope">
+        <summary>{total} {total === 1 ? "binding" : "bindings"} on {affected.length} {affected.length === 1 ? "layer" : "layers"}</summary>
+        {affected.map(({ layer, keys }, i) => (
+          <section key={`${i}-${layer}`}>
+            <h3>{layer} · {keys.length}</h3>
+            <ul>{keys.map((key, j) => <li key={`${j}-${key}`}>{key}</li>)}</ul>
+          </section>
+        ))}
+      </details>
+      {chordal && <p>For shortcuts on one hand, wait for the hold.</p>}
+    </div>
+  );
+}
+
 export function ReplayCounts({ suggestion }: { suggestion: Suggestion }) {
   const { before, after, removed, introduced } = suggestion;
   return (

@@ -1,11 +1,9 @@
-// What a recording says, in words a person reads (D-283): "Your right pinky causes most errors", "S→D rolls overlap by 40 ms". Each
-// generator returns a finding with a weight, so the screen can show the one or two that matter and keep the rest one click away.
 import type { BoardDefinition } from "../boards/schema.ts";
 import { keyCodeLabel } from "../layout/keycodes.ts";
 import type { Binding, Layout, Mod } from "../layout/schema.ts";
 import type { Difference } from "./classify.ts";
 import { holdModsOf } from "./intent.ts";
-import { type FingerRow, type FingerStats, MIN_SAMPLES, keyCode } from "./stats.ts";
+import { type FingerRow, type FingerStats, MIN_SAMPLES, keyCode, longTapThreshold } from "./stats.ts";
 
 export type FindingKind = "combo" | "errors-by-finger" | "slow-finger" | "same-finger" | "roll" | "mod-tap-hold" | "misfire";
 
@@ -99,13 +97,11 @@ export function sentencesFor(input: { stats: FingerStats; layout: Layout; board:
     const holdRow = stats.holds.find((h) => h.position === row.from);
     const term = holdRow?.termMs;
     // A roll matters when the first key is a mod-tap: the overlap is time the firmware has to decide between a roll and a hold.
-    const consequence =
-      mods !== undefined
-        ? `; ${keyName(layout, row.from)} types ${modPhrase(mods)} when held, so that is the time the firmware has to tell a roll from a hold${term === undefined ? "" : ` (its tapping term is ${term} ms)`}`
-        : "";
+    const name = keyName(layout, row.from);
+    const consequence = mods === undefined ? "" : ` Holding ${name} sends ${modPhrase(mods)}${term === undefined ? "" : ` (tap limit ${ms(term)})`}.`;
     found.push({
       id: `roll:${row.from}>${row.to}`, kind: "roll", weight: (mods !== undefined ? 6 : 1) + row.rolls / 10,
-      sentence: `${keyName(layout, row.from)}→${keyName(layout, row.to)} rolls overlap by ${ms(row.overlap.median)} (${row.rolls} of ${row.n} times)${consequence}.`,
+      sentence: `${row.rolls} of ${row.n} ${name} → ${keyName(layout, row.to)} pairs overlapped, typically by ${ms(row.overlap.median)}.${consequence}`,
       data: { from: row.from, to: row.to, rolls: row.rolls, n: row.n, overlapMs: row.overlap.median },
     });
   }
@@ -116,7 +112,7 @@ export function sentencesFor(input: { stats: FingerStats; layout: Layout; board:
     if (mods === undefined || row.termMs === undefined || row.taps.n < MIN_SAMPLES || row.nearTerm === 0) continue;
     found.push({
       id: `hold:${row.position}`, kind: "mod-tap-hold", weight: 3 + row.nearTerm,
-      sentence: `When you tap ${keyName(layout, row.position)} you hold it ${ms(row.taps.median)} (${ms(row.taps.p90)} at its slowest tenth); ${row.nearTerm} of ${row.taps.n} taps came within ${ms(row.termMs * 0.2)} of its ${row.termMs} ms tapping term, where it turns into ${modPhrase(mods)}.`,
+      sentence: `Your typical ${keyName(layout, row.position)} tap took ${ms(row.taps.median)}. ${row.nearTerm} of ${row.taps.n} lasted over ${longTapThreshold(row.termMs)} ms. The hold for ${modPhrase(mods)} is set to ${row.termMs} ms.`,
       data: { position: row.position, tapMedianMs: row.taps.median, tapP90Ms: row.taps.p90, termMs: row.termMs, nearTerm: row.nearTerm },
     });
   }
@@ -150,7 +146,7 @@ export function sentencesFor(input: { stats: FingerStats; layout: Layout; board:
       const median = rolls.length === 0 ? 0 : [...rolls.map((d) => d.facts?.overlapMs ?? 0)].sort((a, b) => a - b)[Math.floor(rolls.length / 2)] as number;
       found.push({
         id: `misfire-hold:${position}`, kind: "misfire", weight: 10 + row.hold * 2,
-        sentence: `${mods ? modPhrase(mods) : "The hold"} fired ${row.hold} times when you meant to type ${name}${rolls.length > 0 ? `, ${rolls.length} of them in a roll where ${name} was still down ${ms(median)} after the next key` : ""}.`,
+        sentence: `${mods ? modPhrase(mods) : "The hold"} fired ${row.hold} times when you meant to type ${name}.${rolls.length ? ` In ${rolls.length === row.hold ? "all " : ""}${rolls.length}, ${name} overlapped the next key by a median of ${ms(median)}.` : ""}`,
         data: { position, count: row.hold, rolls: rolls.length },
       });
     }

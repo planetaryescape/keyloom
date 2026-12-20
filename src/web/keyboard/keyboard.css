@@ -1328,6 +1328,17 @@ button.cap[data-lab-finding="true"]::before {
   border-radius: calc(var(--u) * 0.12);
 }
 
+.workbench[data-lab="readout"] button.cap[data-lab-finding="true"]::before {
+  left: -1px;
+  top: -1px;
+}
+
+.workbench[data-lab="readout"] button.cap .cap-mark-draft {
+  left: auto;
+  right: -1px;
+  top: -1px;
+}
+
 button.cap[data-lab-heat="true"] .cap-top::before {
   position: absolute;
   inset: 0;

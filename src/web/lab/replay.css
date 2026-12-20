@@ -1,3 +1,30 @@
+.lab-scope {
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.lab-scope summary {
+  width: fit-content;
+  min-height: 24px;
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.lab-scope h3 {
+  margin: var(--space-2) 0;
+  font-size: var(--text-sm);
+}
+
+.lab-scope ul {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-4);
+}
+
+.lab-scope + p {
+  margin: 0;
+}
+
 .lab-count {
   width: 100%;
   border-collapse: collapse;
@@ -38,6 +65,21 @@
   color: var(--ink);
   text-decoration: underline var(--finding);
   text-underline-offset: 3px;
+}
+
+@media (max-height: 560px) {
+  .lab-count th {
+    padding-top: var(--space-1);
+  }
+
+  .lab-count td {
+    padding-bottom: var(--space-1);
+  }
+
+  .lab-example .lab-timeline {
+    margin-top: var(--space-1);
+    padding-bottom: var(--space-2);
+  }
 }
 
 .lab-example {

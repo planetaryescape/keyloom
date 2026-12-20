@@ -7,7 +7,7 @@ import { firstExercise, type PracticePassage, type ShowGuide } from "./practice-
 import type { Lab } from "./useLab.ts";
 import { Listening } from "./Listening.tsx";
 import { SessionHistory } from "./SessionHistory.tsx";
-import { ReplayCounts, TimingExample } from "./Replay.tsx";
+import { ReplayCounts, ReplayScope, TimingExample } from "./Replay.tsx";
 import type { Pair } from "./usePracticeKeys.ts";
 import { clock, LAB_NEEDS_DOCKER, labApplyFailure, labFixClosed, labFixes, labNeedsDocker, labProblemText, noProposalWords, notProposed, READ_WITH_FIXES } from "./lab-words.ts";
 import { NeedsDocker } from "../review/WorkloadTests.tsx";
@@ -157,11 +157,10 @@ function StartCard({ lab, initialPassage = "starter", onGuide, boardName, phone,
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Beside the board: what your hands do, one finding, or a fix being tried (l3 to l5).
 
-export function LabPanel({ lab, heat, onHeat, onTry, onApply, onClose }: {
+export function LabPanel({ lab, heat, onHeat, onApply, onClose }: {
   lab: Lab;
   heat: "speed" | "errors";
   onHeat: (mode: "speed" | "errors") => void;
-  onTry: (proposal: ProposalCard | null) => void;
   onApply: (proposal: ProposalCard) => Promise<void>;
   onClose: () => void;
 }) {
@@ -172,7 +171,7 @@ export function LabPanel({ lab, heat, onHeat, onTry, onApply, onClose }: {
   const { readout, session } = phase;
   if (phase.trying !== null) {
     const s = readout.suggestions[phase.trying];
-    if (s !== undefined) return <TryFix token={lab.token} suggestion={s} onBack={() => { lab.tryFix(null); onTry(null); }} onAgain={() => { onTry(null); lab.again(); }} onApply={onApply} />;
+    if (s !== undefined) return <TryFix token={lab.token} suggestion={s} onBack={() => lab.tryFix(null)} onAgain={lab.again} onApply={onApply} />;
   }
   const renderFix = (i: number) => {
     const s = readout.suggestions[i];
@@ -196,7 +195,6 @@ export function LabPanel({ lab, heat, onHeat, onTry, onApply, onClose }: {
             onClick={() => {
               returnTo.current = anchor;
               lab.tryFix(i);
-              onTry(s.proposal);
             }}
           >
             {s.proposal.status === "proposed" ? "Try the fix" : "View replay"}
@@ -216,7 +214,7 @@ export function LabPanel({ lab, heat, onHeat, onTry, onApply, onClose }: {
         </div>
         <button type="button" className="sheet-close" aria-label="Close the typing lab" onClick={onClose}><X size={16} aria-hidden="true" /></button>
       </header>
-      <div className="lab-body">
+      <div className="lab-body" role="region" aria-label="Typing results" tabIndex={0}>
         {/* Per finger is the headline (D-314): the sentence naming the slowest and the most error-prone finger comes first. After a
             finger drill the fingers block follows it (BK: "test how fast each finger is"); otherwise the misfires do. */}
         <p className="lab-headline">{readout.fingersLead}</p>
@@ -284,43 +282,42 @@ function Findings({ readout, open, onOpen, renderFix }: {
 }) {
   const findings = readout.findings.filter((f) => f.kind !== "slow-finger" && f.kind !== "errors-by-finger");
   const fixes = readout.suggestions.map(({ example }, index) => ({ example, index }));
-  const rows = findings.map((finding) => ({
-    finding,
-    related: fixes.filter(({ example }) => example && finding.positions.includes(example.position)),
-  }));
-  const shown = rows.find(({ finding }) => finding.id === open)?.related ?? [];
+  const relatedTo = (finding: LabReadout["findings"][number]) => fixes.filter(({ example }) => example && finding.positions.includes(example.position));
+  const current = findings.find((finding) => finding.id === open);
+  const shown = current ? relatedTo(current) : [];
   const remaining = fixes.filter((fix) => !shown.includes(fix));
+  const rows = findings.map((finding) => {
+    const active = finding.id === open;
+    const related = relatedTo(finding);
+    const example = related[0]?.example;
+    if (finding.positions.length === 0) return <li key={finding.id} className="lab-note">{finding.sentence}</li>;
+    return (
+      <li key={finding.id}>
+        <button type="button" className="lab-finding" aria-expanded={example ? active : undefined} aria-pressed={example ? undefined : active} onClick={() => onOpen(active ? null : finding.id)}>
+          <i className="lab-dot" aria-hidden="true" />
+          <span>{finding.sentence}</span>
+          {example && <ChevronDown size={14} aria-hidden="true" />}
+        </button>
+        {active && example && (
+          <div className="lab-finding-more">
+            <TimingExample example={example} />
+            {related.map(({ index }) => renderFix(index))}
+          </div>
+        )}
+      </li>
+    );
+  });
   return (
     <>
       {rows.length === 0 && fixes.length === 0 ? <p className="lab-note">Nothing went wrong with the timing in this recording.</p> : null}
-      <ul className="lab-findings">
-        {rows.map(({ finding, related }) => {
-          const active = finding.id === open;
-          const example = related[0]?.example;
-          if (finding.positions.length === 0) return <li key={finding.id} className="lab-note">{finding.sentence}</li>;
-          return (
-            <li key={finding.id}>
-              <button type="button" className="lab-finding" aria-expanded={example ? active : undefined} aria-pressed={example ? undefined : active} onClick={() => onOpen(active ? null : finding.id)}>
-                <i className="lab-dot" aria-hidden="true" />
-                <span>{finding.sentence}</span>
-                {example && <ChevronDown size={14} aria-hidden="true" />}
-              </button>
-              {active && example && (
-                <div className="lab-finding-more">
-                  <TimingExample example={example} />
-                  {related.map(({ index }) => renderFix(index))}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {rows.length > 0 && <ul className="lab-findings">{rows[0]}</ul>}
       {remaining.length > 0 && (
         <div className="lab-suggestions">
           <h3>{shown.length ? "Other fixes" : "Fixes tested on this recording"}</h3>
           {remaining.map(({ index }) => renderFix(index))}
         </div>
       )}
+      {rows.length > 1 && <ul className="lab-findings" aria-label="More findings">{rows.slice(1)}</ul>}
     </>
   );
 }
@@ -347,11 +344,12 @@ function TryFix({ token, suggestion: s, onBack, onAgain, onApply }: { token: str
   return (
     <section ref={root} className="lab-panel lab-preview" aria-label={s.title}>
       <header className="lab-head">
-        <button type="button" className="sheet-action lab-back" onClick={onBack}><ArrowLeft size={13} aria-hidden="true" />What your hands do</button>
+        <button type="button" className="sheet-action lab-back" onClick={onBack} disabled={applying}><ArrowLeft size={13} aria-hidden="true" />Results</button>
+        {s.proposal?.status === "proposed" && <span className="lab-legend">{applying ? "Applying…" : "Preview · Not applied"}</span>}
       </header>
       <section className="lab-body" aria-label="Replay results" tabIndex={0}>
         <h2>{s.title}</h2>
-        <p className="lab-lead">We replayed your keys with this setting.</p>
+        <ReplayScope suggestion={s} />
         <ReplayCounts suggestion={s} />
         {e === null ? null : <TimingExample example={e} />}
         {s.proposal !== null && (
@@ -363,7 +361,7 @@ function TryFix({ token, suggestion: s, onBack, onAgain, onApply }: { token: str
         {shown === null ? null : <p className="lab-problem" role={failed === null ? "status" : "alert"}>{shown.text}</p>}
       </section>
       <footer className="lab-foot">
-        <button type="button" className="sheet-action" onClick={onBack}>Not this</button>
+        <button type="button" className="sheet-action" onClick={onBack} disabled={applying}>Not this</button>
         {/* Restart keyloom, and the log for an exception, beside a failure no screen planned for (R9-05). Apply stays the Try again. */}
         {failed?.failure === undefined ? null : <UnexpectedWayOut token={token} failure={failed.failure} primary={failed.next === "restart"} />}
         {shown?.next === "again" ? (
