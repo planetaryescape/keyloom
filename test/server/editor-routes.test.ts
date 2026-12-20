@@ -6,6 +6,7 @@ import {
   ImportResponseSchema,
   RevisionListResponseSchema,
   BuildSchema,
+  CheckRequestSchema,
   CheckResponseSchema,
   FittingRevisionResponseSchema,
   FlashCheckResponseSchema,
@@ -157,6 +158,28 @@ describe("parse-binding (the Any field)", () => {
 });
 
 describe("the edit journey", () => {
+  test("a home-row preview cannot become an ordinary edit when the server does not know its guard", async () => {
+    const editor = quick();
+    const { call } = start(editor);
+    const path = "/api/layouts/moonlander-daily/apply";
+    const edit = { baseRevisionId: fixture.revision.id, ops: OPS, summary: "Home row" };
+    const preview = { ...edit, rollFindingId: "the-hint" };
+    const payload = { rollPreview: preview };
+    expect(CheckRequestSchema.safeParse(payload).success).toBe(false);
+    for (const invalid of [preview, { rollPreview: edit }, { ...edit, ...payload }, { rollPreview: { ...preview, rollFindingId: "" } }]) {
+      expect((await call("POST", path, invalid)).status).toBe(400);
+    }
+    expect(editor.detail().revision.id).toBe(fixture.revision.id);
+    const apply = editor.apply.bind(editor);
+    let submitted: unknown;
+    editor.apply = async (ref, request) => {
+      submitted = request;
+      return apply(ref, request);
+    };
+    expect((await call("POST", path, payload)).status).toBe(200);
+    expect(submitted).toEqual(preview);
+  });
+
   test("check, apply, undo and a stale undo", async () => {
     const { call } = start(quick());
     const checked = await call("POST", "/api/layouts/moonlander-daily/check", { baseRevisionId: fixture.revision.id, ops: OPS });

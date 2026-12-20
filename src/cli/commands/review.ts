@@ -151,10 +151,10 @@ export function registerReviewCommand(program: Command, ctx: CliContext, deps: C
     .argument("[layout]", "config ID or name")
     .option("--finding <id>", "select one of the listed hints")
     .option("--base <revision>", "the saved revision from the preview")
-    .option("--apply", "save the preview as one change (requires --base)")
+    .option("--apply", "save the preview as one change (requires --finding and --base)")
     .option("--json", "print JSON, whatever the output format")
     .action(async (layoutArg: string | undefined, opts: { apply?: boolean; base?: string; finding?: string; json?: boolean }) => {
-      if (opts.apply && !opts.base) throw new UsageError("Preview the change first, then use --apply --base <revision>.");
+      if (opts.apply && (!opts.base || !opts.finding)) throw new UsageError("Preview the change first, then use --finding <id> --apply --base <revision>.");
       const format = opts.json ? "json" : ctx.format();
       await ctx.withApp(async (app) => {
         const head = getLayout(app, resolveLayoutArg(app, layoutArg));
@@ -165,7 +165,6 @@ export function registerReviewCommand(program: Command, ctx: CliContext, deps: C
         const first = fixes[0];
         if (opts.apply) {
           if (!first) throw new UsageError("No current home-row fix matches this preview. Check the layout again.");
-          if (fixes.length > 1) throw new UsageError("Choose one fix with --finding <id>.");
           const out = await printingValidationFailure(ctx, async () => applyOps(app, layoutId, { baseRevisionId, rollFindingId: first.findingId, ops: first.ops, summary: first.summary }));
           print(ctx.io, format, {
             json: { layout_id: layoutId, revision_id: out.revisionId, change_set_id: out.changeSetId, validation: out.validation },

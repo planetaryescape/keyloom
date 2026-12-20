@@ -3888,4 +3888,8 @@ A quick F followed by G can send Shift+G. Show what the pair will type and expla
 
 Keep separate [ZMK profiles](https://zmk.dev/docs/keymaps/behaviors/hold-tap#positional-hold-tap) for the two hands. Preserve existing restrictions and allow no new trigger positions on a restricted profile. A hold-preferred profile can decide before the interrupting key is released. [ZMK's implementation](https://github.com/zmkfirmware/zmk/blob/main/app/src/behaviors/behavior_hold_tap.c#L674-L716) explains why waiting for release can make the position check too late. Review contract 3 retires results that missed that case, including profiles with [the default flavour](https://github.com/zmkfirmware/zmk/blob/main/app/dts/bindings/behaviors/zmk,behavior-hold-tap.yaml).
 
+[Tap unless interrupted](https://github.com/zmkfirmware/zmk/blob/main/app/src/behaviors/behavior_hold_tap.c#L293-L311) also decides on press. Warn when the position check comes too late. Leave that profile for manual review because waiting out its timer would send a tap. Reserve names found in the imported source before naming a new profile.
+
+The CLI requires the hint ID even for one hint. Keep the whole checked edit inside `rollPreview` on the wire. Older servers ignore unknown fields in ordinary edits, so a single extra field would let them write without checking the hint.
+
 Keep [Kanata's decision point](https://github.com/jtroo/kanata/blob/main/docs/config.adoc#defhands-and-tap-hold-opposite-hand) when changing the affected letters. [QMK chordal hold](https://docs.qmk.fm/tap_hold#chordal-hold) applies across the layout. List the actual tap-holds by layer and leave custom handedness rules alone. See the [four-board checks](../research/ui-audit/roll-repair/README.md).

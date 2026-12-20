@@ -25,7 +25,7 @@ export const liveActions = {
   import: ["POST", "import?board&filename&name&activities", "upload"],
   check: ["POST", "layouts/:layout/check", http.CheckRequestSchema],
   "parse-binding": ["POST", "layouts/:layout/parse-binding", http.ParseBindingRequestSchema],
-  apply: ["POST", "layouts/:layout/apply", http.ApplyRequestSchema],
+  apply: ["POST", "layouts/:layout/apply", http.ApplyPayloadSchema],
   "apply-proposal": ["POST", "change-sets/:proposal/apply"],
   undo: ["POST", "layouts/:layout/undo", http.UndoRequestSchema],
   upgrade: ["POST", "layouts/:layout/upgrade"],

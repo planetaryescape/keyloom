@@ -50,6 +50,8 @@ test("preview is local, saving rechecks the revision, and one undo restores the 
     expect(error).toBe("");
     expect(table).toContain(`keyloom --data-dir ${shellWord(resolve(dir))} review rolls ${layoutId} --finding ${previews[0].finding_id} --apply --base ${revisionId}`);
     expect((await command(dir, "--apply")).code).toBe(2);
+    expect((await command(dir, "--apply", "--base", revisionId)).code).toBe(2);
+    expect((await command(dir, "--apply", "--finding", previews[0].finding_id)).code).toBe(2);
     expect(getLayout(app, layoutId).revision.id).toBe(revisionId);
     expect(app.db.query("SELECT count(*) AS n FROM change_sets").get()).toEqual({ n: 0 });
     const args = ["--apply", "--base", revisionId, "--finding", previews[0].finding_id];

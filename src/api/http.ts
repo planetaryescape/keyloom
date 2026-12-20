@@ -58,7 +58,7 @@ export type { LayoutExportDocument } from "../layout/export-document.ts";
 // session token like the reads, and reports failure with ApiErrorBody.
 //   POST /api/layouts/:ref/check        CheckRequest  -> CheckResponse
 //   POST /api/layouts/:ref/parse-binding ParseBindingRequest -> ParseBindingResponse (reads a typed QMK or ZMK expression; writes nothing)
-//   POST /api/layouts/:ref/apply        ApplyRequest  -> ApplyResponse     (409 on stale_base or invalid ops)
+//   POST /api/layouts/:ref/apply        ApplyPayload  -> ApplyResponse     (409 on stale_base or invalid ops)
 //   POST /api/layouts/:ref/undo         UndoRequest   -> UndoResponse      (409 when the head moved)
 //   POST /api/layouts/:ref/builds       BuildRequest  -> Build             (202; poll GET /api/builds/:id; 400 board_revision_needed when no keyboard says which revision)
 //   GET  /api/builds/:id                              -> Build
@@ -118,6 +118,12 @@ export const ApplyRequestSchema = CheckRequestSchema.extend({
   reason: z.string().max(1000).optional(),
 });
 export type ApplyRequest = z.infer<typeof ApplyRequestSchema>;
+
+export const ApplyPayloadSchema = z.union([
+  ApplyRequestSchema.extend({ rollFindingId: z.never().optional(), rollPreview: z.never().optional() }),
+  z.strictObject({ rollPreview: ApplyRequestSchema.required({ rollFindingId: true }) }),
+]);
+export type ApplyPayload = z.infer<typeof ApplyPayloadSchema>;
 
 export const ApplyResponseSchema = z.object({
   revisionId: z.string().min(1),

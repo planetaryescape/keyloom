@@ -149,7 +149,9 @@ Choose **Save for 7 keys** on the [sample Corne](../research/ui-audit/roll-repai
 
 The preview and save work without a chat provider. They use the visible hint on the saved revision, including a local check when a full review is missing or old. A hidden hint, an unfinished review or a custom rule keyloom cannot safely change gets no local fix. If the save reply goes missing, the page can still pick up the new revision. If it cannot confirm what happened, choose **Check saved layout** before trying again.
 
-For an API client, check the operations with `POST /api/layouts/:ref/check`. Send `rollFindingId` with `baseRevisionId`, `ops` and `summary` to `POST /api/layouts/:ref/apply`. In the save transaction keyloom checks the revision and regenerates the operations from the visible hint. A mismatch returns HTTP 409 (`stale_base`). Open a fresh preview before saving again.
+For an API client, check the operations with `POST /api/layouts/:ref/check`. To save the preview, send a single `rollPreview` object containing `rollFindingId`, `baseRevisionId`, `ops` and `summary` to `POST /api/layouts/:ref/apply`. Use `keyloom live apply <layout> --schema` for the full request shape. The wrapper ensures older servers refuse the request. Keep it intact when retrying.
+
+In the save transaction keyloom checks the revision and regenerates the operations from the visible hint. A mismatch returns HTTP 409 (`stale_base`). Open a fresh preview before saving again.
 
 ### Ask for a different repair
 
