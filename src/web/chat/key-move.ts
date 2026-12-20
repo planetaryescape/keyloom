@@ -2,7 +2,7 @@ import type { ChatSelection } from "../../api/http.ts";
 import { keyWords } from "../../layout/describe.ts";
 import { kanataName, keyCodeInfo, type KeyCode } from "../../layout/keycodes.ts";
 import type { Binding, Layer, Layout, Mod } from "../../layout/schema.ts";
-import { keyPressTitle, modifierName, modWords, physicalKeyName } from "../card/card-words.ts";
+import { keyPressTitle, physicalKeyName, sidedModWords } from "../card/card-words.ts";
 import { readChord } from "../editor/chord.ts";
 import { bindingSummary, sameBinding, sortMods } from "../editor/draft.ts";
 import { holdCopy, tapSwap, type MoveMode } from "../editor/move-ops.ts";
@@ -256,7 +256,7 @@ export function keyMove(text: string, layout: Layout, layerId: string, selection
 
 export function heldAction(binding: Extract<Binding, { kind: "holdTap" }>, layout: Layout) {
   return "mods" in binding.hold
-    ? modifierName({ kind: "modifier", mods: binding.hold.mods }) ?? modWords(binding.hold.mods)
+    ? sidedModWords(binding.hold.mods)
     : layerName(layout, binding.hold.layerId);
 }
 

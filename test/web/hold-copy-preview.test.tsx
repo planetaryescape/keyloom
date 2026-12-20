@@ -81,6 +81,47 @@ test("the same hold with different timing shows both terms and cancels a pending
   }
 });
 
+test("overwriting the only right Shift names the exact action and requires its own confirmation", async () => {
+  const layout = config();
+  layout.layers[0]!.bindings[1] = { kind: "holdTap", tap: { code: "B" }, hold: { mods: ["RSFT"] }, profileId: "p" };
+  const result = validate(tinyBoard, layout, [operation]);
+  expect(result.errors.map((err) => err.function)).toEqual(["mod:RSFT"]);
+  const fetch = spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ validation: result }));
+  const saves: string[][] = [];
+  try {
+    const root = await mount(<HoldCopyPreview {...props} stale={false} from={source} layout={layout} targets={[dest]} onConfirm={(drops) => saves.push([...drops])} />);
+    expect(saves).toEqual([]);
+    expect(document.querySelector(".move-loss")?.textContent).toContain("the only copy of Right Shift");
+    expect(submit()?.textContent).toBe("Drop Right Shift");
+    expect(submit()?.classList.contains("config-danger")).toBe(true);
+    await act(() => submit()!.click());
+    expect(saves).toEqual([["mod:RSFT"]]);
+    await root.render(null);
+  } finally {
+    fetch.mockRestore();
+  }
+});
+
+test("a hold that opens the only route into a layer cannot be discarded", async () => {
+  const layout = config();
+  const entrance = { ...dest, position: 2 };
+  layout.layers[0]!.bindings[2] = { kind: "holdTap", tap: { code: "C" }, hold: { layerId: "num" }, profileId: "p" };
+  const result = validate(tinyBoard, layout, [{ ...operation, to: entrance }]);
+  expect(result.errors.map((err) => err.code)).toContain("layer_unreachable");
+  const fetch = spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ validation: result }));
+  let saves = 0;
+  try {
+    const root = await mount(<HoldCopyPreview {...props} stale={false} layout={layout} from={source} targets={[entrance]} onConfirm={() => saves++} />);
+    expect(document.querySelector(".move-check")?.textContent).toContain("Numbers");
+    expect(submit()).toBeNull();
+    await act(() => document.querySelector("dialog form")!.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })));
+    expect(saves).toBe(0);
+    await root.render(null);
+  } finally {
+    fetch.mockRestore();
+  }
+});
+
 test("a skipped tap dance keeps its double tap and explains why the hold cannot move", async () => {
   const layout = config();
   layout.tapDances.push({ id: "dance", name: "B twice", tap: { kind: "key", code: "B" }, doubleTap: { kind: "key", code: "E" } });

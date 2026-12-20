@@ -80,13 +80,16 @@ export function beforeTitle(before: Binding, after: Binding, layout: Parameters<
   return keyPressTitle(before, layout);
 }
 
+export function sidedModWords(mods: readonly Mod[]): string {
+  return mods.map((mod) => `${mod.startsWith("L") ? "Left" : "Right"} ${modWords([mod])}`).join(" + ");
+}
+
 export function modifierName(binding: Extract<Binding, { kind: "key" | "modifier" }>): string | undefined {
   if (binding.kind === "key") {
     if (binding.mods?.length || !isKeyCode(binding.code) || keyCodeInfo(binding.code).category !== "modifier") return undefined;
     return physicalKeyName(binding.code);
   }
-  const [only] = binding.mods;
-  return only && binding.mods.length === 1 ? `${only.startsWith("L") ? "Left" : "Right"} ${modWords(binding.mods)}` : undefined;
+  return binding.mods.length === 1 ? sidedModWords(binding.mods) : undefined;
 }
 
 /** The card's title: what the key is, said plainly ("S, or hold for Option", "Go to Navigation"). */
