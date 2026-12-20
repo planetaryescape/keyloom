@@ -16,6 +16,7 @@ import { buildQuestion } from "./release/build-failure-words.ts";
 import { ReleaseHost, type ReleaseHandle } from "./release/ReleaseHost.tsx";
 import type { ReleaseStatus } from "./release/status.ts";
 import { useSync, type SyncApi } from "./sync/useSync.ts";
+import { autoPaused } from "./sync/words.ts";
 import { Viewer, type Arrival } from "./Viewer.tsx";
 import { KeyboardCollection } from "./keyboards/KeyboardCollection.tsx";
 import { KeyboardWelcome } from "./keyboards/KeyboardWelcome.tsx";
@@ -431,7 +432,7 @@ function LayoutPage({
   }, [geometry.keys, board.display]);
 
   const boardSync = sync.boards.find((candidate) => candidate.boardId === summary.boardId);
-  const autoSync = boardSync === undefined ? null : { on: boardSync.auto.on, paused: boardSync.auto.paused, onPause: () => void sync.setPaused(boardSync.boardId, true), onResume: () => void sync.setPaused(boardSync.boardId, false) };
+  const autoSync = boardSync === undefined ? null : { on: boardSync.auto.on, paused: autoPaused(boardSync), onPause: () => void sync.setPaused(boardSync.boardId, true), onResume: () => void sync.setPaused(boardSync.boardId, false) };
   // The shape of the board is kept for the next first load's skeleton.
   useEffect(() => {
     if ("keys" in rotated) rememberShape(summary.boardId, rotated.keys, board.hands.left);
@@ -472,6 +473,7 @@ function LayoutPage({
       head={detail.revision}
       boardName={board.name}
       boardRevisions={board.revisions}
+      boardSync={sync.live ? boardSync : undefined}
       autoSync={autoSync}
       onChanged={onChanged}
       onAskAboutBuild={(build) => setBuildQuestion({ id: crypto.randomUUID(), buildId: build.id, request: buildQuestion({ boardName: board.name, error: build.error, logTail: build.logTail }) })}

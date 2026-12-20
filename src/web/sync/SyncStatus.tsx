@@ -6,7 +6,7 @@ import { ConfirmDialog } from "../configs/ConfigDialogs.tsx";
 import { Menu } from "../shell/Menu.tsx";
 import { RemapperSetup } from "./RemapperSetup.tsx";
 import type { SyncApi } from "./useSync.ts";
-import { autoSyncLine, settingsOpenFailure, syncLine, type SyncAction, type SyncLine, type SyncTone } from "./words.ts";
+import { autoPaused, autoSyncLine, settingsOpenFailure, syncLine, type SyncAction, type SyncLine, type SyncTone } from "./words.ts";
 import "./sync.css";
 
 const ICON = {
@@ -42,6 +42,7 @@ interface PillProps {
 function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRelease, onPutOn, onUndo, onOpenHistory }: PillProps) {
   const Icon = icon(board, line);
   const auto = autoSyncLine(board);
+  const paused = autoPaused(board);
   // Each action acts on the layout on screen when this is its board, and on the layout the keyboard is tracked against otherwise.
   const target = selected && layoutId !== board.layoutId ? { id: layoutId, name: layoutName } : { id: board.layoutId, name: board.layoutName };
   // System Settings that didn't open says so in the popover, which stays open for it (R9-01). The note belongs to the pane: once the pill
@@ -110,21 +111,21 @@ function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRe
             {board.remapper === true && board.needsMac !== true ? <RemapperSetup sync={sync} boardId={board.boardId} mode={remapperDown ? "setup" : "attention"} /> : null}
             {/* Off a Mac the MacBook can't sync at all, so it has no auto-apply to show or explain (D-673). */}
             {board.needsMac === true ? null : <>
-            {board.auto.proven ? (
-              <button type="button" data-menu-item className="menu-item" onClick={() => { close(); void sync.setPaused(board.boardId, !board.auto.paused); }}>
-                {board.auto.paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
-                <span className="menu-item-label">{board.auto.paused ? `Resume ${auto.name.toLowerCase()}` : `Pause ${auto.name.toLowerCase()}`}</span>
+            {auto.on || paused ? (
+              <button type="button" data-menu-item className="menu-item" onClick={() => { close(); void sync.setPaused(board.boardId, !paused); }}>
+                {paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
+                <span className="menu-item-label">{paused ? `Resume ${auto.name.toLowerCase()}` : `Pause ${auto.name.toLowerCase()}`}</span>
               </button>
             ) : null}
             <button
               type="button"
               data-menu-item
-              aria-label={`${auto.name} ${auto.on ? "is on. Turn it off" : board.auto.paused ? "is paused. Turn it off" : "is off. Turn it on"}`}
+              aria-label={`${auto.name} ${auto.on ? "is on. Turn it off" : paused ? "is paused. Turn it off" : "is off. Turn it on"}`}
               className="menu-item"
               disabled={!auto.canTurnOn && !auto.on}
               onClick={() => { close(); void sync.setAuto(board.boardId, !(board.auto.choice ?? board.auto.proven)); }}
             >
-              <span className="menu-item-label">{auto.name} {auto.on ? "is on" : board.auto.paused ? "is paused" : "is off"}</span>
+              <span className="menu-item-label">{auto.name} {auto.on ? "is on" : paused ? "is paused" : "is off"}</span>
               <span className="sync-switch" data-on={auto.on} aria-hidden="true" />
             </button>
             {auto.note === null ? null : <p className="sync-note">{auto.note}</p>}
@@ -164,7 +165,7 @@ function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRe
 
 function ActionItem({ action, requesting, primary, onPress }: { action: SyncAction; requesting: boolean; primary: boolean; onPress: (action: SyncAction) => void }) {
   const waiting = requesting && action.id === "sync_now";
-  const Icon = action.id === "open_release" ? Hammer : action.id === "open_settings" ? Settings : action.id === "undo_change" ? Undo2 : action.id === "open_history" ? History : RefreshCw;
+  const Icon = action.id === "open_release" && !action.verify ? Hammer : action.id === "open_settings" ? Settings : action.id === "undo_change" ? Undo2 : action.id === "open_history" ? History : RefreshCw;
   return (
     <button type="button" disabled={waiting} data-menu-item className={primary ? "menu-item sync-primary" : "menu-item"} onClick={() => onPress(action)}>
       <Icon size={14} aria-hidden="true" />

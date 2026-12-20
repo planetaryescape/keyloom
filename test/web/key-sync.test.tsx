@@ -81,6 +81,21 @@ test("a proven board can retry an interrupted write but a failed build still ope
   expect(saved(state, "new", "daily", { ...last, errorCode: "flash_tool_missing" }, true, true)).not.toContain("Retry sync");
 });
 
+test("a completed write that needs checking never offers an immediate repeat from the saved key", () => {
+  const state = { kind: "behind", why: "failed", changes: null, error: "No reply" } as const;
+  const last = { ...activeRun, status: "failed", finishedAt: 2, failure: "flash", errorCode: "not_confirmed", buildId: "b", flashId: "f" } as const;
+  const receipt = (run: BoardSync["last"]) => saved(state, "new", "daily", run, true, true);
+  expect(receipt(last)).toContain("Firmware written");
+  expect(receipt(last)).toContain("Verify…");
+  expect(receipt(last)).not.toContain("Retry sync");
+  expect(receipt({ ...last, flashId: null })).toContain("Show steps");
+  expect(receipt({ ...last, revisionId: "old" })).toContain("An earlier sync failed");
+  expect(receipt({ ...last, revisionId: "old" })).not.toContain("Verify…");
+  expect(receipt({ ...last, failure: "verify", errorCode: null })).toContain("Show steps");
+  expect(saved(state, "old", "daily", last, true, true)).toContain("Checking the latest change");
+  expect(saved(state, "new", "work", last, true, true)).not.toContain("Verify…");
+});
+
 test("editing while an older version writes does not attribute that write to the new key", () => {
   const state = { kind: "syncing", step: "writing", trigger: "manual", startedAt: 1, syncId: "sync" } as const;
   const last = { ...activeRun, revisionId: "old" };

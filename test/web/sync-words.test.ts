@@ -3,7 +3,7 @@ import { lightFor } from "../../src/web/sync/SyncStatus.tsx";
 // every state from the blueprint's table has its sentence, and a failure says why.
 import { describe, expect, test } from "bun:test";
 import { type BoardSync, BoardSyncSchema } from "../../src/api/http.ts";
-import { autoSyncLine, noticeOnPage, refusalNotice, settingsOpenFailure, syncLine, syncNotice, undoReachesKanata } from "../../src/web/sync/words.ts";
+import { autoPaused, autoSyncLine, noticeOnPage, refusalNotice, settingsOpenFailure, syncLine, syncNotice, undoReachesKanata } from "../../src/web/sync/words.ts";
 
 const board = (state: BoardSync["state"], over: Partial<BoardSync> = {}): BoardSync =>
   BoardSyncSchema.parse({
@@ -104,6 +104,13 @@ describe("syncLine", () => {
 });
 
 describe("autoSyncLine", () => {
+  test("Pause survives a switch off but only appears when automatic sync is enabled", () => {
+    const auto = { on: false, choice: null, paused: true, proven: true, provenAt: 1, dueAt: null };
+    expect(autoPaused(board({ kind: "in_sync" }, { auto }))).toBe(true);
+    expect(autoPaused(board({ kind: "in_sync" }, { auto: { ...auto, choice: false } }))).toBe(false);
+    expect(autoPaused(board({ kind: "in_sync" }, { auto: { ...auto, proven: false, provenAt: null } }))).toBe(false);
+  });
+
   test("auto-sync can't be turned on until it is proven, and says why", () => {
     const unproven = board({ kind: "in_sync" }, { auto: { on: false, choice: null, paused: false, proven: false, provenAt: null, dueAt: null } });
     expect(autoSyncLine(unproven)).toMatchObject({ on: false, canTurnOn: false });
@@ -279,6 +286,13 @@ describe("syncNotice", () => {
   test("a write keyloom couldn't confirm says so first, as the dialog does", () => {
     const failed = at({ kind: "behind", changes: 1, why: "failed", error: "The keyboard didn't come back." }, { ...run("failed"), failure: "flash", error: "The keyboard didn't come back.", errorCode: "not_confirmed" });
     expect(syncLine(failed, "lay_1").detail).toBe("keyloom wrote the firmware, but couldn't confirm the keyboard runs it. The keyboard didn't come back.");
+    expect(syncLine(failed, "lay_1").action).toBeNull();
+    const full = { ...failed, last: { ...run("failed"), failure: "flash", errorCode: "not_confirmed", buildId: "b", flashId: "f" } };
+    const review = { id: "open_release", label: "Verify…", buildId: "b", verify: true };
+    expect(syncLine(full, "lay_1")).toMatchObject({ tone: "warning", short: "Unverified", action: review });
+    expect(syncNotice(at(syncing), full)).toMatchObject({ kind: "error", action: review });
+    expect(syncLine(full, "lay_1", "older").action).toBeNull();
+    expect(syncLine(full, "different").action?.id).toBe("put_on");
   });
   test("System Settings that didn't open says where the setting is", () => {
     expect(settingsOpenFailure("files_and_folders", "macOS didn't open System Settings: open exited 1")).toBe("macOS didn't open System Settings: open exited 1. Open System Settings, then Privacy & Security, then Files & Folders.");

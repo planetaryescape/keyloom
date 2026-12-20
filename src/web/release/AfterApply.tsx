@@ -1,4 +1,4 @@
-import { Check, CircleAlert, Hammer, HardDrive, Keyboard, Play, Redo2, Replace, Settings2, Undo2, Upload } from "lucide-react";
+import { Check, CircleAlert, Hammer, HardDrive, Keyboard, Play, Redo2, RefreshCw, Replace, Settings2, Undo2, Upload } from "lucide-react";
 import { createContext, useContext, type Ref } from "react";
 import type { BoardSync } from "../../api/http.ts";
 import { keyDelivery } from "../sync/key-delivery.ts";
@@ -56,7 +56,7 @@ export function AfterApplyNote({ board, onOpenRelease, compact = false, history,
   const action = delivery === null ? line.action : delivery.action;
   const run = afterApplyRun(action, keyboard, onOpenRelease);
   const requesting = action?.id === "apply_now" && keyboard?.requesting === true;
-  const Icon = action === null ? null : ICONS[action.id];
+  const Icon = action === null ? null : action.verify ? RefreshCw : ICONS[action.id];
   const HistoryIcon = history?.direction === "redo" ? Redo2 : Undo2;
   const completed = history?.completed === "undo" ? "Undone here" : history?.completed === "redo" ? "Redone here" : null;
   return (

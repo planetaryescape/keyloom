@@ -5,7 +5,7 @@ import type { ConfirmProblem } from "../configs/ConfigDialogs.tsx";
 import type { PageFailure } from "../shell/unexpected.ts";
 import type { SettingsPaneName } from "../../api/system-remapper.ts";
 import type { SyncApi } from "./useSync.ts";
-import { revisionSync } from "./revision-sync.ts";
+import { revisionSync, unconfirmedWrite } from "./revision-sync.ts";
 import { type RefusalAction, knownRefusal, noticeOnPage, refusalNotice, settingsOpenFailure, syncNotice } from "./words.ts";
 
 /**
@@ -75,8 +75,9 @@ export function useSyncToasts(sync: SyncReports, { show, dismiss }: Pick<ReturnT
     const relevant = (board: BoardSync, success: boolean) => {
       if (board.boardId !== boardId || !layoutId) return true;
       const progress = revisionSync(board, layoutId, revisionId);
-      if (!success) return progress?.kind !== "checking";
-      return progress?.kind === "confirmed" && pageNow.current?.receipt?.current?.dataset.phase !== "confirmed";
+      const phase = pageNow.current?.receipt?.current?.dataset.phase;
+      if (!success) return progress?.kind !== "checking" && !(board.layoutId === layoutId && phase === "attention" && unconfirmedWrite(board));
+      return progress?.kind === "confirmed" && phase !== "confirmed";
     };
     const now = new Map(sync.boards.map((b) => [b.boardId, b]));
     for (const [id, toast] of active.current) {

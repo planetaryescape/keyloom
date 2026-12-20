@@ -32,7 +32,9 @@ export interface Release {
   /** keyloom's catch-all answered `errorCode`'s `not_found`: the address doesn't exist there, so nothing named was deleted (D-540). */
   errorGeneric: boolean;
   /** Shows a build the dialog didn't start, such as a sync's failed build, unless a newer one is on screen (R8-01). */
-  showBuild: (buildId: string) => void;
+  showBuild: (buildId: string, flashId?: string) => void;
+  openingWrite: "reading" | "unavailable" | null;
+  cancelRead: () => void;
   /** Frees Docker's build cache, for a build that failed `disk_full` (R8-04). It never builds by itself. */
   freeCache: () => void;
   /** That prune: running, and how it ended for the build on screen. */
@@ -106,7 +108,7 @@ const RESTART_WAIT_MS = 5000;
 const RESTART_LOG_MS = 1000;
 
 // What Try again repeats. A start that failed is sent again; a poll that gave up starts polling again; a build read that failed is read again.
-type LastAction = { kind: "build"; revisionId: string } | { kind: "flash" } | { kind: "poll" } | { kind: "read" } | { kind: "show"; buildId: string };
+type LastAction = { kind: "build"; revisionId: string } | { kind: "flash" } | { kind: "poll" } | { kind: "read" } | { kind: "show"; buildId: string; flashId?: string | undefined };
 
 const codeOf = (e: unknown): string | null => (e instanceof ApiError ? e.code ?? null : null);
 // keyloom's catch-all `not_found`, not a route's own, so the dialog tells a version mismatch from a deleted build or layout (D-540).
@@ -117,6 +119,16 @@ const genericOf = (e: unknown): boolean => e instanceof ApiError && e.generic;
 export function useRelease(token: string, layoutRef: string): Release {
   const [build, setBuild] = useState<Build | null>(null);
   const [flash, setFlash] = useState<Flash | null>(null);
+  const [openingWrite, setOpeningWrite] = useState<Release["openingWrite"]>(null);
+  const showRead = useRef(0);
+  const pendingRead = useRef<AbortController | null>(null);
+  useEffect(() => () => pendingRead.current?.abort(), []);
+  const cancelRead = useCallback(() => {
+    showRead.current += 1;
+    pendingRead.current?.abort();
+    pendingRead.current = null;
+    setOpeningWrite(null);
+  }, []);
   const [starting, setStarting] = useState<Release["starting"]>(null);
   // The sentence and its code live together, so a code never outlives its sentence. `show`: a failed read of a sync's build, which a
   // later read of it that passes clears.
@@ -200,7 +212,7 @@ export function useRelease(token: string, layoutRef: string): Release {
   const buildNow = useCallback(
     (revisionId: string) => {
       buildRequests.current += 1;
-      showRead.current += 1;
+      cancelRead();
       setStarting("build");
       setError(null);
       setLast({ kind: "build", revisionId });
@@ -219,12 +231,12 @@ export function useRelease(token: string, layoutRef: string): Release {
         })
         .finally(() => setStarting(null));
     },
-    [token, layoutRef, boardRevision],
+    [token, layoutRef, boardRevision, cancelRead],
   );
 
   const flashNow = useCallback(() => {
     if (build === null) return;
-    showRead.current += 1;
+    cancelRead();
     setStarting("flash");
     setError(null);
     setLast({ kind: "flash" });
@@ -244,42 +256,57 @@ export function useRelease(token: string, layoutRef: string): Release {
         }
       })
       .finally(() => setStarting(null));
-  }, [token, build, refreshBuild]);
+  }, [token, build, refreshBuild, cancelRead]);
 
   // The build and flash on screen, read by showBuild when its answer comes, so it never replaces a newer one.
   // A build or flash the person starts ends any read still out, so its answer can't replace what they started (PR #306 CodeRabbit).
-  const onScreen = useRef<{ build: Build | null; flashActive: boolean; starting: boolean }>({ build: null, flashActive: false, starting: false });
+  const onScreen = useRef({ build, flash, flashActive, starting: starting !== null });
   useEffect(() => {
-    onScreen.current = { build, flashActive, starting: starting !== null };
-  }, [build, flashActive, starting]);
-  const showRead = useRef(0);
-  const showBuild = useCallback((id: string) => {
-    if (onScreen.current.starting || !mayShowBuild(onScreen.current, { id })) return;
-    const read = ++showRead.current;
-    fetchBuild(token, id, new AbortController().signal)
-      .then((next) => {
-        if (read !== showRead.current || onScreen.current.starting || !mayShowBuild(onScreen.current, next)) return;
+    onScreen.current = { build, flash, flashActive: flashActive || check.running, starting: starting !== null };
+  }, [build, flash, flashActive, check.running, starting]);
+  const showBuild = useCallback((id: string, flashId?: string) => {
+    if (onScreen.current.starting || !mayShowBuild(onScreen.current, { id }, flashId ? { id: flashId } : null)) return;
+    cancelRead();
+    const read = showRead.current;
+    const controller = new AbortController();
+    pendingRead.current = controller;
+    const { signal } = controller;
+    if (flashId) setOpeningWrite("reading");
+    Promise.all([fetchBuild(token, id, signal), flashId ? fetchFlash(token, flashId, signal) : null])
+      .then(([next, write]) => {
+        if (read !== showRead.current) return;
+        pendingRead.current = null;
+        setOpeningWrite(null);
+        if (onScreen.current.starting || !mayShowBuild(onScreen.current, next, write)) return;
+        if (next.id !== id || (write && (write.id !== flashId || write.buildId !== id))) throw new Error("The write does not match this build.");
         setBuild(next);
         // Build again builds for the board revision this one was for, with no keyboard to ask (PR #306 CodeRabbit).
         if (next.boardRevision !== undefined) setBoardRevision(next.boardRevision);
-        setFlash(null);
-        setFailure((was) => (was?.show === true ? null : was));
+        setFlash(write);
+        setCheck({ running: false, found: null, problem: null });
+        setFailure((was) => (write || was?.show === true ? null : was));
       })
       .catch((e: unknown) => {
         // A read that something newer replaced says nothing about what is on screen.
         if (read !== showRead.current) return;
-        setLast({ kind: "show", buildId: id });
+        controller.abort();
+        pendingRead.current = null;
+        setLast({ kind: "show", buildId: id, flashId });
+        if (flashId) {
+          setOpeningWrite("unavailable");
+          return;
+        }
         const failed = syncBuildReadFailure(codeOf(e), genericOf(e));
         setFailure({ ...failed, show: true });
       });
-  }, [token]);
+  }, [token, cancelRead]);
 
   const retry = useCallback(() => {
     setError(null);
     if (last.kind === "build") buildNow(last.revisionId);
     else if (last.kind === "flash") flashNow();
     else if (last.kind === "read") refreshBuild();
-    else if (last.kind === "show") showBuild(last.buildId);
+    else if (last.kind === "show") showBuild(last.buildId, last.flashId);
     else setResumes((n) => n + 1);
   }, [last, buildNow, flashNow, refreshBuild, showBuild, setError]);
 
@@ -403,6 +430,7 @@ export function useRelease(token: string, layoutRef: string): Release {
     // A flash that is starting replaces this one, so its check would answer for a flash no longer on screen.
     if (flashId === undefined || starting !== null) return;
     const asked = flashId;
+    cancelRead();
     setCheck({ running: true, found: null, problem: null });
     checkFlash(token, asked)
       .then((result) => {
@@ -414,7 +442,7 @@ export function useRelease(token: string, layoutRef: string): Release {
         if (currentFlashId.current !== asked) return;
         setCheck({ running: false, found: null, problem: pageFailure(e, "keyloom couldn't read the keyboard.") });
       });
-  }, [token, flashId, starting]);
+  }, [token, flashId, starting, cancelRead]);
 
   const open = useCallback((pane: SettingsPaneName) => {
     setSettingsProblem(null);
@@ -426,7 +454,7 @@ export function useRelease(token: string, layoutRef: string): Release {
   }, [token]);
 
   return {
-    build, flash, starting, error, errorCode, errorGeneric, showBuild, freeCache, cachePrune, needsBoardRevision, boardRevision, chooseBoardRevision: setBoardRevision, buildNow, flashNow, retry, docker,
+    build, flash, starting, error, errorCode, errorGeneric, showBuild, openingWrite, cancelRead, freeCache, cachePrune, needsBoardRevision, boardRevision, chooseBoardRevision: setBoardRevision, buildNow, flashNow, retry, docker,
     dockerInstall, toolInstall, download, reveal, checkBuild: refreshBuild, fileProblem,
     cancelBuild: stopBuild, stoppingBuild, buildCancelProblem: buildRunning ? buildCancelProblemText : null,
     cancelFlash: cancel, cancelling, cancelNote: flashActive ? cancelNoteText : null, checkKeyboard, check, openSettings: open, settingsProblem,
@@ -438,11 +466,16 @@ export function useRelease(token: string, layoutRef: string): Release {
  * Whether the dialog may replace what it shows with another build, such as a sync's failed one (R8-01): never over a build that runs or a
  * flash under way, and never over a newer build, which says more about the layout than an older one. `startedAt` is known once read.
  */
-export function mayShowBuild(shown: { build: Pick<Build, "id" | "status" | "startedAt"> | null; flashActive: boolean }, next: { id: string; startedAt?: number }): boolean {
+export function mayShowBuild(
+  shown: { build: Pick<Build, "id" | "status" | "startedAt"> | null; flash?: Pick<Flash, "id" | "startedAt"> | null; flashActive: boolean },
+  next: { id: string; startedAt?: number },
+  write?: { id: string; startedAt?: number } | null,
+): boolean {
   const now = shown.build;
-  if (shown.flashActive) return false;
+  if (shown.flashActive || now?.status === "running") return false;
+  if (shown.flash && write && (shown.flash.id === write.id || write.startedAt !== undefined && shown.flash.startedAt >= write.startedAt)) return false;
   if (now === null) return true;
-  if (now.id === next.id || now.status === "running") return false;
+  if (now.id === next.id) return write !== null && write !== undefined;
   return next.startedAt === undefined || next.startedAt >= now.startedAt;
 }
 

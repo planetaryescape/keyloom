@@ -28,10 +28,25 @@ function Screen({ boards, revisionId = "saved", layoutId = "daily", live = true,
   const page = { receipt, boardId: "zsa/moonlander", layoutId, revisionId, openBoard() {}, openConfig() {} };
   const remapperSetup = { openSettings: async () => { throw new Error("Unexpected settings request"); } };
   useSyncToasts({ boards, live, error: null, remapperSetup }, { show, dismiss }, {}, page);
-  return <>{inline && <div ref={receipt} data-phase="confirmed" />}<output>{toasts.map((toast) => toast.message).join(" ")}</output></>;
+  return <>{inline && <div ref={receipt} data-phase={boards[0]?.state.kind === "behind" ? "attention" : "confirmed"} />}<output>{toasts.map((toast) => toast.message).join(" ")}</output></>;
 }
 
 const message = () => document.querySelector("output")?.textContent;
+
+test("the request to verify a completed write appears once, even with the key card open", async () => {
+  const failed = report({ kind: "behind", changes: null, why: "failed", error: "No reply" });
+  failed.last = {
+    id: "run", status: "failed", step: "done", trigger: "auto", revisionId: "saved", startedAt: 1, finishedAt: 2,
+    failure: "flash", error: "No reply", errorCode: "not_confirmed", buildId: "b", flashId: "f",
+    timings: { waitMs: null, buildMs: null, flashMs: null, totalMs: null },
+  };
+  const { render } = await mount(<Screen boards={writing} />);
+  await render(<Screen boards={[failed]} inline />);
+  expect(message()).toBe("");
+  await render(<Screen boards={writing} />);
+  await render(<Screen boards={[failed]} />);
+  expect(message()).toBe("Couldn't verify your Moonlander");
+});
 
 test("Undo removes the success notice before the next device report arrives", async () => {
   const { render } = await mount(<Screen boards={writing} />);

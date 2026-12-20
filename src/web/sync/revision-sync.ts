@@ -1,5 +1,14 @@
 import type { BoardSync } from "../../api/http.ts";
 
+export function unconfirmedWrite(board: BoardSync) {
+  const { last, state } = board;
+  if (board.remapper || board.needsMac || state.kind !== "behind" || state.why !== "failed" ||
+      last?.status !== "failed" || last.finishedAt === null || last.revisionId !== board.headRevisionId ||
+      last.failure !== "flash" || last.errorCode !== "not_confirmed") return null;
+  const action = last.buildId && last.flashId ? { id: "open_release" as const, buildId: last.buildId, label: "Verify…", verify: true as const } : null;
+  return { action, flashId: last.flashId };
+}
+
 type Progress =
   | { kind: "checking"; detail: string }
   | { kind: "syncing"; step: Extract<BoardSync["state"], { kind: "syncing" }>["step"] }
