@@ -205,6 +205,8 @@ Typing a character while a key's panel is open and its picker is closed fills th
 
 ## How a rung proves it looks good
 
+The [editor scorecard](../research/ui-audit/README.md) compares reading a key, remapping it, fixing a typing problem and checking what reached the board. Record how much work an edit triggers and how long the user waits separately.
+
 A visual change is done only when these have been checked against the released binary on BK's layouts (D-100):
 
 1. Screenshots at 1440×900 and 390×844, in light and dark, of every screen the rung touched, saved under `docs/research/ui-audit/<rung>/`.
