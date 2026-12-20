@@ -488,7 +488,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   // The lab's marks on the board: the keys just typed, the findings' keys (the open one's, else all), and a heat per key from its
   // finger's speed or errors (D-314).
   const choosingPassage = labOpen && lab.phase.kind === "start";
-  const readingLab = labOpen && lab.phase.kind === "readout";
+  const labResults = labOpen && lab.phase.kind === "readout" ? lab.phase.readout : null;
+  const readingLab = labResults !== null;
   const labPanelShown = readingLab && !narrow;
   // A new keyboard (D-336): the card over the stage, then its board on the stage and its questions in the column beside it.
   // App's memory of the cards, so a config switch doesn't open one already closed; none opens by itself over the review or a dialog (R10-08).
@@ -541,12 +542,11 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const reviewShown = reviewOpen && !newBoardPanel && !labPanelShown;
   const reviewRoot = useRef<HTMLDivElement>(null);
   useFocusOnOpen(reviewRoot, reviewShown ? "review" : null);
-  const reviewSuggestionIds = useMemo(
-    () => new Set((boardReview.review?.items ?? []).flatMap((i) => (i.proposalId === null ? [] : [i.proposalId]))),
-    [boardReview.review],
-  );
-  // The review's own suggestions are proposals too; the caption counts the others, so one change isn't announced twice.
-  const waitingCount = waiting?.filter((p) => p.status === "proposed" && !reviewSuggestionIds.has(p.changeSetId)).length ?? 0;
+  const visibleSuggestionIds = useMemo(() => new Set([
+    ...(boardReview.review?.items ?? []).flatMap((item) => item.proposalId ?? []),
+    ...(labResults?.suggestions ?? []).flatMap((suggestion) => suggestion.proposal?.changeSetId ?? []),
+  ]), [boardReview.review, labResults]);
+  const waitingCount = waiting?.filter((p) => p.status === "proposed" && !visibleSuggestionIds.has(p.changeSetId)).length ?? 0;
   const proposalsShown = proposalsOpen && !newBoardPanel && !labPanelShown && !reviewShown;
   const { findings, loading: reviewLoading } = reviewDisplay(boardReview);
   const [rollPreview, setRollPreview] = useState<{ id: string; revision: string; layerId: string; half: Half; demo: Demonstration | null } | null>(null);

@@ -722,6 +722,18 @@
   font-size: var(--text-xs);
 }
 
+@media (pointer: coarse) {
+  .lab-panel :is(.bar-apply, .sheet-action, .sheet-close, .lab-finding, .lab-toggle button, summary) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .lab-panel summary {
+    padding-block: var(--space-3);
+    box-sizing: border-box;
+  }
+}
+
 .lab-preview h2:focus-visible {
   border-radius: var(--radius-sm);
   outline-offset: 1px;

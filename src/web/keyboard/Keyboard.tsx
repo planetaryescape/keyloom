@@ -130,7 +130,6 @@ interface KeyboardProps {
   shiftPx?: number;
   /** The halves part for the key card: which hand slides, and by how far in px (BK: "halves part only when needed"). */
   part?: { hand: "left" | "right"; px: number } | null;
-  /** A proposal is on the board: keys it doesn't touch step back, so the change is what's seen (comp d). */
   previewing?: boolean;
   /** The case and cap tones BK pinned the board to (D-395, D-319); a null part, or none, follows the theme. */
   colourway?: Tones | null;
