@@ -163,6 +163,13 @@ describe("layerLegend (D-270)", () => {
     expect(layerLegend("x", { layers: [{ id: "x", name: "Symbols", shortLabel: "SYM" }], macros: [] })).toBe("SYM");
   });
 
+  test("the two Space holds keep distinct names when the imported names start with Layer", () => {
+    const names = { layers: [{ id: "n", name: "layer_Nav" }, { id: "m", name: "layer_Magic" }, { id: "s", name: "Layer symbols" },
+      { id: "x", name: "layer_Magic", shortLabel: "M2" }, { id: "b", name: "layer_0" }], macros: [] };
+    const space = (layerId: string) => bindingLegend({ kind: "holdTap", tap: { code: "SPACE" }, hold: { layerId }, profileId: "lt" }, names).hold;
+    expect(["n", "m", "s", "x", "b"].map(space)).toEqual(["Nav", "Magic", "Symbols", "M2", "Layer 0"]);
+  });
+
   test("an unknown id, including one shaped like an Object property, shows as written", () => {
     expect(layerLegend("ghost", ctx)).toBe("ghost");
     expect(layerLegend("constructor", ctx)).toBe("constructor");
