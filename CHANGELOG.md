@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.96.0](https://github.com/planetaryescape/keyloom/compare/v0.95.2...v0.96.0) (2026-12-20)
+
+
+### Features
+
+* upgrade proactive review, agent prompts, command matching and typing comparisons ([740ca63](https://github.com/planetaryescape/keyloom/commit/740ca63c70dcccde165cd230d56d829cf3dc03d6))
+* upgrade proactive review, agent prompts, command matching and typing comparisons ([d1fd7ac](https://github.com/planetaryescape/keyloom/commit/d1fd7ac2ce4acc5190430a64ee6d81a476c39727))
+
 ## [0.95.2](https://github.com/planetaryescape/keyloom/compare/v0.95.1...v0.95.2) (2026-12-20)
 
 
