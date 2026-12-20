@@ -14,6 +14,7 @@ import type { CheckState } from "../editor/useCheck.ts";
 import { useCheckOps } from "../editor/useCheckOps.ts";
 import { demonstrate, type Demonstration } from "../keyboard/demonstration.ts";
 import { AfterApplyContext } from "../release/AfterApply.tsx";
+import { useMediaQuery } from "../shell/useMediaQuery.ts";
 import "./roll-preview.css";
 
 export type RollControls = {
@@ -44,6 +45,7 @@ function RollDemo({ layout, example, demo, replay }: {
 }) {
   const group = useRef<HTMLDivElement>(null);
   const result = useRef<HTMLSpanElement>(null);
+  const unit = useMediaQuery("(max-width: 360px), (max-width: 640px) and (max-height: 500px)") ? 48 : 66;
   const layer = layout.layers.findIndex((l) => l.id === example.layerId);
   useLayoutEffect(() => {
     const caps = group.current?.querySelectorAll(".cap");
@@ -53,7 +55,7 @@ function RollDemo({ layout, example, demo, replay }: {
   return (
     <div className="br-roll-demo">
       <div className="br-roll-play" ref={group} role="img" aria-label={`A quick ${first} followed by ${second} types ${example.letters}.`}>
-        {moveCap(layout, layer, demo.first, 66)}{moveCap(layout, layer, demo.second, 66)}
+        {moveCap(layout, layer, demo.first, unit)}{moveCap(layout, layer, demo.second, unit)}
         <ArrowRight size={20} aria-hidden="true" />
         <span className="br-roll-output" ref={result}><span>{example.letters[0]}</span><span>{example.letters[1]}</span></span>
       </div>
