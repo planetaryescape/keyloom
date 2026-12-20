@@ -283,6 +283,18 @@ export function KeyPanel(props: Props) {
     return true;
   }
 
+  function decideDrops(functions: readonly string[], drop: boolean) {
+    root.current?.focus({ preventScroll: true });
+    setDrops((previous) => {
+      const next = new Set(previous);
+      for (const fn of functions) {
+        if (drop) next.add(fn);
+        else next.delete(fn);
+      }
+      return next;
+    });
+  }
+
   function openPicker(slotName: SlotName, tab?: PickerTab) {
     setFocusPicker(true);
     setPicker((open) => (open?.slot === slotName && tab === undefined ? null : { slot: slotName, tab: openingTab(slotName, tab ?? null) }));
@@ -881,8 +893,8 @@ export function KeyPanel(props: Props) {
             drops={drops}
             placements={placements}
             placing={placing?.function ?? null}
-            onDrop={(fns) => setDrops((previous) => new Set([...previous, ...fns]))}
-            onKeep={(fn) => setDrops((previous) => new Set([...previous].filter((candidate) => candidate !== fn)))}
+            onDrop={(fns) => decideDrops(fns, true)}
+            onKeep={(fn) => decideDrops([fn], false)}
             onPlace={(lost) => {
               const placeable = placeableBinding(layout, lost);
               if (placeable !== null) onPlace({ function: lost.function, binding: placeable });

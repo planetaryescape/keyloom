@@ -1,5 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
 import { createRef } from "react";
+import { CheckRequestSchema } from "../../src/api/http.ts";
+import { validate } from "../../src/validation/validate.ts";
 import { draftFromBinding } from "../../src/web/editor/draft.ts";
 import type { PanelSnapshot } from "../../src/web/editor/parked-drafts.ts";
 import { KeySamples } from "../../src/web/keyboard/KeySample.tsx";
@@ -11,7 +13,7 @@ await setUpDom();
 
 async function editKey() {
   const { document: layout, board, geometry } = await loadFixture();
-  layout.holdTapProfiles.push({ id: "deliberate", name: "Deliberate", firmware: "qmk", options: { tapping_term: 230 } });
+  layout.holdTapProfiles.push({ id: "deliberate", name: "Deliberate", firmware: "qmk", options: { TAPPING_TERM: 230 } });
   const handle = createRef<KeyPanelHandle>();
   const render = (resume: PanelSnapshot, previewSwap = false) => (
     <KeySamples board={board} keys={geometry.keys} lights={undefined} tone={null}>
@@ -43,6 +45,49 @@ test("reopening an edit restores its reason and discarding it clears the next ed
   await act(() => button("Discard")?.click());
   expect(handle.current?.snapshot()?.reason).toBe("");
   expect(document.querySelector(input)).toBeNull();
+});
+
+test("Drop and Keep return focus to the card so Enter can finish the checked change", async () => {
+  const { board, document: layout } = await loadFixture();
+  const saves: string[] = [];
+  const request = async (url: RequestInfo | URL, init?: RequestInit) => {
+    const { ops } = CheckRequestSchema.parse(JSON.parse(String(init?.body)));
+    const validation = validate(board, layout, ops);
+    if (String(url).endsWith("/check")) return Response.json({ validation });
+    saves.push(String(url));
+    return Response.json({ validation, revisionId: "two", changeSetId: "saved", decisionId: null });
+  };
+  expect(validate(board, layout, []).errors).toEqual([]);
+  const fetch = spyOn(globalThis, "fetch").mockImplementation(Object.assign(request, { preconnect: globalThis.fetch.preconnect }));
+  try {
+    const { root } = await editKey();
+    const card = document.querySelector(".key-card");
+    const enter = (repeat = false) => act(async () => {
+      document.activeElement?.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, repeat }));
+    });
+    const choose = async (name: string) => {
+      const action = button(name);
+      if (!action) throw new Error(`Missing ${name}`);
+      await act(async () => {
+        action.focus();
+        action.click();
+      });
+      expect(document.activeElement === card).toBe(true);
+    };
+    await enter();
+    await choose("Drop Q");
+    await choose("Keep it");
+    await enter();
+    await choose("Drop Q");
+    await enter(true);
+    expect(saves).toEqual([]);
+    await enter();
+    expect(saves).toHaveLength(1);
+    expect(saves[0]).toEndWith("/apply");
+    await root.render(null);
+  } finally {
+    fetch.mockRestore();
+  }
 });
 
 test("a swap preview during validation keeps the draft and never submits the edit underneath it", async () => {
