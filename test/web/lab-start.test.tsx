@@ -14,7 +14,7 @@ function Harness({ open, onClose = () => {}, phone = false, onReview = () => {} 
   return open ? <LabStage lab={lab} boardName="Moonlander" phone={phone} onClose={onClose} onType={() => {}} fixes={fixes} review={{ open: onReview, detail: "Layer Magic has no direct return key" }} /> : null;
 }
 
-function fakeLab({ delayedPassages = false, failCancel = false, loseStop = false, earlier = 0, delayReload = false } = {}) {
+function fakeLab({ delayedPassages = false, failCancel = false, loseStop = false, earlier = 0, delayReload = false, refusal = "" } = {}) {
   const passages = Promise.withResolvers<Response>();
   const start = Promise.withResolvers<Response>();
   const cancel = Promise.withResolvers<Response>();
@@ -26,6 +26,7 @@ function fakeLab({ delayedPassages = false, failCancel = false, loseStop = false
     eventCount: 20 + i, analysed: false, warnings: [],
   }));
   const writes: string[] = [];
+  const requests: unknown[] = [];
   const typed: string[] = [];
   const list = () => Response.json({ passages: [starter], canRecord: true, why: null });
   const route = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -34,7 +35,11 @@ function fakeLab({ delayedPassages = false, failCancel = false, loseStop = false
     if (path === "/api/lab/daily/passages") return delayedPassages ? passages.promise : list();
     if (path === "/api/lab/daily/sessions") return delayReload && lists++ > 0 ? reload.promise : Response.json({ sessions });
     if (path.startsWith("/api/lab/sessions/") && path.endsWith("/delete")) return deletion.promise;
-    if (path === "/api/lab/daily/recording") return start.promise;
+    if (path === "/api/lab/daily/recording") {
+      requests.push(JSON.parse(String(init?.body)));
+      if (refusal && requests.length === 1) return Response.json({ error: { code: refusal, message: "Cannot record." } }, { status: 409 });
+      return start.promise;
+    }
     if (path === "/api/lab/recording/stop") {
       typed.push(JSON.parse(String(init?.body)).typedText);
       if (loseStop) throw new TypeError("Network error");
@@ -45,7 +50,7 @@ function fakeLab({ delayedPassages = false, failCancel = false, loseStop = false
   };
   const fetch = spyOn(globalThis, "fetch").mockImplementation(Object.assign(route, { preconnect: globalThis.fetch.preconnect }));
   return {
-    writes, typed, fetch,
+    writes, requests, typed, fetch,
     deleteReply: (response: Response = Response.json({})) => act(async () => deletion.resolve(response)),
     finishReload: () => act(async () => reload.resolve(Response.json({ sessions: [...sessions, { ...sessions[0], id: "fresh", analysed: true }] }))),
     loadPassages: () => act(async () => passages.resolve(list())),
@@ -53,6 +58,70 @@ function fakeLab({ delayedPassages = false, failCancel = false, loseStop = false
     failCancel: () => act(async () => cancel.resolve(Response.json({ error: { code: "unreachable", message: "The server did not answer." } }, { status: 503 }))),
   };
 }
+
+test("a disconnected keyboard can review the saved layout without another recording request", async () => {
+  const fake = fakeLab({ refusal: "not_connected", earlier: 1 });
+  let reviews = 0;
+  try {
+    await mount(<Harness open onReview={() => reviews++} />);
+    await press("Start listening");
+    expect(document.querySelector(".lab-past")).toBeTruthy();
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("USB");
+    const review = document.querySelector<HTMLButtonElement>(".lab-review");
+    expect(review?.textContent).toContain("Layer Magic has no direct return key");
+    await act(() => review?.click());
+    expect(reviews).toBe(1);
+    expect(fake.requests).toEqual([{ passageId: "starter" }]);
+  } finally {
+    fake.fetch.mockRestore();
+  }
+});
+
+test("after a refusal only Start listening can record, using the current passage", async () => {
+  const fake = fakeLab({ refusal: "not_connected" });
+  try {
+    const { render } = await mount(<Harness open />);
+    await press("Start listening");
+    await act(() => document.querySelector<HTMLInputElement>('input[value="own"]')?.click());
+    expect(button("Start listening")?.disabled).toBe(true);
+    await type(".lab-own", "fresh passage");
+    await render(<Harness open phone />);
+    expect(button("Start listening")).toBeUndefined();
+    expect(button("Try again")?.textContent).toBeUndefined();
+    expect(document.querySelector(".lab-review")).toBeTruthy();
+    await render(<Harness open />);
+    expect(document.querySelector<HTMLTextAreaElement>(".lab-own")?.value).toBe("fresh passage");
+    await press("Start listening");
+    expect(fake.requests).toEqual([{ passageId: "starter" }, { text: "fresh passage" }]);
+    expect(document.querySelector(".lab-review") !== null).toBe(false);
+    await fake.acceptStart();
+    await press("Stop");
+    expect(document.querySelector<HTMLTextAreaElement>(".lab-own")?.value).toBe("fresh passage");
+    expect(fake.requests.length).toBe(2);
+    await render(<Harness open={false} />);
+    await render(<Harness open />);
+    await act(() => document.querySelector<HTMLInputElement>('input[value="own"]')?.click());
+    expect(document.querySelector<HTMLTextAreaElement>(".lab-own")?.value).toBe("");
+    expect(fake.requests.length).toBe(2);
+  } finally {
+    fake.fetch.mockRestore();
+  }
+});
+
+test("a held Enter never starts another attempt when a keyboard connection drops", async () => {
+  const fake = fakeLab({ refusal: "connection_lost" });
+  try {
+    await mount(<Harness open />);
+    await press("Start listening");
+    const repeat = new window.KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true, cancelable: true });
+    await act(() => { button("Start listening")?.dispatchEvent(repeat); });
+    expect(repeat.defaultPrevented).toBe(true);
+    expect(document.querySelector(".lab-review")?.textContent).toContain("Review saved layout");
+    expect(fake.requests).toEqual([{ passageId: "starter" }]);
+  } finally {
+    fake.fetch.mockRestore();
+  }
+});
 
 test("the phone shows the saved finding and earlier sessions without starting a recording", async () => {
   const fake = fakeLab({ earlier: 1 });
@@ -132,6 +201,8 @@ test("a refused deletion keeps the recording available for a retry", async () =>
     await act(() => document.querySelector<HTMLFormElement>("dialog form")?.requestSubmit());
     await fake.deleteReply(Response.json({ error: { code: "busy", message: "The recording is in use." } }, { status: 409 }));
     expect(document.body.textContent).toContain("The recording is in use.");
+    expect(button("Try again")?.textContent).toBeUndefined();
+    expect(fake.requests).toEqual([]);
     expect(document.querySelectorAll(".lab-past-row").length).toBe(1);
     expect(document.querySelector<HTMLButtonElement>(".lab-past .sheet-close")?.disabled).toBe(false);
   } finally {

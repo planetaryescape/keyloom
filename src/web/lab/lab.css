@@ -69,6 +69,7 @@
 
 .lab-review {
   display: grid;
+  scroll-margin-bottom: var(--space-3);
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-3);
