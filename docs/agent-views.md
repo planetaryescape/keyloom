@@ -6,7 +6,11 @@ Open History, the typing lab, Decisions or settings from the conversation on you
 
 Wait for the reply to finish and clear the key selection. Use the open conversation input. If the conversation is closed, press `⌘K` to open it. Type `review`, `proposals`, `settings`, `history`, `library` or `combos`, then inspect the highlighted row. If another config has that name, it takes priority. Use the arrow keys to select the local action. Press Enter only when that action is highlighted. If no action appears, Enter can send your text to the model. Press Escape to close Proposals.
 
-On QMK and ZMK boards, `typing lab` selects the lab. Add a question mark and `Typing lab?` selects `Ask keyloom`. The MacBook keyboard uses kanata and has no local lab command.
+On QMK and ZMK boards, `typing lab` selects the lab. Add a question mark and `Typing lab?` selects `Ask keyloom`. Type `Watch me type and suggest improvements` to choose an exercise. Recording starts only when you select **Start listening**.
+
+Keyloom can’t read press and release times from the MacBook keyboard. Press Enter on **Typing options** to see the current finding. Choose **Review saved layout** to check the saved keys without recording. On a phone the same review is available alongside earlier sessions in the typing lab.
+
+Type `Review my layout` to see the first finding before you open the review. When two letters can trigger a hold, Ask can show an [example from the saved keys](research/ui-audit/typing-review/README.md).
 
 ## Send the request
 

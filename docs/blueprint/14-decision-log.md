@@ -3909,3 +3909,11 @@ Someone who wants P on the home row may still want Command under their left midd
 Use a distinct `swapTaps` operation. A server that only understands whole-key swaps must reject a request to swap taps. Read both bindings from the checked revision, exchange the two plain key codes and keep each hold and timing profile. Validate both changes together. Save them as one revision with one Undo. See the [before and after layouts](../research/ui-audit/swap-taps/README.md).
 
 The installed CLI and desktop can be on different versions during an update. Store the results as two marked assignments in the same change set. Compute them at the point of the exchange, including earlier operations on those keys. A reader on 0.90.1 can list the change, reopen the conversation, apply it and undo it. The current reader recognises the pair as one tap swap. Reject an incomplete pair.
+
+### D-730. Show what a saved layout can tell us before recording (2026-12-20)
+
+A person asking for help with typing can learn something from a saved layout even when Keyloom cannot measure a key press. Keep explicit watch requests local. For a MacBook, explain the missing timing data and offer **Review saved layout**. For a keyboard that supports recording, open the exercise picker. Only **Start listening** starts a session. Keep earlier sessions and the saved review available on a phone.
+
+Ask shows the same first finding as the board. To illustrate a home-row hint, check the saved bindings again and pick two neighbouring letters from the same hand. Skip combinations and keys that could give a misleading example. A higher-priority problem takes precedence. A dismissed or outdated finding gives no example. Keep the words and keys still for reduced motion. See the [typing review checks](../research/ui-audit/typing-review/README.md).
+
+Keep the keyboard in view while reading results and trying the fix (D-314). Let the person compare the keys that misfired with every binding the change would affect, grouped by layer. The chart follows the two key presses once. Keep the times visible when the replay ends or motion is off. A replay predicts what the settings would have done in that session. Apply saves the change to the layout. Sync is a separate step.
