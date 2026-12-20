@@ -185,7 +185,7 @@ test("Ask can preview either exchange, with the hold on the same position for ta
   const pending = Promise.withResolvers<Response>();
   const fetch = spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
   const render = (move: typeof plain, stale = false) => <KeyMovePreview
-    key={move.label} board={tinyBoard} geometry={undefined} layout={doc} move={move}
+    board={tinyBoard} geometry={undefined} layout={doc} move={move}
     layoutRef="daily" revisionId="one" token="test" stale={stale}
     onPreviewSwap={(only) => choices.push(only)} onConfirm={(drops) => changes.push([...drops])} onClose={() => {}}
   />;
@@ -193,12 +193,19 @@ test("Ask can preview either exchange, with the hold on the same position for ta
   try {
     const root = await mount(render(plain));
     expect(rows()[1]).toContain("hold Left Command");
-    await act(() => button("Preview swapping taps only")?.click());
+    const tapsChoice = document.querySelector<HTMLInputElement>('input[value="swapTaps"]')!;
+    const wholeChoice = document.querySelector<HTMLInputElement>('input[value="swapBindings"]')!;
+    expect(wholeChoice.checked).toBe(true);
+    await act(() => tapsChoice.click());
     expect(choices).toEqual([true]);
     expect(fetch).not.toHaveBeenCalled();
     await root.render(render(taps));
+    expect(tapsChoice.isConnected && tapsChoice.checked).toBe(true);
     expect(document.body.textContent).toContain("Holds and timing stay in place.");
-    expect(rows()[0]?.match(/hold Left Command/g)).toHaveLength(2);
+    expect(rows()[0]).toContain("Hold for Left Command");
+    const fronts = document.querySelector(".move-preview-row")!.querySelectorAll(".cap-front");
+    expect(fronts).toHaveLength(2);
+    for (const front of fronts) expect(front.textContent).toMatch(/⌘|command/);
     expect(rows()[1]).not.toContain("hold");
     expect(submit()).toBeNull();
     const op = { op: "swapTaps", a: { layerId: "base", position: 0 }, b: { layerId: "base", position: 1 } } as const;
@@ -207,15 +214,47 @@ test("Ask can preview either exchange, with the hold on the same position for ta
     expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({ baseRevisionId: "one", ops: [op] });
     await act(async () => pending.resolve(Response.json({ validation: validate(tinyBoard, doc, [op]) })));
     expect(submit()?.textContent).toBe("Swap taps");
-    await act(() => button("Preview swapping whole keys")?.click());
+    await act(() => wholeChoice.click());
     expect(choices).toEqual([true, false]);
     expect(changes).toEqual([]);
     await act(() => submit()?.click());
     expect(changes).toEqual([[]]);
     await root.render(render(taps, true));
     expect(submit()).toBeNull();
-    expect(button("Preview swapping whole keys")).toBeUndefined();
+    expect(wholeChoice.isConnected).toBe(false);
     expect(document.body.textContent).toContain("The layout changed");
+    await root.render(null);
+  } finally {
+    fetch.mockRestore();
+  }
+});
+
+test("going back to taps requires a fresh check even if the earlier one finishes late", async () => {
+  const doc = tiny();
+  doc.layers[0]!.bindings[0] = { kind: "holdTap", tap: { code: "A" }, hold: { mods: ["LGUI"] }, profileId: "p" };
+  const whole = moveBetween(doc, "base", 0, 1, false)!;
+  const taps = tapMove(doc, "base", 0, 1)!;
+  const first = Promise.withResolvers<Response>();
+  const second = Promise.withResolvers<Response>();
+  const fetch = spyOn(globalThis, "fetch").mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+  const render = (move: typeof taps) => <KeyMovePreview
+    board={tinyBoard} geometry={undefined} layout={doc} move={move} token="test"
+    layoutRef="daily" revisionId="one" stale={false}
+    onPreviewSwap={() => {}} onConfirm={() => {}} onClose={() => {}}
+  />;
+  try {
+    const root = await mount(render(taps));
+    expect(submit()).toBeNull();
+    await root.render(render(whole));
+    expect(submit()?.textContent).toBe("Swap keys");
+    expect(fetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    await root.render(render(taps));
+    const valid = validate(tinyBoard, doc, [{ op: "swapTaps", a: { layerId: "base", position: 0 }, b: { layerId: "base", position: 1 } }]);
+    await act(async () => first.resolve(Response.json({ validation: valid })));
+    expect(submit()).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await act(async () => second.resolve(Response.json({ validation: valid })));
+    expect(submit()?.textContent).toBe("Swap taps");
     await root.render(null);
   } finally {
     fetch.mockRestore();

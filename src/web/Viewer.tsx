@@ -858,7 +858,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     const target = path.kind === "choose-key" ? path.reveal : path.kind === "key-move" ? path.to : path.from;
     if (target === undefined) return;
     const hand = phoneHands.left.includes(target) ? "left" : "right";
-    if (path.kind !== "key-move" || path.copy || phoneHands[hand].includes(path.from)) setHalf(hand);
+    if (path.kind !== "key-move" || path.mode === "copy" || phoneHands[hand].includes(path.from)) setHalf(hand);
   }, [path, phoneHands]);
   const libraryHighlight = useMemo(() => {
     const keys = new Set(mode === "library" && libraryKeys !== null ? libraryKeys : []);
@@ -1881,7 +1881,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
         setChatSelection(null);
         setSelectMode(false);
         if (command.kind === "remap") openEditor(command.from, command.layerId, draftFromBinding(command.binding, layout, command.layerId));
-        else void dropKey(command.from, command.to, command.tapsOnly ? "swapTaps" : command.copy ? "copy" : "swapBindings", drops);
+        else void dropKey(command.from, command.to, command.mode, drops);
         return true;
       }
       if (command.kind === "sync-status") {
@@ -2612,7 +2612,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             chatSelected={chatSelected}
             highlighted={libraryHighlight}
             demo={activeRoll?.example?.layerId === layer.id ? rollPreview?.demo ?? undefined : path?.kind === "choose-key" ? path.demo : undefined}
-            arrows={path?.kind === "key-move" ? path.copy ? [path] : [path, { from: path.to, to: path.from }] : []}
+            arrows={path?.kind === "key-move" ? path.mode === "copy" ? [path] : [path, { from: path.to, to: path.from }] : []}
             marks={marks}
             remembered={remembered}
             legendOverrides={legendOverrides}

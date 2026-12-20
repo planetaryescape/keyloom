@@ -6,12 +6,13 @@ import type { Layout } from "../../layout/schema.ts";
 import { ConfirmDialog } from "../configs/ConfigDialogs.tsx";
 import { Silhouette } from "../keyboard/Silhouette.tsx";
 import { functionName } from "../editor/function-label.ts";
+import { ChoiceGroup } from "../editor/ChoiceGroup.tsx";
 import { dropsToAllow } from "../editor/lost-functions.ts";
 import { copyOps, tapSwap } from "../editor/move-ops.ts";
 import { type CheckState, useOpsCheck } from "../editor/useCheck.ts";
 import { MoveChange, moveCap, movePlace } from "./MoveKeys.tsx";
 import { RetryOrRestart } from "../shell/UnexpectedWayOut.tsx";
-import { moveAction, type KeyMove } from "./key-move.ts";
+import { moveAction, moveTitle, type KeyMove } from "./key-move.ts";
 import { layerName } from "./proposal-facts.ts";
 
 function confirmWords(copy: boolean, names: readonly string[]) {
@@ -63,8 +64,9 @@ export function KeyMovePreview({ move, board, geometry, layout, token, layoutRef
   onConfirm: (drops: readonly string[]) => void;
   onClose: () => void;
 }) {
-  const { from, to, copy, layerId } = move;
-  const tapsOnly = move.tapsOnly === true;
+  const { from, to, mode, layerId } = move;
+  const copy = mode === "copy";
+  const tapsOnly = mode === "swapTaps";
   const index = layout.layers.findIndex((candidate) => candidate.id === layerId);
   const layer = layout.layers[index];
   const a = { layerId, position: from };
@@ -89,16 +91,24 @@ export function KeyMovePreview({ move, board, geometry, layout, token, layoutRef
     <MoveChange board={board} geometry={geometry} layout={layout} at={{ layerId, position: before }} source={{ layerId, position: after }}
       replacement={tapsOnly ? (before === from ? exchange?.first : exchange?.second) : undefined} />
   );
-  const action = tapsOnly ? "Swap taps" : copy ? "Copy" : "Swap";
-  const scope = tapsOnly ? "Only the taps change. Holds and timing stay in place." : "The keys trade all their actions, including holds.";
+  const scope = tapsOnly ? "Holds and timing stay in place."
+    : chooseHolds ? "Holds and timing move with the taps." : "The keys trade all their actions.";
   return (
     <ConfirmDialog
-      title={blocked ? "Check the keys again" : `${action} on ${layerName(layout, layerId)}?`}
-      lines={blocked ? ["The layout changed. Close this preview and check the keys again."] : copy ? [] : [scope]}
+      title={blocked ? "Check the keys again" : `${moveTitle[mode]} on ${layerName(layout, layerId)}?`}
+      lines={blocked ? ["The layout changed. Close this preview and check the keys again."] : copy || chooseHolds ? [] : [scope]}
       blocked={blocked || !drops}
       cancelRef={cancel}
       danger={names.length > 0}
       extra={blocked ? null : <div className="move-preview">
+        {chooseHolds && !copy && <div className="move-scope">
+          <ChoiceGroup
+            legend="What to swap" legendHidden variant="pills"
+            choices={[{ value: "swapTaps", label: "Taps only" }, { value: "swapBindings", label: "Whole keys" }]}
+            value={mode} onChange={(value) => onPreviewSwap(value === "swapTaps")}
+          />
+          <p role="status">{scope}</p>
+        </div>}
         {(copy || tapsOnly) && <div className="move-check" role="status">
           <MoveCheck state={state} token={token} recheck={retry} names={names} onPreviewSwap={() => onPreviewSwap(false)} tapsOnly={tapsOnly} />
         </div>}
@@ -111,9 +121,6 @@ export function KeyMovePreview({ move, board, geometry, layout, token, layoutRef
           {geometry && <Silhouette keys={geometry.keys} display={board.display} pointAt={from} width={82} height={40} />}
         </div> : change(from, to)}
         {change(to, from)}
-        {chooseHolds && <button type="button" className="link-button" onClick={() => onPreviewSwap(!tapsOnly)}>
-          {tapsOnly ? "Preview swapping whole keys" : "Preview swapping taps only"}
-        </button>}
       </div>}
       confirmLabel={tapsOnly ? "Swap taps" : confirmWords(copy, names)}
       onConfirm={async () => { if (!blocked && drops) onConfirm(drops); }}

@@ -5,7 +5,7 @@ import type { Binding, Layer, Layout, Mod } from "../../layout/schema.ts";
 import { keyPressTitle, modifierName, modWords, physicalKeyName } from "../card/card-words.ts";
 import { readChord } from "../editor/chord.ts";
 import { bindingSummary, sameBinding, sortMods } from "../editor/draft.ts";
-import { tapSwap } from "../editor/move-ops.ts";
+import { tapSwap, type Swap } from "../editor/move-ops.ts";
 import { matchingKeys, namedOutputs, singleKeyCode } from "../editor/move-targets.ts";
 import type { Demonstration } from "../keyboard/demonstration.ts";
 import { modOfKey } from "../panel/slots.ts";
@@ -16,8 +16,7 @@ export type KeyMove = {
   layerId: string;
   from: number;
   to: number;
-  copy: boolean;
-  tapsOnly?: boolean;
+  mode: Swap["op"] | "copy";
   label: string;
   detail: string;
 };
@@ -57,7 +56,9 @@ function resolveKey<T extends KeyEdit | OutputChoice>(layerId: string, question:
 
 export type PickKey = (position: number) => boolean;
 type Highlight = Pick<KeyChoice, "kind" | "layerId" | "positions"> & { reveal?: number; demo?: Demonstration; instruction?: string };
-export type MovePath = Pick<KeyMove, "kind" | "from" | "to" | "copy" | "layerId"> | Pick<Remap, "kind" | "from" | "layerId"> | Highlight;
+export type MovePath = Pick<KeyMove, "kind" | "from" | "to" | "mode" | "layerId"> | Pick<Remap, "kind" | "from" | "layerId"> | Highlight;
+
+export const moveTitle = { copy: "Copy", swapBindings: "Swap", swapTaps: "Swap taps" } as const;
 
 export function movePath(move: { command: KeyMove; revision: string } | null, current: KeyEdit | null, revision: string, layerId: string | undefined): KeyEdit | null {
   if (move && move.revision !== revision) return null;
@@ -233,14 +234,17 @@ export function keyMove(text: string, layout: Layout, layerId: string, selection
   return result?.kind === "key-move" ? result : null;
 }
 
+export function heldAction(binding: Extract<Binding, { kind: "holdTap" }>, layout: Layout) {
+  return "mods" in binding.hold
+    ? modifierName({ kind: "modifier", mods: binding.hold.mods }) ?? modWords(binding.hold.mods)
+    : layerName(layout, binding.hold.layerId);
+}
+
 export function moveAction(binding: Binding, layout: Layout): string {
   const code = singleKeyCode(binding);
   if (code) return physicalKeyName(code);
   if (binding.kind === "holdTap" && !binding.tap.macroId && !binding.tap.mods?.length) {
-    const hold = "mods" in binding.hold
-      ? modifierName({ kind: "modifier", mods: binding.hold.mods }) ?? modWords(binding.hold.mods)
-      : layerName(layout, binding.hold.layerId);
-    return `Tap ${keyWords(binding.tap.code)}, hold ${hold}`;
+    return `Tap ${keyWords(binding.tap.code)}, hold ${heldAction(binding, layout)}`;
   }
   if (binding.kind === "tapDance" || binding.kind === "holdTap" || binding.kind === "key" || binding.kind === "modifier") return keyPressTitle(binding, layout);
   return bindingSummary(binding, layout);
@@ -250,7 +254,7 @@ export function tapMove(layout: Layout, layerId: string, from: number, to: numbe
   const swap = tapSwap(layout, { layerId, position: from }, { layerId, position: to });
   if (!swap) return null;
   return {
-    kind: "key-move", layerId, from, to, copy: false, tapsOnly: true,
+    kind: "key-move", layerId, from, to, mode: "swapTaps",
     label: "Preview tap swap",
     detail: `${swap.fromLabel} ⇄ ${swap.toLabel} · Holds stay in place`,
   };
@@ -268,7 +272,7 @@ export function moveBetween(layout: Layout, layerId: string, from: number, to: n
   const before = first === second ? moveAction(a, layout) : first;
   const after = first === second ? moveAction(b, layout) : second;
   return {
-    kind: "key-move", layerId, from, to, copy,
+    kind: "key-move", layerId, from, to, mode: copy ? "copy" : "swapBindings",
     label: copy ? "Preview copy" : "Preview swap",
     detail: `${before} ${copy ? "→" : "⇄"} ${after} · ${layerName(layout, layerId)}`,
   };

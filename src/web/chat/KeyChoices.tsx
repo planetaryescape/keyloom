@@ -46,7 +46,7 @@ function LayerRows({ choice, layout, onShowLayer }: Pick<Props, "layout" | "onSh
     const label = labels[i];
     const repeated = label && labels.indexOf(label) !== labels.lastIndexOf(label);
     const edit = option.kind === "key-move" || option.kind === "remap" ? option : null;
-    const Arrow = edit?.kind === "key-move" && !edit.copy ? ArrowLeftRight : ArrowRight;
+    const Arrow = edit?.kind === "key-move" && edit.mode !== "copy" ? ArrowLeftRight : ArrowRight;
     return (
       <button type="button" className="local-pair" key={option.layerId} data-layer={option.layerId} onClick={() => onShowLayer(option.layerId)}>
         <span className="transfer-pair" aria-hidden="true">
