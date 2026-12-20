@@ -5,6 +5,7 @@ import type { BoardDefinition, Geometry } from "../../boards/schema.ts";
 import { modsWords } from "../../layout/describe.ts";
 import type { Layout } from "../../layout/schema.ts";
 import { rollTradeoff, type RollRepair } from "../../validation/roll-repair.ts";
+import { modifierName } from "../card/card-words.ts";
 import { layerName } from "../chat/proposal-facts.ts";
 import { moveCap } from "../chat/MoveKeys.tsx";
 import { ApplyProblem, applyStopped } from "../editor/ApplyProblem.tsx";
@@ -34,10 +35,40 @@ export function rollRisk(layout: Layout, example: RollRepair["example"]): string
     const binding = layout.layers.find((l) => l.id === example.layerId)?.bindings[example.first];
     if (binding?.kind === "holdTap" && "mods" in binding.hold) {
       const [first, next] = example.letters.toUpperCase();
-      return `If you press ${next} before you release ${first}, ${first} can act as ${modsWords(binding.hold.mods)} instead of typing ${example.letters[0]}.`;
+      const name = modifierName({ kind: "modifier", mods: binding.hold.mods }) ?? modsWords(binding.hold.mods);
+      return `If you press ${next} before you release ${first}, ${first} can act as ${name} instead of typing “${example.letters[0]}”.`;
     }
   }
   return "When two letters overlap on the same hand, the first key can act as a modifier. You can keep both letters and still use shortcuts.";
+}
+
+export function RollHint({ layout, example }: { layout: Layout; example: NonNullable<RollRepair["example"]> }) {
+  const group = useRef<HTMLDivElement>(null);
+  const [play, replay] = useState(0);
+  const layer = layout.layers.findIndex((l) => l.id === example.layerId);
+  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const unit = useMediaQuery("(max-width: 900px), (max-height: 560px)") ? 54 : 84;
+  useLayoutEffect(() => {
+    const caps = group.current?.querySelectorAll(".cap");
+    if (!reduced && caps) return demonstrate("roll", caps[0], caps[1]);
+  }, [example, play, reduced]);
+  return (
+    <div className="br-roll-hint">
+      <figure>
+        <h3>Example from {layerName(layout, example.layerId)}</h3>
+        <div className="br-roll-pair" ref={group} aria-hidden="true">
+          {moveCap(layout, layer, example.first, unit)}
+          {moveCap(layout, layer, example.next, unit)}
+        </div>
+        <figcaption>
+          {rollRisk(layout, example)}
+          {!reduced && <button type="button" className="sheet-action" onClick={() => replay((n) => n + 1)}>
+            <RotateCcw size={14} aria-hidden="true" />Replay example
+          </button>}
+        </figcaption>
+      </figure>
+    </div>
+  );
 }
 
 function RollDemo({ layout, example, demo, replay }: {

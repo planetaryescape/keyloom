@@ -774,7 +774,7 @@ button.cap[data-current="true"][data-pending="true"] .cap-body {
 
 /* Where a moved function would go. */
 button.cap[data-home="true"] .cap-body {
-  box-shadow: 0 0 0 1.5px dashed var(--pending), 0 calc(var(--u) * 0.1) calc(var(--u) * 0.2) var(--cap-drop);
+  box-shadow: 0 calc(var(--u) * 0.1) calc(var(--u) * 0.2) var(--cap-drop);
   outline: 1.5px dashed var(--pending);
   outline-offset: 2px;
 }
@@ -1276,10 +1276,14 @@ button.cap[data-dragging="true"] {
   }
 }
 
-/* While a proposal is previewed, the keys it doesn't touch step back (comp d). */
-.keyboard[data-previewing="true"] button.cap:not([data-pending="true"]):not([data-home="true"]) {
-  opacity: 0.45;
-  transition: opacity 0.25s ease;
+.keyboard[data-previewing="true"] button.cap:is([data-pending="true"], [data-home="true"], [data-lab-finding="true"]) > .cap-seat {
+  --lift-shadow: 0 calc(var(--u) * 0.07) calc(var(--u) * 0.2) var(--cap-drop);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .keyboard[data-previewing="true"] button.cap:is([data-pending="true"], [data-home="true"], [data-lab-finding="true"]):not(:active, :hover, [data-current="true"]) :is(.cap-body, .cap-outline) {
+    transform: translateY(calc(var(--u) * -0.045));
+  }
 }
 
 /* ---------- the typing lab (D-314) ----------
@@ -1300,7 +1304,7 @@ button.cap[data-lab-lit="true"] .cap-body {
   transform: translateY(calc(var(--u) * 0.02));
 }
 
-button.cap[data-lab-finding="true"] .cap-body {
+button.cap[data-lab-finding="true"]:not([data-pending="true"], [data-home="true"]) .cap-body {
   box-shadow: 0 0 0 1.5px var(--finding), 0 0 calc(var(--u) * 0.35) color-mix(in oklab, var(--finding) 45%, transparent), 0 calc(var(--u) * 0.1) calc(var(--u) * 0.2) var(--cap-drop);
 }
 
@@ -1316,6 +1320,23 @@ button.cap[data-lab-finding="true"]::before {
   box-shadow: 0 0 6px var(--finding);
   content: "";
   pointer-events: none;
+}
+
+.keyboard[data-previewing="true"] button.cap:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: calc(var(--u) * 0.12);
+}
+
+.workbench[data-lab="readout"] button.cap[data-lab-finding="true"]::before {
+  left: -1px;
+  top: -1px;
+}
+
+.workbench[data-lab="readout"] button.cap .cap-mark-draft {
+  left: auto;
+  right: -1px;
+  top: -1px;
 }
 
 button.cap[data-lab-heat="true"] .cap-top::before {

@@ -21,7 +21,7 @@ import { request, undoChange, upgradeStoredLayout } from "./api-write.ts";
 import { CollectionKeyboardSchema } from "../api/keyboards.ts";
 import { useBarFit } from "./chat/bar-fit.ts";
 import { ViewControls } from "./shell/ViewControls.tsx";
-import { useLab } from "./lab/useLab.ts";
+import { labPreview, useLab } from "./lab/useLab.ts";
 import { usePracticeKeys } from "./lab/usePracticeKeys.ts";
 import { applyChangeSet } from "./api-write.ts";
 import { LabPanel, LabStage } from "./lab/LabScreens.tsx";
@@ -473,7 +473,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     0,
     layout.layers.findIndex((candidate) => candidate.id === layerId),
   );
-  const proposal = hoveredProposal ?? pinnedProposal;
+  const proposal = labOpen ? labPreview(lab.phase) : hoveredProposal ?? pinnedProposal;
   // The editor and a preview never share the board: opening a key to edit ends the preview.
   const preview = useMemo(
     () => (proposal === null || editing !== null ? null : previewProposal(board, layout, proposal, layout.layers[headIndex]?.id ?? "")),
@@ -488,7 +488,9 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   // The lab's marks on the board: the keys just typed, the findings' keys (the open one's, else all), and a heat per key from its
   // finger's speed or errors (D-314).
   const choosingPassage = labOpen && lab.phase.kind === "start";
-  const labPanelShown = labOpen && lab.phase.kind === "readout" && !narrow;
+  const labResults = labOpen && lab.phase.kind === "readout" ? lab.phase.readout : null;
+  const readingLab = labResults !== null;
+  const labPanelShown = readingLab && !narrow;
   // A new keyboard (D-336): the card over the stage, then its board on the stage and its questions in the column beside it.
   // App's memory of the cards, so a config switch doesn't open one already closed; none opens by itself over the review or a dialog (R10-08).
   const uncertainRecording = lab.problemCode === "cancel_failed" || lab.problemCode === "cancel_stuck";
@@ -540,12 +542,11 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const reviewShown = reviewOpen && !newBoardPanel && !labPanelShown;
   const reviewRoot = useRef<HTMLDivElement>(null);
   useFocusOnOpen(reviewRoot, reviewShown ? "review" : null);
-  const reviewSuggestionIds = useMemo(
-    () => new Set((boardReview.review?.items ?? []).flatMap((i) => (i.proposalId === null ? [] : [i.proposalId]))),
-    [boardReview.review],
-  );
-  // The review's own suggestions are proposals too; the caption counts the others, so one change isn't announced twice.
-  const waitingCount = waiting?.filter((p) => p.status === "proposed" && !reviewSuggestionIds.has(p.changeSetId)).length ?? 0;
+  const visibleSuggestionIds = useMemo(() => new Set([
+    ...(boardReview.review?.items ?? []).flatMap((item) => item.proposalId ?? []),
+    ...(labResults?.suggestions ?? []).flatMap((suggestion) => suggestion.proposal?.changeSetId ?? []),
+  ]), [boardReview.review, labResults]);
+  const waitingCount = waiting?.filter((p) => p.status === "proposed" && !visibleSuggestionIds.has(p.changeSetId)).length ?? 0;
   const proposalsShown = proposalsOpen && !newBoardPanel && !labPanelShown && !reviewShown;
   const { findings, loading: reviewLoading } = reviewDisplay(boardReview);
   const [rollPreview, setRollPreview] = useState<{ id: string; revision: string; layerId: string; half: Half; demo: Demonstration | null } | null>(null);
@@ -563,7 +564,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     const first = problems[0] ?? items.find((item) => item.kind === "suggestion") ?? items[0];
     const headline = first && reviewTextWords(first.title, layout, board, geometry);
     const count = findings ? markerWords(findings) ?? "No issues found in the layout" : undefined;
-    return { headline, detail: headline ?? count, problems: on("problem"), hints: on("hint"), layers: new Set(problems.flatMap((item) => item.layers)) };
+    return { first, headline, detail: headline ?? count, problems: on("problem"), hints: on("hint"), layers: new Set(problems.flatMap((item) => item.layers)) };
   }, [findings, layer?.id, layout, board, geometry]);
   const [reviewFocus, setReviewFocus] = useState<{ revision: string; keys: readonly Slot[] } | null>(null);
   useEffect(() => {
@@ -1184,6 +1185,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     setLibraryOpen(false);
     setSettingsOpen(false);
     setCombosOpen(false);
+    setHoveredProposal(null);
+    setPinnedProposal(null);
     // Findings are on the first layer's keys, so the lab shows it.
     const first = layout.layers[0];
     if (first !== undefined) setLayerId(first.id);
@@ -1202,9 +1205,10 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
 
   async function labApply(card: ProposalCard) {
     const result = await applyChangeSet(token, card.changeSetId);
+    lab.again();
     setLabOpen(false);
     if (!(await onProposalApplied(card, result))) return;
-    toasts.show({ kind: "info", message: "Try another typing session in a few days to compare." });
+    toasts.show({ kind: "info", message: `Saved the timing change to ${summary.name}. Try another session after you sync.` });
   }
 
   // The change is in the config but the board still shows the old layout: say so, and Show the new layout reads it again. A read that
@@ -1629,7 +1633,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       if (event.key === "Escape") {
         if (comboDraft && savingCombo) return;
         if (panel.current?.closePicker() === true) return;
-        if (labOpen && (lab.phase.kind === "start" || lab.phase.kind === "readout")) toggleLab();
+        if (labOpen && lab.phase.kind === "readout" && lab.phase.trying !== null) lab.tryFix(null);
+        else if (labOpen && (lab.phase.kind === "start" || lab.phase.kind === "readout")) toggleLab();
         else if (swapping !== null) cancelSwap();
         else if (comboPicking) setComboPicking(false);
         else if (comboDraft !== null) setComboDraft(null);
@@ -1872,6 +1877,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     pickKey: pickChatKey,
     geometry,
     reviewDetail: reviewMarks.detail,
+    reviewItem: boardReview.busy ? undefined : reviewMarks.first,
     layerId: preview === null && !editing && !changing ? layer?.id : undefined,
     run: (command: Command, drops?: readonly string[]) => {
       if (command.kind === "key-move" || command.kind === "remap") {
@@ -2438,7 +2444,13 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             )
   );
 
-  const labStage = labOpen ? <LabStage lab={lab} initialPassage={initialPassage} boardName={boardDisplayName(board.name)} phone={narrow} onClose={() => toggleLab()} {...practice} onGuide={layer.id === layout.layers[0]?.id && !preview ? practice.onGuide : undefined} fixes={{ onSync: () => void sync.syncNow(summary.id), onOpenRelease: () => onOpenRelease(), onOpenInputMonitoring: openInputMonitoring }} /> : null;
+  const labStage = labOpen ? <LabStage
+    lab={lab} initialPassage={initialPassage} boardName={boardDisplayName(board.name)} phone={narrow}
+    onClose={() => toggleLab()} {...practice}
+    onGuide={layer.id === layout.layers[0]?.id && !preview ? practice.onGuide : undefined}
+    review={{ detail: reviewMarks.detail, open: () => setReviewOpen(true) }}
+    fixes={{ onSync: () => void sync.syncNow(summary.id), onOpenRelease: () => onOpenRelease(), onOpenInputMonitoring: openInputMonitoring }}
+  /> : null;
 
   return (
     <AfterApplyContext.Provider value={afterApplyKeyboard}>
@@ -2622,7 +2634,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             onPress={press}
             half={shownHalf}
             // A phone fits the half, or a one-piece board, whole: keys go under a fingertip's 44 px as far as that needs (D-675).
-            {...(narrow || mode === "chat" || mode === "combo" ? { fitMin: MIN_UNIT.phoneEdit } : {})}
+            {...(narrow || labOpen || mode === "chat" || mode === "combo" ? { fitMin: MIN_UNIT.phoneEdit } : {})}
             {...(narrow ? { onStage: setStage } : {})}
             onSwipe={(direction) => setHalf(direction === "left" ? "right" : "left")}
             comboLines={comboLines}
@@ -2642,7 +2654,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             inspect={inspect}
             {...(labOpen ? { lab: labBoard } : {})}
             {...(compareThen === null ? {} : { then: compareThen })}
-            review={reviewMarks}
+            review={readingLab ? undefined : reviewMarks}
             found={found}
             previewing={preview !== null}
           />
@@ -2664,12 +2676,6 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             </div>
           ) : null}
           {!choosingPassage && labStage}
-          {/* A narrow screen has no column beside the board, so a past session's read-out is a sheet at the stage's foot (D-314). */}
-          {labOpen && narrow && lab.phase.kind === "readout" ? (
-            <div className="lab-sheet">
-              <LabPanel lab={lab} heat={labHeat} onHeat={setLabHeat} onTry={(card) => setPinnedProposal(card)} onApply={labApply} onClose={() => toggleLab()} />
-            </div>
-          ) : null}
           {/* Kept in the layout while the bar is open, only unseen, so the board keeps the unit it rests at (P3 review). */}
           <div className="stage-floor" data-under-bar={!narrow && chatOpen && !chatPanel}>
             {/* Toasts rise from the top of the floor, so they never sit over the strip or the hint. */}
@@ -2710,7 +2716,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
               </p>
             ) : null}
             {/* On a wide screen the bar itself says what is previewed; the banner is for the narrow sheet. */}
-            {preview !== null && proposal !== null && narrow ? (
+            {preview !== null && proposal !== null && narrow && !labOpen ? (
               <PreviewBanner
                 title={proposal.title}
                 layerName={layerName(layout, preview.layerId)}
@@ -2971,9 +2977,9 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
           </div>
         ) : null}
         {choosingPassage && labStage}
-        {labPanelShown ? (
-          <div className="lab-column">
-            <LabPanel lab={lab} heat={labHeat} onHeat={setLabHeat} onTry={(card) => setPinnedProposal(card)} onApply={labApply} onClose={() => toggleLab()} />
+        {readingLab ? (
+          <div className={narrow ? "lab-sheet" : "lab-column"}>
+            <LabPanel lab={lab} heat={labHeat} onHeat={setLabHeat} onApply={labApply} onClose={() => toggleLab()} />
           </div>
         ) : null}
         {narrow ? null : (

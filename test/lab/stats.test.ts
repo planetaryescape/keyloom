@@ -68,7 +68,7 @@ describe("the numbers", () => {
     expect(s.sameFinger.find((r) => r.from === at.d && r.to === at.e)).toMatchObject({ finger: "left-middle", interKey: { n: 5, median: 240 } });
   });
 
-  test("mod-tap hold times are kept apart for taps and holds, with how many taps came near the term", () => {
+  test("mod-tap hold times are kept apart for taps and holds, counting taps over 80% of the term", () => {
     const taps = [150, 170, 190, 90].map((held, i): Stroke => ({ position: at.s as number, down: i * 600, up: i * 600 + held }));
     const { stats: s } = stats(TEXT("ssss"), taps);
     const row = s.holds.find((h) => h.position === at.s);
@@ -83,13 +83,19 @@ describe("the sentences", () => {
     return sentencesFor({ stats: r.stats, layout, board, differences: r.differences }).map((f) => f.sentence);
   };
 
+  test("a very long tap counts above the threshold and the exact 80 percent boundary does not", () => {
+    const taps = [85, 85, 85, 160, 161, 260, 410].map((held, i) => ({ position: at.s as number, down: i * 600, up: i * 600 + held }));
+    const found = sentences(TEXT("sssssss"), taps);
+    expect(found).toContain("Your typical S tap took 160 ms. 3 of 7 lasted over 160 ms. The hold for Option is set to 200 ms.");
+  });
+
   test("a roll of a mod-tap key says its overlap in milliseconds and what the key does when held", () => {
     const strokes = Array.from({ length: 8 }, (_, i): Stroke[] => [
       { position: at.s as number, down: i * 400, up: i * 400 + 100 },
       { position: at.d as number, down: i * 400 + 60, up: i * 400 + 130 },
     ]).flat();
     const found = sentences(TEXT("sd".repeat(8)), strokes);
-    expect(found).toContain("S→D rolls overlap by 40 ms (8 of 8 times); S types Option when held, so that is the time the firmware has to tell a roll from a hold (its tapping term is 200 ms).");
+    expect(found).toContain("8 of 8 S → D pairs overlapped, typically by 40 ms. Holding S sends Option (tap limit 200 ms).");
   });
 
   test("a finger that makes the most errors is named, but only when it is worse than the rest", () => {

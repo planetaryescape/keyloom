@@ -132,6 +132,7 @@ describe("keyloom lab, end to end", () => {
     expect(table.out).toContain("What stood out:");
     expect(table.out).toContain("Tried on this recording:");
     expect(table.out).toContain("6 of 6 misfires gone, none new");
+    expect(table.out).toContain("TAPS OVER 80%");
 
     // Analysing again replaces the proposals it made before instead of piling up copies.
     await cli(w, ["lab", "analyse", id, "--format", "json"]);

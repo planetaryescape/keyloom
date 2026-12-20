@@ -20,6 +20,9 @@ import { DraftKeys, KeyShortcuts } from "./KeyShortcuts.tsx";
 import { KeyExamples } from "./KeyExamples.tsx";
 import { KeyMovePreview } from "./KeyMovePreview.tsx";
 import { MoveKeys } from "./MoveKeys.tsx";
+import type { ReviewItem } from "../../validation/review-item.ts";
+import { rollExample } from "../../validation/roll-repair.ts";
+import { RollHint } from "../review/RollPreview.tsx";
 import { defaultCommandIndex, isWatchTypingRequest, TYPING_LAB, type Command } from "./commands.ts";
 import { ChatStopButton, Composer, type SelectedKeys } from "./Composer.tsx";
 import { AgentMotionToggle } from "./AgentWorking.tsx";
@@ -129,14 +132,14 @@ interface Props {
   /** Key changes kept on the board and not applied (D-317); sent with each message so the agent knows them. */
   drafts?: ChatDrafts;
   /** ⌘K commands (D-315): what the typed text can just do, offered above "Ask keyloom". */
-  commands?: { find: (text: string) => Command[]; run: (command: Command, drops?: readonly string[]) => boolean | void; showMove?: (move: MovePath | null) => void; pickKey?: RefObject<PickKey | null>; reviewDetail?: string | undefined; layerId?: string | undefined; geometry?: Geometry; draftSlots?: readonly Slot[] };
+  commands?: { find: (text: string) => Command[]; run: (command: Command, drops?: readonly string[]) => boolean | void; showMove?: (move: MovePath | null) => void; pickKey?: RefObject<PickKey | null>; reviewDetail?: string | undefined; reviewItem?: ReviewItem | undefined; layerId?: string | undefined; geometry?: Geometry; draftSlots?: readonly Slot[] };
 }
 
 // A page that hands in no config names still reads a marker as words: the id it carries.
 const NO_NAMES: ReadonlyMap<string, string> = new Map();
 // Within this distance of the end, new text keeps the log pinned to the bottom; scrolled further up, it stays put.
 const STICK_PX = 48;
-const TYPING_UNAVAILABLE = "Typing lab cannot record typing from this keyboard.";
+const TYPING_UNAVAILABLE = "Keyloom can’t read press and release times here. Review works without recording.";
 
 export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collapsed = false, onPresentation, sheet = false, token, layoutRef, configName, onActivity, layout, board, revisionId, onHighlightDecision, selection, onRemoveKey, onOpenCombo, onOpenKey, onClearSelection, onRestoreSelection, pinnedId, onPreview, onPin, onApplied, onOpenRelease, commands, drafts = [], initialConversation, continueCopy, repairDraft = null, repairCurrent = false, repairChecking = false, onRepairDraftChange, onRepairSentStateChange, onRepairSent, onPlanRecovery, onContinueCopy, carried: carriedIn = null, onClearCarried, onTurns, onReplyCompleted, onOpenConfig, onReviewProposals, onShowLayer, onFoundKey, configNames, onFreshReview }: Props) {
   const beginView = useRef<() => OpenRequestedView>(() => async () => ({ version: 1, status: "unavailable", reason: "unsupported" }));
@@ -235,18 +238,24 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   const request = useMemo(() => moveLayer ? search(draft, moveLayer, selection, canSwitch) : null, [draft, moveLayer, selection, canSwitch, search]);
   const choice = variant === "bar" && (request?.kind === "choose-key" || request?.kind === "choose-output" || request?.kind === "choose-layer" || request?.kind === "locate") ? request : null;
   const choiceList = useRef<HTMLDivElement>(null);
+  const [watchNotice, setWatchNotice] = useState(false);
+  const typingRequest = isWatchTypingRequest(draft) || /^(?:open (?:the )?)?typing lab[.!]?$/i.test(draft.trim());
+  const offerReview = !labSupported && typingRequest && watchNotice;
   const commandRows = useMemo((): Command[] => {
     if (streaming || findCommands === undefined) return [];
-    if (isWatchTypingRequest(draft) || /^(?:open (?:the )?)?typing lab[.!]?$/i.test(draft.trim())) {
-      return labSupported ? findCommands(draft) : [{ ...TYPING_LAB, label: "Typing lab unavailable", detail: "Recording needs a supported keyboard" }];
+    if (typingRequest) {
+      if (labSupported) return findCommands(draft);
+      return offerReview
+        ? [{ kind: "review", label: "Review saved layout", detail: "Check for problems with your keys" }]
+        : [{ ...TYPING_LAB, label: "Typing options", detail: "This keyboard can’t record timing" }];
     }
     if (request) return request.kind === "key-move" || request.kind === "remap" ? [request] : [];
     return selection === null ? findCommands(draft) : [];
-  }, [streaming, findCommands, draft, selection, labSupported, request]);
+  }, [streaming, findCommands, draft, selection, labSupported, request, typingRequest, offerReview]);
+  const reviewCommand = commandRows[0]?.kind === "review";
   const [commandAt, setCommandAt] = useState(0);
   const commandList = useRef<HTMLUListElement>(null);
-  const [watchNotice, setWatchNotice] = useState(false);
-  useLayoutEffect(() => setCommandAt(defaultCommandIndex(draft, commandRows)), [commandRows, draft]);
+  useLayoutEffect(() => setCommandAt(offerReview ? 0 : defaultCommandIndex(draft, commandRows)), [commandRows, draft, offerReview]);
   useLayoutEffect(() => {
     const list = commandList.current;
     if (!list || list.scrollHeight <= list.clientHeight) return;
@@ -475,6 +484,9 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   }, [view, onHighlightDecision]);
 
   const empty = transcript.turns.length === 0;
+  const showLocal = empty && !carried && !chat.problem && !chat.observationFailure;
+  const reviewItem = showLocal && !repairDraft && !draftSlots.length && reviewCommand ? commands?.reviewItem : undefined;
+  const example = useMemo(() => reviewItem ? rollExample(board, layout, reviewItem) : null, [board, layout, reviewItem]);
   const match = variant === "bar" && empty && !carried && !chat.problem && draft.trim() ? route : null;
   // After the render that holds the finished reply, so what the parent carries along is the whole reply, not the one before its last words.
   const liveCompleted = chat.liveCompleted;
@@ -792,7 +804,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
           <p className="sr-only" role="status">{announcement}</p>
           {folded || editingRequest ? null : <OutcomeQuestions token={token} questions={outcomes.questions} onAnswer={outcomes.answer} />}
           <div
-            hidden={folded || editingRequest || (!!choice && empty && !carried && !chat.problem)}
+            hidden={folded || editingRequest || (showLocal && (!!choice || offerReview || !!example))}
             ref={log}
             className="chat-log"
             role="log"
@@ -950,14 +962,16 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             onPreview={move || collapsed ? undefined : showMove} onChoose={runCommand}
             onEditText={() => input.current?.focus()} onAsk={needsModel ? undefined : () => send(draft)}
           />}
+          {example && <RollHint layout={layout} example={example} />}
+          {offerReview && commandRows.length > 0 && <p className="chat-local-notice" role="status">{TYPING_UNAVAILABLE}</p>}
           {commandRows.length === 0 ? null : (
-            <ul ref={commandList} className="bar-commands" aria-label="Commands" data-pair={commandRows.length === 1 && (commandRows[0]?.kind === "key-move" || commandRows[0]?.kind === "remap")}>
+            <ul ref={commandList} className="bar-commands" aria-label="Commands" data-review={reviewCommand || undefined} data-pair={commandRows.length === 1 && (commandRows[0]?.kind === "key-move" || commandRows[0]?.kind === "remap")}>
               {commandRows.map((command, i) => (
                 <li key={`${command.kind}:${"id" in command ? command.id : ""}`} data-current={commandAt === i}>
                   <button type="button" className="bar-command" aria-current={commandAt === i} onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setCommandAt(i)} onClick={() => runCommand(command)}>
                     <CommandIcon kind={command.kind} />
                     <span className="bar-command-label">{command.label}</span>
-                    <span className="bar-command-detail">{command.detail}</span>
+                    <span className="bar-command-detail">{command.kind === "review" ? commands?.reviewDetail ?? command.detail : command.detail}</span>
                     {commandAt === i ? <kbd className="bar-command-key">↵</kbd> : null}
                   </button>
                 </li>
@@ -987,7 +1001,6 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             }}
             onClose={() => setMove(null)}
           />, document.body)}
-          {watchNotice && commandRows[0]?.kind === "lab" ? <p className="chat-local-notice" role="status">{TYPING_UNAVAILABLE}</p> : null}
           {draftSlots.length > 0 && <DraftKeys layout={layout} slots={draftSlots} drafts={drafts} onEdit={onOpenKey} canSend={!needsModel} />}
           {editingRequest ? (
             <div className="repair-provider">

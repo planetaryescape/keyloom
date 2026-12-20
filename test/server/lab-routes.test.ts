@@ -79,11 +79,15 @@ describe("a session through the routes", () => {
     const pinky = r?.fingers.find((f) => f.finger === "left-pinky");
     expect(pinky?.typos).toBeGreaterThan(0);
     expect(r?.fingers.every((f) => f.typos + f.misfires === f.errors)).toBe(true);
-    expect(r?.fingersLead).toContain("left ring is your slowest finger");
+    expect(r?.fingersLead).toContain("left ring finger was slowest at 240 ms");
     // Every space was pressed, so nothing is missed on the thumbs.
     expect(r?.counts.missed).toBe(0);
     // A suggestion carries its proposal card, so the screen's Apply is the ordinary change set apply.
     expect(r?.suggestions.some((s) => s.proposal !== null)).toBe(true);
+    const proposed = r?.suggestions.find((s) => s.proposal !== null);
+    const diff = proposed?.proposal?.validation.diff;
+    expect(proposed?.affected?.flatMap((l) => l.keys)).toHaveLength((diff?.changed.length ?? 0) + (diff?.retuned.length ?? 0));
+    expect(proposed?.affected?.some((l) => l.keys.some((key) => key.startsWith("S ")))).toBe(true);
     // Findings name the keys to mark, never the typed text.
     expect(JSON.stringify(r)).not.toContain(SCRIPT);
 

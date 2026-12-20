@@ -1,5 +1,7 @@
 # 03: Agent
 
+Source update, 2026-12-20. Ask shows the first finding alongside **Review this config**. For a home-row timing hint it can demonstrate two letters from the saved layout. A MacBook typing request offers a local review (D-730).
+
 Source update, 2026-12-20. Ask accepts **swap taps on D and P** and **swap what D and P type** locally. With two keys selected, **swap their taps** uses that pair. When a key has a hold, choose **Taps only** or **Whole keys** and compare both keys before saving. See [the preview and Undo](../research/ui-audit/swap-taps/README.md) (D-729).
 
 Source update, 2026-12-15. Function lookup covers key gestures, combos and encoder turns. Review reads use the current saved layout (D-725, D-726).

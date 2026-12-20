@@ -89,7 +89,7 @@ export function analysisText(id: string, a: StoredAnalysis): string {
     lines.push("", "Rolls:", columns([["FROM", "TO", "OVERLAP", "COUNT"], ...a.stats.rolls.map((r) => [r.fromFinger.replaceAll("-", " "), r.toFinger.replaceAll("-", " "), `${Math.round(r.overlap.median)} ms`, `${r.rolls}/${r.n}`])]).replace(/^/gm, "  "));
   }
   if (a.stats.holds.length > 0) {
-    lines.push("", "Holds:", columns([["POSITION", "TAPS MEDIAN", "HOLDS MEDIAN", "TERM", "NEAR TERM"], ...a.stats.holds.map((h) => [String(h.position), `${Math.round(h.taps.median)} ms`, `${Math.round(h.holds.median)} ms`, h.termMs !== undefined ? `${h.termMs} ms` : "-", String(h.nearTerm)])]).replace(/^/gm, "  "));
+    lines.push("", "Holds:", columns([["POSITION", "TAPS MEDIAN", "HOLDS MEDIAN", "TERM", "TAPS OVER 80%"], ...a.stats.holds.map((h) => [String(h.position), `${Math.round(h.taps.median)} ms`, `${Math.round(h.holds.median)} ms`, h.termMs !== undefined ? `${h.termMs} ms` : "-", String(h.nearTerm)])]).replace(/^/gm, "  "));
   }
   if (a.suggestions.length > 0) {
     lines.push("", "Tried on this recording:");

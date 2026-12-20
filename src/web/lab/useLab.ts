@@ -12,6 +12,12 @@ export type LabPhase =
   | { kind: "reading" }
   | { kind: "readout"; session: LabSession; readout: LabReadout; open: string | null; trying: number | null };
 
+export function labPreview(phase: LabPhase) {
+  if (phase.kind !== "readout" || phase.trying === null) return null;
+  const proposal = phase.readout.suggestions[phase.trying]?.proposal;
+  return proposal?.status === "proposed" ? proposal : null;
+}
+
 const lostReply = (error: unknown) => !(error instanceof ApiError)
   || error.status === 0 || error.status < 300 || (error.generic && error.status >= 500);
 

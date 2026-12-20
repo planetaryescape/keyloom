@@ -13,6 +13,8 @@ export const PAUSE_MS = 1000;
 /** Rolls and same-finger pairs need this many examples before they are reported; fewer are noise. */
 export const MIN_SAMPLES = 3;
 
+export const longTapThreshold = (termMs: number) => termMs * 4 / 5;
+
 export type Spread = { n: number; median: number; p90: number };
 
 export function spread(values: readonly number[]): Spread {
@@ -55,7 +57,6 @@ export type HoldRow = {
   holds: Spread;
   /** The tapping term the key's profile has, when it is a number. */
   termMs: number | undefined;
-  /** Taps held longer than 80% of the term: close to turning into holds. */
   nearTerm: number;
 };
 
@@ -150,7 +151,8 @@ export function fingerStats(input: Input): FingerStats {
   const holds = [...holdRows].map(([position, row]): HoldRow => {
     const b = bindings[position];
     const termMs = b?.kind === "holdTap" ? tappingTermOf(layout, b.profileId) : undefined;
-    return { position, taps: spread(row.taps), holds: spread(row.holds), termMs, nearTerm: termMs === undefined ? 0 : row.taps.filter((d) => d > 0.8 * termMs).length };
+    const threshold = termMs === undefined ? undefined : longTapThreshold(termMs);
+    return { position, taps: spread(row.taps), holds: spread(row.holds), termMs, nearTerm: threshold === undefined ? 0 : row.taps.filter((d) => d > threshold).length };
   });
 
   return {

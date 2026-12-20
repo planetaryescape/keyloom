@@ -9,9 +9,9 @@ await setUpDom();
 const starter = { id: "starter", title: "Starter", why: "Try the main keys", text: "A synthetic practice passage." };
 const fixes = { onSync: () => {}, onOpenRelease: () => {}, onOpenInputMonitoring: () => {} };
 
-function Harness({ open, onClose = () => {} }: { open: boolean; onClose?: () => void }) {
+function Harness({ open, onClose = () => {}, phone = false, onReview = () => {} }: { open: boolean; onClose?: () => void; phone?: boolean; onReview?: () => void }) {
   const lab = useLab("token", "daily", open);
-  return open ? <LabStage lab={lab} boardName="Moonlander" phone={false} onClose={onClose} onType={() => {}} fixes={fixes} /> : null;
+  return open ? <LabStage lab={lab} boardName="Moonlander" phone={phone} onClose={onClose} onType={() => {}} fixes={fixes} review={{ open: onReview, detail: "Layer Magic has no way back" }} /> : null;
 }
 
 function fakeLab({ delayedPassages = false, failCancel = false, loseStop = false, earlier = 0, delayReload = false } = {}) {
@@ -54,10 +54,29 @@ function fakeLab({ delayedPassages = false, failCancel = false, loseStop = false
   };
 }
 
+test("the phone shows the saved finding and earlier sessions without starting a recording", async () => {
+  const fake = fakeLab({ earlier: 1 });
+  let reviews = 0;
+  try {
+    await mount(<Harness open phone onReview={() => reviews++} />);
+    expect(button("Start listening")).toBeUndefined();
+    expect(document.querySelector(".lab-past")).toBeTruthy();
+    const review = document.querySelector<HTMLButtonElement>(".lab-review");
+    expect(review?.textContent).toContain("Layer Magic has no way back");
+    expect(reviews).toBe(0);
+    await act(() => review?.click());
+    expect(reviews).toBe(1);
+    expect(fake.writes).toEqual([]);
+  } finally {
+    fake.fetch.mockRestore();
+  }
+});
+
 test("a late reply about an earlier session cannot hide the live recording", async () => {
   const fake = fakeLab({ earlier: 1 });
   try {
     await mount(<Harness open />);
+    expect(document.querySelector(".lab-review")).toBeNull();
     await act(() => document.querySelector<HTMLButtonElement>(".lab-past .sheet-close")?.click());
     expect(fake.writes).toEqual([]);
     await act(() => document.querySelector<HTMLFormElement>("dialog form")?.requestSubmit());

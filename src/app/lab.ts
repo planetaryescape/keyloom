@@ -3,6 +3,8 @@ import { requirePlatformSupport, WINDOWS_BUSY_HINT } from "../firmware/toolchain
 // replaying it through the real firmware logic, propose what that proves as ordinary change sets, and delete it.
 // Hardware and the emulator are parameters (LabDeps), so the CLI's end-to-end test runs on a fake keyboard and a model.
 import type { BoardDefinition } from "../boards/schema.ts";
+import { keyName as boardKeyName } from "../boards/key-names.ts";
+import type { Board } from "../boards/load.ts";
 import type { TypingFindings } from "../agent/ports.ts";
 import type { CaptureHooks, CapturedTrace, KeyCapture } from "../firmware/emulate/trace.ts";
 import { findQmkStreamDevice, startQmkCapture } from "../firmware/qmk/typing-capture.ts";
@@ -20,6 +22,7 @@ import { keyName } from "../lab/sentences.ts";
 import type { Example, Suggestion } from "../lab/search.ts";
 import { prepareEvents } from "../lab/replay-input.ts";
 import type { Layout } from "../layout/schema.ts";
+import { layerDisplayName } from "../layout/cap-words.ts";
 import {
   type TypingSessionRow, type TypingSessionSummary, deleteTypingSession, findTypingSession, insertTypingSession, listTypingSessions, saveAnalysis,
 } from "../persistence/typing-sessions.ts";
@@ -373,23 +376,32 @@ export function cannotRecord(board: BoardDefinition): string | null {
   return board.firmware === "kanata" ? `The lab can't listen to the ${board.name}: its software remapper exposes no stream of physical key events.` : null;
 }
 
-const fingerWords = (finger: string) => finger.replaceAll("-", " ");
+const fingerWords = (finger: string) => finger.replaceAll("-", " ") + (/(?:ring|index|middle)$/.test(finger) ? " finger" : "");
 
 /** The sentence that leads the fingers block (D-314): the slowest finger and the one with most errors, or that they are even. */
 export function fingersLead(rows: readonly { finger: string; keys: number; errors: number; medianMs: number }[]): string {
   const measured = rows.filter((r) => r.keys >= 5);
   if (measured.length === 0) return "Not enough typing yet to tell your fingers apart.";
-  const slow = [...measured].filter((r) => r.medianMs > 0).sort((a, b) => b.medianMs - a.medianMs)[0];
+  const timed = measured.filter((r) => r.medianMs > 0).sort((a, b) => b.medianMs - a.medianMs);
+  const slow = timed[0];
   // "Most errors" is a count, as the engine's errors-by-finger finding counts them; the rate only breaks a tie.
   const rate = (r: { keys: number; errors: number }) => r.errors / r.keys;
   const err = [...measured].filter((r) => r.errors > 0).sort((a, b) => b.errors - a.errors || rate(b) - rate(a))[0];
   const parts: string[] = [];
-  if (slow !== undefined) parts.push(`Your ${fingerWords(slow.finger)} is your slowest finger`);
-  if (err === undefined) parts.push("no finger made an error");
-  else if (err.finger === slow?.finger) parts[0] = `Your ${fingerWords(err.finger)} is your slowest finger and makes the most errors`;
-  else parts.push(`most errors come from your ${fingerWords(err.finger)}`);
-  const text = parts.join(", and ");
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+  if (slow) {
+    const ms = `${Math.round(slow.medianMs)} ms`;
+    const tied = timed.filter((r) => r.medianMs === slow.medianMs);
+    if (timed.length === 1) parts.push(`Your ${fingerWords(slow.finger)} took ${ms} between keys.`);
+    else if (tied.length > 1) parts.push(`${tied.length} fingers shared the longest median gap of ${ms}.`);
+    else parts.push(`Your ${fingerWords(slow.finger)} was slowest at ${ms}.`);
+  }
+  if (err) {
+    const name = err === slow && timed[1]?.medianMs !== slow.medianMs ? "It" : `Your ${fingerWords(err.finger)}`;
+    const count = `${err.errors} ${plural(err.errors, "error", "errors")}`;
+    const most = measured.length > 1 && rows.every((row) => row === err || row.errors < err.errors);
+    parts.push(most ? `${name} made the most errors (${err.errors}).` : `${name} made ${count}.`);
+  } else if (rows.every((r) => !r.errors)) parts.push("No finger errors recorded.");
+  return parts.join(" ") || "Not enough typing yet to tell your fingers apart.";
 }
 
 /** The read-out as the screen takes it; src/api/lab.ts checks the same shape on the wire. */
@@ -404,9 +416,23 @@ export type LabReadout = {
     title: string; before: number; after: number; removed: number; introduced: number;
     example: { position: number; held: string; next: string | null; heldMs: number; overlapMs: number; termMs: number | null } | null;
     proposal: ReturnType<typeof toCard> | null;
+    affected: Array<{ layer: string; keys: string[] }>;
   }>;
   notes: string[];
 };
+
+function affectedKeys(board: Board, layout: Layout, proposal: ReturnType<typeof toCard> | null) {
+  if (!proposal) return [];
+  const { changed, retuned } = proposal.validation.diff;
+  const slots = [...changed, ...retuned];
+  return layout.layers.flatMap((layer) => {
+    const positions = new Set(slots.filter((slot) => slot.layerId === layer.id).map((slot) => slot.position));
+    if (!positions.size) return [];
+    const keys = [...positions].sort((a, b) => a - b).map((position) =>
+      boardKeyName(board.definition, layout, { layerId: layer.id, position }, { geometry: board.geometry, withLayer: false }));
+    return [{ layer: layerDisplayName(layer.name), keys }];
+  });
+}
 
 /** A session's read-out for the screen: counts, sentences, per-finger rows and positions to mark, with each suggestion's proposal card. */
 export function labReadout(app: App, id: string): { session: TypingSessionSummary; readout: LabReadout | null } {
@@ -453,6 +479,7 @@ export function labReadout(app: App, id: string): { session: TypingSessionSummar
         const e = s.evidence.examples[0];
         const changeSetId = byCandidate.get(s.candidate.id) ?? null;
         const cs = changeSetId === null ? undefined : findChangeSet(app.db, changeSetId);
+        const proposal = cs === undefined ? null : toCard(cs);
         const binding = e === undefined ? undefined : layout.layers[0]?.bindings[e.position];
         return {
           title: s.candidate.title, before: s.evidence.before, after: s.evidence.after, removed: s.evidence.removed, introduced: s.evidence.introduced,
@@ -460,7 +487,8 @@ export function labReadout(app: App, id: string): { session: TypingSessionSummar
             position: e.position, held: keyName(layout, e.position), next: e.nextPosition === undefined ? null : keyName(layout, e.nextPosition), heldMs: e.facts.heldMs, overlapMs: e.facts.overlapMs,
             termMs: binding?.kind === "holdTap" ? (tappingTermOf(layout, binding.profileId) ?? null) : null,
           },
-          proposal: cs === undefined ? null : toCard(cs),
+          proposal,
+          affected: affectedKeys(view.board, layout, proposal),
           // Why keyloom's check refused the fix on the layout, so the lab says it beside the fix, not only in the notes (R10-12).
           problem: problemOf.get(s.candidate.id) ?? null,
         };

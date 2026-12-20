@@ -1956,6 +1956,12 @@ a.menu-item {
   }
 }
 
+@media (max-width: 900px) and (min-height: 501px) and (max-height: 559px) {
+  .side[data-size="half"][data-mode="chat"][data-dragging="false"]:has(.bar-commands[data-review]) {
+    height: calc(100dvh - 52px);
+  }
+}
+
 .stage[data-card="true"] .stage-floor:has(.toast) {
   z-index: auto;
 }
