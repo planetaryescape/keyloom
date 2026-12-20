@@ -81,7 +81,7 @@ import { functionName } from "./editor/function-label.ts";
 import type { Placement } from "./editor/lost-functions.ts";
 import { RepeatPanel } from "./editor/RepeatPanel.tsx";
 import { beforeTitle, modifierName } from "./card/card-words.ts";
-import type { LastChange } from "./editor/repeat-plan.ts";
+import { planRepeat, type LastChange } from "./editor/repeat-plan.ts";
 import { advancedLegend } from "./keyboard/advanced-legend.ts";
 import type { ComboLine } from "./keyboard/ComboLines.tsx";
 import { Keyboard, type KeyboardHandle } from "./keyboard/Keyboard.tsx";
@@ -363,8 +363,17 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const [pinnedProposal, setPinnedProposal] = useState<ProposalCard | null>(null);
   // The editor's last applied change, and whether the panel that repeats it on the chips' keys is open.
   const [lastChange, setLastChange] = useState<(LastChange & { revisionId: string | null; beforeTitle: string }) | null>(null);
-  const repeating = sidebar === "repeat";
+  const repeating = sidebar === "repeat" && chatSelection !== null && lastChange !== null;
   const setRepeating = sidebarSetter("repeat");
+  const repeat = useMemo(() => repeating ? planRepeat(layout, chatSelection.layerId, chatSelection.positions, lastChange) : null,
+    [repeating, layout, chatSelection, lastChange]);
+  const repeatKey = repeating ? JSON.stringify([revision.id, chatSelection.layerId, chatSelection.positions]) : null;
+  const [placementOwner, setPlacementOwner] = useState<string | null>(null);
+  if (placementOwner !== repeatKey) {
+    setPlacementOwner(repeatKey);
+    setPlacing(null);
+    setPlacements([]);
+  }
   // The keys of the decision being pointed at in the decisions list.
   const [decisionFocus, setDecisionFocus] = useState<Slot[] | null>(null);
   const [advanced, setAdvanced] = useState(() => readStored(ADVANCED_KEY) === "1");
@@ -633,6 +642,10 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const shown = useMemo(() => {
     const base = preview?.layout ?? layout;
     const open = (() => {
+      if (repeat) {
+        const repeated = repeat.ops.reduce((doc, op) => withBinding(doc, op.at.layerId, op.at.position, op.binding), base);
+        return placements.reduce((doc, p) => withBinding(doc, p.slot.layerId, p.slot.position, p.binding), repeated);
+      }
       if (editing === null || draft.binding === null) return base;
       // A change that brings a tap dance or a macro with it is drawn from the layout it makes.
       if (draft.after !== null) return draft.after;
@@ -646,7 +659,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     let drawn = exchange?.replacement ? withBinding(open, exchange.layerId, exchange.position, exchange.replacement) : open;
     for (const entry of parked.values()) if (entry.binding !== null) drawn = withBinding(drawn, entry.slot.layerId, entry.slot.position, entry.binding);
     return drawn;
-  }, [layout, preview, editing, draft.binding, draft.after, placements, parked, exchange]);
+  }, [layout, preview, editing, draft.binding, draft.after, placements, parked, exchange, repeat]);
   // A kept draft is a change to the key as it was; once the key changes under it (an undo, the chat, a paste), it is dropped, and said.
   useEffect(() => {
     const { kept, dropped } = stillApplying(parked, layout);
@@ -731,6 +744,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   }, [comparing, layer]);
   const marks = useMemo(() => {
     const own = new Map(marksOn(preview, layer?.id ?? ""));
+    for (const op of repeat?.ops ?? []) if (op.at.layerId === layer?.id) own.set(op.at.position, "changed");
     for (const slot of activeRoll?.slots ?? []) if (slot.layerId === layer?.id) own.set(slot.position, "changed");
     if (exchange) own.set(exchange.position, "changed");
     // A kept draft is dashed amber: changed on screen, not applied (D-317). The open key's own draft keeps the solid mark.
@@ -748,12 +762,14 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       if (at !== undefined && at.layerId === layer?.id) withPlaced.set(at.position, "changed");
     });
     return withPlaced;
-  }, [preview, activeRoll, layer, placements, quick, quickTargets, compareThen, parked, exchange]);
+  }, [preview, activeRoll, layer, placements, quick, quickTargets, compareThen, parked, exchange, repeat]);
   const markedLayers = useMemo(() => {
     const marked = otherMarkedLayers(preview, layer?.id ?? "");
+    for (const op of repeat?.ops ?? []) if (op.at.layerId !== layer?.id) marked.add(op.at.layerId);
+    for (const move of placements) if (move.slot.layerId !== layer?.id) marked.add(move.slot.layerId);
     for (const slot of activeRoll?.slots ?? []) if (slot.layerId !== layer?.id) marked.add(slot.layerId);
     return marked;
-  }, [preview, activeRoll, layer]);
+  }, [preview, activeRoll, layer, repeat, placements]);
   const remembered = useMemo(() => rememberedOn(preview, decisionFocus, layer?.id ?? ""), [preview, decisionFocus, layer]);
   const reminders = preview !== null && proposal !== null ? proposal.validation.diff.reminders : [];
   const chatSelected = useMemo(
@@ -833,16 +849,26 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   }, [applied]);
 
   // Escape leaves place mode before it can close anything else, wherever focus is.
+  const placeNotice = useRef<number | null>(null);
+  const dismissNotice = toasts.dismiss;
   useEffect(() => {
     if (placing === null) return;
+    if (repeating && document.activeElement?.matches(":focus-visible")) {
+      const start = chatSelection.positions.find((pos) => !phoneHands || phoneHands[half].includes(pos));
+      if (start !== undefined) keyboard.current?.focusKey(start);
+    }
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.stopPropagation();
       setPlacing(null);
     };
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [placing]);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      if (placeNotice.current !== null) dismissNotice(placeNotice.current);
+      placeNotice.current = null;
+    };
+  }, [placing, repeating, chatSelection, phoneHands, half, dismissNotice]);
 
   // A draft that goes back to no change takes its kept functions with it.
   useEffect(() => {
@@ -851,7 +877,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     setPlacing(null);
   }, [draft.binding]);
 
-  const undoBlock = editing !== null && draft.dirty ? KEY_MOVES_BLOCKED : null;
+  const undoBlock = editing !== null && draft.dirty ? KEY_MOVES_BLOCKED : repeating ? "Finish or cancel the repeated change first." : null;
   // Read when a toast's Try again runs, which can be long after the failure: a key opened since then blocks the step (PR #310 CodeRabbit).
   const undoBlockNow = useRef(undoBlock);
   useLayoutEffect(() => { undoBlockNow.current = undoBlock; }, [undoBlock]);
@@ -918,14 +944,22 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
 
   // In place mode a click on the board chooses where the kept function goes, not which key opens.
   function placeOn(index: number) {
-    if (placing === null || editing === null || layer === undefined) return;
-    if (layer.id === editing.layerId && index === editing.position) {
-      toasts.show({ kind: "info", message: "Choose a different key", detail: "This is the key you are changing." });
+    if (placing === null || (!editing && !repeat) || layer === undefined) return;
+    const slot = { layerId: layer.id, position: index };
+    if (placeNotice.current !== null) toasts.dismiss(placeNotice.current);
+    placeNotice.current = null;
+    if (parkedKeyBlocks([slot])) return;
+    if ((editing && sameSlot(editing, slot)) || (repeating && chatSelection.layerId === slot.layerId && chatSelection.positions.includes(index))) {
+      placeNotice.current = toasts.show({ kind: "info", message: "Choose a different key", detail: "You’re already changing this key." });
+      return;
+    }
+    if (placements.some((move) => sameSlot(move.slot, slot) && move.function !== placing.function)) {
+      placeNotice.current = toasts.show({ kind: "info", message: "Choose a different key", detail: "You’ve already moved another function here." });
       return;
     }
     setPlacements((previous) => [
       ...previous.filter((candidate) => candidate.function !== placing.function),
-      { function: placing.function, slot: { layerId: layer.id, position: index }, binding: placing.binding },
+      { function: placing.function, slot, binding: placing.binding },
     ]);
     setPlacing(null);
   }
@@ -966,6 +1000,10 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
 
   // The panel's draft would be lost under a change that reloads the layout, so the board's moves wait for it.
   function draftBlocks(): boolean {
+    if (repeating) {
+      toasts.show({ kind: "info", message: "Finish or cancel the repeated change first." });
+      return true;
+    }
     if (editing === null || !draft.dirty) return false;
     toasts.show({ kind: "info", message: "Save or discard the key you’re editing first." });
     return true;
@@ -1031,7 +1069,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   // Layers (16#layers-are-managed-in-their-tabs): each action is one change set, by layer id.
   const layerNameOf = (id: string) => niceLayerName(layout.layers.find((candidate) => candidate.id === id)?.name ?? id);
   const layerActions: LayerActions | undefined =
-    preview !== null
+    preview !== null || repeating
       ? undefined
       : {
           blockedReason: undoBlock,
@@ -1475,6 +1513,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   }
 
   function press(index: number, via: "pointer" | "keyboard", extend = false) {
+    if (repeating && changing) return;
     if (comboDraft && savingCombo) return;
     if (placing !== null) {
       placeOn(index);
@@ -1490,7 +1529,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       return;
     }
     if (quick !== null) return;
-    if (via === "pointer" && (extend || selectMode) && !chatOpen) {
+    if ((extend || (selectMode && (via === "pointer" || !editing))) && !chatOpen) {
+      if (repeating) setRepeating(false);
       if (extend) extendSelectionTo(index);
       else toggleChatKey(index);
       return;
@@ -1645,7 +1685,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
         else if (keyOverChat) closeEditor(true);
         else if (chatOpen) setChatOpen(false);
         else if (editing !== null) closeEditor(true);
-        else if (repeating) setRepeating(false);
+        else if (repeating) cancelRepeat();
         else if (historyOpen) setHistoryOpen(false);
         else if (libraryOpen) setLibraryOpen(false);
         else if (settingsOpen) setSettingsOpen(false);
@@ -1772,6 +1812,20 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     setDraft(CLEAN);
     setPlacements([]);
     setPlacing(null);
+  }
+
+  function previewRepeat() {
+    if (!lastChange || !chatSelection || changing || draftBlocks() || parkedKeyBlocks(pasteTargets())) return;
+    setHoveredProposal(null);
+    setPinnedProposal(null);
+    setLayerId(chatSelection.layerId);
+    setRepeating(true);
+  }
+
+  function cancelRepeat() {
+    if (changing) return;
+    setRepeating(false);
+    requestAnimationFrame(() => workbenchRef.current?.querySelector<HTMLElement>(".selection-trigger, .selection-actions [aria-label='Repeat the last change']")?.focus({ preventScroll: true }));
   }
 
   async function onRepeated(result: ApplyResponse) {
@@ -2203,7 +2257,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
               )}
               {chips === 0 || lastChange === null ? null : (
                 <div className="repeat-strip">
-                  <button type="button" className="button" onClick={() => { setChatOpen(false); setRepeating(true); }}>
+                  <button type="button" className="button" disabled={changing} onClick={previewRepeat}>
                     <Repeat2 size={14} aria-hidden="true" />
                     Repeat my last change on {chips} {chips === 1 ? "key" : "keys"}
                   </button>
@@ -2324,7 +2378,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     </div>
   ) : null;
   const compactSelection = narrow || chatOpen;
-  const selectionBar = chatSelection === null && !selectMode && quick === null ? null : (
+  const selectionBar = repeating || (chatSelection === null && !selectMode && quick === null) ? null : (
     <SelectionBar
       compact={compactSelection}
       count={chatSelection?.positions.length ?? 0}
@@ -2335,6 +2389,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       onCombo={makeCombo}
       copied={clipboard === null ? null : bindingSummary(clipboard.binding, layout)}
       onPaste={() => void paste()}
+      onRepeat={lastChange && !chatOpen ? previewRepeat : undefined}
       quick={quick === null ? null : { labels: quick.map((code) => functionName(`key:${code}`, layout)), total: quickTargets.length }}
       onQuickStart={startQuick}
       onQuickApply={() => void applyQuick()}
@@ -2346,6 +2401,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     : path ? "Preview only · Your layout hasn’t changed" : "Pick a key to ask about it · Pick two to swap or copy";
   const boardHint = mode === "chat" ? chatHint
     : comboPicking ? "Choose the keys you want to press together"
+    : repeating ? "Preview only · Apply to save the changes together"
+    : selectMode ? "Choose keys · Select a key again to remove it"
     : board.id === "ploopy/aplus" ? "Choose a button or knob to edit it"
     : touch || phone ? "Tap to edit · Hold and drag to swap"
     : inspect ? "Hover over a key to see its combo partners"
@@ -2462,7 +2519,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     <AfterApplyContext.Provider value={afterApplyKeyboard}>
     <OtherLayoutsContext.Provider value={chrome.onHome ?? null}>
     <KeySamples board={board} keys={keys} tone={tones.caps} layerId={layer.id} lights={ledColors}>
-    <div className="workspace" data-key-draft={(undoBlock !== null && (!narrow || mode === "key")) || undefined}>
+    <div className="workspace" data-key-draft={(undoBlock !== null && (!narrow || mode === "key" || repeating)) || undefined}>
       <TopBar
         onHome={chrome.onHome}
         onManageKeyboards={chrome.onManageKeyboards}
@@ -2650,7 +2707,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             onComboOpen={openCombo}
             comboLabels={showCombos}
             revisionId={revision.id}
-            dragEnabled={placing === null && swapping === null && !comboPicking && quick === null && !chatOpen && !changing && !draft.dirty && !labOpen && preview === null && compareThen === null}
+            dragEnabled={placing === null && swapping === null && !comboPicking && quick === null && !chatOpen && !repeating && !changing && !draft.dirty && !labOpen && preview === null && compareThen === null}
             onDropKey={(from, to, copy) => void dropKey(from, to, copy ? "copy" : "swapBindings")}
             display={board.display}
             layerKey={layer.id}
@@ -2739,7 +2796,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             {placing === null ? null : (
               <p className="place-banner" role="status">
                 <MousePointerClick size={16} aria-hidden="true" />
-                <span>Click the key that should get {functionName(placing.function, layout)}. Escape cancels.</span>
+                <span>Choose a key for {functionName(placing.function, layout)}. Escape cancels.</span>
                 <button type="button" className="button" onClick={() => setPlacing(null)}>Cancel</button>
               </p>
             )}
@@ -2867,21 +2924,24 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
           key_={keyCard && (narrow || keyOverChat) ? cardDock.outlet : null}
           chat={narrow ? chatDock.outlet : null}
           repeat={
-            repeating && chatSelection !== null && lastChange !== null ? (
+            repeating && repeat && repeatKey ? (
               <div className="repeat-pane">
-                <button type="button" className="icon-button repeat-close" aria-label="Close" onClick={() => setRepeating(false)}>
-                  <X size={16} aria-hidden="true" />
-                </button>
                 <RepeatPanel
-                  key={`${revision.id}:${chatSelection.layerId}:${chatSelection.positions.join(",")}`}
+                  key={repeatKey}
                   token={token}
                   layoutRef={layoutRef}
                   layout={layout}
                   revisionId={revision.id}
                   layerId={chatSelection.layerId}
-                  positions={chatSelection.positions}
-                  last={lastChange}
-                  onClose={() => setRepeating(false)}
+                  plan={repeat}
+                  fingers={board.fingers}
+                  placements={placements}
+                  placing={placing?.function ?? null}
+                  onPlace={setPlacing}
+                  onUnplace={(fn) => setPlacements((previous) => previous.filter((move) => move.function !== fn))}
+                  onClose={cancelRepeat}
+                  applying={changing}
+                  onApplying={setChanging}
                   onApplied={onRepeated}
                   onStale={onStale}
                 />

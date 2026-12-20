@@ -34,6 +34,13 @@ describe("sheet heights", () => {
     expect(nearestSize(390, 568)).toBe("full");
   });
 
+  test("repeating shows both choices for two letters and still leaves room to pick a destination", () => {
+    expect(sheetHeight("half", 844, "repeat")).toBe(428);
+    expect(sheetHeight("half", 667, "repeat")).toBe(337);
+    expect(sheetHeight("half", 568, "repeat")).toBe(sheetHeight("half", 568));
+    expect(nearestSize(337, 667, "repeat")).toBe("half");
+  });
+
   test("asking about a pair on a short phone leaves both the thumb keys and the composer visible", () => {
     expect(sheetHeight("half", 568, "chat")).toBe(292);
     expect(sheetHeight("half", 667, "chat")).toBe(348);

@@ -9,8 +9,8 @@ export type PanelMode = "summary" | "key" | "chat" | "repeat" | "history" | "com
 const PEEK_PX = 112;
 const HALF_RATIO = 0.46;
 const HALF_MAX_PX = 460;
-const EDITOR_MIN_PX = { key: 400, chat: 348 };
-const BOARD_MIN_PX = { key: 176, chat: 276 };
+const EDITOR_MIN_PX = { key: 400, chat: 348, repeat: 428 };
+const BOARD_MIN_PX = { key: 176, chat: 276, repeat: 330 };
 const HEADER_PX = 54;
 const CHAT_BAR_PX = 44;
 
@@ -19,7 +19,7 @@ export function sheetHeight(size: SheetSize, viewportHeight: number, mode?: Pane
     case "peek": return PEEK_PX;
     case "half": {
       const half = Math.min(viewportHeight * HALF_RATIO, HALF_MAX_PX);
-      const min = mode === "key" || mode === "chat" ? Math.min(EDITOR_MIN_PX[mode], viewportHeight - BOARD_MIN_PX[mode]) : 0;
+      const min = mode === "key" || mode === "chat" || mode === "repeat" ? Math.min(EDITOR_MIN_PX[mode], viewportHeight - BOARD_MIN_PX[mode]) : 0;
       return Math.round(Math.max(half, min));
     }
     case "full": return Math.max(Math.round(viewportHeight - HEADER_PX - CHAT_BAR_PX), PEEK_PX);

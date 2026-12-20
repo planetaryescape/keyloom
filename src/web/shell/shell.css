@@ -617,19 +617,13 @@ a.menu-item {
   position: relative;
   min-height: 0;
   flex: 1;
-  overflow-y: auto;
-  padding: var(--space-4);
+  display: flex;
 }
 
 .repeat-pane .card {
   border: 0;
   padding: 0;
-}
-
-.repeat-close {
-  position: absolute;
-  top: var(--space-3);
-  right: var(--space-3);
+  flex: 1;
 }
 
 .chip-open {
@@ -1397,6 +1391,16 @@ a.menu-item {
   cursor: pointer;
 }
 
+.stage > .caption:has(.selection-trigger[aria-expanded="true"]) {
+  z-index: 7;
+}
+
+@media (pointer: coarse) {
+  .selection-trigger {
+    min-height: 44px;
+  }
+}
+
 .selection-menu .menu-list {
   width: min(300px, calc(100vw - 40px));
 }
@@ -1411,7 +1415,7 @@ a.menu-item {
 }
 
 .selection-menu .selection-actions button {
-  min-height: 40px;
+  min-height: 44px;
 }
 
 .caption-aside:has(.selection-bar) {
@@ -1718,6 +1722,13 @@ a.menu-item {
 }
 
 @media (min-width: 540px) and (max-width: 900px) and (max-height: 500px) {
+  .selection-menu .menu-list {
+    position: fixed;
+    top: calc(var(--bar-height) + var(--space-2));
+    right: var(--space-3);
+    max-height: calc(100dvh - var(--bar-height) - var(--space-4));
+  }
+
   .workbench[data-tool="summary"]:not([data-lab], [data-newboard], [data-roll-review]) .stage:has(> .keyboard-well) {
     grid-template-columns: minmax(0, 1fr) clamp(264px, 44vw, 360px);
     grid-template-rows: 1fr auto auto 1fr;
@@ -1826,11 +1837,11 @@ a.menu-item {
     }
   }
 
-  .workbench:is([data-tool="key"], [data-tool="chat"], [data-tool="combo"]) {
+  .workbench:is([data-tool="key"], [data-tool="chat"], [data-tool="combo"], [data-tool="repeat"]) {
     grid-template-columns: minmax(0, 1fr) clamp(304px, 44vw, 360px);
   }
 
-  .workbench .side:is([data-mode="key"], [data-mode="chat"], [data-mode="combo"]) {
+  .workbench .side:is([data-mode="key"], [data-mode="chat"], [data-mode="combo"], [data-mode="repeat"]) {
     position: relative;
     grid-column: 2;
     grid-row: 1;
@@ -1838,21 +1849,21 @@ a.menu-item {
     border-radius: var(--radius-lg) 0 0 0;
   }
 
-  .side:is([data-mode="key"], [data-mode="chat"], [data-mode="combo"]) .sheet-bar,
-  .workbench:is([data-tool="key"], [data-tool="chat"], [data-tool="combo"]) :is(.film-mini, .view-controls) {
+  .side:is([data-mode="key"], [data-mode="chat"], [data-mode="combo"], [data-mode="repeat"]) .sheet-bar,
+  .workbench:is([data-tool="key"], [data-tool="chat"], [data-tool="combo"], [data-tool="repeat"]) :is(.film-mini, .view-controls) {
     display: none;
   }
 
-  .workbench[data-sheet]:is([data-tool="key"], [data-tool="chat"], [data-tool="combo"]) .keyboard-well {
+  .workbench[data-sheet]:is([data-tool="key"], [data-tool="chat"], [data-tool="combo"], [data-tool="repeat"]) .keyboard-well {
     --covered: 0px;
     padding: var(--space-1) var(--space-3);
   }
 
-  .workbench:is([data-tool="key"], [data-tool="chat"], [data-tool="combo"]) .stage-floor {
+  .workbench:is([data-tool="key"], [data-tool="chat"], [data-tool="combo"], [data-tool="repeat"]) .stage-floor {
     padding-bottom: 0;
   }
 
-  .workbench:is([data-tool="key"], [data-tool="chat"], [data-tool="combo"]) .layer-tabs .layer-tab {
+  .workbench:is([data-tool="key"], [data-tool="chat"], [data-tool="combo"], [data-tool="repeat"]) .layer-tabs .layer-tab {
     min-width: 80px;
     min-height: 40px;
     justify-content: center;
@@ -1865,20 +1876,20 @@ a.menu-item {
     scroll-padding-block: var(--space-1) calc(var(--covered) + var(--space-1));
   }
 
-  .workbench[data-sheet="half"]:is([data-tool="chat"], [data-tool="combo"]) .stage {
+  .workbench[data-sheet="half"]:is([data-tool="chat"], [data-tool="combo"], [data-tool="repeat"]) .stage {
     grid-template-rows: auto minmax(0, 1fr) var(--sheet-h);
   }
 
-  .workbench[data-sheet="half"]:is([data-tool="chat"], [data-tool="combo"]) .keyboard-well {
+  .workbench[data-sheet="half"]:is([data-tool="chat"], [data-tool="combo"], [data-tool="repeat"]) .keyboard-well {
     scroll-padding-bottom: 0;
     padding-block: var(--space-1);
   }
 
-  .workbench[data-sheet="half"]:is([data-tool="chat"], [data-tool="combo"]) .keyboard {
+  .workbench[data-sheet="half"]:is([data-tool="chat"], [data-tool="combo"], [data-tool="repeat"]) .keyboard {
     margin-block: auto;
   }
 
-  .workbench[data-sheet="half"]:is([data-tool="chat"], [data-tool="combo"]) .stage-floor {
+  .workbench[data-sheet="half"]:is([data-tool="chat"], [data-tool="combo"], [data-tool="repeat"]) .stage-floor {
     align-self: end;
   }
 
@@ -1900,7 +1911,7 @@ a.menu-item {
 }
 
 @media (max-width: 600px) and (max-height: 760px) {
-  .workbench[data-sheet="half"]:is([data-tool="chat"], [data-tool="combo"]) .caption-reach {
+  .workbench[data-sheet="half"]:is([data-tool="chat"], [data-tool="combo"], [data-tool="repeat"]) .caption-reach {
     display: none;
   }
 }
@@ -1920,21 +1931,21 @@ a.menu-item {
 }
 
 @media (max-width: 900px) and (max-height: 700px) {
-  .workbench[data-sheet="half"]:is([data-tool="chat"], [data-tool="combo"]) :is(.caption, .caption-aside) {
+  .workbench[data-sheet="half"]:is([data-tool="chat"], [data-tool="combo"], [data-tool="repeat"]) :is(.caption, .caption-aside) {
     padding-top: 0;
   }
 
-  .workbench[data-sheet="half"]:is([data-tool="chat"], [data-tool="combo"]) .caption-aside .half-switcher {
+  .workbench[data-sheet="half"]:is([data-tool="chat"], [data-tool="combo"], [data-tool="repeat"]) .caption-aside .half-switcher {
     padding: calc(var(--space-1) / 2);
   }
 
-  .workbench[data-sheet="half"]:is([data-tool="chat"], [data-tool="combo"]) :is(.caption-layout, .caption-reach) {
+  .workbench[data-sheet="half"]:is([data-tool="chat"], [data-tool="combo"], [data-tool="repeat"]) :is(.caption-layout, .caption-reach) {
     display: none;
   }
 }
 
 @media (max-width: 539px) {
-  .side:is([data-mode="key"], [data-mode="combo"]) .sheet-bar:not(:has(.chat-background-work)) {
+  .side:is([data-mode="key"], [data-mode="combo"], [data-mode="repeat"]) .sheet-bar:not(:has(.chat-background-work)) {
     position: relative;
     z-index: 2;
     align-self: center;
@@ -1943,7 +1954,7 @@ a.menu-item {
     padding: 0;
   }
 
-  .side:is([data-mode="key"], [data-mode="combo"]) .sheet-bar:not(:has(.chat-background-work)) .sheet-grabber {
+  .side:is([data-mode="key"], [data-mode="combo"], [data-mode="repeat"]) .sheet-bar:not(:has(.chat-background-work)) .sheet-grabber {
     box-sizing: border-box;
     align-items: flex-start;
     padding-top: var(--space-3);
@@ -1951,7 +1962,7 @@ a.menu-item {
 }
 
 @media (max-width: 539px) and (max-height: 500px) {
-  .side:is([data-mode="key"], [data-mode="chat"]):not([data-size="peek"]):not([data-dragging="true"]) {
+  .side:is([data-mode="key"], [data-mode="chat"], [data-mode="repeat"]):not([data-size="peek"]):not([data-dragging="true"]) {
     height: calc(100dvh - 52px);
   }
 }
