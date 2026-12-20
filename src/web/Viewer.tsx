@@ -78,7 +78,7 @@ import { DropConfirm } from "./editor/DropConfirm.tsx";
 import { bindingAt, copyOps, copySummary, pasteOps, pasteSummary, quickAssignOps, quickAssignSummary, sameSlot, swapForCopy, swapOps, swapSummary, tapSwap, type Swap } from "./editor/move-ops.ts";
 import { useChange, type ChangeOutcome } from "./editor/useChange.ts";
 import { functionName } from "./editor/function-label.ts";
-import type { Placement } from "./editor/lost-functions.ts";
+import type { Placement, PlaceRequest } from "./editor/lost-functions.ts";
 import { RepeatPanel } from "./editor/RepeatPanel.tsx";
 import { beforeTitle, modifierName } from "./card/card-words.ts";
 import { planRepeat, type LastChange } from "./editor/repeat-plan.ts";
@@ -103,7 +103,7 @@ import { SettingsPane } from "./settings/SettingsPane.tsx";
 import { type LightingDraft, withKeyColour, withLighting } from "./settings/lighting-ops.ts";
 import { colourAt, hsvToHex, isDark } from "../layout/colour.ts";
 import type { LayerLighting } from "../layout/schema.ts";
-import { KeyPanel, type DraftState, type KeyHint, type KeyPanelHandle, type PlaceRequest } from "./panel/KeyPanel.tsx";
+import { KeyPanel, type DraftState, type KeyHint, type KeyPanelHandle } from "./panel/KeyPanel.tsx";
 import { useKeyLift } from "./card/useKeyLift.ts";
 import { FloatingCard, type BoardLayout } from "./card/FloatingCard.tsx";
 import { createPanelDock } from "./shell/panel-dock.tsx";
@@ -849,12 +849,12 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   }, [applied]);
 
   // Escape leaves place mode before it can close anything else, wherever focus is.
-  const placeNotice = useRef<number | null>(null);
-  const dismissNotice = toasts.dismiss;
+  const placingFunction = placing?.function;
   useEffect(() => {
-    if (placing === null) return;
-    if (repeating && document.activeElement?.matches(":focus-visible")) {
-      const start = chatSelection.positions.find((pos) => !phoneHands || phoneHands[half].includes(pos));
+    if (placingFunction === undefined) return;
+    if (document.activeElement?.matches(":focus-visible")) {
+      const candidates = repeating ? chatSelection.positions : editing ? [editing.position] : [];
+      const start = candidates.find((pos) => !phoneHands || phoneHands[half].includes(pos));
       if (start !== undefined) keyboard.current?.focusKey(start);
     }
     const onKey = (event: globalThis.KeyboardEvent) => {
@@ -863,12 +863,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       setPlacing(null);
     };
     window.addEventListener("keydown", onKey, true);
-    return () => {
-      window.removeEventListener("keydown", onKey, true);
-      if (placeNotice.current !== null) dismissNotice(placeNotice.current);
-      placeNotice.current = null;
-    };
-  }, [placing, repeating, chatSelection, phoneHands, half, dismissNotice]);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [placingFunction, repeating, chatSelection, editing, phoneHands, half]);
 
   // A draft that goes back to no change takes its kept functions with it.
   useEffect(() => {
@@ -942,19 +938,25 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
 
   const editingHere = editing !== null && layer !== undefined && editing.layerId === layer.id;
 
+  function chooseDestination(request: PlaceRequest | null) {
+    if (request && narrow) setSheet("half");
+    setPlacing(request);
+  }
+
   // In place mode a click on the board chooses where the kept function goes, not which key opens.
   function placeOn(index: number) {
     if (placing === null || (!editing && !repeat) || layer === undefined) return;
     const slot = { layerId: layer.id, position: index };
-    if (placeNotice.current !== null) toasts.dismiss(placeNotice.current);
-    placeNotice.current = null;
-    if (parkedKeyBlocks([slot])) return;
+    if (parked.has(slotKey(slot))) {
+      setPlacing({ ...placing, problem: "This key has an unfinished edit." });
+      return;
+    }
     if ((editing && sameSlot(editing, slot)) || (repeating && chatSelection.layerId === slot.layerId && chatSelection.positions.includes(index))) {
-      placeNotice.current = toasts.show({ kind: "info", message: "Choose a different key", detail: "You’re already changing this key." });
+      setPlacing({ ...placing, problem: "You’re already changing this key." });
       return;
     }
     if (placements.some((move) => sameSlot(move.slot, slot) && move.function !== placing.function)) {
-      placeNotice.current = toasts.show({ kind: "info", message: "Choose a different key", detail: "You’ve already moved another function here." });
+      setPlacing({ ...placing, problem: "You’ve already moved another action here." });
       return;
     }
     setPlacements((previous) => [
@@ -2452,7 +2454,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 }}
                 placements={placements}
                 placing={placing}
-                onPlace={setPlacing}
+                onPlace={chooseDestination}
                 onUnplace={(fn) => setPlacements((previous) => previous.filter((candidate) => candidate.function !== fn))}
                 onClose={() => closeEditor(true)}
                 savedBeforeTitle={savedBefore}
@@ -2800,13 +2802,6 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 <button type="button" className="button" onClick={() => setComboPicking(false)}>Done</button>
               </p>
             ) : null}
-            {placing === null ? null : (
-              <p className="place-banner" role="status">
-                <MousePointerClick size={16} aria-hidden="true" />
-                <span>Choose a key for {functionName(placing.function, layout)}. Escape cancels.</span>
-                <button type="button" className="button" onClick={() => setPlacing(null)}>Cancel</button>
-              </p>
-            )}
           </div>
           {/* A combo's card opens in the side panel, like the list it comes from (D-311). */}
           {!narrow && editing !== null && keyCard !== null && !keyOverChat ? (
@@ -2943,8 +2938,8 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                   plan={repeat}
                   fingers={board.fingers}
                   placements={placements}
-                  placing={placing?.function ?? null}
-                  onPlace={setPlacing}
+                  placing={placing}
+                  onPlace={chooseDestination}
                   onUnplace={(fn) => setPlacements((previous) => previous.filter((move) => move.function !== fn))}
                   onClose={cancelRepeat}
                   applying={changing}

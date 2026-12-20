@@ -1,8 +1,8 @@
 import { ArrowRight, CircleAlert, CircleCheck, MousePointerClick, X } from "lucide-react";
-import type { Ref } from "react";
+import { useLayoutEffect, useRef, type Ref } from "react";
 import type { Layout } from "../../layout/schema.ts";
 import { functionName } from "./function-label.ts";
-import { type LostFunction, type Placement, keyName, layerReachedBy, placeableBinding } from "./lost-functions.ts";
+import { type LostFunction, type Placement, type PlaceRequest, keyName, layerReachedBy, placeableBinding } from "./lost-functions.ts";
 
 export interface LostRow {
   lost: LostFunction;
@@ -23,7 +23,7 @@ interface Props {
   drops: ReadonlySet<string>;
   placements: readonly Placement[];
   /** The function waiting for a key to be clicked on the board. */
-  placing: string | null;
+  placing: PlaceRequest | null;
   onDrop: (fns: readonly string[]) => void;
   onKeep: (fn: string) => void;
   onPlace: (lost: LostFunction) => void;
@@ -36,7 +36,11 @@ interface Props {
 export function LostFunctions({
   ref, layout, compact, replacement, rows, strandedCount, strandedLayers, drops, placements, placing, onDrop, onKeep, onPlace, onCancelPlace, onUnplace,
 }: Props) {
-  const droppable = rows.filter((row) => row.droppable && row.lost.function !== placing);
+  const prompt = useRef<HTMLLIElement>(null);
+  useLayoutEffect(() => {
+    prompt.current?.scrollIntoView?.({ block: "nearest" });
+  }, [placing]);
+  const droppable = rows.filter((row) => row.droppable && row.lost.function !== placing?.function);
   const nothing = rows.length === 0 && drops.size === 0 && placements.length === 0 && strandedCount === 0 && placing === null;
   if (nothing) return null;
   return (
@@ -44,22 +48,22 @@ export function LostFunctions({
       <ul className="lost-list">
         {rows.map(({ lost, droppable: canDrop }) => {
           const name = functionName(lost.function, layout);
-          const waiting = placing === lost.function;
+          const waiting = placing?.function === lost.function;
           const layerName = canDrop ? null : layerReachedBy(layout, lost);
           return (
-            <li key={lost.function} className="lost-row" data-waiting={waiting}>
+            <li key={lost.function} ref={waiting ? prompt : null} className="lost-row" data-waiting={waiting}>
               {waiting ? <MousePointerClick size={16} aria-hidden="true" /> : <CircleAlert size={16} aria-hidden="true" />}
               <div className="lost-body">
                 <p>
                   {waiting
-                    ? `Choose a key for ${name}. Escape cancels.`
+                    ? placing.problem ? `${placing.problem} Pick another key for ${name}.` : `Pick a key for ${name}.`
                     : layerName === null
                       ? compact ? `You’d lose ${name}` : replacement ? `Replacing this key with ${replacement} removes ${name}.` : `${name} won't be on your keyboard any more.`
                       : `${name} is the only way to reach ${layerName}, so everything on it would be out of reach.`}
                 </p>
                 <div className="lost-actions">
                   {waiting ? (
-                    <button type="button" className="button" onClick={onCancelPlace}>Cancel</button>
+                    <button type="button" className="button" onClick={onCancelPlace} aria-keyshortcuts="Escape">Cancel move</button>
                   ) : (
                     <>
                       {placeableBinding(layout, lost) === null ? null : (

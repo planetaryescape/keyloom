@@ -1857,6 +1857,7 @@ a.menu-item {
   .workbench[data-sheet]:is([data-tool="key"], [data-tool="chat"], [data-tool="combo"], [data-tool="repeat"]) .keyboard-well {
     --covered: 0px;
     padding: var(--space-1) var(--space-3);
+    scroll-padding-block: var(--space-1);
   }
 
   .workbench:is([data-tool="key"], [data-tool="chat"], [data-tool="combo"], [data-tool="repeat"]) .stage-floor {

@@ -699,6 +699,12 @@
   align-self: flex-start;
 }
 
+@media (pointer: coarse) {
+  .lost .button {
+    min-height: 44px;
+  }
+}
+
 /* Waiting for a click on the board: the accent says the next click means something else. */
 .lost-row[data-waiting="true"] {
   border-color: var(--color-accent);
