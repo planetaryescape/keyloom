@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.93.0](https://github.com/planetaryescape/keyloom/compare/v0.92.0...v0.93.0) (2026-12-20)
+
+
+### Features
+
+* check the saved firmware write from the keyboard and status menu ([11a3f3e](https://github.com/planetaryescape/keyloom/commit/11a3f3ef2d82ebd473cb85be1506581a063c84d8))
+* preview repeated changes and keep or move displaced keys together ([77e9ccd](https://github.com/planetaryescape/keyloom/commit/77e9ccde4eb29a5bd2097b53b18d55676ee87aeb))
+* repeat an edit across keys and verify which changes reached the keyboard ([91b739b](https://github.com/planetaryescape/keyloom/commit/91b739bda1621a6c8c194fdbcc3c4e655021d255))
+* show each saved key on the board while it syncs ([e9144a3](https://github.com/planetaryescape/keyloom/commit/e9144a3b37fc150472d9408542dba3d3dcda28cd))
+
+
+### Bug Fixes
+
+* bind validation to the current changes before enabling a save ([4541778](https://github.com/planetaryescape/keyloom/commit/454177896476e7a6c6d9124e4d68281039adfa25))
+* keep every destination visible while moving a displaced key ([042e95d](https://github.com/planetaryescape/keyloom/commit/042e95dab207cab4e8277707fa4cb1eba3980a19))
+* return keyboard focus to an edited key after repeating a change ([49ef62f](https://github.com/planetaryescape/keyloom/commit/49ef62f03324d8f587e274f7f3dbe0a4a5552940))
+* show which keys need syncing after timing and repeat edits ([12f278c](https://github.com/planetaryescape/keyloom/commit/12f278c2148a07cef5e887c537487c661228f39c))
+* trust a second read of the exact completed flash ([7441488](https://github.com/planetaryescape/keyloom/commit/7441488a347540d66de78af834e5c3e12e8b2ce3))
+* verify a completed write before retrying a disconnected sync ([b2e622f](https://github.com/planetaryescape/keyloom/commit/b2e622f66d0c264ebf5dccde0ea9cbb04e2c925b))
+
 ## [0.92.0](https://github.com/planetaryescape/keyloom/compare/v0.91.0...v0.92.0) (2026-12-20)
 
 
