@@ -51,7 +51,7 @@ export function RemapperSetup({ sync, boardId, mode = "setup" }: { sync: SyncApi
   // kanata's last log lines, once Show kanata's log has read them through the password dialog (R11-02). Kept until a restart, which makes
   // them old.
   const [kanataLog, setKanataLog] = useState<string[] | null>(null);
-  const { status: readStatus, installKanata, cancelInstall, startKanata, restartKanata, kanataLog: readKanataLog, openSettings } = sync.remapperSetup;
+  const { status: readStatus, installKanata, cancelInstall, startKanata, restartKanata, kanataLog: readKanataLog, installDriver, openSettings } = sync.remapperSetup;
 
   const check = useCallback(async () => {
     setChecking(true);
@@ -92,6 +92,9 @@ export function RemapperSetup({ sync, boardId, mode = "setup" }: { sync: SyncApi
         if (r.ok) setKanataLog(r.lines);
         return r.ok ? { ok: true } : r;
       }
+      case "install_driver":
+        if (!installDriver) return { ok: false, code: "unsupported", reason: "This server does not install the keyboard driver automatically." };
+        return installDriver();
       case "open_settings": return openSettings(id.pane);
     }
   };

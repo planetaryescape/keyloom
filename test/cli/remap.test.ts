@@ -79,6 +79,7 @@ describe("keyloom remap", () => {
     expect(out.plist_path.startsWith(world.home)).toBe(true);
     const plist = readFileSync(out.plist_path, "utf8");
     expect(plist).toContain("127.0.0.1:5829");
+    expect(plist).toContain("safe.kbd");
     expect(plist).toContain("--release-grab-on-lock");
     // Stopped by the exit chord stays stopped: launchd restarts only after a crash.
     expect(plist).toMatch(/<key>SuccessfulExit<\/key>\s*<false\/>/);
@@ -111,20 +112,42 @@ describe("keyloom remap", () => {
     expect(out.root_command).toContain("launchctl bootstrap system");
   });
 
-  test("the doctor warns that Karabiner-Elements 16.x breaks kanata 1.12, and knows the driver pairs", async () => {
+  test("setup in table mode prints a plain summary instead of a base64 sudo command, and --print-command prints the raw sudo command", async () => {
     const world = (w = remapperWorld());
-    const probe: DoctorProbe = {
-      ...machine({ pkgutil: { code: 0, out: "version: 6.5.0\n" }, ioreg: { code: 0, out: '"Product" = "Apple Internal Keyboard / Trackpad"' } }),
+    const plain = await cli(world, ["remap", "setup", "--format", "table", "--no-run"]);
+    expect(plain.code).toBe(0);
+    expect(plain.out).toContain("Administrator setup will:");
+    expect(plain.out).toContain("Login Items & Extensions");
+    expect(plain.out).not.toContain("base64 --decode");
+
+    const raw = await cli(world, ["remap", "setup", "--format", "table", "--print-command"]);
+    expect(raw.code).toBe(0);
+    expect(raw.out).toContain("sudo sh -c");
+    expect(raw.out).toContain("base64 --decode");
+  });
+
+  test("the doctor accepts kanata 1.13 with driver 8.9 and Karabiner-Elements 16.x, and warns on Karabiner-Elements 15.x", async () => {
+    const world = (w = remapperWorld());
+    const probe16: DoctorProbe = {
+      ...machine({ pkgutil: { code: 0, out: "version: 8.9.0\n" }, ioreg: { code: 0, out: '"Product" = "Apple Internal Keyboard / Trackpad"' } }),
       kanataBin: () => "/opt/homebrew/bin/kanata",
-      kanataVersion: async () => "1.12.0",
+      kanataVersion: async () => "1.13.0",
       readText: async (p) => (p.endsWith("Info.plist") ? "<key>CFBundleShortVersionString</key>\n<string>16.3.0</string>" : undefined),
     };
-    const r = await cli(world, ["remap", "doctor", "--format", "json"], probe);
-    const f = JSON.parse(r.out).findings as Array<{ name: string; status: string; detail: string }>;
-    expect(f.find((x) => x.name === "kanata")?.status).toBe("ok");
-    expect(f.find((x) => x.name === "Karabiner VirtualHID driver")).toMatchObject({ status: "ok" });
-    expect(f.find((x) => x.name === "Karabiner-Elements")?.detail).toContain("can't use");
-    expect(f.find((x) => x.name === "built-in keyboard")?.status).toBe("ok");
+    const r16 = await cli(world, ["remap", "doctor", "--format", "json"], probe16);
+    const f16 = JSON.parse(r16.out).findings as Array<{ name: string; status: string; detail: string }>;
+    expect(f16.find((x) => x.name === "kanata")?.status).toBe("ok");
+    expect(f16.find((x) => x.name === "Karabiner VirtualHID driver")).toMatchObject({ status: "ok" });
+    expect(f16.find((x) => x.name === "Karabiner-Elements")).toBeUndefined();
+    expect(f16.find((x) => x.name === "built-in keyboard")?.status).toBe("ok");
+
+    const probe15: DoctorProbe = {
+      ...probe16,
+      readText: async (p) => (p.endsWith("Info.plist") ? "<key>CFBundleShortVersionString</key>\n<string>15.3.0</string>" : undefined),
+    };
+    const r15 = await cli(world, ["remap", "doctor", "--format", "json"], probe15);
+    const f15 = JSON.parse(r15.out).findings as Array<{ name: string; status: string; detail: string }>;
+    expect(f15.find((x) => x.name === "Karabiner-Elements")?.detail).toContain("can't use");
   });
 
   // R10-14: ioreg exits 0 with nothing printed when no built-in keyboard matches the class, as on a Mac mini.

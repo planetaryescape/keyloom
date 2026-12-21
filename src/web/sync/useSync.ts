@@ -55,6 +55,7 @@ export interface SyncApi {
     restartKanata: (boardId: string) => Promise<SetupActionResponse>;
     /** kanata's last log lines, read through macOS's password dialog (R11-02). */
     kanataLog: () => Promise<KanataLogResponse>;
+    installDriver?: () => Promise<SetupActionResponse>;
     openSettings: (pane: SettingsPaneName) => Promise<SetupActionResponse>;
   };
 }
@@ -189,6 +190,7 @@ export function useSync(token: string): SyncApi {
       startKanata: (boardId) => request("POST", "/api/system/remapper/start", token, SetupActionResponseSchema, undefined, { boardId }),
       restartKanata: (boardId) => request("POST", "/api/system/remapper/restart", token, SetupActionResponseSchema, undefined, { boardId }),
       kanataLog: () => request("POST", "/api/system/remapper/log", token, KanataLogResponseSchema, undefined, {}),
+      installDriver: () => request("POST", "/api/system/remapper/install-driver", token, SetupActionResponseSchema, undefined, {}),
       openSettings: (pane) => request("POST", "/api/system/open-settings", token, SetupActionResponseSchema, undefined, { pane }),
     },
     replaceForeign: async (layoutId) => {

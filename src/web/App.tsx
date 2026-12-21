@@ -33,6 +33,8 @@ import { ConfirmDialog } from "./configs/ConfigDialogs.tsx";
 import { type GoBackRefusal, type MismatchAction, goBackRefusal, lookupFailedWords, mismatchActionOff, mismatchUnexpected } from "./shell/mismatch-words.ts";
 import { refusalProblem } from "./sync/useSyncToasts.ts";
 import { PutOnKanataSetup } from "./sync/RemapperSetup.tsx";
+import { FirstEditHint } from "./onboarding/FirstEditHint.tsx";
+import { OnboardingFinish, shouldStartOnboarding } from "./onboarding/OnboardingFinish.tsx";
 import type { FindingRepairDraft } from "../api/review.ts";
 
 // `gone` is a layout that isn't there (404), which no Try again brings back (R1-08); `waiting` is a keyloom that stopped answering,
@@ -85,6 +87,8 @@ export function App({ token }: { token: string }) {
   const [adding, setAdding] = useState(false);
   // A first-run import whose card still has the Karabiner edit or warnings to show (R11-01): the welcome stays up though a layout now exists.
   const [importHold, setImportHold] = useState(false);
+  const [onboardingLayoutId, setOnboardingLayoutId] = useState<string | null>(null);
+  const [showFirstHint, setShowFirstHint] = useState(false);
   // Bumping this refetches the list; it backs the "Check again" and "Try again" buttons.
   const [attempt, setAttempt] = useState(0);
   // Where each keyboard stands against its layout's head; the server's engine does the work and this follows it (17).
@@ -241,7 +245,17 @@ export function App({ token }: { token: string }) {
           setup={setupBoard} onSetupOpened={() => setSetupBoard(null)} sync={sync} sources={layouts.map((layout) => ({ id: layout.id, name: layout.name, boardId: layout.boardId,
           boardName: boardChoices.find((b) => b.id === layout.boardId)?.name ?? layout.boardId, note: null }))}
           onImportHold={setImportHold}
-          onMade={(id, { proposals = false, review = false } = {}) => { setAdding(false); setImportHold(false); setImporting(false); setLayouts(null); setView(null); setCarry({ id, layerName: null, chatOpen: false, thread: null, proposals, review }); reload(id); }}
+          onMade={(id, { proposals = false, review = false } = {}) => {
+            const startGuide = shouldStartOnboarding(layouts.length);
+            setAdding(false);
+            setImportHold(false);
+            setImporting(false);
+            setLayouts(null);
+            setView(null);
+            setCarry({ id, layerName: null, chatOpen: false, thread: null, proposals, review });
+            if (startGuide) setOnboardingLayoutId(id);
+            reload(id);
+          }}
           onManage={(removed = false) => { setManageRemoved(removed); setManaging(true); }} onBack={layouts.length === 0 ? undefined : () => setAdding(false)} cardMemory={cardMemory} />
       </Shell>
     );
@@ -310,6 +324,27 @@ export function App({ token }: { token: string }) {
     );
   };
 
+  if (onboardingLayoutId !== null && summary.id === onboardingLayoutId) {
+    const board = boardChoices.find((choice) => choice.id === summary.boardId);
+    const boardName = board?.name.replace(/ keyboard \(ANSI\)$/, "") ?? summary.boardId;
+    const firmware = board?.firmware ?? (summary.boardId === "apple/macbook-ansi" ? "kanata" : "qmk");
+    return wrap(
+      <Shell menu={menu}>
+        <OnboardingFinish
+          token={token}
+          boardId={summary.boardId}
+          boardName={boardName}
+          firmware={firmware}
+          sync={sync}
+          onDone={() => {
+            setOnboardingLayoutId(null);
+            setShowFirstHint(true);
+            setOnWall(false);
+          }}
+        />
+      </Shell>
+    );
+  }
   if (onWall) {
     return wrap(
       <Shell fill>
@@ -358,37 +393,40 @@ export function App({ token }: { token: string }) {
   }
 
   return wrap(
-    <LayoutPage
-      key={shown.id}
-      token={token}
-      summary={shown}
-      detail={current.detail}
-      menu={menu}
-      boardChoices={boardChoices}
-      cardMemory={cardMemory}
-      sync={sync}
-      onHome={returnToWall}
-      onChanged={refresh}
-      arrival={carry !== null && carry.id === shown.id ? carry : null}
-      repairDraft={repairDrafts[shown.id] ?? null}
-      onRepairDraft={(id, draft, replace = false) => setRepairDrafts((current) => {
-        if (replace && current[shown.id] !== undefined) return current;
-        if (!replace && current[shown.id]?.id !== id) return current;
-        if (draft === null) {
-          if (current[shown.id] === undefined) return current;
-          const next = { ...current };
-          delete next[shown.id];
-          return next;
-        }
-        return { ...current, [shown.id]: draft };
-      })}
-      onCarry={(id, next) => {
-        setCarry({ id, ...next });
-        setImporting(false);
-        setSelectedId(id);
-        setOnWall(false);
-      }}
-    />
+    <>
+      <LayoutPage
+        key={shown.id}
+        token={token}
+        summary={shown}
+        detail={current.detail}
+        menu={menu}
+        boardChoices={boardChoices}
+        cardMemory={cardMemory}
+        sync={sync}
+        onHome={returnToWall}
+        onChanged={refresh}
+        arrival={carry !== null && carry.id === shown.id ? carry : null}
+        repairDraft={repairDrafts[shown.id] ?? null}
+        onRepairDraft={(id, draft, replace = false) => setRepairDrafts((current) => {
+          if (replace && current[shown.id] !== undefined) return current;
+          if (!replace && current[shown.id]?.id !== id) return current;
+          if (draft === null) {
+            if (current[shown.id] === undefined) return current;
+            const next = { ...current };
+            delete next[shown.id];
+            return next;
+          }
+          return { ...current, [shown.id]: draft };
+        })}
+        onCarry={(id, next) => {
+          setCarry({ id, ...next });
+          setImporting(false);
+          setSelectedId(id);
+          setOnWall(false);
+        }}
+      />
+      <FirstEditHint show={showFirstHint} />
+    </>
   );
 }
 

@@ -65,6 +65,18 @@
 .onboarding-choices .onboarding-contribution { max-width: 72ch; margin: var(--space-4) 0 0; font-size: var(--text-sm); }
 /* "Manage keyboards" in the sentence reads at the sentence's size (R1-30). */
 .onboarding-contribution .link-button { color: var(--ink); font-size: inherit; }
+.onboarding-firmware-group { margin: var(--space-3) 0; }
+.onboarding-group-label { margin: 0 0 var(--space-2); font-size: var(--text-xs); font-weight: 550; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.04em; }
+.onboarding-firmware-list button { display: flex; align-items: center; gap: var(--space-3); }
+.onboarding-firmware-icon { flex: none; color: var(--ink-2); }
+.onboarding-secondary-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0; }
+.local-board-head { margin-bottom: var(--space-3); }
+.local-board-drop { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-5); border: 1px dashed var(--line-2); border-radius: var(--radius-md); background: var(--surface-2); color: var(--ink); text-align: center; cursor: pointer; }
+.local-board-drop[data-dragging] { border-color: var(--ink); background: var(--surface-3); }
+.local-board-drop small { color: var(--ink-2); font-size: var(--text-xs); }
+.local-board-fields { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-3) 0; }
+.local-board-fields label { font-size: var(--text-xs); color: var(--ink-2); }
+.local-board-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-4); }
 @media (max-width: 900px) {
   .onboarding-workbench[data-panel] { grid-template-columns: minmax(0, 1fr); }
   .keyboard-welcome { padding: var(--space-3); }

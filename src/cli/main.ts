@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 // keyloom CLI (10). Every command is a thin call into src/app.
 import { resolve as resolvePath } from "node:path";
+import { createInterface } from "node:readline/promises";
 import { Command, CommanderError, Option } from "commander";
 import {
   requireCommandSupport, type App, type ImportOutcome, type WorkloadDeps, dataDir as dataDirOf, PROVIDERS, boardDevView, closeApp, shutdownDeviceConnections, checkBoard, exportLayout, getLayout, importLayout, layoutSettings, listBoardDefinitions, listLayouts, openApp, upgradeLayout, backfillLayerRefs, backfillConditionalLayers,
@@ -20,6 +21,7 @@ import { catchStopSignals } from "./stop-signals.ts";
 import { registerSyncCommands } from "./commands/sync.ts";
 import { registerVersionCommands } from "./commands/version.ts";
 import { registerRemapCommands } from "./commands/remap.ts";
+import { registerSetupCommand } from "./commands/setup.ts";
 import { registerReviewCommand } from "./commands/review.ts";
 import { registerProviderCommands } from "./commands/provider.ts";
 import { installDockerWithProgress } from "./install-docker.ts";
@@ -41,6 +43,14 @@ const stdIo = (): Io => ({
   out: (t) => void process.stdout.write(t),
   err: (t) => void process.stderr.write(t),
   isTTY: Boolean(process.stdout.isTTY),
+  prompt: async (question: string) => {
+    const rl = createInterface({ input: process.stdin, output: process.stderr });
+    try {
+      return await rl.question(question);
+    } finally {
+      rl.close();
+    }
+  },
 });
 
 type Globals = { format?: Format; dataDir?: string; quiet?: boolean; verbose?: boolean };
@@ -383,6 +393,7 @@ export function buildProgram(io: Io, state: { exitCode: number; dataDir: string;
   registerConfigCommands(program, syncCommandDeps, keyboards ?? {});
   registerVersionCommands(program, syncCommandDeps);
   registerRemapCommands(program, { io, format, withApp, ...(handsFree ? { handsFree } : {}) });
+  registerSetupCommand(program, { io, format, withApp, ...(handsFree ? { handsFree } : {}) });
   registerKeyboardCommands(program, { io, format, quiet: () => globals().quiet === true, withApp, ...(handsFree ? { handsFree } : {}), ...(keyboards ? { keyboards } : {}) });
   registerEmulateCommand(program, { io, format, quiet: () => globals().quiet === true, withApp });
   registerWorkloadCommands(program, { io, format, withApp, ...(workload ? { cli: workload } : {}) });

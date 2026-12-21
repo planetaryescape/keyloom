@@ -78,8 +78,40 @@ function grown(key: GeometryKey, pad: number): Point[] {
   return rotatedCorners({ ...key, x: key.x - pad, y: key.y - pad, w: key.w + 2 * pad, h: key.h + 2 * pad });
 }
 
-// A box around keys that are all square to the page; a hull around keys where any one turns.
+function hasColumnStagger(keys: readonly GeometryKey[]): boolean {
+  if (keys.length < 6) return false;
+  const topByCol = new Map<number, number>();
+  for (const key of keys) {
+    if (key.r !== 0) return true;
+    const col = Math.round(key.x * 2) / 2;
+    const prev = topByCol.get(col);
+    if (prev === undefined || key.y < prev) topByCol.set(col, key.y);
+  }
+  if (topByCol.size < 3) return false;
+  const tops = [...topByCol.values()];
+  const span = Math.max(...tops) - Math.min(...tops);
+  return span >= 0.18 && span <= 1.25;
+}
+
+function huggedGroupPath(own: readonly GeometryKey[], pad: number): string {
+  const upright = own.filter((key) => key.r === 0);
+  const fans = new Map<string, GeometryKey[]>();
+  for (const key of own) if (key.r !== 0) fans.set(`${key.rx},${key.ry}`, [...(fans.get(`${key.rx},${key.ry}`) ?? []), key]);
+  const shapes = upright.map((key) => roundedPath(rect(key.x - pad, key.y - pad, key.w + 2 * pad, key.h + 2 * pad), pad * 1.2));
+  for (const fan of fans.values()) {
+    if (fan.length === 1) {
+      shapes.push(roundedPath(grown(fan[0]!, pad), pad * 1.1));
+    } else {
+      shapes.push(fanBand(fan, pad));
+    }
+  }
+  return shapes.join(" ");
+}
+
 function outline(keys: readonly GeometryKey[], pad: number, radius: number): string {
+  if (keys.some((key) => key.r !== 0) || hasColumnStagger(keys)) {
+    return huggedGroupPath(keys, Math.min(pad, 0.24));
+  }
   if (keys.every((key) => key.r === 0)) {
     const b = boardBounds(keys);
     return roundedPath(rect(b.minX - pad, b.minY - pad, b.width + 2 * pad, b.height + 2 * pad), radius);
@@ -181,19 +213,17 @@ export function caseBounds(parts: readonly CasePart[]): { minX: number; minY: nu
   return box;
 }
 
-// A case that hugs its keys: each upright key grown by `pad`, overlapping its neighbours so they fill as one shape with the steps of
-// the columns kept, and each fan of keys turned about one point (a thumb cluster) as a curved band around that point.
 function huggedCase(keys: readonly GeometryKey[], hands: Hands, pad: number, visible: (p: number) => boolean): CasePart[] {
+  if (isOnePiece({ hands }, keys)) {
+    const all = keys.filter((_, p) => visible(p));
+    if (all.length === 0) return [];
+    return [{ kind: "plate", d: huggedGroupPath(all, pad), hand: null }];
+  }
   const parts: CasePart[] = [];
   for (const hand of ["left", "right"] as const) {
     const own = hands[hand].filter(visible).flatMap((p) => keys[p] ?? []);
     if (own.length === 0) continue;
-    const upright = own.filter((key) => key.r === 0);
-    const fans = new Map<string, GeometryKey[]>();
-    for (const key of own) if (key.r !== 0) fans.set(`${key.rx},${key.ry}`, [...(fans.get(`${key.rx},${key.ry}`) ?? []), key]);
-    const shapes = upright.map((key) => roundedPath(rect(key.x - pad, key.y - pad, key.w + 2 * pad, key.h + 2 * pad), pad * 1.2));
-    for (const fan of fans.values()) shapes.push(fanBand(fan, pad));
-    parts.push({ kind: "plate", d: shapes.join(" "), hand });
+    parts.push({ kind: "plate", d: huggedGroupPath(own, pad), hand });
   }
   return parts;
 }

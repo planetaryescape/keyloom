@@ -2,14 +2,16 @@
 // release over HTTPS, checks the file's SHA-256 against the value pinned in keyloom's source (src/firmware/toolchain/tool-pins.ts), takes the one program it needs out of the archive, checks that
 // too, and only then writes it into its own folder (src/firmware/toolchain/kept-tools.ts). Nothing is written, and nothing runs, before both
 // checks pass. There is no "latest": a new version is a new pin in that file, checked by hand.
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { unzipSync } from "fflate";
 import { findKanata } from "../firmware/kanata/binary.ts";
 import { KEPT_TOOLS, type KeptTool, findTool, isKeptTool, keptToolsDir } from "../firmware/toolchain/kept-tools.ts";
-import { type DownloadArch, PINNED_TOOLS, type PinnedAsset, type PinnedTool, pinnedAsset } from "../firmware/toolchain/tool-pins.ts";
+import { type DownloadArch, PINNED_DRIVER, PINNED_TOOLS, type PinnedAsset, type PinnedDriver, type PinnedTool, pinnedAsset } from "../firmware/toolchain/tool-pins.ts";
 import { writeFresh } from "../firmware/toolchain/write-fresh.ts";
 
-export { KEPT_TOOLS, type KeptTool, isKeptTool, type DownloadArch, PINNED_TOOLS, type PinnedAsset, type PinnedTool, pinnedAsset };
+export { KEPT_TOOLS, type KeptTool, isKeptTool, type DownloadArch, PINNED_DRIVER, PINNED_TOOLS, type PinnedAsset, type PinnedDriver, type PinnedTool, pinnedAsset };
 
 export type DownloadErrorCode = "unsupported_platform" | "no_asset" | "download_failed" | "checksum_mismatch" | "write_failed" | "cancelled";
 export type DownloadOutcome = { ok: true; path: string } | { ok: false; code: DownloadErrorCode; reason: string };
@@ -184,3 +186,64 @@ async function extract(bytes: Uint8Array, asset: PinnedAsset): Promise<Uint8Arra
 
 /** The copy of a tool keyloom would use now, from every place it looks: a kanata or Zapp the person installed comes before keyloom's own. */
 export const toolInUse = (tool: KeptTool): string | undefined => (tool === "kanata" ? findKanata() : findTool(tool));
+
+export type DriverDownloadDeps = {
+  fetch?: Fetcher;
+  dir?: string;
+  platform?: NodeJS.Platform | undefined;
+  driver?: PinnedDriver;
+};
+
+export type DriverDownloadOutcome =
+  | { ok: true; path: string; sha256: string; version: string; dir: string }
+  | { ok: false; code: DownloadErrorCode; reason: string };
+
+export async function downloadDriverPackage(
+  onLine: (line: string) => void,
+  deps: DriverDownloadDeps = {},
+  signal?: AbortSignal,
+): Promise<DriverDownloadOutcome> {
+  const pin = deps.driver ?? PINNED_DRIVER;
+  if ((deps.platform ?? process.platform) !== "darwin") {
+    return { ok: false, code: "unsupported_platform", reason: `keyloom downloads ${pin.name} on a Mac only.` };
+  }
+  const cancelled: DriverDownloadOutcome = { ok: false, code: "cancelled", reason: "You cancelled the download. Nothing was installed." };
+  const failed = (detail: string): DriverDownloadOutcome => ({
+    ok: false,
+    code: "download_failed",
+    reason: `keyloom couldn't download ${pin.name} ${pin.version}: ${detail}. Check that this computer is online, then try again.`,
+  });
+  const mismatch: DriverDownloadOutcome = {
+    ok: false,
+    code: "checksum_mismatch",
+    reason: `The file keyloom downloaded isn't ${pin.name} ${pin.version} as released: its checksum doesn't match. Nothing was installed.`,
+  };
+
+  onLine(`keyloom: downloading ${pin.name} ${pin.version} from ${pin.url}`);
+  let bytes: Uint8Array;
+  try {
+    const response = await fetchRelease(deps.fetch ?? realFetch, pin.url, signal);
+    if (typeof response === "string") return failed(response);
+    if (!response.ok || response.body === null) return failed(`GitHub answered ${response.status}`);
+    const read = await readCapped(response.body, pin.size, (got) => onLine(`keyloom: ${megabytes(got)} of ${megabytes(pin.size)} MB`));
+    if (read === null) return mismatch;
+    bytes = read;
+  } catch (err) {
+    if (signal?.aborted) return cancelled;
+    return failed(err instanceof Error ? err.message : String(err));
+  }
+  if (signal?.aborted) return cancelled;
+  if (sha256(bytes) !== pin.sha256) {
+    onLine("keyloom: the driver package SHA-256 doesn't match the pinned release; nothing was installed");
+    return mismatch;
+  }
+  onLine("keyloom: the driver package SHA-256 matches the release");
+  const dir = deps.dir ?? (await mkdtemp(join(tmpdir(), "keyloom-driver-")));
+  const path = join(dir, pin.pkgName);
+  try {
+    await writeFresh(path, bytes, { mode: 0o644 });
+  } catch (err) {
+    return { ok: false, code: "write_failed", reason: `keyloom checked ${pin.name} but couldn't save it in ${dir}: ${err instanceof Error ? err.message : String(err)}` };
+  }
+  return { ok: true, path, sha256: pin.sha256, version: pin.version, dir };
+}

@@ -631,7 +631,7 @@ describe("the checklist's read", () => {
   test("every finding carries its code, and Homebrew decides whether Install can run", async () => {
     const world = (w = remapperWorld());
     const status = await remapperSetupStatus(MAC, deps(recorder().run, { remapper: { ...world.over, probe: machine() } }));
-    expect(status).toMatchObject({ platform: "darwin", canInstall: true, install: IDLE_INSTALL, kanata: { version: null, wanted: "1.12.0", update: null } });
+    expect(status).toMatchObject({ platform: "darwin", canInstall: true, install: IDLE_INSTALL, kanata: { version: null, wanted: "1.13.0", update: null } });
     const codes = status.findings.map((f) => f.code);
     expect(codes).toContain("kanata_missing");
     expect(codes).toContain("permissions");

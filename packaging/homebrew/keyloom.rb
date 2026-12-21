@@ -5,7 +5,7 @@ cask "keyloom" do
 
   url "https://github.com/planetaryescape/keyloom/releases/download/v#{version}/keyloom-#{version}-darwin-arm64.app.zip"
   name "keyloom"
-  desc "Local-first keyboard configurator for QMK and ZMK boards"
+  desc "Local-first keyboard configurator for QMK, ZMK, and MacBook keyboards"
   homepage "https://github.com/planetaryescape/keyloom"
 
   livecheck do
@@ -14,7 +14,7 @@ cask "keyloom" do
   end
 
   depends_on arch: :arm64
-  depends_on macos: ">= :monterey"
+  depends_on macos: ">= :ventura"
 
   app "keyloom.app"
   # One install, one version: the bundled binary is the CLI too (install.sh stays for the CLI alone, and for Linux).
