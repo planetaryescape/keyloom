@@ -99,6 +99,23 @@ describe("standing missing-key checks and priority ranking", () => {
     })).items;
     expect(nativeShift.find((i) => i.code === "missing_shift")).toBeUndefined();
 
+    const customZmkEnter = typingCorneLayout({
+      39: { kind: "native", firmware: "zmk", source: "&layer_on_hold 2 ENTER", label: "Enter/OSL2" },
+    });
+    customZmkEnter.passthrough.push({
+      firmware: "zmk",
+      file: "keymap.dtsi",
+      anchor: "behavior:layer_on_hold",
+      source: `layer_on_hold: layer_on_hold {\n  compatible = "zmk,behavior-hold-tap";\n  #binding-cells = <2>;\n  bindings = <&sl>, <&kp>;\n};`,
+      refersToLayerIndices: false,
+    });
+    expect(reviewChecks(corne, customZmkEnter).items.find((i) => i.code === "missing_enter")).toBeUndefined();
+
+    const qmkNativeEnter = reviewChecks(corne, typingCorneLayout({
+      39: { kind: "native", firmware: "qmk", source: "LT(2, KC_ENT)", label: "Enter/L2" },
+    })).items;
+    expect(qmkNativeEnter.find((i) => i.code === "missing_enter")).toBeUndefined();
+
     const noQ = reviewChecks(corne, typingCorneLayout({ 1: k("W") })).items;
     const qItem = noQ.find((i) => i.code === "missing_letters_q");
     expect(qItem).toMatchObject({ kind: "hint", severity: "info", title: "No Q key is reachable" });

@@ -3,7 +3,8 @@
 // lets a dismissal and a "fixed" tick follow a finding from one revision to the next.
 import type { BoardDefinition } from "../boards/schema.ts";
 import type { Slot } from "../layout/change.ts";
-import { keptDefinitions } from "../layout/kept-behaviours.ts";
+import { type KeptCall, keptDefinitions, parseCalls } from "../layout/kept-behaviours.ts";
+import { fromQmk, fromZmk } from "../layout/keycodes.ts";
 import { readNative } from "../layout/native-read.ts";
 import type { Layout } from "../layout/schema.ts";
 import { analyseErgonomics } from "./ergonomics.ts";
@@ -140,6 +141,12 @@ function reachableKeySignals(doc: Layout): { keyCodes: Set<string>; hasShift: bo
   const homes = functionHomes(doc, reachable);
   const keyCodes = new Set<string>();
   let hasShift = false;
+  const recordKeyCode = (code: string | undefined) => {
+    if (!code) return;
+    keyCodes.add(code);
+    if (code === "RETURN" || code === "KP_ENTER") keyCodes.add("ENTER");
+    if (code === "LEFT_SHIFT" || code === "RIGHT_SHIFT") hasShift = true;
+  };
   const checkModList = (mods: string) => {
     if (mods.split("+").some((m) => m === "LSFT" || m === "RSFT")) hasShift = true;
   };
@@ -148,7 +155,7 @@ function reachableKeySignals(doc: Layout): { keyCodes: Set<string>; hasShift: bo
       const rest = fn.slice(4);
       const plus = rest.indexOf("+");
       const code = plus < 0 ? rest : rest.slice(0, plus);
-      if (plus < 0) keyCodes.add(code);
+      if (plus < 0) recordKeyCode(code);
       if (code === "LEFT_SHIFT" || code === "RIGHT_SHIFT") hasShift = true;
       if (plus >= 0) checkModList(rest.slice(plus + 1));
     } else if (fn.startsWith("mod:")) {
@@ -156,27 +163,83 @@ function reachableKeySignals(doc: Layout): { keyCodes: Set<string>; hasShift: bo
     } else if (fn.startsWith("macro:")) {
       const macro = doc.macros.find((m) => m.id === fn.slice(6));
       for (const step of macro?.steps ?? []) {
-        if ("code" in step && step.code !== undefined && !(step.mods?.length)) keyCodes.add(step.code);
+        if ("code" in step && step.code !== undefined && !(step.mods?.length)) recordKeyCode(step.code);
         if ("mods" in step && step.mods?.some((m) => m === "LSFT" || m === "RSFT")) hasShift = true;
         if (step.op === "text") {
           for (const ch of step.text) {
             const upper = ch.toUpperCase();
-            if (/^[A-Z]$/.test(upper)) keyCodes.add(upper);
-            if (ch === " ") keyCodes.add("SPACE");
-            if (ch === "\n") keyCodes.add("ENTER");
+            if (/^[A-Z]$/.test(upper)) recordKeyCode(upper);
+            if (ch === " ") recordKeyCode("SPACE");
+            if (ch === "\n") recordKeyCode("ENTER");
           }
         }
       }
     }
   }
   const kept = keptDefinitions(doc.passthrough);
+  const recordZmkToken = (token: string | undefined) => {
+    if (!token) return;
+    if (/^(L|R|LEFT_|RIGHT_)(SFT|SHFT|SHIFT)$/.test(token)) hasShift = true;
+    recordKeyCode(fromZmk(token)?.name);
+  };
+  const inspectZmkCall = (call: KeptCall, depth: number) => {
+    if (depth > 4) return;
+    if (call.name === "kp" || call.name === "sk" || call.name === "kt") {
+      recordZmkToken(call.params[0]);
+      return;
+    }
+    if (call.name === "mt" || call.name === "lt") {
+      if (call.name === "mt") recordZmkToken(call.params[0]);
+      recordZmkToken(call.params[1]);
+      return;
+    }
+    const def = kept.get(call.name);
+    if (!def) return;
+    if (def.compatible === "zmk,behavior-hold-tap" && def.cells.length === 2) {
+      for (let i = 0; i < 2; i++) {
+        const cell = def.cells[i];
+        const inner = cell?.length === 1 ? cell[0] : undefined;
+        if (!inner) continue;
+        const forwarded = call.params[i];
+        inspectZmkCall(
+          forwarded !== undefined && inner.params.length === 0 ? { name: inner.name, params: [forwarded] } : inner,
+          depth + 1,
+        );
+      }
+      return;
+    }
+    for (const cell of def.cells) {
+      for (const inner of cell) {
+        const forwarded = def.cells.length === 1 && cell.length === 1 && inner.params.length === 0 ? call.params : [];
+        inspectZmkCall(forwarded.length > 0 ? { name: inner.name, params: [...forwarded] } : inner, depth + 1);
+      }
+    }
+  };
+  const inspectQmkNative = (source: string) => {
+    const trimmed = source.trim();
+    const direct = fromQmk(trimmed);
+    if (direct) {
+      recordKeyCode(direct.name);
+      return;
+    }
+    const wrapped = /^(?:LT|MT)\([^,]+,\s*([A-Z0-9_]+)\)$/.exec(trimmed)
+      ?? /^[A-Z0-9_]+_T\(\s*([A-Z0-9_]+)\s*\)$/.exec(trimmed);
+    if (wrapped?.[1]) recordKeyCode(fromQmk(wrapped[1])?.name);
+    if (/MOD_[LR]SFT|^[LR]?SFT_T\(/.test(trimmed)) hasShift = true;
+  };
   const inspectNative = (binding: Layout["layers"][number]["bindings"][number]) => {
     if (binding.kind !== "native") return;
     const reading = readNative(binding, kept, true);
-    if (reading.kind === "unknown") return;
-    const steps = reading.kind === "steps" ? reading.steps : reading.tapSteps;
-    for (const step of steps) {
-      if (step.kind === "oneShot" && step.mods.some((m) => m === "LSFT" || m === "RSFT")) hasShift = true;
+    if (reading.kind !== "unknown") {
+      const steps = reading.kind === "steps" ? reading.steps : reading.tapSteps;
+      for (const step of steps) {
+        if (step.kind === "oneShot" && step.mods.some((m) => m === "LSFT" || m === "RSFT")) hasShift = true;
+      }
+    }
+    if (binding.firmware === "zmk") {
+      for (const call of parseCalls(binding.source) ?? []) inspectZmkCall(call, 0);
+    } else if (binding.firmware === "qmk") {
+      inspectQmkNative(binding.source);
     }
   };
   for (const layer of doc.layers) {
