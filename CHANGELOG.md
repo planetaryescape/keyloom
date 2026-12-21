@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.97.0](https://github.com/planetaryescape/keyloom/compare/v0.96.0...v0.97.0) (2026-12-21)
+
+
+### Features
+
+* add static ergonomics, per-layer heatmaps and live agent benchmark ([70f8621](https://github.com/planetaryescape/keyloom/commit/70f8621350a125335fe22d72238378745ada96c0))
+* add static ergonomics, per-layer heatmaps and live agent benchmark ([9bbbfaf](https://github.com/planetaryescape/keyloom/commit/9bbbfaf41e8616b6ba0893cce0b615d7087cf747))
+
 ## [0.96.0](https://github.com/planetaryescape/keyloom/compare/v0.95.2...v0.96.0) (2026-12-20)
 
 
