@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.98.0](https://github.com/planetaryescape/keyloom/compare/v0.97.3...v0.98.0) (2026-12-21)
+
+
+### Features
+
+* cut WebKit and sidecar memory, add backup AI failover and track native hold-tap timings ([8fa441f](https://github.com/planetaryescape/keyloom/commit/8fa441fa43e4d75f3ba80580cb948296d5ae0d93))
+* cut WebKit and sidecar memory, add backup AI failover and track native hold-tap timings ([ddb45c1](https://github.com/planetaryescape/keyloom/commit/ddb45c16bdacd67cb4e79736a7351e68017a6ad4))
+
 ## [0.97.3](https://github.com/planetaryescape/keyloom/compare/v0.97.2...v0.97.3) (2026-12-21)
 
 
