@@ -1,5 +1,5 @@
 import { RetryOrRestart } from "../shell/UnexpectedWayOut.tsx";
-import { Activity, ArrowRight, ArrowRightLeft, ClipboardCheck, Cpu, Ellipsis, History, Library, Lightbulb, SlidersHorizontal, Spline, Keyboard, MessageSquare, MessagesSquare, Plus, ScrollText, SquarePen, X } from "lucide-react";
+import { Activity, ArrowRight, ArrowRightLeft, ClipboardCheck, Cpu, Ellipsis, Flame, History, Library, Lightbulb, SlidersHorizontal, Spline, Keyboard, MessageSquare, MessagesSquare, Plus, ScrollText, SquarePen, X } from "lucide-react";
 import { Menu } from "../shell/Menu.tsx";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -1066,6 +1066,6 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
 }
 
 function CommandIcon({ kind }: { kind: Command["kind"] }) {
-  const Icon = { "key-move": ArrowRightLeft, remap: SquarePen, review: ClipboardCheck, "sync-status": Keyboard, proposals: ScrollText, lab: Activity, "new-config": Plus, switch: ArrowRightLeft, "put-on": Keyboard, settings: SlidersHorizontal, history: History, library: Library, combos: Spline }[kind];
+  const Icon = { "key-move": ArrowRightLeft, remap: SquarePen, review: ClipboardCheck, "sync-status": Keyboard, proposals: ScrollText, lab: Activity, "new-config": Plus, switch: ArrowRightLeft, "put-on": Keyboard, settings: SlidersHorizontal, history: History, library: Library, combos: Spline, heatmap: Flame }[kind];
   return <Icon size={14} aria-hidden="true" />;
 }

@@ -1,0 +1,19 @@
+{
+  "provider": "openai",
+  "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+  "durationMs": 8849,
+  "checks": {
+    "completed": true,
+    "citedCounts": true,
+    "recommendedRevertOrAdjust": true,
+    "noKeyNumbers": true
+  },
+  "text": "Short answer: your last session came out worse, so I'd revert rather than keep it.\n\nWhat your two recorded sessions show (counts only, no keystrokes):\n\n- Latest session: 80 presses in 22 s — 7 holds where a tap was meant, 1 tap where a hold was meant, 2 typos. 8 misfires total.\n- The session before the change: 2 misfires, 3 errors in all.\n- So misfires went 2 → 8 and total errors 3 → 10 after the layout change. That is a real regression, driven almost entirely by accidental holds, which is what the hold-taps on {layer:layer-0} do — the home-row mods (S/⌥, F/⌘, G/Hyp, H/Hyp, J/r⌘, L/r⌥), Z/⌃ and /, and the layer holds (`/L1, Tab/L1, SPC/L2, F12/L3, '/L2).\n\nTwo caveats before you act:\n\n- 22 seconds is a small sample, so treat this as suggestive rather than proven. No setting change has been shown to help on your recording either.\n- I can't propose the exact revert myself: keyloom has no remembered decision for that change here, and nothing in the layout says what the timing values were before it. The hold-tap profiles now all read CHORDAL_HOLD on and PERMISSIVE_HOLD on; no tapping term is stored per profile.\n\nTwo ways to undo it:\n\n1. History keeps every earlier version, so the simplest abort is restoring the version from before the change there — one click, and nothing is lost.\n2. If you'd rather be surgical, tell me which setting you changed and from what to what, and I'll write a proposal that puts it back. If the change was lowering TAPPING_TERM or switching permissive hold on, that matches the accidental-hold pattern.\n\nOnce it's reverted, record another session in the typing lab — a longer one, ideally a minute or two — and I'll compare the counts against these.",
+  "iterations": 3,
+  "usage": {
+    "inputTokens": 100955,
+    "outputTokens": 1466,
+    "cacheReadTokens": 0,
+    "cacheCreationTokens": 0
+  }
+}

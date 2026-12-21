@@ -32,6 +32,7 @@ export const viewJson = (v: ReviewView) => ({
   ...(v.local ? { local: { revision_id: v.local.revisionId, summary: v.local.summary, items: v.local.items.map(itemJson) } } : {}),
   ...(v.workloadActivities ? { workload_activities: v.workloadActivities } : {}),
   ...(v.typingEvidence ? { typing_evidence: v.typingEvidence } : {}),
+  ...(v.ergonomics ? { ergonomics: v.ergonomics } : {}),
 });
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -55,6 +56,18 @@ function typingEvidenceLine(v: ReviewView): string[] {
   return ["", `${base} ${trend}`];
 }
 
+function ergonomicsTextLines(v: ReviewView): string[] {
+  const e = v.ergonomics;
+  if (!e) return [];
+  const pairs = e.topSameFingerPairs.length ? ` Top same-finger pairs: ${e.topSameFingerPairs.slice(0, 3).map((p) => `${p.pair} (${p.finger.replaceAll("-", " ")})`).join(", ")}.` : "";
+  const layers = e.layers.map((l) => `${l.layerName} ${l.layerSharePct}%${l.source === "observed" ? ` (${l.observedPresses} recorded presses)` : ""}`).join(", ");
+  return [
+    "",
+    `Static ergonomics (estimated): left ${e.leftHandPct}% / right ${e.rightHandPct}%, pinkies ${e.pinkyPct}%, same-finger bigrams ${e.sameFingerBigramPct}%.${pairs}`,
+    ...(layers ? [`Layer usage share: ${layers}.`] : []),
+  ];
+}
+
 /** The review in plain words: problems first, then suggestions, then hints; hidden items are counted, not listed. */
 export function reviewText(app: Parameters<typeof reviewWords>[0], v: ReviewView, name: string): string {
   const r = v.review;
@@ -69,6 +82,7 @@ export function reviewText(app: Parameters<typeof reviewWords>[0], v: ReviewView
       ...(!items.length ? ["No layout issues found."] : []),
       ...(hidden ? [count(hidden, "hidden finding")] : []),
       ...typingEvidenceLine(v),
+      ...ergonomicsTextLines(v),
       "",
       r ? `The full review is out of date. ${r.freshness.reason ?? ""}`.trimEnd() : "No full review yet.",
       `Run a full review with ${runCommand(v, name)}`,
@@ -107,6 +121,7 @@ export function reviewText(app: Parameters<typeof reviewWords>[0], v: ReviewView
       "Selected US-ANSI tasks only; not speed or comfort. Nothing applied."] : []),
     ...(r.fixed.length === 0 ? [] : ["", "Fixed since the last look", ...r.fixed.map((f) => `  ${words(f.title)}`)]),
     ...typingEvidenceLine(v),
+    ...ergonomicsTextLines(v),
     "",
     `${checked}. ${sentence(`${AI_WORDS[r.ai.status]}${r.ai.reason ? `: ${r.ai.reason}` : ""}`)}${hidden > 0 ? ` ${count(hidden, "hidden item")}.` : ""}`,
   ].join("\n");

@@ -1,5 +1,6 @@
-import { ArrowLeftRight, Eye, Keyboard as KeyboardIcon, MousePointerClick, RefreshCw, Repeat2, X } from "lucide-react";
+import { ArrowLeftRight, Eye, Flame, Keyboard as KeyboardIcon, MousePointerClick, RefreshCw, Repeat2, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { buildLayerHeatmaps } from "../validation/ergonomics.ts";
 import type { AgentView, ViewResult } from "../api/open-view.ts";
 import type { OpenRequestedView } from "./chat/useChat.ts";
 import type { GeometryKey } from "../boards/schema.ts";
@@ -383,6 +384,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const tones = tonesOf(colourway, board.display?.colourways);
   // Inspect shows what calm hides: kinds, what transparent keys pass through to, and combos (D-264).
   const [inspect, setInspect] = useState(() => readStored(INSPECT_KEY) === "1");
+  const [heatmap, setHeatmap] = useState(false);
   // Combos drawn as lines, the combos list, and the combo being made or edited (16#combos-are-made-from-a-selection).
   const [showCombos, setShowCombos] = useState(() => readStored(SHOW_COMBOS_KEY) === "1");
   const combosOpen = sidebar === "combos";
@@ -630,9 +632,25 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       delete document.documentElement.dataset.lab;
     };
   }, [labOpen, lab.phase.kind]);
+  const usageHeatmap = useMemo(() => {
+    const activeLayerId = layer?.id;
+    if (!activeLayerId) return { heat: new Map<number, number>(), label: "", source: "estimated" as const };
+    const fromReview = boardReview.ergonomics?.layers.find((entry) => entry.layerId === activeLayerId);
+    const entry = fromReview ?? buildLayerHeatmaps(board, layout).find((item) => item.layerId === activeLayerId);
+    const heat = new Map<number, number>();
+    if (entry) {
+      for (const [pos, intensity] of Object.entries(entry.keys)) heat.set(Number(pos), intensity);
+    }
+    const label = !entry
+      ? ""
+      : entry.source === "observed"
+        ? `Observed key usage on ${entry.layerName} (${entry.observedPresses ?? 0} recorded presses)`
+        : `Estimated key usage on ${entry.layerName} (${entry.layerSharePct}% of layout)`;
+    return { heat, label, source: entry?.source ?? ("estimated" as const) };
+  }, [boardReview.ergonomics, board, layout, layer?.id]);
   const labBoard = useMemo(() => {
     const phase = lab.phase;
-    if (phase.kind !== "readout") return {};
+    if (phase.kind !== "readout") return heatmap ? { heat: usageHeatmap.heat } : {};
     const open = phase.readout.findings.find((f) => f.id === phase.open);
     const findings = new Set((open ? [open] : phase.readout.findings).flatMap((f) => f.positions));
     const rows = phase.readout.fingers;
@@ -645,7 +663,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       if (h !== undefined && !finger.endsWith("thumb")) heat.set(Number(p), h);
     }
     return { findings, heat };
-  }, [lab.phase, labHeat, board.fingers]);
+  }, [lab.phase, labHeat, board.fingers, heatmap, usageHeatmap.heat]);
   const unsyncedHere = useMemo(() => new Set(unsynced.filter((slot) => slot.layerId === layer?.id).map((slot) => slot.position)), [unsynced, layer?.id]);
   const keySignal = progress?.kind === "syncing" ? { step: progress.step, positions: unsyncedHere }
     : synced && latestSave && layer ? { step: "confirmed" as const, positions: confirmedPositions(latestSave, layer.id) }
@@ -1755,10 +1773,11 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       }
       // ⌥C, ⌥H and ⌥L, like ⌥I: a plain letter finds that key on the board, which pressing the real keyboard relies on (D-311).
       // event.code, since ⌥ and a letter type a dead key or a symbol on a Mac. Not while typing or with a key's card open.
-      if (event.altKey && !event.metaKey && !event.ctrlKey && !typing(event.target) && editing === null && (event.code === "KeyC" || event.code === "KeyH" || event.code === "KeyL")) {
+      if (event.altKey && !event.metaKey && !event.ctrlKey && !typing(event.target) && editing === null && (event.code === "KeyC" || event.code === "KeyH" || event.code === "KeyL" || event.code === "KeyU")) {
         event.preventDefault();
         if (event.code === "KeyC") toggleCombos();
         else if (event.code === "KeyH") toggleHistory();
+        else if (event.code === "KeyU") setHeatmap((on) => !on);
         else toggleLibrary();
         return;
       }
@@ -2030,6 +2049,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       else if (command.kind === "history") toggleHistory();
       else if (command.kind === "library") toggleLibrary();
       else if (command.kind === "combos") toggleComboList();
+      else if (command.kind === "heatmap") setHeatmap(true);
       else if (command.kind === "new-config") setConfigDialog({ kind: "new" });
       else if (command.kind === "switch") switchLayout(command.id);
       else setConfigDialog({ kind: "put-on", target: { id: command.id, name: command.name } });
@@ -2825,6 +2845,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             <ViewControls
               combos={{ on: showCombos, onToggle: toggleCombos }}
               inspect={{ on: inspect, onToggle: toggleInspect }}
+              heatmap={{ on: heatmap, onToggle: () => setHeatmap((on) => !on), detail: usageHeatmap.label || "Show estimated or recorded key usage on this layer" }}
               history={{ on: historyOpen, onToggle: toggleHistory }}
               library={{ on: libraryOpen, onToggle: toggleLibrary }}
             />
@@ -2846,6 +2867,13 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
                 layerName={layerName(layout, preview.layerId)}
                 onStop={pinnedProposal !== null && hoveredProposal === null ? () => setPinnedProposal(null) : undefined}
               />
+            ) : null}
+            {heatmap && lab.phase.kind !== "readout" && usageHeatmap.label ? (
+              <p className="place-banner" role="status">
+                <Flame size={16} aria-hidden="true" />
+                <span>{usageHeatmap.label}</span>
+                <button type="button" className="button" onClick={() => setHeatmap(false)}>Hide</button>
+              </p>
             ) : null}
             {comboPicking && !narrow ? (
               <p className="place-banner" role="status">

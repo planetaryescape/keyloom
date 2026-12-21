@@ -1,4 +1,4 @@
-import { Eye, History, Library, Spline } from "lucide-react";
+import { Flame, Eye, History, Library, Spline } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 // The least space kept between the strip's last layer and the first control.
@@ -11,7 +11,7 @@ interface Toggle {
 
 // The tools BK reaches for often, one click away beside the layer strip (D-311): Combos and Inspect draw on the board, History and
 // Library open their sheets. Quiet until used; the label goes where the stage is narrow and the tooltip carries it.
-export function ViewControls({ combos, inspect, history, library }: { combos: Toggle; inspect: Toggle; history: Toggle; library: Toggle }) {
+export function ViewControls({ combos, inspect, heatmap, history, library }: { combos: Toggle; inspect: Toggle; heatmap?: Toggle & { detail?: string }; history: Toggle; library: Toggle }) {
   const root = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
   // Above the strip instead of beside it, when even the icons would leave the strip too little room to show every layer's name whole.
@@ -55,6 +55,7 @@ export function ViewControls({ combos, inspect, history, library }: { combos: To
     <div ref={root} className="view-controls" role="toolbar" aria-label="View" data-compact={compact} data-stack={stack}>
       <Control icon={<Spline size={15} aria-hidden="true" />} label="Combos" hint="⌥C" detail="Draw the combos on the board" toggle={combos} />
       <Control icon={<Eye size={15} aria-hidden="true" />} label="Inspect" hint="⌥I" detail="Show what each key is and what transparent keys pass through to" toggle={inspect} />
+      {heatmap ? <Control icon={<Flame size={15} aria-hidden="true" />} label="Heatmap" hint="⌥U" detail={heatmap.detail ?? "Show estimated or recorded key usage on this layer"} toggle={heatmap} /> : null}
       <Control icon={<History size={15} aria-hidden="true" />} label="History" hint="⌥H" detail="Every change to this layout" toggle={history} />
       <Control icon={<Library size={15} aria-hidden="true" />} label="Library" hint="⌥L" detail="Macros, tap dances and timings your keys share" toggle={library} />
     </div>
@@ -62,7 +63,7 @@ export function ViewControls({ combos, inspect, history, library }: { combos: To
 }
 
 // How many controls there are, and a control's width as an icon, for the first measure before the icons have been drawn.
-const CONTROLS = 4;
+const CONTROLS = 5;
 const ICON_PX = 32;
 
 // The strip's width with nothing shortened: its box, plus what its tabs' names and its own scroll hide. A tab never grows past its

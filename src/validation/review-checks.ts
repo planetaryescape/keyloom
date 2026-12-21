@@ -6,6 +6,7 @@ import type { Slot } from "../layout/change.ts";
 import { keptDefinitions } from "../layout/kept-behaviours.ts";
 import { readNative } from "../layout/native-read.ts";
 import type { Layout } from "../layout/schema.ts";
+import { analyseErgonomics } from "./ergonomics.ts";
 import { layerReturn } from "./layer-return.ts";
 import { functionHomes, reachableLayers } from "./reachability.ts";
 import type { Issue } from "./result.ts";
@@ -30,9 +31,12 @@ const PRIORITY_BY_CODE: Readonly<Record<string, number>> = {
   missing_escape: 20,
   combo_conflict: 25,
   macro_looks_like_secret: 25,
+  awkward_shortcut: 45,
   homerow_same_hand_mods: 50,
   doubled_letter_tapdance: 55,
   tap_dance_same_action: 55,
+  pinky_overload: 65,
+  same_finger_hotspots: 65,
   keys_do_nothing: 80,
 };
 
@@ -237,9 +241,49 @@ function emptyKeys(doc: Layout, board: BoardDefinition): ReviewItem[] {
   }];
 }
 
+function ergonomicHints(board: BoardDefinition, doc: Layout): ReviewItem[] {
+  const ergo = analyseErgonomics(board, doc);
+  if (!ergo) return [];
+  const out: ReviewItem[] = [];
+  if (ergo.awkwardShortcuts.length > 0) {
+    const slots = [...new Map(ergo.awkwardShortcuts.flatMap((s) => s.slots).map((s) => [`${s.layerId}:${s.position}`, s])).values()];
+    const names = ergo.awkwardShortcuts.slice(0, 3).map((s) => s.shortcut).join(", ");
+    const first = ergo.awkwardShortcuts[0]!;
+    out.push({
+      id: itemId({ source: "check", code: "awkward_shortcut", layers: [], keys: slots }),
+      source: "check", kind: "hint", severity: "info", code: "awkward_shortcut",
+      title: ergo.awkwardShortcuts.length === 1 ? `${first.shortcut} needs the same finger twice` : `${ergo.awkwardShortcuts.length} common shortcuts share one finger with their modifier`,
+      body: `${names} put the modifier and letter on the ${first.finger.replaceAll("-", " ")} with no opposite-hand ${first.modifier} key. Add ${first.modifier} on the other hand or move one of the keys.`,
+      keys: slots, layers: [], proposalId: null, fixes: [], dismissedAt: null,
+    });
+  }
+  if (ergo.pinkyPct >= 22) {
+    out.push({
+      id: itemId({ source: "check", code: "pinky_overload", layers: [], keys: [] }),
+      source: "check", kind: "hint", severity: "info", code: "pinky_overload",
+      title: `Pinkies carry ${ergo.pinkyPct}% of estimated typing load`,
+      body: `Estimated static frequency puts ${ergo.pinkyPct}% of key presses on your pinky fingers. Moving high-frequency keys such as Enter, Backspace, Shift or common letters toward stronger fingers or thumbs reduces strain.`,
+      keys: [], layers: [], proposalId: null, fixes: [], dismissedAt: null,
+    });
+  }
+  if (ergo.sameFingerBigramPct >= 9 && ergo.topSameFingerPairs.length > 0) {
+    const top = ergo.topSameFingerPairs.slice(0, 3);
+    const slots = [...new Map(top.flatMap((p) => p.slots).map((s) => [`${s.layerId}:${s.position}`, s])).values()];
+    const pairsText = top.map((p) => `${p.pair} (${p.finger.replaceAll("-", " ")})`).join(", ");
+    out.push({
+      id: itemId({ source: "check", code: "same_finger_hotspots", layers: [], keys: slots }),
+      source: "check", kind: "hint", severity: "info", code: "same_finger_hotspots",
+      title: `High same-finger bigram load (${ergo.sameFingerBigramPct}%)`,
+      body: `Common letter pairs share one finger: ${pairsText}. Moving one letter in a top pair to a neighbouring finger reduces same-finger jumps.`,
+      keys: slots, layers: [], proposalId: null, fixes: [], dismissedAt: null,
+    });
+  }
+  return out;
+}
+
 export function reviewChecks(board: BoardDefinition, doc: Layout): { items: ReviewItem[]; summary: ReviewSummary } {
   const items = new Map<string, ReviewItem>();
-  for (const item of [...standingIssues(board, doc).map((i) => fromIssue(doc, i)), ...missingKeys(board, doc), ...emptyKeys(doc, board)]) {
+  for (const item of [...standingIssues(board, doc).map((i) => fromIssue(doc, i)), ...missingKeys(board, doc), ...ergonomicHints(board, doc), ...emptyKeys(doc, board)]) {
     // Two issues about the same layer and keys are one finding to the person.
     if (!items.has(item.id)) items.set(item.id, item);
   }

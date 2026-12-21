@@ -1,0 +1,13 @@
+{
+  "provider": "openai",
+  "model": "openrouter/anthropic/claude-haiku-5.5",
+  "durationMs": 7890,
+  "checks": {
+    "proposedValidFix": true,
+    "restoredEnter": true,
+    "restoredQ": true,
+    "noKeyNumbers": true
+  },
+  "text": "I've put a proposal on the board that fills both empty keys on Base. Nothing else moves.\n\n- **Q** goes on the empty top-row key just left of W, under the left pinky.\n- **Enter** goes on the empty right thumb key nearest the space side.\n\nBoth keys were empty, so nothing is displaced. The Enter spot is my default, not something you chose; say if you want it on a different thumb key. Apply it from the proposal card, then check that Q and Enter type as expected. Once applied, the two \"does nothing\" findings should clear.",
+  "proposalCount": 1
+}

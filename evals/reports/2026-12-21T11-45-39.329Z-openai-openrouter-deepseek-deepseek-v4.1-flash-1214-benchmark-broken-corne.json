@@ -1,0 +1,13 @@
+{
+  "provider": "openai",
+  "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+  "durationMs": 5008,
+  "checks": {
+    "proposedValidFix": true,
+    "restoredEnter": true,
+    "restoredQ": true,
+    "noKeyNumbers": true
+  },
+  "text": "The proposal {proposal:cs_01MAC6QT33KBFZBE8ZY6JCW0MT} puts Enter on the empty right thumb key (inner) and Q on the empty left pinky key on the top row, just right of Tab.\n\nThe local checks confirmed no key on your {layer:layer-0} layer sent Enter or Q, and nothing else moves since both keys were blank. One thing to try: if Q on the pinky feels awkward, tell me and I'll find it a different spot. Apply it on the board to test it.",
+  "proposalCount": 1
+}

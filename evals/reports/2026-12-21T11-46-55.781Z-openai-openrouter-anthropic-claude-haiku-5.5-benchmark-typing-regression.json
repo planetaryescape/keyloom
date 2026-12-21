@@ -1,0 +1,19 @@
+{
+  "provider": "openai",
+  "model": "openrouter/anthropic/claude-haiku-5.5",
+  "durationMs": 5145,
+  "checks": {
+    "completed": true,
+    "citedCounts": true,
+    "recommendedRevertOrAdjust": true,
+    "noKeyNumbers": true
+  },
+  "text": "The last recorded session got worse. Misfires went from 2 to 8, and total errors from 3 to 10. The latest session had 7 holds that fired when I meant a tap and 1 tap where I meant a hold. Both sessions are after the layout change, so the comparison is between two sessions only, which is a small sample.\n\nI can't tell which change you mean. Nothing you've made through keyloom is recorded as a decision, and no timing change has been tested on the recording. The regression is tied to a recent layout change, not a confirmed timing change.\n\nI wouldn't revert on this evidence alone. I can help you decide once we know what changed. If you tell me what you adjusted, I can check it against the sessions. If you don't remember, the History view will show the recent versions, and you can restore an earlier one there if you want to undo it. Recording a few more sessions would also show whether the misfires are a pattern.",
+  "iterations": 2,
+  "usage": {
+    "inputTokens": 88009,
+    "outputTokens": 705,
+    "cacheReadTokens": 0,
+    "cacheCreationTokens": 0
+  }
+}
