@@ -447,7 +447,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const setLabOpen = sidebarSetter("lab");
   const lab = useLab(token, layoutRef, labOpen);
   const [labHeat, setLabHeat] = useState<"speed" | "errors">("speed");
-  const practice = usePracticeKeys(workbenchRef, layout.layers[0]?.bindings, labOpen && lab.phase.kind === "listening");
+  const practice = usePracticeKeys(workbenchRef, layout.layers[0]?.bindings, labOpen && lab.phase.kind === "listening", layout.passthrough);
   const [lightingDraft, setLightingDraft] = useState<LightingDraft>(new Map());
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   // Configs (D-315): this board's, which one the keyboard runs, and whether the one on screen is it.

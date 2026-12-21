@@ -1,6 +1,8 @@
 import type { BoardDefinition } from "../boards/schema.ts";
 import type { Slot } from "../layout/change.ts";
 import { bindingFunctions } from "../layout/functions.ts";
+import { keptDefinitions } from "../layout/kept-behaviours.ts";
+import { type KeptBehaviorMap, nativeTapCode } from "../layout/native-tap.ts";
 import type { Binding, Layout } from "../layout/schema.ts";
 import { functionHomes, layerTargets, reachableLayers } from "./reachability.ts";
 
@@ -102,7 +104,7 @@ const SHORTCUT_KEYS: ReadonlyArray<readonly [string, string]> = [
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
-function baseBindingWeight(binding: Binding, doc: Layout): number {
+function baseBindingWeight(binding: Binding, doc: Layout, kept: KeptBehaviorMap): number {
   if (binding.kind === "none" || binding.kind === "transparent") return 0;
   let total = 0;
   for (const fn of bindingFunctions(binding, doc.tapDances)) {
@@ -114,7 +116,8 @@ function baseBindingWeight(binding: Binding, doc: Layout): number {
     } else if (fn.startsWith("macro:")) {
       total += 0.5;
     } else if (fn.startsWith("native:")) {
-      total += 0.3;
+      const tap = nativeTapCode(binding, kept);
+      total += tap ? (KEY_WEIGHTS[tap] ?? 0.3) : 0.3;
     }
   }
   return total;
@@ -125,13 +128,14 @@ export function buildLayerHeatmaps(
   doc: Layout,
   observedBaseCounts?: ReadonlyMap<number, number>,
 ): LayerUsageHeatmap[] {
+  const kept = keptDefinitions(doc.passthrough);
   const rawByLayer = new Map<string, number[]>();
   const layerTotals = new Map<string, number>();
 
   for (const layer of doc.layers) {
     const weights = Array.from({ length: board.keyCount }, (_, position) => {
       const binding = layer.bindings[position];
-      return binding ? baseBindingWeight(binding, doc) : 0;
+      return binding ? baseBindingWeight(binding, doc, kept) : 0;
     });
     rawByLayer.set(layer.id, weights);
     layerTotals.set(layer.id, weights.reduce((sum, value) => sum + value, 0));
@@ -209,6 +213,7 @@ export function analyseErgonomics(
   const base = doc.layers[0];
   if (!base) return null;
 
+  const kept = keptDefinitions(doc.passthrough);
   const fingerWeights = new Map<string, number>();
   let leftWeight = 0;
   let rightWeight = 0;
@@ -219,7 +224,7 @@ export function analyseErgonomics(
     for (let position = 0; position < board.keyCount; position++) {
       const binding = layer.bindings[position];
       if (!binding) continue;
-      const weight = baseBindingWeight(binding, doc) * scale;
+      const weight = baseBindingWeight(binding, doc, kept) * scale;
       if (weight <= 0) continue;
       const finger = fingerOf(board, position);
       if (finger) fingerWeights.set(finger, (fingerWeights.get(finger) ?? 0) + weight);

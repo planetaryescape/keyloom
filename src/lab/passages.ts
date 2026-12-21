@@ -1,6 +1,7 @@
 // The built-in passages (24-typing-lab.md): ordinary words so the rolls are the ones real typing makes, a drill built from the layout's
 // own home-row pairs and mod-tap keys so every pair is rolled and every hold is asked for, and a finger drill so each finger is measured.
 import type { BoardDefinition } from "../boards/schema.ts";
+import { keptDefinitions } from "../layout/kept-behaviours.ts";
 import type { Layout } from "../layout/schema.ts";
 import { codeOfChar, holdModsOf, tapCodeOf } from "./intent.ts";
 import type { Passage, PassageStep } from "./passage-types.ts";
@@ -16,7 +17,7 @@ const text = (t: string): PassageStep => ({ kind: "text", text: t });
 
 /** The letter a base-layer position types when tapped, if it is a letter. */
 function letterAt(layout: Layout, position: number): string | undefined {
-  const code = tapCodeOf(layout.layers[0]?.bindings[position]);
+  const code = tapCodeOf(layout.layers[0]?.bindings[position], keptDefinitions(layout.passthrough));
   return code !== undefined && /^[A-Z]$/.test(code) ? code.toLowerCase() : undefined;
 }
 
