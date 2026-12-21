@@ -5,10 +5,12 @@ import type { Pair } from "./usePracticeKeys.ts";
 import { practiceProgress, practicePrompt } from "./practice-prompt.ts";
 import { clock } from "./lab-words.ts";
 
-function TypingLine({ text, typed }: { text: string; typed: string }) {
+const AUTO_STOP_TEXT_MS = 350;
+const AUTO_STOP_HOLD_MS = 450;
+
+function TypingLine({ runs, rest }: { runs: readonly { text: string; missed: boolean }[]; rest: string }) {
   const passage = useRef<HTMLParagraphElement>(null);
   const caret = useRef<HTMLSpanElement>(null);
-  const { runs, rest } = useMemo(() => practiceProgress(text, typed), [text, typed]);
   useLayoutEffect(() => {
     const line = passage.current;
     const mark = caret.current;
@@ -30,7 +32,7 @@ function TypingLine({ text, typed }: { text: string; typed: string }) {
         {runs.map((run, i) => run.missed ? <span key={i} className="lab-mismatch">{run.text}</span> : run.text)}
       </span>
       <span ref={caret} className="lab-caret" />
-      {rest || <span className="lab-end"> End of passage. Stop to see your results.</span>}
+      {rest || <span className="lab-end"> Finished. Reading your typing…</span>}
     </p>
   );
 }
@@ -48,22 +50,30 @@ export function Listening({ lab, boardName, startedAt, passage, onType, onPrompt
   lab: Lab; boardName: string; startedAt: number; passage: LabPassage; onType: (ch: string) => void; onPrompt: ((pair: Pair) => () => void) | undefined;
 }) {
   const input = useRef<HTMLTextAreaElement>(null);
+  const stopped = useRef(false);
   const description = useId();
   const [typed, setTyped] = useState("");
   const { holds, text } = useMemo(() => practicePrompt(passage), [passage]);
   const [step, setStep] = useState({ index: 0, offset: 0 });
   const hold = holds[step.index];
+  const progress = useMemo(() => (text ? practiceProgress(text, typed.slice(step.offset)) : null), [text, typed, step.offset]);
+  const finished = !hold && (text.length > 0 ? progress?.rest === "" : holds.length > 0);
   const advance = () => setStep({ index: step.index + 1, offset: input.current?.value.length ?? 0 });
   const target = (e: KeyboardEvent<HTMLTextAreaElement>) => hold && (
     e.key.toLowerCase() === hold.then || e.code === "Key" + hold.then.toUpperCase()
   );
 
   const stop = lab.stop;
+  const finishWith = (value: string) => {
+    if (stopped.current) return;
+    stopped.current = true;
+    void stop(value);
+  };
   useLayoutEffect(() => {
     const field = input.current;
     if (!field) return;
     field.focus();
-    const leave = () => void stop(field.value);
+    const leave = () => finishWith(field.value);
     const hidden = () => { if (document.hidden) leave(); };
     window.addEventListener("blur", leave);
     document.addEventListener("visibilitychange", hidden);
@@ -72,12 +82,26 @@ export function Listening({ lab, boardName, startedAt, passage, onType, onPrompt
       document.removeEventListener("visibilitychange", hidden);
     };
   }, [stop]);
+  useEffect(() => {
+    if (!finished) return;
+    const delay = text.length > 0 ? AUTO_STOP_TEXT_MS : AUTO_STOP_HOLD_MS;
+    const timer = window.setTimeout(() => {
+      finishWith(input.current?.value ?? typed);
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [finished, typed, text.length, stop]);
   useLayoutEffect(() => hold && onPrompt?.(hold), [hold, onPrompt]);
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
+      stopped.current = true;
       void lab.cancel();
+      return;
+    }
+    if (finished && e.key === "Enter") {
+      e.preventDefault();
+      finishWith(input.current?.value ?? typed);
       return;
     }
     if (e.nativeEvent.isComposing || e.repeat) return;
@@ -93,7 +117,7 @@ export function Listening({ lab, boardName, startedAt, passage, onType, onPrompt
           <span role="status">Listening to your {boardName}</span>
           <Timer startedAt={startedAt} />
           <span className="lab-sep">Esc to discard</span>
-          <button type="button" className="lab-stop" onMouseDown={(e) => e.preventDefault()} onClick={() => void stop(typed)}>Stop</button>
+          <button type="button" className="lab-stop" onMouseDown={(e) => e.preventDefault()} onClick={() => finishWith(typed)}>Stop</button>
         </div>
       </div>
       {hold ? (
@@ -106,8 +130,8 @@ export function Listening({ lab, boardName, startedAt, passage, onType, onPrompt
         </div>
       ) : (
         <>
-          <span className="sr-only" id={description}>{text || "End of exercise. Stop to see your results."}</span>
-          {text ? <TypingLine text={text} typed={typed.slice(step.offset)} /> : <p className="lab-instruction" role="status">End of exercise. Stop to see your results.</p>}
+          <span className="sr-only" id={description}>{text || "Finished. Reading your typing…"}</span>
+          {progress ? <TypingLine runs={progress.runs} rest={progress.rest} /> : <p className="lab-instruction" role="status">Finished. Reading your typing…</p>}
         </>
       )}
       <textarea
@@ -124,7 +148,7 @@ export function Listening({ lab, boardName, startedAt, passage, onType, onPrompt
         onChange={(e) => setTyped(e.target.value)}
         onKeyDown={onKey}
         onKeyUp={(e) => { if (target(e) && !e.nativeEvent.isComposing) advance(); }}
-        onBlur={(e) => void stop(e.currentTarget.value)}
+        onBlur={(e) => finishWith(e.currentTarget.value)}
       />
     </div>
   );

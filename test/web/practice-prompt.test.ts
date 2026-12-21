@@ -35,3 +35,9 @@ test("a short word or an extra space does not mark every following word wrong", 
   });
   expect(practiceProgress("a b", "a  b")).toEqual({ runs: [{ text: "a b", missed: false }], rest: "" });
 });
+
+test("extra letters typed past a word are marked as mistakes", () => {
+  expect(practiceProgress("when i", "whenx ")).toEqual({
+    runs: [{ text: "when", missed: false }, { text: "x", missed: true }, { text: " ", missed: false }], rest: "i",
+  });
+});
