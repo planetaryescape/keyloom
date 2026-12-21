@@ -4,6 +4,7 @@
 // a setting can change, and is the part the counterfactuals replay.
 import type { EmulatorReport, KeyboardReport } from "../firmware/emulate/types.ts";
 import { keptDefinitions } from "../layout/kept-behaviours.ts";
+import { nativeHoldTapInfo } from "../layout/native-tap.ts";
 import type { Binding, Layout, Mod } from "../layout/schema.ts";
 import type { Aligned } from "./align.ts";
 import { holdModsOf, tapCodeOf } from "./intent.ts";
@@ -155,13 +156,16 @@ export function outcomeDifferences(layout: Layout, aligned: readonly Aligned[], 
     if (binding?.kind === "holdTap") {
       const profileId = profileOf(binding) as string;
       if (step.intent === "tap" && !typed) {
-        // With a modifier hold we can see whether it fired; a layer hold has no modifier to see, and a tap that typed nothing means it held.
         const held = mods === undefined || holdFired(keyboard, mods, press.downAt, to);
         if (held) out.push({ ...base, kind: "misfire-hold", profileId, facts: factsOf(press, presses) });
         else out.push(...swallowed(press, base));
       } else if (step.intent === "hold" && mods !== undefined && !holdFired(keyboard, mods, press.downAt, to)) {
         out.push({ ...base, kind: "misfire-tap", profileId, facts: factsOf(press, presses) });
       }
+    } else if (nativeHoldTapInfo(binding, kept) !== undefined && step.intent === "tap" && !typed) {
+      const combo = comboOf(press);
+      if (combo) out.push(...swallowed(press, base));
+      else out.push({ ...base, kind: "misfire-hold", facts: factsOf(press, presses) });
     } else if (step.intent === "tap" && !typed) {
       out.push(...swallowed(press, base));
     }

@@ -2,6 +2,7 @@
 // same-finger pairs, roll overlap and how long mod-tap keys are held. The numbers are plain; sentences.ts says them in words.
 import type { BoardDefinition } from "../boards/schema.ts";
 import { keptDefinitions } from "../layout/kept-behaviours.ts";
+import { nativeHoldTapInfo } from "../layout/native-tap.ts";
 import type { Layout } from "../layout/schema.ts";
 import type { Aligned } from "./align.ts";
 import type { Difference } from "./classify.ts";
@@ -137,12 +138,15 @@ export function fingerStats(input: Input): FingerStats {
       };
     });
 
+  const kept = keptDefinitions(layout.passthrough);
   const matched = new Map<number, "tap" | "hold">();
   for (const a of aligned) if (a.kind === "match") matched.set(a.press.index, a.step.intent);
   const holdRows = new Map<number, { taps: number[]; holds: number[] }>();
   for (const p of presses) {
     const b = bindings[p.position];
-    if (b?.kind !== "holdTap" || holdModsOf(b) === undefined) continue;
+    const isModelled = b?.kind === "holdTap" && holdModsOf(b) !== undefined;
+    const isNative = nativeHoldTapInfo(b, kept) !== undefined;
+    if (!isModelled && !isNative) continue;
     const intent = matched.get(p.index);
     if (intent === undefined) continue;
     const row = holdRows.get(p.position) ?? { taps: [], holds: [] };
@@ -151,7 +155,7 @@ export function fingerStats(input: Input): FingerStats {
   }
   const holds = [...holdRows].map(([position, row]): HoldRow => {
     const b = bindings[position];
-    const termMs = b?.kind === "holdTap" ? tappingTermOf(layout, b.profileId) : undefined;
+    const termMs = b?.kind === "holdTap" ? tappingTermOf(layout, b.profileId) : nativeHoldTapInfo(b, kept)?.termMs;
     const threshold = termMs === undefined ? undefined : longTapThreshold(termMs);
     return { position, taps: spread(row.taps), holds: spread(row.holds), termMs, nearTerm: threshold === undefined ? 0 : row.taps.filter((d) => d > threshold).length };
   });

@@ -53,3 +53,14 @@ export function nativeTapCode(binding: Binding, kept: KeptBehaviorMap): string |
   if (binding.firmware === "qmk") return qmkTapCode(binding.source);
   return undefined;
 }
+
+export function nativeHoldTapInfo(binding: Binding | undefined, kept: KeptBehaviorMap): { isHoldTap: true; termMs?: number } | undefined {
+  if (!binding || binding.kind !== "native" || binding.firmware !== "zmk") return undefined;
+  const calls = parseCalls(binding.source);
+  if (!calls || calls.length !== 1 || !calls[0]) return undefined;
+  const call = calls[0];
+  if (call.name === "mt" || call.name === "lt") return { isHoldTap: true, termMs: 200 };
+  const def = kept.get(call.name);
+  if (!def || def.compatible !== "zmk,behavior-hold-tap") return undefined;
+  return { isHoldTap: true, ...(def.tappingTermMs !== undefined ? { termMs: def.tappingTermMs } : {}) };
+}

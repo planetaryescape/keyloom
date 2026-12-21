@@ -31,23 +31,42 @@ export type DtItem =
   | { kind: "cpp"; text: string; line: number }
   | { kind: "node"; node: DtNode };
 
+const IDLE_DISPOSE_MS = 60_000;
+
 let parserPromise: Promise<Parser> | undefined;
+let idleTimer: ReturnType<typeof setTimeout> | undefined;
+let activeParses = 0;
+
+function scheduleDispose(): void {
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    idleTimer = undefined;
+    if (activeParses > 0 || parserPromise === undefined) return;
+    const pending = parserPromise;
+    parserPromise = undefined;
+    void pending.then((parser) => {
+      parser.delete();
+      Bun.gc(false);
+    }).catch(() => {});
+  }, IDLE_DISPOSE_MS);
+  idleTimer.unref?.();
+}
 
 function getParser(): Promise<Parser> {
+  clearTimeout(idleTimer);
+  idleTimer = undefined;
   parserPromise ??= (async () => {
-    // Bytes, not paths: an embedded file lives in the executable's virtual filesystem (S10).
     await Parser.init({ wasmBinary: await Bun.file(runtime).arrayBuffer() });
     const parser = new Parser();
     parser.setLanguage(await Language.load(new Uint8Array(await Bun.file(dtsGrammar).arrayBuffer())));
     return parser;
   })();
   parserPromise.catch(() => {
-    parserPromise = undefined; // a failed init must not poison later calls
+    parserPromise = undefined;
   });
   return parserPromise;
 }
 
-/** The first place the grammar gave up, as `line 12: near "..."`. */
 function firstError(root: Node): string {
   const bad = root.descendantsOfType("ERROR")[0] ?? root;
   const near = bad.text.split("\n")[0]?.trim().slice(0, 60) ?? "";
@@ -56,16 +75,22 @@ function firstError(root: Node): string {
 
 export async function parseDts(source: string): Promise<DtItem[]> {
   const text = source.replace(/\r\n?/g, "\n");
-  const parser = await getParser();
-  const tree: Tree | null = parser.parse(text);
-  if (!tree) throw new ZmkImportError("tree-sitter returned no tree");
+  activeParses++;
   try {
-    if (tree.rootNode.hasError) {
-      throw new ZmkImportError(`this isn't a devicetree file keyloom can read (${firstError(tree.rootNode)})`);
+    const parser = await getParser();
+    const tree: Tree | null = parser.parse(text);
+    if (!tree) throw new ZmkImportError("tree-sitter returned no tree");
+    try {
+      if (tree.rootNode.hasError) {
+        throw new ZmkImportError(`this isn't a devicetree file keyloom can read (${firstError(tree.rootNode)})`);
+      }
+      return tree.rootNode.namedChildren.flatMap((n) => toItems(n, text));
+    } finally {
+      tree.delete();
     }
-    return tree.rootNode.namedChildren.flatMap((n) => toItems(n, text));
   } finally {
-    tree.delete();
+    activeParses--;
+    if (activeParses === 0) scheduleDispose();
   }
 }
 

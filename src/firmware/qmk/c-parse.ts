@@ -4,36 +4,56 @@ import { Language, type Node, Parser, type Tree } from "web-tree-sitter";
 import cGrammar from "tree-sitter-c/tree-sitter-c.wasm" with { type: "file" };
 import runtime from "web-tree-sitter/web-tree-sitter.wasm" with { type: "file" };
 
-let parserPromise: Promise<Parser> | undefined;
+const IDLE_DISPOSE_MS = 60_000;
 
-/** One shared parser. The promise is cached, not the result, so parallel callers don't init twice. */
+let parserPromise: Promise<Parser> | undefined;
+let idleTimer: ReturnType<typeof setTimeout> | undefined;
+let activeParses = 0;
+
+function scheduleDispose(): void {
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    idleTimer = undefined;
+    if (activeParses > 0 || parserPromise === undefined) return;
+    const pending = parserPromise;
+    parserPromise = undefined;
+    void pending.then((parser) => {
+      parser.delete();
+      Bun.gc(false);
+    }).catch(() => {});
+  }, IDLE_DISPOSE_MS);
+  idleTimer.unref?.();
+}
+
 function getParser(): Promise<Parser> {
+  clearTimeout(idleTimer);
+  idleTimer = undefined;
   parserPromise ??= (async () => {
-    // Bytes, not paths: an embedded file lives in the executable's virtual filesystem.
     await Parser.init({ wasmBinary: await Bun.file(runtime).arrayBuffer() });
     const parser = new Parser();
     parser.setLanguage(await Language.load(new Uint8Array(await Bun.file(cGrammar).arrayBuffer())));
     return parser;
   })();
   parserPromise.catch(() => {
-    parserPromise = undefined; // a failed init must not poison later calls
+    parserPromise = undefined;
   });
   return parserPromise;
 }
 
-/**
- * Parses `source` and hands the tree to `fn`; the tree's WASM memory is freed afterwards.
- * `PROGMEM` is blanked out first: it is an AVR storage attribute, and the C grammar reads it as
- * the declared name. Same length, so node offsets still index into the original text.
- */
 export async function withTree<T>(source: string, fn: (root: Node) => T): Promise<T> {
-  const parser = await getParser();
-  const tree: Tree | null = parser.parse(source.replace(/\bPROGMEM\b/g, (m) => " ".repeat(m.length)));
-  if (!tree) throw new Error("tree-sitter returned no tree");
+  activeParses++;
   try {
-    return fn(tree.rootNode);
+    const parser = await getParser();
+    const tree: Tree | null = parser.parse(source.replace(/\bPROGMEM\b/g, (m) => " ".repeat(m.length)));
+    if (!tree) throw new Error("tree-sitter returned no tree");
+    try {
+      return fn(tree.rootNode);
+    } finally {
+      tree.delete();
+    }
   } finally {
-    tree.delete();
+    activeParses--;
+    if (activeParses === 0) scheduleDispose();
   }
 }
 

@@ -60,13 +60,40 @@ export async function chooseProvider(choice: ModelChoice, config: AgentConfig, e
   );
 }
 
-export async function defaultAgentModel(dataDir: string, choice: ModelChoice = {}, baseEnv: Env = process.env): Promise<AgentModel> {
-  // Read at each call, not at startup, so a key saved a moment ago answers the next message (D-496). Only the answering
-  // provider's key is read, so a stalled read for another provider can't hold up a key that is in the environment.
-  const config = readAgentConfig(dataDir);
-  const env = await credentials().envFor(baseEnv, explicitProvider(choice, config, baseEnv));
-  const provider = await chooseProvider(choice, config, env);
-  // A pinned conversation keeps its model; otherwise the config's model applies only to the provider it was written for.
+const FAILOVER_KINDS = new Set(["usage_limit", "rate_limit", "no_credits"]);
+
+export function fallbackAgentModel(primary: AgentModel, nextProvider: (tried: ReadonlySet<ProviderId>) => Promise<AgentModel | null>): AgentModel {
+  let active = primary;
+  return {
+    get provider() { return active.provider; },
+    get endpoint() { return active.endpoint; },
+    get model() { return active.model; },
+    get effort() { return active.effort; },
+    classifyError(err) { return active.classifyError(err); },
+    async run(request) {
+      const tried = new Set<ProviderId>([active.provider]);
+      for (;;) {
+        try {
+          return await active.run(request);
+        } catch (err) {
+          const known = active.classifyError(err);
+          if (!known || !FAILOVER_KINDS.has(known.kind) || request.signal?.aborted) throw err;
+          const backup = await nextProvider(tried);
+          if (!backup) throw err;
+          tried.add(backup.provider);
+          active = backup;
+        }
+      }
+    },
+  };
+}
+
+async function instantiateModel(
+  provider: ProviderId,
+  config: AgentConfig,
+  choice: ModelChoice,
+  env: Env,
+): Promise<AgentModel> {
   const model = choice.model ?? (config.provider === undefined || config.provider === provider ? config.model : undefined) ?? DEFAULT_MODELS[provider];
   const effort = config.effort;
   const opts = { model, ...(effort ? { effort } : {}) };
@@ -93,11 +120,32 @@ export async function defaultAgentModel(dataDir: string, choice: ModelChoice = {
       if (!login.ready) {
         throw new ModelError("missing_key", login.reason === "not_installed" ? "The Codex CLI is not installed. Install it, then run `codex login`." : `Codex is not signed in. ${LOGIN_HINT}`);
       }
-      // Loaded here, not at startup: it brings the MCP SDK, which every CLI invocation would otherwise pay for.
       const { codexModel } = await import("../agent/codex-model.ts");
       return codexModel({ ...opts, env });
     }
   }
+}
+
+export async function defaultAgentModel(dataDir: string, choice: ModelChoice = {}, baseEnv: Env = process.env): Promise<AgentModel> {
+  const config = readAgentConfig(dataDir);
+  const env = await credentials().envFor(baseEnv, explicitProvider(choice, config, baseEnv));
+  const provider = await chooseProvider(choice, config, env);
+  const primary = await instantiateModel(provider, config, choice, env);
+  const locked = choice.provider !== undefined || envProvider(env) !== undefined || choice.model !== undefined;
+  if (locked) return primary;
+  return fallbackAgentModel(primary, async (tried) => {
+    const status = await providerStatus(dataDir, {}, baseEnv);
+    for (const candidate of status.providers) {
+      if (!candidate.ready || tried.has(candidate.id)) continue;
+      const backupEnv = await credentials().envFor(baseEnv, candidate.id);
+      try {
+        return await instantiateModel(candidate.id, config, {}, backupEnv);
+      } catch {
+        continue;
+      }
+    }
+    return null;
+  });
 }
 
 export type ProviderStatus = {
