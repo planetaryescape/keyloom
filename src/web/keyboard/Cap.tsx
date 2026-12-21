@@ -217,7 +217,9 @@ export function Cap({
     <>
       <span className="cap-seat" aria-hidden="true" />
       {oldLight === null ? null : <span key={oldLight} className="cap-bleed light-out" aria-hidden="true" style={{ "--led": oldLight } as CSSProperties}>{bleedShape}</span>}
-      <span key={oldLight && led ? `incoming-${led}` : undefined} className="cap-bleed" data-fade={oldLight !== null && led !== undefined || undefined} aria-hidden="true">{bleedShape}</span>
+      {led === undefined && oldLight === null ? null : (
+        <span key={oldLight && led ? `incoming-${led}` : undefined} className="cap-bleed" data-fade={oldLight !== null && led !== undefined || undefined} aria-hidden="true">{bleedShape}</span>
+      )}
       <span className="cap-body" style={shape === undefined ? turn : { ...turn, clipPath: clip(0, 0, shape.w, shape.h, unit * 0.13) }}>
         <span
           className="cap-top"

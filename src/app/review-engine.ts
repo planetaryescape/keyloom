@@ -34,9 +34,9 @@ const STOP_WAIT_MS = 5000;
 export class ReviewEngine {
   private readonly quietMs: number;
   private readonly tickMs: number;
+  private readonly idleTickMs: number;
   private readonly now: () => number;
   private readonly listeners = new Set<(event: ReviewEvent) => void>();
-  /** Config IDs whose board has its keyboard connected, from the sync engine's last view. */
   private connected = new Set<string>();
   private observedDevices = false;
   private readonly freshConnections = new Set<string>();
@@ -49,12 +49,15 @@ export class ReviewEngine {
   private stopping = false;
   private started = false;
   private failure: string | undefined;
+  private lastTickStamp = "";
+  private nextQuietAt: number | null = null;
   private readonly running = new Set<Promise<unknown>>();
   private readonly abort = new AbortController();
 
   constructor(private readonly app: App, private readonly deps: ReviewAiDeps, opts: ReviewOptions = {}) {
     this.quietMs = opts.quietMs ?? 3000;
     this.tickMs = opts.tickMs ?? 1000;
+    this.idleTickMs = opts.tickMs ?? Math.max(this.tickMs, 5000);
     this.now = opts.now ?? Date.now;
   }
 
@@ -90,6 +93,7 @@ export class ReviewEngine {
         if (findLayoutRow(this.app.db, id)) saveReviewDevice(this.app.db, id, reviewDevice(this.app.db, id)?.identity ?? undefined, false);
       }
       this.connected = next;
+      this.lastTickStamp = "";
       void this.tick();
     });
     this.schedule();
@@ -121,17 +125,31 @@ export class ReviewEngine {
     this.emit({ type: "review", layoutId, revisionId: review.revisionId, reviewId: review.id, aiStatus: "failed" });
   }
 
-  private schedule(): void {
-    if (this.stopping) return;
-    this.timer = setTimeout(() => void this.tick().finally(() => this.schedule()), this.tickMs);
+  private dbStamp(): string {
+    const changes = (this.app.db.query("SELECT total_changes() AS n").get() as { n: number } | null)?.n ?? 0;
+    const version = (this.app.db.query("PRAGMA data_version").get() as { data_version: number } | null)?.data_version ?? 0;
+    return `${changes}:${version}:${this.connected.size}`;
   }
 
-  /** One look at the database for a head that should be reviewed. Tests call it with a clock they hold. */
+  private schedule(): void {
+    if (this.stopping) return;
+    clearTimeout(this.timer);
+    const delay = this.freshConnections.size > 0
+      ? this.tickMs
+      : this.nextQuietAt !== null
+        ? Math.min(Math.max(this.tickMs, this.nextQuietAt - this.now() + 25), this.idleTickMs)
+        : this.idleTickMs;
+    this.timer = setTimeout(() => void this.tick().finally(() => this.schedule()), delay);
+  }
+
   tick(): Promise<void> {
-    // Never rejects: it runs from timers and a subscription, and the engine is a guest in the server.
     const next = this.chain.then(async () => {
       if (this.stopping) return;
       try {
+        const stamp = this.dbStamp();
+        const quietReached = this.nextQuietAt !== null && this.now() >= this.nextQuietAt;
+        if (this.freshConnections.size === 0 && !quietReached && stamp === this.lastTickStamp) return;
+        let earliestQuiet: number | null = null;
         for (const layout of listLayoutRows(this.app.db)) {
           if (this.stopping) return;
           const previous = latestReview(this.app.db, layout.id);
@@ -139,13 +157,18 @@ export class ReviewEngine {
             const freshness = reviewFreshness(this.app, previous);
             if (!freshness.current) this.invalidate(layout.id, freshness.reason ?? "Review inputs changed.");
           }
+          if (layout.archivedAt === null) {
+            const quietAt = layout.updatedAt + this.quietMs;
+            if (quietAt > this.now() && (earliestQuiet === null || quietAt < earliestQuiet)) earliestQuiet = quietAt;
+          }
           const trigger = this.triggerFor(layout);
           if (trigger === undefined) continue;
           const force = this.freshConnections.delete(layout.id);
           const { done } = this.review(layout.id, trigger, { force });
-          // One at a time: a model call per tick keeps a burst of imports from becoming a burst of bills.
           await done;
         }
+        this.nextQuietAt = earliestQuiet;
+        this.lastTickStamp = this.dbStamp();
         this.failure = undefined;
       } catch (err) {
         const text = err instanceof Error ? err.message : String(err);

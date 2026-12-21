@@ -11,6 +11,8 @@ export function openDatabase(dir: string): Database {
   // busy_timeout first: the server and the CLI can open the same file at once (01).
   db.run("PRAGMA busy_timeout = 5000");
   enableWal(db);
+  db.run("PRAGMA cache_size = -4000");
+  db.run("PRAGMA wal_autocheckpoint = 200");
   db.run("PRAGMA foreign_keys = ON");
   try {
     // Before any migration: a database a newer keyloom upgraded is refused, not half-understood (D-455).

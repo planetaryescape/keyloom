@@ -57,10 +57,21 @@ pub struct AppState {
     pub update_offered: std::sync::atomic::AtomicBool,
 }
 
-// Open keyloom, the Dock icon and a second launch bring forward the page, or the problem window while there is no page to show.
 pub(crate) fn show_window(app: &AppHandle) {
-    if !problem::bring_forward_problem(app) {
+    if problem::bring_forward_problem(app) {
+        return;
+    }
+    if app.get_webview_window("main").is_some() {
         problem::bring_forward(app, "main");
+        return;
+    }
+    let url = {
+        let state = app.state::<AppState>();
+        let guard = state.server.lock().unwrap();
+        guard.as_ref().map(|s| s.url.clone())
+    };
+    if let Some(url) = url {
+        present_main(app, &url, true);
     }
 }
 
@@ -70,31 +81,32 @@ pub fn navigate(app: &AppHandle, url: &str) {
     }
 }
 
-// Shows the server's page: opens the window the first time, and points it at the new server after a restart. `reveal` brings back a
-// window that is hidden; an automatic restart passes false, so a window the person closed stays closed.
 fn present_main(app: &AppHandle, url: &str, reveal: bool) {
     let (handle, url) = (app.clone(), url.to_string());
-    // Window creation must happen on the main thread.
     let _ = app.run_on_main_thread(move || {
         let Ok(parsed) = url.parse() else { return };
         if let Some(w) = handle.get_webview_window("main") {
             let _ = w.navigate(parsed);
             if reveal {
                 let _ = w.show();
+                let _ = w.set_focus();
             }
             return;
         }
-        // Links to other sites open in the browser and downloads land in Downloads; without these the page's links did nothing (R4-01).
+        if !reveal {
+            return;
+        }
         let built = external::attach(&handle, WebviewWindowBuilder::new(&handle, "main", WebviewUrl::External(parsed)))
-            // Tauri's own drag-and-drop handler takes every drag for Tauri drag events, which nothing here listens to, so a file dropped
-            // on the import card and a dragged layer tab never reached the page (R5-01). Without it WKWebView gives the page its drags.
             .disable_drag_drop_handler()
             .title("keyloom")
             .inner_size(1440.0, 900.0)
             .min_inner_size(900.0, 600.0)
             .build();
-        if let Err(err) = built {
-            log::say(&handle, &format!("window failed: {err}"));
+        match built {
+            Ok(w) => {
+                let _ = w.set_focus();
+            }
+            Err(err) => log::say(&handle, &format!("window failed: {err}")),
         }
     });
 }
@@ -103,7 +115,7 @@ fn hide_main(app: &AppHandle) {
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         if let Some(w) = handle.get_webview_window("main") {
-            let _ = w.hide();
+            let _ = w.close();
         }
     });
 }
@@ -291,16 +303,20 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Closing a window keeps the menu-bar extra and its watcher alive; Quit (menu bar or Cmd+Q) ends the app.
             if let WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
+                if window.label() != "main" {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
             }
         })
         .build(tauri::generate_context!())
         .expect("error while building keyloom-desktop");
 
     app.run(|app, event| match event {
+        RunEvent::ExitRequested { api, code, .. } if code.is_none() && !app.state::<AppState>().quit.is_set() => {
+            api.prevent_exit();
+        }
         RunEvent::Reopen { .. } => show_window(app),
         RunEvent::Exit => sidecar::stop(app),
         _ => {}

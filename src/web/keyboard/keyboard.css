@@ -11,10 +11,14 @@
 .keyboard-contact {
   position: absolute;
   z-index: -2;
-  inset: 34% 4% 0 4%;
+  inset: 28% 1% -6% 1%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, var(--case-shadow), transparent);
-  filter: blur(24px);
+  background: radial-gradient(
+    ellipse 68% 58% at 50% 54%,
+    var(--case-shadow) 0%,
+    color-mix(in srgb, var(--case-shadow) 38%, transparent) 45%,
+    transparent 74%
+  );
   pointer-events: none;
 }
 

@@ -3,8 +3,9 @@ import { getBoard } from "../../src/boards/registry.ts";
 import { align } from "../../src/lab/align.ts";
 import { outcomeDifferences, physicalDifferences } from "../../src/lab/classify.ts";
 import { intentSteps, positionsByCode } from "../../src/lab/intent.ts";
+import { fingerStats } from "../../src/lab/stats.ts";
 import { keptDefinitions } from "../../src/layout/kept-behaviours.ts";
-import { nativeTapCode } from "../../src/layout/native-tap.ts";
+import { nativeHoldTapInfo, nativeTapCode } from "../../src/layout/native-tap.ts";
 import type { Binding, Layout } from "../../src/layout/schema.ts";
 import { analyseErgonomics } from "../../src/validation/ergonomics.ts";
 
@@ -14,6 +15,7 @@ const none: Binding = { kind: "none" };
 const LAYER_ON_HOLD = `layer_on_hold: layer_on_hold {
   compatible = "zmk,behavior-hold-tap";
   #binding-cells = <2>;
+  tapping-term-ms = <200>;
   bindings = <&sl>, <&kp>;
 };`;
 
@@ -100,5 +102,36 @@ describe("native tap keycode resolution across typing lab and ergonomics", () =>
     const ergo = analyseErgonomics(corne, layout);
     const thumb = ergo?.fingers.find((f) => f.finger === "left-thumb");
     expect(thumb?.sharePct).toBeGreaterThan(10);
+  });
+
+  test("tracks native ZMK hold-tap tapping-term-ms and classifies silent holds as misfire-hold", () => {
+    const corne = getBoard("foostan/corne").definition;
+    const layout = corneWithNativeThumb();
+    const kept = keptDefinitions(layout.passthrough);
+    expect(nativeHoldTapInfo(layout.layers[0]?.bindings[38], kept)).toEqual({ isHoldTap: true, termMs: 200 });
+
+    const passage = { id: "p2", title: "Space hold", why: "Check", steps: [{ kind: "text" as const, text: "a b" }] };
+    const intent = intentSteps(passage, layout, corne);
+    const presses = [
+      { index: 0, position: 13, downAt: 0, upAt: 50 },
+      { index: 1, position: 38, downAt: 100, upAt: 340 },
+      { index: 2, position: 29, downAt: 400, upAt: 450 },
+    ];
+    const aligned = align(presses, intent.steps);
+    const reports = [
+      { kind: "keyboard" as const, at: 10, mods: [], keys: ["A"] },
+      { kind: "keyboard" as const, at: 50, mods: [], keys: [] },
+      { kind: "keyboard" as const, at: 410, mods: [], keys: ["B"] },
+      { kind: "keyboard" as const, at: 450, mods: [], keys: [] },
+    ];
+    const diffs = outcomeDifferences(layout, aligned, presses, reports);
+    expect(diffs).toHaveLength(1);
+    expect(diffs[0]?.kind).toBe("misfire-hold");
+    expect(diffs[0]?.facts?.heldMs).toBe(240);
+
+    const stats = fingerStats({ board: corne, layout, presses, aligned, differences: diffs });
+    const spaceHold = stats.holds.find((h) => h.position === 38);
+    expect(spaceHold?.termMs).toBe(200);
+    expect(spaceHold?.nearTerm).toBe(1);
   });
 });
