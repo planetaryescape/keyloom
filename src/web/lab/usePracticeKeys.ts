@@ -1,18 +1,30 @@
-import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
-import type { Binding } from "../../layout/schema.ts";
+import { useCallback, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { keptDefinitions } from "../../layout/kept-behaviours.ts";
+import { nativeTapCode } from "../../layout/native-tap.ts";
+import type { Binding, Passthrough } from "../../layout/schema.ts";
 import { keyForChar } from "../panel/slots.ts";
 import type { ShowGuide } from "./practice-prompt.ts";
 
 export type Pair = { key: string; then: string };
 
-export function usePracticeKeys(root: RefObject<HTMLElement | null>, bindings: readonly Binding[] | undefined, listening: boolean) {
+export function usePracticeKeys(
+  root: RefObject<HTMLElement | null>,
+  bindings: readonly Binding[] | undefined,
+  listening: boolean,
+  passthrough?: readonly Passthrough[],
+) {
   const timers = useRef(new Map<HTMLElement, number>());
+  const kept = useMemo(() => keptDefinitions(passthrough ?? []), [passthrough]);
   const key = useCallback((ch: string) => {
     const code = keyForChar(ch)?.name;
     if (!code || !bindings) return null;
-    const at = bindings.findIndex((b) => (b.kind === "key" && b.code === code) || (b.kind === "holdTap" && b.tap.code === code));
+    const at = bindings.findIndex((b) =>
+      (b.kind === "key" && b.code === code)
+      || (b.kind === "holdTap" && b.tap.code === code)
+      || (b.kind === "native" && nativeTapCode(b, kept) === code),
+    );
     return at < 0 ? null : root.current?.querySelector<HTMLElement>(`.keyboard [data-key-index="${at}"]`) ?? null;
-  }, [root, bindings]);
+  }, [root, bindings, kept]);
 
   useLayoutEffect(() => {
     if (!listening) return;

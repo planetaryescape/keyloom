@@ -3,6 +3,7 @@
 // whatever the firmware settings are. What the firmware made of the right keys (a hold where a tap was meant, or the reverse) is what
 // a setting can change, and is the part the counterfactuals replay.
 import type { EmulatorReport, KeyboardReport } from "../firmware/emulate/types.ts";
+import { keptDefinitions } from "../layout/kept-behaviours.ts";
 import type { Binding, Layout, Mod } from "../layout/schema.ts";
 import type { Aligned } from "./align.ts";
 import { holdModsOf, tapCodeOf } from "./intent.ts";
@@ -120,6 +121,7 @@ function factsOf(press: Press, presses: readonly Press[]): MisfireFacts {
  */
 export function outcomeDifferences(layout: Layout, aligned: readonly Aligned[], presses: readonly Press[], reports: readonly EmulatorReport[]): Difference[] {
   const keyboard = keyboardReports(reports);
+  const kept = keptDefinitions(layout.passthrough);
   const bindings = layout.layers[0]?.bindings ?? [];
   const nextSame = (press: Press) => presses.find((p) => p.index > press.index && p.position === press.position);
   const out: Difference[] = [];
@@ -141,7 +143,7 @@ export function outcomeDifferences(layout: Layout, aligned: readonly Aligned[], 
     const { press, step } = a;
     if (taken.has(press.index)) continue;
     const binding = bindings[press.position];
-    const code = tapCodeOf(binding);
+    const code = tapCodeOf(binding, kept);
     if (code === undefined) continue;
     const next = nextSame(press);
     // Up to the key's next press, whose own output must not be taken for this one's.

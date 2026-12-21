@@ -1,6 +1,7 @@
 // Per-finger numbers from a recording (D-283), using the board's own idea of which finger presses which key: inter-key time, error rate,
 // same-finger pairs, roll overlap and how long mod-tap keys are held. The numbers are plain; sentences.ts says them in words.
 import type { BoardDefinition } from "../boards/schema.ts";
+import { keptDefinitions } from "../layout/kept-behaviours.ts";
 import type { Layout } from "../layout/schema.ts";
 import type { Aligned } from "./align.ts";
 import type { Difference } from "./classify.ts";
@@ -169,4 +170,4 @@ export function fingerStats(input: Input): FingerStats {
 }
 
 /** Whether a position's binding is a tap on this layout; used by sentences to name keys. */
-export const keyCode = (layout: Layout, position: number): string | undefined => tapCodeOf(layout.layers[0]?.bindings[position]);
+export const keyCode = (layout: Layout, position: number): string | undefined => tapCodeOf(layout.layers[0]?.bindings[position], keptDefinitions(layout.passthrough));
