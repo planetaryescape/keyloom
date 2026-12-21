@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.97.3](https://github.com/planetaryescape/keyloom/compare/v0.97.2...v0.97.3) (2026-12-21)
+
+
+### Bug Fixes
+
+* resolve native ZMK and QMK tap keycodes in typing lab, ergonomics and live key lights ([355a395](https://github.com/planetaryescape/keyloom/commit/355a395cc5224f2fb3d47eefade7dc10be7564ed))
+* resolve native ZMK and QMK tap keycodes in typing lab, ergonomics and live key lights ([779098a](https://github.com/planetaryescape/keyloom/commit/779098a2c1f7cebbb4c83b19c463e8f3193708c4))
+
 ## [0.97.2](https://github.com/planetaryescape/keyloom/compare/v0.97.1...v0.97.2) (2026-12-21)
 
 
