@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.97.2](https://github.com/planetaryescape/keyloom/compare/v0.97.1...v0.97.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* mark typing lab mistakes, auto-stop on completion and emulate board-module ZMK layouts ([4cc8bb6](https://github.com/planetaryescape/keyloom/commit/4cc8bb695b9d88d02dc93574d974363ac91e29df))
+* mark typing lab mistakes, auto-stop on completion and emulate board-module ZMK layouts ([5390e0f](https://github.com/planetaryescape/keyloom/commit/5390e0f8f1185ac1fe6438ab7ced7b7eb859f234))
+
 ## [0.97.1](https://github.com/planetaryescape/keyloom/compare/v0.97.0...v0.97.1) (2026-12-21)
 
 
