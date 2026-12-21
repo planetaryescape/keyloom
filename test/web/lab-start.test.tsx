@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import type { LabPassage } from "../../src/api/lab.ts";
-import { LabStage } from "../../src/web/lab/LabScreens.tsx";
+import { LabPanel, LabStage } from "../../src/web/lab/LabScreens.tsx";
 import { useLab } from "../../src/web/lab/useLab.ts";
 import { act, button, mount, press, setUpDom, type } from "../helpers/dom.tsx";
 
@@ -11,7 +11,12 @@ const fixes = { onSync: () => {}, onOpenRelease: () => {}, onOpenInputMonitoring
 
 function Harness({ open, onClose = () => {}, phone = false, onReview = () => {} }: { open: boolean; onClose?: () => void; phone?: boolean; onReview?: () => void }) {
   const lab = useLab("token", "daily", open);
-  return open ? <LabStage lab={lab} boardName="Moonlander" phone={phone} onClose={onClose} onType={() => {}} fixes={fixes} review={{ open: onReview, detail: "Layer Magic has no direct return key" }} /> : null;
+  return open ? (
+    <>
+      <LabStage lab={lab} boardName="Moonlander" phone={phone} onClose={onClose} onType={() => {}} fixes={fixes} review={{ open: onReview, detail: "Layer Magic has no direct return key" }} />
+      <LabPanel lab={lab} heat="speed" onHeat={() => {}} onApply={async () => {}} onClose={onClose} />
+    </>
+  ) : null;
 }
 
 function fakeLab({ delayedPassages = false, failCancel = false, loseStop = false, earlier = 0, delayReload = false, refusal = "" } = {}) {
@@ -342,5 +347,43 @@ test("a lost Stop reply keeps a recovery action visible and blocks a new recordi
     expect(button("Start listening")?.disabled).toBe(false);
   } finally {
     fake.fetch.mockRestore();
+  }
+});
+
+test("finishing a passage auto-stops and automatically presents the readout without clicking Stop", async () => {
+  const session = {
+    id: "typ_auto_1", layoutId: "daily", passageId: "starter",
+    startedAt: 1000, endedAt: 6000, eventCount: 8, analysed: true, warnings: [],
+  };
+  const readout = {
+    presses: 8, durationMs: 5000, passageId: "starter",
+    counts: { misfireHold: 0, misfireTap: 0, typo: 0, missed: 0, double: 0 },
+    fingersLead: "Left index was fastest at 95 ms.",
+    fingers: [{ finger: "left-index", hand: "left" as const, keys: 8, medianMs: 95, errors: 0, typos: 0, misfires: 0 }],
+    findings: [], suggestions: [], notes: [],
+  };
+  const calls: string[] = [];
+  const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(Object.assign(async (input: RequestInfo | URL) => {
+    const path = String(input);
+    calls.push(path);
+    if (path === "/api/lab/daily/passages") return Response.json({ passages: [{ ...starter, text: "desk" }], canRecord: true, why: null });
+    if (path === "/api/lab/daily/sessions") return Response.json({ sessions: [] });
+    if (path === "/api/lab/daily/recording") return Response.json({ recording: { passage: { ...starter, text: "desk" }, startedAt: Date.now() } });
+    if (path === "/api/lab/recording/stop") return Response.json({ session });
+    if (path === `/api/lab/sessions/${session.id}/analyse`) return Response.json({ session, readout });
+    throw new Error(`Unexpected request ${path}`);
+  }, { preconnect: globalThis.fetch.preconnect }));
+  try {
+    await mount(<Harness open />);
+    await press("Start listening");
+    await type(".lab-typing", "desk");
+    expect(document.body.textContent).toContain("Finished. Reading your typing");
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 420)); });
+    expect(calls).toContain("/api/lab/recording/stop");
+    expect(calls).toContain(`/api/lab/sessions/${session.id}/analyse`);
+    expect(document.querySelector(".lab-panel")?.textContent).toContain("What your hands do");
+    expect(document.querySelector(".lab-panel")?.textContent).toContain("Left index was fastest at 95 ms.");
+  } finally {
+    fetchSpy.mockRestore();
   }
 });

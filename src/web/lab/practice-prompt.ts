@@ -21,21 +21,30 @@ export function practicePrompt(passage: LabPassage) {
 export function practiceProgress(text: string, typed: string) {
   const runs: { text: string; missed: boolean }[] = [];
   let cursor = 0;
+  const pushRun = (chunk: string, missed: boolean) => {
+    if (!chunk) return;
+    const last = runs.at(-1);
+    if (last?.missed === missed) last.text += chunk;
+    else runs.push({ text: chunk, missed });
+  };
   const mark = (missed: boolean) => {
     const next = text[cursor];
     if (next === undefined) return;
-    const last = runs.at(-1);
-    if (last?.missed === missed) last.text += next;
-    else runs.push({ text: next, missed });
+    pushRun(next, missed);
     cursor++;
   };
   for (const word of typed.matchAll(/(\S+)(\s*)/g)) {
     if (cursor === text.length) break;
     const letters = word[1] ?? "";
+    let extra = "";
     for (const letter of letters) {
-      if (text[cursor] === " " || cursor === text.length) break;
+      if (text[cursor] === " " || cursor === text.length) {
+        extra += letter;
+        continue;
+      }
       mark(text[cursor] !== letter);
     }
+    if (extra) pushRun(extra, true);
     if (word[2]) {
       while (text[cursor] && text[cursor] !== " ") mark(true);
       while (text[cursor] === " ") mark(false);

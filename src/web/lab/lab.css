@@ -380,8 +380,13 @@
 }
 
 .lab-mismatch {
-  text-decoration: underline var(--rec) 0.1em;
-  text-underline-offset: 0.15em;
+  color: var(--rec);
+  background: color-mix(in oklab, var(--rec) 18%, transparent);
+  border-radius: 3px;
+  text-decoration-line: underline;
+  text-decoration-color: var(--rec);
+  text-decoration-thickness: 0.12em;
+  text-underline-offset: 0.16em;
 }
 
 .lab-caret {

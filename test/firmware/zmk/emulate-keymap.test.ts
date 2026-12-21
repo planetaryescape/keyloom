@@ -91,4 +91,35 @@ describe("nativeFiles", () => {
     expect(r.keymap).toContain("RC(0,79)>;");
     expect(r.warnings.map((w) => w.split(" (")[0]?.replace(/^\d+ bindings? uses? /, ""))).toEqual(expect.arrayContaining(["&rgb_ug", "&out", "&bt", "&bootloader", "&sys_reset"]));
   });
+
+  test("strips board-module physical-layout, sensor-bindings and encoder nodes unsupported by native_posix_64", () => {
+    const boardModuleKeymap = [
+      "/ {",
+      "    chosen { zmk,physical-layout = <&default_layout>; };",
+      "    behaviors {",
+      "        keyloom_encoder_scroll: keyloom_encoder_scroll {",
+      '            compatible = "zmk,behavior-input-two-axis";',
+      "            #binding-cells = <1>;",
+      "        };",
+      "    };",
+      "    keyloom_encoder_scroll_listener {",
+      '        compatible = "zmk,input-listener";',
+      "        device = <&keyloom_encoder_scroll>;",
+      "    };",
+      "    keymap {",
+      '        compatible = "zmk,keymap";',
+      "        default_layer {",
+      "            bindings = <&kp A &kp B &kp C>;",
+      "            sensor-bindings = <&inc_dec_kp C_VOL_UP C_VOL_DN &keyloom_encoder_scroll MOVE_Y(200)>;",
+      "        };",
+      "    };",
+      "};",
+    ].join("\n");
+    const r = nativeFiles({ keymap: boardModuleKeymap, conf: "CONFIG_ZMK_POINTING=y\n", keyCount: 3, events });
+    expect(r.keymap).not.toContain("zmk,physical-layout");
+    expect(r.keymap).not.toContain("default_layout");
+    expect(r.keymap).not.toContain("sensor-bindings");
+    expect(r.keymap).not.toContain("keyloom_encoder_scroll");
+    expect(r.keymap).toContain("bindings = <&kp A &kp B &kp C>;");
+  });
 });
