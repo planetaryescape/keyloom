@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.97.1](https://github.com/planetaryescape/keyloom/compare/v0.97.0...v0.97.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* recognise essential keys inside native ZMK and QMK bindings ([08e7a11](https://github.com/planetaryescape/keyloom/commit/08e7a1115faf3f90dcc002be938c31e0e091610e))
+* recognise essential keys inside native ZMK and QMK bindings ([932d479](https://github.com/planetaryescape/keyloom/commit/932d479f9f0ae9dc96a2492ef81df0cb29a14d5d))
+
 ## [0.97.0](https://github.com/planetaryescape/keyloom/compare/v0.96.0...v0.97.0) (2026-12-21)
 
 
