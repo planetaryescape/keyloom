@@ -1,0 +1,11 @@
+{
+  "provider": "openai",
+  "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+  "durationMs": 22210,
+  "checks": {
+    "proposedValidFix": true,
+    "clearedAwkwardShortcut": true,
+    "noKeyNumbers": true
+  },
+  "text": "Proposal {proposal:cs_01MAC6REE7MK2J2AEBD1F7PM3Y} is on your board: the empty outer right thumb key on {layer:layer-0} becomes a plain right Command.\n\n- **Chosen:** right Command, the outer right thumb key. Your left thumb has Ctrl and Space; this mirrors that, and the left hand stays free for Z.\n- **Cost:** nothing is displaced — the A hold for Command stays as it is. It's a plain modifier, so it does nothing when tapped alone.\n\nNothing is applied yet. Check the keyboard status after you apply."
+}

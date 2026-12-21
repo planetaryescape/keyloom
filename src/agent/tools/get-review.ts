@@ -23,6 +23,14 @@ function findingText(f: ReviewFinding): string[] {
   return out;
 }
 
+function ergonomicsLines(f: ReviewFindings): string[] {
+  const e = f.ergonomics;
+  if (!e) return [];
+  const pairs = e.topPairs.length ? ` Top same-finger pairs: ${e.topPairs.join(", ")}.` : "";
+  const shortcuts = e.awkwardShortcuts.length ? ` Awkward same-finger shortcuts: ${e.awkwardShortcuts.join(", ")}.` : "";
+  return ["", `Static ergonomics (estimated): left hand ${e.leftHandPct}%, right hand ${e.rightHandPct}%, pinkies ${e.pinkyPct}%, same-finger bigrams ${e.sameFingerBigramPct}%.${pairs}${shortcuts}`];
+}
+
 /** The review as the agent reads it (D-461): plain words, the positions ops use, and what a suggestion already has validated. */
 export function reviewFindingsText(f: ReviewFindings): string {
   const review = f.review;
@@ -36,6 +44,7 @@ export function reviewFindingsText(f: ReviewFindings): string {
       `Local checks of the saved layout (${revisionId}) follow. Only these findings are current. Firmware and behavior have not been verified.`,
       ...(items.length ? items.flatMap(findingText) : ["No visible problems or hints from these checks."]),
       ...(hidden ? [`${plural(hidden, "hidden finding")} omitted. Respect that choice.`] : []),
+      ...ergonomicsLines(f),
     ].join("\n");
   }
   if (review === null) {
@@ -60,6 +69,7 @@ export function reviewFindingsText(f: ReviewFindings): string {
   }
   if (review.items.length === 0) lines.push("", "There is nothing to fix: no problems, hints or suggestions that the user has not hidden.");
   if (review.hidden > 0) lines.push("", `${plural(review.hidden, "finding")} the user hid ${review.hidden === 1 ? "is" : "are"} left out on purpose; do not act on ${review.hidden === 1 ? "it" : "them"}.`);
+  lines.push(...ergonomicsLines(f));
   return lines.join("\n");
 }
 

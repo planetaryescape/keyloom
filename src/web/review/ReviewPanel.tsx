@@ -377,6 +377,11 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
     );
   };
 
+  const ergonomicsLine = r.ergonomics ? (
+    <p className="br-quiet">
+      Static balance: left {r.ergonomics.leftHandPct}% · right {r.ergonomics.rightHandPct}% · pinkies {r.ergonomics.pinkyPct}% · same-finger bigrams {r.ergonomics.sameFingerBigramPct}%.
+    </p>
+  ) : null;
   if (review === null || local) {
     const findings = local && grouped(local);
     return (
@@ -384,6 +389,7 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
         {head}
         <div className="br-body">
           {r.typingEvidence ? <p className="br-quiet">{typingEvidenceSummary(r.typingEvidence)}</p> : null}
+          {ergonomicsLine}
           {findings?.problems.map(findingCard)}
           {findings?.hints.map(findingCard)}
           {checked}
@@ -509,6 +515,7 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
       <div className="br-body">
         {r.stale ? <div className="br-actions"><button type="button" className="bar-apply" disabled={r.busy} onClick={() => void r.run(true)}>Run a fresh review</button></div> : null}
         {r.typingEvidence ? <p className="br-quiet">{typingEvidenceSummary(r.typingEvidence)}</p> : null}
+        {ergonomicsLine}
         {proposalsFailure !== null && onReadProposals !== undefined ? (
           // The suggestions' changes live in the config's proposals; an unread list is not a missing one (R4-08).
           <ProposalsReadProblem token={token} failure={proposalsFailure} lead="keyloom couldn't read this config's proposals, so suggestions can't be applied yet." onReadAgain={onReadProposals} className="br-apply-failure" />

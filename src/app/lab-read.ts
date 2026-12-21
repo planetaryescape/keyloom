@@ -45,6 +45,18 @@ export function compareAnalysedSessions(
   };
 }
 
+export function observedBaseCounts(app: App, layoutId: string): Map<number, number> {
+  const counts = new Map<number, number>();
+  for (const summary of listTypingSessions(app.db, { layoutId })) {
+    const row = findTypingSession(app.db, summary.id);
+    if (!row) continue;
+    for (const event of row.events) {
+      if (event.action === "press") counts.set(event.position, (counts.get(event.position) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
 export function typingFindings(app: App, layoutId: string): TypingFindings {
   const all = listTypingSessions(app.db, { layoutId });
   const rows = all.filter((s) => s.analysed).map((s) => sessionRow(app, s.id)).filter(hasAnalysis);

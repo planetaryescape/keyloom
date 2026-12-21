@@ -55,6 +55,27 @@ export const ReviewTypingEvidenceSchema = z.object({
 });
 export type ReviewTypingEvidence = z.infer<typeof ReviewTypingEvidenceSchema>;
 
+const ErgonomicSlotSchema = z.object({ layerId: z.string().min(1), position: z.number().int().nonnegative() });
+
+export const StaticErgonomicsSchema = z.object({
+  leftHandPct: z.number(),
+  rightHandPct: z.number(),
+  pinkyPct: z.number(),
+  sameFingerBigramPct: z.number(),
+  fingers: z.array(z.object({ finger: z.string(), hand: z.enum(["left", "right"]), sharePct: z.number() })),
+  topSameFingerPairs: z.array(z.object({ pair: z.string(), finger: z.string(), weightPct: z.number(), slots: z.tuple([ErgonomicSlotSchema, ErgonomicSlotSchema]) })),
+  awkwardShortcuts: z.array(z.object({ shortcut: z.string(), modifier: z.string(), key: z.string(), finger: z.string(), slots: z.tuple([ErgonomicSlotSchema, ErgonomicSlotSchema]) })),
+  layers: z.array(z.object({
+    layerId: z.string(),
+    layerName: z.string(),
+    layerSharePct: z.number(),
+    source: z.enum(["estimated", "observed"]),
+    observedPresses: z.number().int().nonnegative().optional(),
+    keys: z.record(z.string(), z.number()),
+  })),
+});
+export type StaticErgonomics = z.infer<typeof StaticErgonomicsSchema>;
+
 export const ReviewResponseSchema = z.object({
   layoutId: z.string().min(1),
   headRevisionId: z.string().min(1),
@@ -66,6 +87,7 @@ export const ReviewResponseSchema = z.object({
   }).optional(),
   workloadActivities: ReviewActivitiesSchema.optional(),
   typingEvidence: ReviewTypingEvidenceSchema.optional(),
+  ergonomics: StaticErgonomicsSchema.optional(),
 });
 export type ReviewResponse = z.infer<typeof ReviewResponseSchema>;
 

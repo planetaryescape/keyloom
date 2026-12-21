@@ -14,6 +14,7 @@ export type Command =
   | { kind: "history"; label: string; detail: string }
   | { kind: "library"; label: string; detail: string }
   | { kind: "combos"; label: string; detail: string }
+  | { kind: "heatmap"; label: string; detail: string }
   | { kind: "lab"; label: string; detail: string; passage?: PracticePassage }
   | { kind: "new-config"; label: string; detail: string }
   | { kind: "switch"; id: string; label: string; detail: string }
@@ -79,6 +80,7 @@ export function matchCommands(text: string, ctx: CommandContext): Command[] {
   if (destination === "history" || destination === "version history") out.push({ kind: "history", label: "History", detail: "Compare or restore saved versions" });
   if (destination === "library") out.push({ kind: "library", label: "Library", detail: "Find macros, tap dances and timing profiles" });
   if (destination === "combos") out.push({ kind: "combos", label: "Combos", detail: "See keys that work together" });
+  if (destination === "heatmap" || destination === "usage heatmap" || destination === "key usage") out.push({ kind: "heatmap", label: "Usage heatmap", detail: "Show estimated or recorded key usage on each layer" });
   if (LAB(t)) {
     if (/^test (?:my )?home row (?:mods|rolls|modifiers)$/.test(t)) out.push({ ...TYPING_LAB, passage: "home-row-rolls", detail: "Try typing neighbouring letters with one hand" });
     else if (/^test (?:my )?home row holds$/.test(t)) out.push({ ...TYPING_LAB, passage: "home-row-holds", detail: "Try holding letters for shortcuts" });

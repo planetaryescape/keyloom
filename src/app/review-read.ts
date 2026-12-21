@@ -12,12 +12,13 @@ import { reviewActivities, reviewWorkload } from "../persistence/review-workload
 import {
    type AiStatus, type BoardReviewRow, type ReviewItemRow, type ReviewTrigger, dismissals, latestReview, listReviewItems, reviewBehavior,
 } from "../persistence/reviews.ts";
+import { type StaticErgonomics, analyseErgonomics } from "../validation/ergonomics.ts";
 import { type FixedItem, type ReviewItem } from "../validation/review-item.ts";
 import { layerTrapWords, reviewChecks, sortReviewItems } from "../validation/review-checks.ts";
 import { rollRepair } from "../validation/roll-repair.ts";
 import type { App } from "./context.ts";
 import { NotFoundError } from "./errors.ts";
-import { typingFindings } from "./lab-read.ts";
+import { observedBaseCounts, typingFindings } from "./lab-read.ts";
 import { getLayout, type LayoutView } from "./layouts.ts";
 import { reviewFreshness } from "./review-freshness.ts";
 import type { BehaviorEvidence } from "../layout/review-evidence.ts";
@@ -59,6 +60,7 @@ export type ReviewView = {
   local?: ReturnType<typeof reviewChecks> & { revisionId: string };
   workloadActivities?: ReviewActivity[];
   typingEvidence?: ReviewTypingEvidence;
+  ergonomics?: StaticErgonomics;
 };
 
 export const itemOf = (row: ReviewItemRow, hidden: ReadonlyMap<string, number>): ReviewItem => ({ ...row, dismissedAt: hidden.get(row.id) ?? null });
@@ -114,11 +116,13 @@ export function showReview(app: App, ref: string): ReviewView {
     testedProposals: typing.latest.suggestions.filter((s) => s.changeSetId !== null).length,
     ...(typing.comparison === undefined ? {} : { comparison: typing.comparison }),
   };
+  const head = getLayout(app, layout.id, layout.headRevisionId);
+  const ergonomics = analyseErgonomics(head.board.definition, head.document, observedBaseCounts(app, layout.id)) ?? undefined;
   const result: ReviewView = { layoutId: layout.id, headRevisionId: layout.headRevisionId, review,
     ...(activities.length ? { workloadActivities: activities } : {}),
-    ...(typingEvidence === undefined ? {} : { typingEvidence }) };
+    ...(typingEvidence === undefined ? {} : { typingEvidence }),
+    ...(ergonomics === undefined ? {} : { ergonomics }) };
   if (!isReviewCurrent(review, layout.headRevisionId)) {
-    const head = getLayout(app, layout.id, layout.headRevisionId);
     if (waitingForCopy(app, head.revision, head.document)) return result;
     const { summary, items } = reviewChecks(head.board.definition, head.document);
     const hidden = dismissals(app.db, layout.id);
@@ -193,10 +197,11 @@ function visibleFindings(app: App, layoutId: string, revisionId: string, source:
  * counted and left out.
  */
 export function reviewFindings(app: App, ref: string): ReviewFindings {
-  const { layoutId, headRevisionId, review, local } = showReview(app, ref);
+  const { layoutId, headRevisionId, review, local, ergonomics } = showReview(app, ref);
   return {
     layoutId,
     headRevisionId,
+    ...(ergonomics ? { ergonomics: { leftHandPct: ergonomics.leftHandPct, rightHandPct: ergonomics.rightHandPct, pinkyPct: ergonomics.pinkyPct, sameFingerBigramPct: ergonomics.sameFingerBigramPct, topPairs: ergonomics.topSameFingerPairs.slice(0, 3).map((p) => `${p.pair} (${p.finger.replaceAll("-", " ")})`), awkwardShortcuts: ergonomics.awkwardShortcuts.map((s) => `${s.shortcut} on ${s.finger.replaceAll("-", " ")}`) } } : {}),
     ...(local ? { local: visibleFindings(app, layoutId, local.revisionId, local.items) } : {}),
     review: review && {
       id: review.id,

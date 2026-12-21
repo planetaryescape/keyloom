@@ -20,29 +20,19 @@ import { FIXTURE_DIR } from "../helpers/board.ts";
 import { tempDir } from "../helpers/tmp.ts";
 
 const k = (code: string): Binding => ({ kind: "key", code });
-const mod = (m: "LSFT" | "LCTL" | "LALT" | "LGUI"): Binding => ({ kind: "modifier", mods: [m] });
+const mod = (m: "LSFT" | "RSFT" | "LCTL" | "RCTL" | "LALT" | "LGUI" | "RGUI"): Binding => ({ kind: "modifier", mods: [m] });
 const none: Binding = { kind: "none" };
 
 function typingCorneLayout(overrides: Partial<Record<number, Binding>> = {}): Layout {
-  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map(k);
   const baseBindings: Binding[] = [
-    ...letters,
-    k("ENTER"),
-    k("SPACE"),
-    k("BACKSPACE"),
-    k("ESCAPE"),
-    mod("LSFT"),
-    mod("LCTL"),
-    k("TAB"),
-    k("COMMA"),
-    k("DOT"),
-    k("SLASH"),
-    k("MINUS"),
-    k("EQUAL"),
-    k("QUOTE"),
-    k("SEMICOLON"),
-    k("LEFT_BRACKET"),
-    k("RIGHT_BRACKET"),
+    k("TAB"), k("Q"), k("W"), k("E"), k("R"), k("T"),
+    k("Y"), k("U"), k("I"), k("O"), k("P"), k("BACKSPACE"),
+    k("ESCAPE"), k("A"), k("S"), k("D"), k("F"), k("G"),
+    k("H"), k("J"), k("K"), k("L"), k("SEMICOLON"), k("QUOTE"),
+    mod("LSFT"), k("Z"), k("X"), k("C"), k("V"), k("B"),
+    k("N"), k("M"), k("COMMA"), k("DOT"), k("SLASH"), mod("RSFT"),
+    mod("LGUI"), mod("LCTL"), k("SPACE"),
+    k("ENTER"), mod("RCTL"), mod("RGUI"),
   ];
   for (const [pos, binding] of Object.entries(overrides)) {
     if (binding !== undefined) baseBindings[Number(pos)] = binding;
@@ -88,31 +78,32 @@ describe("standing missing-key checks and priority ranking", () => {
   });
 
   test("detects missing Enter, Space, Backspace, Shift, Escape and missing alphabet letters", () => {
-    const noEnter = reviewChecks(corne, typingCorneLayout({ 26: k("SPACE") })).items;
+    const noEnter = reviewChecks(corne, typingCorneLayout({ 39: k("SPACE") })).items;
     expect(noEnter.find((i) => i.code === "missing_enter")).toMatchObject({ kind: "problem", severity: "warning", title: "No Enter key is reachable" });
 
-    const noSpace = reviewChecks(corne, typingCorneLayout({ 27: k("ENTER") })).items;
+    const noSpace = reviewChecks(corne, typingCorneLayout({ 38: k("ENTER") })).items;
     expect(noSpace.find((i) => i.code === "missing_space")).toMatchObject({ kind: "problem", severity: "warning" });
 
-    const noBspc = reviewChecks(corne, typingCorneLayout({ 28: k("ENTER") })).items;
+    const noBspc = reviewChecks(corne, typingCorneLayout({ 11: k("ENTER") })).items;
     expect(noBspc.find((i) => i.code === "missing_backspace")).toMatchObject({ kind: "problem", severity: "warning" });
 
-    const noEsc = reviewChecks(corne, typingCorneLayout({ 29: k("ENTER") })).items;
+    const noEsc = reviewChecks(corne, typingCorneLayout({ 12: k("ENTER") })).items;
     expect(noEsc.find((i) => i.code === "missing_escape")).toMatchObject({ kind: "problem", severity: "warning" });
 
-    const noShift = reviewChecks(corne, typingCorneLayout({ 30: k("ENTER") })).items;
+    const noShift = reviewChecks(corne, typingCorneLayout({ 24: k("ENTER"), 35: k("TAB") })).items;
     expect(noShift.find((i) => i.code === "missing_shift")).toMatchObject({ kind: "problem", severity: "warning" });
 
-    // A native ZMK sticky Shift satisfies Shift without false alarms.
-    const nativeShift = reviewChecks(corne, typingCorneLayout({ 30: { kind: "native", firmware: "zmk", source: "&sk LSHFT", label: "Sticky Shift" } })).items;
+    const nativeShift = reviewChecks(corne, typingCorneLayout({
+      24: { kind: "native", firmware: "zmk", source: "&sk LSHFT", label: "Sticky Shift" },
+      35: k("TAB"),
+    })).items;
     expect(nativeShift.find((i) => i.code === "missing_shift")).toBeUndefined();
 
-    // Missing Q raises a dismissible hint; losing Z too produces a distinct finding id.
-    const noQ = reviewChecks(corne, typingCorneLayout({ 16: k("W") })).items;
+    const noQ = reviewChecks(corne, typingCorneLayout({ 1: k("W") })).items;
     const qItem = noQ.find((i) => i.code === "missing_letters_q");
     expect(qItem).toMatchObject({ kind: "hint", severity: "info", title: "No Q key is reachable" });
 
-    const noQZ = reviewChecks(corne, typingCorneLayout({ 16: k("W"), 25: k("X") })).items;
+    const noQZ = reviewChecks(corne, typingCorneLayout({ 1: k("W"), 25: k("X") })).items;
     const qzItem = noQZ.find((i) => i.code === "missing_letters_qz");
     expect(qzItem).toMatchObject({ kind: "hint", severity: "info", title: "Missing letters: Q, Z" });
     expect(qzItem?.id).not.toBe(qItem?.id);
@@ -164,7 +155,7 @@ describe("standing missing-key checks and priority ranking", () => {
   });
 
   test("ranks high-impact problems above hints and empty keys", () => {
-    const doc = typingCorneLayout({ 16: k("W"), 26: none, 40: none });
+    const doc = typingCorneLayout({ 1: k("W"), 39: none, 0: none });
     doc.layers.push({ id: "layer-1", name: "Orphan", bindings: Array.from({ length: corne.keyCount }, () => none) });
     const { items } = reviewChecks(corne, doc);
     const codes = items.map((i) => i.code);

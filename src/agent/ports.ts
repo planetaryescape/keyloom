@@ -142,6 +142,14 @@ export type ReviewFinding = {
 export type ReviewFindings = {
   layoutId: string;
   local?: { revisionId: string; items: ReviewFinding[]; hidden: number };
+  ergonomics?: {
+    leftHandPct: number;
+    rightHandPct: number;
+    pinkyPct: number;
+    sameFingerBigramPct: number;
+    topPairs: string[];
+    awkwardShortcuts: string[];
+  };
   /** The config's head now. */
   headRevisionId: string;
   /** Null when this config has never been reviewed. */
