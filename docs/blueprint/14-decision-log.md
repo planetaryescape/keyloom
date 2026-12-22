@@ -4011,3 +4011,18 @@ The wall of other keyboards comes from `previewKeyboard`, the path the app uses 
 The film used the same photos from 0.63 to 11.88 seconds. The site's copy has those shots redrawn in line over the original voice and captions. The film project outside this repository still has the photos.
 
 The page now opens with "The last keyboard configurator you'll ever need", the line the film ends on. Rejected: asking each maker for permission, which needs an answer per board, and generated photos, which would still copy the products' look.
+
+### D-742. The landing page is built around the visitor's own typing (2026-12-22)
+
+BK's note on the first two versions was that the page translated the film into a website instead of being its own thing. A film can't use the visitor's hands, so the page now does. This replaces what D-741 says about the page's layout and `lines.css`. Its rules on line drawings and product photos stand.
+
+- **The drawing.** The visitor types a sentence that makes them use Backspace. Each finger's path is drawn as thread on a line-drawn MacBook keyboard, with the trips to Backspace in coral. They ask for the fix, see it in amber, press Apply, and the same sentence is redrawn. The thumb key then deletes on the page. Scrolling turns that keyboard into a Moonlander, a Corne and a Glove80 with the same sentence on it.
+- **What is real.** `site/scripts/gen-boards.ts` makes each layout with keyloom's own changes, copies and validator, and prints the firmware line from the real generator.
+- **What is an estimate.** The travel figure assumes a touch typist: each finger rests on its home key, goes to a key and comes back, and a key is 1.9 cm wide. The tap-or-hold slider is a simple model of QMK's default, and the page calls it a sketch.
+- **Privacy.** The typing stays in the page's memory. Nothing is sent or stored.
+- **Without the full setup.** Touch screens, which have no key timing, get a played example. Reduced motion gets steps instead of movement. Without JavaScript the words and the first keyboard are there to read.
+- **The film** opens in a dialog from the section that shows the real app.
+
+`site/test/` covers the finger paths and the hold model. Unlike the rest of `site/` (D-740), root `bun test` runs it.
+
+Rejected: a scroll through the film's scenes, and running keyloom's full validator or emulator in the page. The emulator needs Docker.

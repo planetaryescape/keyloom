@@ -1,4 +1,4 @@
-# Copying a Moonlander layout to the MacBook swaps M and N, and scrambles the number row
+# Copying a layout to or from the MacBook swaps M and N, and scrambles the number row
 
 Status: open.
 
@@ -28,6 +28,10 @@ Tab        Z/⌃     X      C      V      B      M      N      ,      .     F12 
 - `7` has no key. The copy report lists it as "every key it could take fits another key better". `6` and `0` each appear twice.
 
 The same layout copies to the Corne and the Glove80 with its letters in order.
+
+## The other direction
+
+The stock MacBook layout copied to the Moonlander, the Corne or the Glove80 also arrives with `M` and `N` swapped. `4` and `5`, and `1` and the backtick, are swapped too, and `/` trades places with right Shift. The website's keyboards start from the Moonlander's own layout for this reason.
 
 ## Likely area
 

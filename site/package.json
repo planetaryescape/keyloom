@@ -6,9 +6,10 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
+    "test": "bun test test",
     "typecheck": "astro check && tsc --noEmit -p scripts/tsconfig.json",
     "gen:roster": "bun scripts/gen-roster.ts",
-    "gen": "bun scripts/gen-boards.tsx && bun scripts/gen-cli.ts",
+    "gen": "bun scripts/gen-boards.ts && bun scripts/gen-cli.ts",
     "check:generated": "bun scripts/check-generated.ts",
     "deploy": "bun run check:generated && bun run build && wrangler pages deploy dist --project-name keyloom --branch main"
   },
