@@ -84,7 +84,7 @@ export function registerDecisionCommands(program: Command, ctx: CliContext): voi
     .command("edit")
     .description("correct what a decision says")
     .argument("<decision>", "decision ID")
-    .option("--goal <text>", "what BK said or wanted")
+    .option("--goal <text>", "what you said or wanted")
     .option("--choice <text>", "what was chosen")
     .option("--reason <text>", "why")
     .addOption(new Option("--status <status>", "set the status").choices(STATUSES))

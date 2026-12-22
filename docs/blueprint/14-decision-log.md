@@ -3991,3 +3991,77 @@ Live `footprint` profiling on Apple Silicon macOS showed three avoidable memory 
 Keyloom now renders `.cap-bleed` only on lit or fading keys, removes the blanket keycap `will-change: transform`, replaces the blurred contact shadow with a pure radial gradient, and lets closing the main desktop window destroy the `WebviewWindow` while `RunEvent::ExitRequested` keeps the menu-bar shell alive and recreates the window on demand. `SyncEngine` and `ReviewEngine` reuse per-tick facts, short-circuit idle ticks when SQLite `total_changes` and `data_version` are unchanged, back off idle polling to 5 s, bound in-memory caches and run `Bun.gc(false)` after syncs. SQLite caps its page cache at 4 MB (`PRAGMA cache_size = -4000`, `wal_autocheckpoint = 200`), and `web-tree-sitter` C and devicetree parsers dispose after 60 s idle.
 
 When the provider is not explicitly locked by `--provider`, `KEYLOOM_PROVIDER` or a pinned model, `defaultAgentModel` wraps the primary model in `fallbackAgentModel` so `usage_limit`, `rate_limit` or `no_credits` errors fail over automatically to the next configured ready provider and report the answering provider honestly. Typing Lab also resolves kept ZMK `zmk,behavior-hold-tap` terms (`nativeHoldTapInfo`) so custom native hold-taps such as `&layer_on_hold` report hold timings and misfires accurately.
+
+### D-740. The website lives in `site/` and is deployed by hand to Cloudflare Pages (2026-12-22)
+
+keyloom.planetaryescape.xyz has a landing page and a Starlight docs site at `/docs`, both built by Astro from `site/`. It stays in this repository so that a change to the app and its page can land together. It has its own `package.json`, lockfile and TypeScript version, because `astro check` does not support TypeScript 7 yet. Root `tsc`, `bun test` and `depcruise` do not read it.
+
+The boards on the landing page are the app's own `Keyboard` component rendered to static markup from the published fixtures, and the CLI reference comes from the CLI's help. `bun run check:generated` regenerates both and fails when the committed files differ. `.github/workflows/site.yml` runs it with the type check and the build.
+
+`bun run deploy` in `site/` builds and uploads to the `keyloom` Pages project. Set `CLOUDFLARE_ACCOUNT_ID` first, because the login can see more than one account. The upload uses Wrangler: `cf` made the project, the domain and the DNS record, but `cf pages deploy` refuses with "Legacy Pages is not supported" and sends you to Workers. BK's other sites are on Pages, so this one is too. CI does not deploy, because that needs a Cloudflare token in the repository's secrets, and BK has not decided on one. Rejected: a separate repository, where the generated reference would drift from the CLI, and a static copy of the docs in `docs/`, which is written for contributors.
+
+### D-741. The website draws its keyboards in line and shows no product photos (2026-12-22)
+
+BK asked whether the site could legally show pictures of Moonlanders and Glove80s. The photos on the first version were restaged from other people's product shots, and nothing recorded permission to use them. The site now has none. Naming a keyboard that keyloom works with stays, with the note in the footer that keyloom isn't affiliated with its maker. This lowers the risk; it is not legal advice.
+
+Every keyboard on the landing page is a line drawing made from keyloom's own board data: one pen weight, a fainter line for detail, and colour only for amber (not on the keyboard yet) and green (on it). `site/scripts/line-art.ts` turns a board's geometry and the app's `caseParts` into SVG, so a new board gets a drawing without anyone drawing it. The large boards keep the app's real legends and take the same line style from `site/src/styles/lines.css`. The panels, code boxes and paperclip use the same line. The app keeps its own look (D-260), and the docs still show real screenshots of it.
+
+The wall of other keyboards comes from `previewKeyboard`, the path the app uses for a keyboard it hasn't met. `bun run gen:roster` in `site/` reads the pinned firmware trees and saves the geometry in `site/src/roster.json`, so the normal `gen` and CI need no network. The page says that these are drawn and not flashed. Boards whose guessed outline is wrong, such as the one-piece Atreus drawn as two halves, are left out.
+
+The film used the same photos from 0.63 to 11.88 seconds. The site's copy has those shots redrawn in line over the original voice and captions. The film project outside this repository still has the photos.
+
+The page now opens with "The last keyboard configurator you'll ever need", the line the film ends on. Rejected: asking each maker for permission, which needs an answer per board, and generated photos, which would still copy the products' look.
+
+### D-742. The landing page is built around the visitor's own typing (2026-12-22)
+
+BK's note on the first two versions was that the page translated the film into a website instead of being its own thing. A film can't use the visitor's hands, so the page now does. This replaces what D-741 says about the page's layout and `lines.css`. Its rules on line drawings and product photos stand.
+
+- **The drawing.** The visitor types a sentence that makes them use Backspace. Each finger's path is drawn as thread on a line-drawn MacBook keyboard, with the trips to Backspace in coral. They ask for the fix, see it in amber, press Apply, and the same sentence is redrawn. The thumb key then deletes on the page. Scrolling turns that keyboard into a Moonlander, a Corne and a Glove80 with the same sentence on it.
+- **What is real.** `site/scripts/gen-boards.ts` makes each layout with keyloom's own changes, copies and validator, and prints the firmware line from the real generator.
+- **What is an estimate.** The travel figure assumes a touch typist: each finger rests on its home key, goes to a key and comes back, and a key is 1.9 cm wide. The tap-or-hold slider is a simple model of QMK's default, and the page calls it a sketch.
+- **Privacy.** The typing stays in the page's memory. Nothing is sent or stored.
+- **Without the full setup.** Touch screens, which have no key timing, get a played example. Reduced motion gets steps instead of movement. Without JavaScript the words and the first keyboard are there to read.
+- **The film** opens in a dialog from the section that shows the real app.
+
+`site/test/` covers the finger paths and the hold model. Unlike the rest of `site/` (D-740), root `bun test` runs it.
+
+Rejected: a scroll through the film's scenes, and running keyloom's full validator or emulator in the page. The emulator needs Docker.
+
+### D-743. The website draws ten fingers as ten lines, and each keyboard has its own colourway (2026-12-22)
+
+BK asked for the page to be ten times better. The page D-742 built had the right idea in a look that any dark developer tool could have. The thread, the one thing only keyloom has, was the smallest thing on it. This replaces D-741's colour rule and D-742's drawing. The visitor's typing, the real layouts and the privacy rules stand.
+
+- **Ten lines.** Ten parallel lines come in from the edge of the page, one for each finger, and end on the home keys. A finger's line moves with it to each key, and the path stays behind as thread strung from rim to rim. `site/src/keyboard/bundle.ts` draws both. The paperclip and the Copy key use the same ten lines.
+- **Colour means a finger.** Both hands share five colours. The little finger is red and the thumb is green, so moving Backspace changes its colour from red to green. Amber still means a waiting change inside the app, but the page no longer uses it. A waiting key on the page has a dashed outline.
+- **Four colourways.** Pink, sky, butter and mint, each with a dark version. The page changes colour with the keyboard. `site/test/look.test.ts` holds the words at 7:1 and every line at 3:1 against the background.
+- **One pen.** Headings and landing-page text use National Park, an open font drawn from routed park signs. Its single round stroke is close to the engraved lettering on keycaps and matches the drawings. The docs use it for headings and keep Instrument Sans for reading.
+- **The space bar is the text field,** which leaves room for a bigger keyboard. A phone has a line above the keyboard instead.
+- **Tap or hold is a chart.** Each letter hangs a thread as long as the key was held. The visitor drags the limit across the threads.
+
+The app keeps its own look (D-260), so its screenshots stand apart from the page.
+
+Rejected: ten different colours, which hid that both little fingers do the same job; one colour theme for the whole page; and running the ten lines down every section, which made them decoration.
+
+### D-744. The website uses Instrument Sans, like the app (2026-12-22)
+
+BK likes the D-743 page but not National Park, so this replaces D-743's "One pen" point. The landing page, the docs and the app now share Instrument Sans, and the lines carry the character. The site has no font of its own.
+
+The hero headline also ran under the ten lines on screens wider than about 1,900 px. It now breaks after "keyboard" and stops short of the lines, and the page grows with the window up to 2,048 px.
+
+Tried on the real page and rejected: Archivo, Bricolage Grotesque, Familjen Grotesk, Funnel Display, Host Grotesk, Mona Sans, Radio Canada Big, Schibsted Grotesk and Special Gothic. None did enough better to be worth a second font.
+
+### D-745. The landing page runs the app's own key editor (2026-12-22)
+
+BK asked for a slimmed-down app a visitor can use, in place of the app screenshot. The page now holds the real keyboard, key card, layer tabs, undo and redo from `src/web`, with a sample Moonlander layout. The real validator runs in the browser, because `src/layout` and `src/validation` are pure. `site/src/try/library.ts` answers the few `/api/` requests these parts make, so nothing is sent anywhere.
+
+It is a page of its own, `/try/`, shown in a frame. The app's styles are global, and a frame keeps them off the site. The frame loads only when a visitor scrolls near it, and reloads itself once so its animations keep time (`docs/issues/website-editor-card-invisible.md`).
+
+It leaves out Ask, building, flashing, macros by firmware code, combos and history. The page says that the app does the building and flashing.
+
+A change to `src/web` can now break the site, so the site's type check and tests cover this editor, and CI runs them on every change under `src/`.
+
+Rejected: the whole app over a fake server, at 2 MB of script against 840 KB; and a second editor drawn for the website, which would drift from the app.
+
+### D-746. The website's colours go quiet (2026-12-22)
+
+BK found D-743's colours too bright and happy. This replaces its pink, sky, butter and mint with stone, slate, sand and sage: four greys with a slight tint, near black in the dark theme. The page still changes colour with the keyboard, but the change is small. The ten finger lines keep their five hues at lower saturation and are the same in every section. `site/test/look.test.ts` still holds words at 7:1 and lines at 3:1.

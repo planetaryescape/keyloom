@@ -45,7 +45,7 @@ Check `package.json` for the checkout version and `gh release view` for publishe
 | `src/cli/` | The `keyloom` command and its subcommands |
 | `src/web/` | The React app, by screen (`card/`, `chat/`, `sync/`, `lab/`, `review/` and so on) |
 
-Elsewhere: `boards/` holds one data folder per board (no code), `firmware/zmk/` the ZMK module, `infra/glove80/` the Glove80 build image, `evals/` the live agent scenarios, `test/` mirrors `src/` with fakes in `test/helpers/`, and `scripts/` the generators and dev servers. `docs/blueprint/` is the design, `docs/research/` the evidence, `docs/issues/` the issue tracker.
+Elsewhere: `boards/` holds one data folder per board (no code), `firmware/zmk/` the ZMK module, `infra/glove80/` the Glove80 build image, `evals/` the live agent scenarios, `test/` mirrors `src/` with fakes in `test/helpers/`, and `scripts/` the generators and dev servers. `site/` is the website and user docs at keyloom.planetaryescape.xyz (D-740), with its own `package.json`: `bun run gen` there after a change to the CLI's help or the board renderer, and `bun run deploy` to publish. `docs/blueprint/` is the design, `docs/research/` the evidence, `docs/issues/` the issue tracker.
 
 ## Run, test, build
 
