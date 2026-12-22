@@ -6,10 +6,10 @@ import { readFile } from "node:fs/promises";
 import { type KanataEndpoint, hello } from "./client.ts";
 import { type KanataBoardRevision } from "./board-config.ts";
 import { fileSha256, findKanata, kanataVersion } from "./binary.ts";
-import { DAEMON_LABEL, DAEMON_LOG_PATH, DAEMON_PLIST_PATH, ROOT_KANATA_PATH } from "./plist.ts";
+import { DAEMON_LABEL, DAEMON_LOG_PATH, DAEMON_PLIST_PATH, ROOT_KANATA_PATH, plistNames } from "./plist.ts";
 import type { RemapperPaths } from "./paths.ts";
 import { readHeader } from "./header.ts";
-import { keptToolChanged } from "../toolchain/kept-tools.ts";
+import { isKeptPath, keptTool, keptToolChanged } from "../toolchain/kept-tools.ts";
 
 /** What a finding is about, so a screen can offer the one action that fixes it without reading the sentence (D-493). */
 export type FindingCode =
@@ -44,6 +44,7 @@ export type DoctorProbe = {
   realPath?(path: string): string;
   /** Whether keyloom's downloaded kanata changed since the download (D-560). Without it the doctor doesn't say so. */
   keptKanataChanged?(): boolean;
+  isKeptKanata?(path: string): boolean;
 };
 
 export function realProbe(): DoctorProbe {
@@ -64,6 +65,7 @@ export function realProbe(): DoctorProbe {
     hello: (e) => hello(e),
     fileHash: fileSha256,
     keptKanataChanged: () => keptToolChanged("kanata"),
+    isKeptKanata: (path) => isKeptPath("kanata", path) && keptTool("kanata") !== undefined,
     realPath: (p) => {
       try {
         return realpathSync(p);
@@ -91,7 +93,7 @@ export function looksLikeHomebrewUpdate(realPath: string, version: string | unde
 
 /**
  * The driver protocol each Karabiner-DriverKit-VirtualHIDDevice release speaks (software-remappers.md, from the driver's
- * client_protocol_version.hpp): 6.x is protocol 5, 8.x is protocol 7. kanata 1.12 speaks 5 and the unreleased 1.13 speaks 7.
+ * client_protocol_version.hpp): 6.x is protocol 5, 8.x is protocol 7. kanata 1.12 speaks 5 and 1.13 speaks 7.
  */
 export function driverProtocol(version: string): number | undefined {
   const major = Number(version.split(".")[0]);
@@ -159,23 +161,33 @@ export async function runRemapperDoctor(input: DoctorInput, probe: DoctorProbe =
   const driver = /version:\s*(\S+)/.exec(pkg.out)?.[1];
   if (pkg.code !== 0 || !driver) {
     add({ code: "driver_missing", name: "Karabiner VirtualHID driver", status: "fail", detail: "the driver kanata needs isn't installed", fix: `install Karabiner-DriverKit-VirtualHIDDevice ${rev.driverVersions.at(-1)}` });
-  } else if (rev.driverVersions.includes(driver)) {
-    add({ code: "driver_mismatch", name: "Karabiner VirtualHID driver", status: "ok", detail: `${driver} (protocol ${driverProtocol(driver)}), which kanata ${rev.kanataVersion} can use` });
   } else {
     const wants = kanataProtocol(version ?? rev.kanataVersion);
     const has = driverProtocol(driver);
-    add({
-      code: "driver_mismatch", name: "Karabiner VirtualHID driver", status: has !== undefined && has === wants ? "ok" : "fail",
-      detail: `${driver} (protocol ${has ?? "unknown"}); kanata ${version ?? rev.kanataVersion} speaks protocol ${wants ?? "unknown"}`,
-      fix: has === wants ? "" : `kanata ${rev.kanataVersion} works with driver ${rev.driverVersions.join(" or ")}`,
-    });
+    const matches = has !== undefined && has === wants;
+    if (matches && rev.driverVersions.includes(driver)) {
+      add({ code: "driver_mismatch", name: "Karabiner VirtualHID driver", status: "ok", detail: `${driver} (protocol ${has}), which kanata ${version ?? rev.kanataVersion} can use` });
+    } else {
+      add({
+        code: "driver_mismatch", name: "Karabiner VirtualHID driver", status: matches ? "ok" : "fail",
+        detail: `${driver} (protocol ${has ?? "unknown"}); kanata ${version ?? rev.kanataVersion} speaks protocol ${wants ?? "unknown"}`,
+        fix: matches ? "" : `kanata ${rev.kanataVersion} works with driver ${rev.driverVersions.join(" or ")}`,
+      });
+    }
   }
   const kePlist = await probe.readText(KE_PLIST);
   const ke = kePlist === undefined ? undefined : /<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/.exec(kePlist)?.[1];
   if (ke) {
     const major = Number(ke.split(".")[0]);
-    if (major >= 16) add({ code: "karabiner_elements", name: "Karabiner-Elements", status: "warn", detail: `${ke} bundles driver 8.x, which kanata ${rev.kanataVersion} can't use`, fix: `don't upgrade past the driver kanata ${rev.kanataVersion} supports until kanata 1.13 is released` });
-    else add({ code: "karabiner_elements", name: "Karabiner-Elements", status: "warn", detail: `${ke} is installed. A Karabiner-Elements 16.x upgrade replaces the driver with one kanata ${rev.kanataVersion} can't use, so don't upgrade it` });
+    const targetProtocol = kanataProtocol(version ?? rev.kanataVersion);
+    if (targetProtocol === 7) {
+      if (major < 16) add({ code: "karabiner_elements", name: "Karabiner-Elements", status: "warn", detail: `${ke} bundles driver 6.x, which kanata ${rev.kanataVersion} can't use`, fix: `update Karabiner-Elements to 16.x or install Karabiner-DriverKit-VirtualHIDDevice ${rev.driverVersions.at(-1)}` });
+      else add({ code: "karabiner_elements", name: "Karabiner-Elements", status: "ok", detail: `${ke} bundles driver 8.x, which kanata ${version ?? rev.kanataVersion} can use` });
+    } else if (major >= 16) {
+      add({ code: "karabiner_elements", name: "Karabiner-Elements", status: "warn", detail: `${ke} bundles driver 8.x, which kanata ${version ?? rev.kanataVersion} can't use`, fix: `upgrade kanata to ${rev.kanataVersion} so it matches driver 8.x` });
+    } else {
+      add({ code: "karabiner_elements", name: "Karabiner-Elements", status: "warn", detail: `${ke} is installed. A Karabiner-Elements 16.x upgrade replaces the driver with driver 8.x; update kanata to ${rev.kanataVersion} with it` });
+    }
   }
 
   // The built-in keyboard, which the device filter names exactly.
@@ -200,41 +212,51 @@ export async function runRemapperDoctor(input: DoctorInput, probe: DoctorProbe =
 
   // Permissions: macOS keeps them where an unprivileged process can't read them.
   add({
-    code: "permissions", name: "Input Monitoring and Accessibility", status: "unknown",
+    code: "permissions", name: "Input Monitoring, Accessibility, and Driver Extension", status: "unknown",
     detail: "macOS doesn't let keyloom read these grants",
-    fix: `System Settings > Privacy & Security: allow the kanata the daemon runs, ${ROOT_KANATA_PATH}, under both`,
+    fix: `System Settings > General > Login Items & Extensions (approve Karabiner VirtualHIDDevice) and Privacy & Security > Input Monitoring and Accessibility (allow ${ROOT_KANATA_PATH})`,
   });
 
   // The daemon and its port.
   const plistInstalled = probe.exists(DAEMON_PLIST_PATH);
   if (!plistInstalled) {
     needsRoot = true;
-    add({ code: "daemon_missing", name: "LaunchDaemon", status: "fail", detail: `${DAEMON_PLIST_PATH} isn't installed`, fix: "run `keyloom remap setup`, then the root command it prints" });
+    add({ code: "daemon_missing", name: "LaunchDaemon", status: "fail", detail: `${DAEMON_PLIST_PATH} isn't installed`, fix: "run `keyloom remap setup`" });
   } else add({ code: "daemon_missing", name: "LaunchDaemon", status: "ok", detail: `${DAEMON_LABEL} is installed` });
 
-  // The daemon runs keyloom's root-owned copy of kanata (D-498). A kanata upgraded since setup isn't what the daemon runs.
   if (plistInstalled && bin) {
-    const setUpAgain = "run `keyloom remap setup`, then the root command it prints";
+    const setUpAgain = "run `keyloom remap setup`";
+    const installedPlist = await probe.readText(DAEMON_PLIST_PATH);
+    const missingSafeCfg = installedPlist !== undefined && !plistNames(installedPlist, paths.safe);
     if (!probe.exists(ROOT_KANATA_PATH)) {
       needsRoot = true;
       add({ code: "daemon_outdated", name: "kanata's root copy", status: "warn", detail: `the LaunchDaemon was set up before keyloom kept its own copy of kanata at ${ROOT_KANATA_PATH}, so it runs a kanata your account can replace`, fix: setUpAgain });
-    } else if (probe.fileHash) {
-      const [onPath, copy] = await Promise.all([probe.fileHash(bin), probe.fileHash(ROOT_KANATA_PATH)]);
-      if (onPath === undefined || copy === undefined) add({ code: "kanata_updated", name: "kanata's root copy", status: "unknown", detail: `couldn't compare ${bin} with ${ROOT_KANATA_PATH}` });
-      else if (onPath === copy) add({ code: "kanata_updated", name: "kanata's root copy", status: "ok", detail: `${ROOT_KANATA_PATH} is the same kanata as ${bin}` });
-      else {
-        copyVersion = await probe.kanataVersion(ROOT_KANATA_PATH);
-        const was = `the LaunchDaemon still runs the copy at ${ROOT_KANATA_PATH} (${copyVersion ?? "an unknown version"})`;
-        if (looksLikeHomebrewUpdate(real ?? bin, version, copyVersion)) {
-          needsRoot = true;
-          add({ code: "kanata_updated", name: "kanata's root copy", status: "warn", detail: `Homebrew updated kanata to ${version} at ${real ?? bin}; ${was}`, fix: setUpAgain });
-        } else {
-          add({
-            code: "kanata_replaced", name: "kanata's root copy", status: "warn",
-            detail: `kanata at ${real ?? bin} (${version ?? "an unknown version"}) changed outside Homebrew; ${was}`,
-            fix: cellarVersion(real ?? bin) !== undefined ? "brew reinstall kanata" : "if you installed this kanata yourself, run `keyloom remap setup`, then the root command it prints",
-          });
+    } else {
+      let binaryReplaced = false;
+      if (probe.fileHash) {
+        const [onPath, copy] = await Promise.all([probe.fileHash(bin), probe.fileHash(ROOT_KANATA_PATH)]);
+        if (onPath === undefined || copy === undefined) add({ code: "kanata_updated", name: "kanata's root copy", status: "unknown", detail: `couldn't compare ${bin} with ${ROOT_KANATA_PATH}` });
+        else if (onPath === copy) add({ code: "kanata_updated", name: "kanata's root copy", status: "ok", detail: `${ROOT_KANATA_PATH} is the same kanata as ${bin}` });
+        else {
+          copyVersion = await probe.kanataVersion(ROOT_KANATA_PATH);
+          const was = `the LaunchDaemon still runs the copy at ${ROOT_KANATA_PATH} (${copyVersion ?? "an unknown version"})`;
+          const kept = probe.isKeptKanata?.(real ?? bin) === true;
+          if (kept || looksLikeHomebrewUpdate(real ?? bin, version, copyVersion)) {
+            needsRoot = true;
+            add({ code: "kanata_updated", name: "kanata's root copy", status: "warn", detail: `${kept ? "keyloom downloaded kanata" : "Homebrew updated kanata to"} ${version ?? "an unknown version"} at ${real ?? bin}; ${was}`, fix: setUpAgain });
+          } else {
+            binaryReplaced = true;
+            add({
+              code: "kanata_replaced", name: "kanata's root copy", status: "warn",
+              detail: `kanata at ${real ?? bin} (${version ?? "an unknown version"}) changed outside Homebrew; ${was}`,
+              fix: cellarVersion(real ?? bin) !== undefined ? "brew reinstall kanata" : "if you installed this kanata yourself, run `keyloom remap setup`",
+            });
+          }
         }
+      }
+      if (missingSafeCfg) {
+        if (!binaryReplaced) needsRoot = true;
+        add({ code: "daemon_outdated", name: "LaunchDaemon", status: "warn", detail: "the LaunchDaemon was set up before keyloom registered safe.kbd for kanata 1.13 Disable remapping", fix: setUpAgain });
       }
     }
   }

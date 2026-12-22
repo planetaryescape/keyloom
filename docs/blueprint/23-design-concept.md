@@ -1,6 +1,20 @@
 # 23: Design concept: the keyboard under the light
 
-Status: adopted, 2026-10-16 (D-260). BK approved the comps: "Yes, build it". Design loop round 1 (2026-12-02) gave the boards lit cases, glass covers and metal legs, and made pegboard boards fill their cells (D-674); the review panel's head names its state (D-670). Round 2 (2026-12-03) took amber out of Inspect: hold-taps are cyan (D-680). Round 3 (2026-12-03) makes a blocked proposal's way forward its primary action (D-688) and puts a disabled key-card Apply's reason beside it (D-689). Round 4 (2026-12-03) changed the review source label to plain text (D-690) and removed config-name possessives from the review lead (D-691). Round 6 reached the design loop target on v0.83.3 (`e5c5eb14`). This chapter replaces the rules in [18](18-visual-design.md) that it contradicts; each replacement is a decision in [14](14-decision-log.md) (D-260 to D-269). Behaviour stays in the domain chapters ([16](16-key-editor.md), [17](17-keyboard-sync.md), [20](20-cross-board.md), [21](21-macbook-keyboard.md), [22](22-new-keyboard.md)); this says how it should be experienced.
+Source update, 2026-12-20. Copy a hold between two visible, rectangular keys and the mark on the front edge travels to the second key. The letters stay in place. With reduced motion the new hold appears immediately (D-734).
+
+Source update, 2026-12-20. [The return guide](../research/ui-audit/layer-return/README.md) numbers both keys in the instructions and on the keyboard. Each number stays upright on a turned thumb key (D-733).
+
+Source update, 2026-12-20. The part of the key that moves tells you what changed. A whole-key swap moves both caps. **Swap taps** moves the letters and leaves the holds on the front edges. With reduced motion, the two labels change in place. [See the two kinds of swap](../research/ui-audit/swap-taps/README.md) (D-729).
+
+Source update, 2026-12-20. Opening the key card lights the space behind the keyboard. The keys keep their contrast. The MacBook has a light outline around the selected key. See the [measurements and screenshots](../research/ui-audit/key-response/README.md) (D-728).
+
+Source update, 2026-12-20. [Two quick taps](../research/ui-audit/roll-repair/README.md) play together on the keyboard and in the review. Reduced motion leaves the keys still and shows both letters (D-727).
+
+Source update, 2026-12-15. The selected key lifts from the press point. The board and its previews use the same light. Regenerate the strip with `bun run gen:keycap-light`.
+
+Source update, 2026-12-15. A selected key lifts into its card. The same key keeps its contour, colour and light in Ask. Swapping two keys shows them moving around each other while the controls stay put. The map above each cap marks where that action would land. The saved key follows the device report (D-699, D-700, D-702, D-712, D-715, D-718).
+
+Status: The key card keeps the before and after legends together after a save. The composer groups the model and Send (D-697). The Keebart Corne shows homing bars on the two index keys (D-696). D-692 updates the key card and home page in the local build (2026-12-12). Adopted, 2026-10-16 (D-260). BK approved the comps: "Yes, build it". Design loop round 1 (2026-12-02) gave the boards lit cases, glass covers and metal legs, and made pegboard boards fill their cells (D-674); the review panel's head names its state (D-670). Round 2 (2026-12-03) took amber out of Inspect: hold-taps are cyan (D-680). Round 3 (2026-12-03) makes a blocked proposal's way forward its primary action (D-688) and puts a disabled key-card Apply's reason beside it (D-689). This chapter replaces the rules in [18](18-visual-design.md) that it contradicts; each replacement is a decision in [14](14-decision-log.md) (D-260 to D-269). Behaviour stays in the domain chapters ([16](16-key-editor.md), [17](17-keyboard-sync.md), [20](20-cross-board.md), [21](21-macbook-keyboard.md), [22](22-new-keyboard.md)); this says how it should be experienced.
 
 Why it exists: BK judged the v0.19 UI twice. "It looks like a weekend project, it lacks polish, it doens't look like something that had a design team." Then: "It just feels busy", and "it's like if you describe functionality and someone just makes a thing that does exactly what you asked behaviourally and no more". The comps that this chapter adopts are in `.orchestrate/keyloom-2026-10-15/evidence/concept/` (concept.md, a-k HTML comps, shots/, motion/).
 
@@ -55,7 +69,7 @@ Firmware names, positions and revision IDs stay behind Advanced view.
 ### The journeys, end to end
 
 1. **Tell it what I want.** ⌘K from anywhere; selected keys and the layer on screen carry into the question. The proposal is drawn on the caps it touches in amber; a revision redraws it (D-452; before it, alternatives did). Apply presses the changed keys down; the sync line goes amber ("Sending to your Moonlander…") and then green. The reason is kept against those keys.
-2. **Change a key by hand.** Click it, or press it on the real keyboard and it lights on screen. The card shows the key as a big cap. Pick a hold: the board shows the draft in amber, Apply says what it will do. Enter presses the key and the light runs to the sync line.
+2. **Change a key by hand.** Click it, or press it on the real keyboard and it lights on screen. The card shows the key as a big cap. Pick a hold: the board shows the draft in amber, Apply says what it will do. Enter saves the change. The key keeps an amber dot while the card shows what happens next. The connector turns green when sync confirms this layout and revision.
 3. **Switch boards.** Click a silhouette. The new board replaces the old on the stage with its own case and layers. The ⌘K thread stays; the sync line now speaks about the new board.
 4. **A new board appears.** A card on the stage offers to put a layout on it; the fit is previewed like any proposal; nothing is sent before Apply ([22](22-new-keyboard.md)).
 

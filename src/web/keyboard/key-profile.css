@@ -1,0 +1,230 @@
+.keyboard:is([data-surface="slab"], [data-surface="wells"]):not([data-materials]) .cap:not([data-shaped="true"], [data-profile="flat"]) > .cap-seat {
+  --seat-inset: -3.2% -3.9% -4.1%;
+  background: color-mix(in srgb, var(--skirt-lo), #060911 68%);
+  box-shadow:
+    inset 0 calc(var(--u) * 0.09) calc(var(--u) * 0.14) #03061566,
+    0 1px 0.6px var(--top-rim),
+    var(--lift-shadow, 0 0 transparent);
+}
+
+.cap[data-relief] .cap-body {
+  --plastic: color-mix(in srgb, var(--top-lo), var(--skirt-lo) 38%);
+  --shade: color-mix(in srgb, var(--plastic), var(--skirt-lo) calc(29% - var(--cap-light) * 29%));
+  --print: color-mix(in srgb, var(--front), var(--legend) 74%);
+  background:
+    url("./keycap-light.png") center var(--cap-angle) / 100% 700% no-repeat,
+    color-mix(in srgb, var(--shade), white calc(var(--cap-light) * var(--cap-light) * 4.7%));
+}
+
+.cap[data-relief] .cap-body :is(.cap-front, .cap-corner, .hero-corner) {
+  color: var(--print);
+}
+
+.cap[data-relief] .cap-top {
+  background: none;
+  box-shadow: none;
+}
+
+.cap[data-relief] .cap-bleed {
+  inset: calc(var(--u) * -0.056);
+}
+
+button.cap[data-relief] .cap-top::after {
+  background: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--legend) 38%, transparent), inset 0 1px 1px #fff5;
+}
+
+.cap[data-relief][data-led="true"] .cap-body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--led) calc(var(--led-wash) * 0.6), transparent),
+    transparent 25% 73%,
+    color-mix(in srgb, var(--led) var(--led-wash), transparent)
+  );
+}
+
+.keyboard[data-surface="wells"] .cap,
+.cap[data-surface="wells"] {
+  --seat-radius: calc(var(--u) * 0.1);
+  --rear: max(0, -1 * var(--slope, 0));
+  --near: max(0, var(--slope, 0));
+}
+
+.keyboard[data-surface="wells"] .cap-body,
+.cap[data-surface="wells"] .cap-body {
+  --key-radius: calc(var(--u) * 0.09);
+}
+
+.keyboard[data-surface="wells"] .cap[data-shaped="false"] .cap-top,
+.cap[data-surface="wells"][data-shaped="false"] .cap-top {
+  top: calc(var(--u) * (0.022 + var(--rear) * 0.103));
+  bottom: calc(var(--u) * (0.202 + var(--near) * 0.074));
+  inset-inline: calc(var(--u) * 0.055);
+  border-radius: calc(var(--u) * 0.08);
+}
+
+.keyboard[data-surface="wells"] .cap[data-relief] .cap-face,
+.cap[data-surface="wells"][data-relief] .cap-face {
+  top: calc(var(--u) * (0.056 + var(--rear) * 0.129));
+  bottom: calc(var(--u) * (0.183 + var(--near) * 0.118));
+}
+
+.cap[data-keycap="red"] .cap-body {
+  background: linear-gradient(95deg, color-mix(in srgb, var(--red-skirt-hi), #210402 15%), var(--red-skirt-hi) 24%, var(--red-skirt-lo));
+}
+
+.cap[data-keycap="red"] .cap-top {
+  background: radial-gradient(115% 101% at 41% 52%, var(--red-top-hi), var(--red-top-lo) 49%, color-mix(in srgb, var(--red-top-lo), #471407 24%));
+  box-shadow: inset 0 calc(var(--u) * 0.03) calc(var(--u) * 0.11) #3e121426, inset 0 2px 1px #fff4, inset 1px 0 2px #ffdebf62;
+}
+
+.key-signal {
+  --signal: var(--pending-ink);
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: var(--signal);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.key-signal rect {
+  rx: var(--key-radius);
+}
+
+.hero-cap .key-signal {
+  stroke-width: 1.75px;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--signal) 52%, transparent));
+}
+
+:is(.keyboard, .cap)[data-surface="deck"] .key-signal,
+.cap[data-rotary]:not([data-profile="flat"]) .key-signal {
+  --pending-ink: #ffb340;
+  --ok-ink: #6fdc9b;
+}
+
+.cap[data-keycap="red"] .key-signal {
+  --pending-ink: #ffdf91;
+  --ok-ink: #a4ffd0;
+}
+
+.cap[data-profile="flat"] .key-signal {
+  --pending-ink: #653200;
+  --ok-ink: #03542e;
+  stroke-width: 4px;
+}
+
+.hero-cap[data-shaped="true"] .key-signal {
+  stroke-width: 4px;
+}
+
+.key-signal[data-step="building"] {
+  stroke-dasharray: 0.07 0.18;
+  stroke-dashoffset: 0.063;
+}
+
+.key-signal[data-step="restarting"] {
+  stroke-dasharray: 0.13 0.12;
+  stroke-dashoffset: 0.093;
+}
+
+.key-signal[data-step="writing"] {
+  stroke-dasharray: 0.195 0.055;
+  stroke-dashoffset: 0.1255;
+}
+
+.key-signal[data-step="verifying"] {
+  stroke-dasharray: 0.23 0.02;
+  stroke-dashoffset: 0.143;
+}
+
+.key-signal[data-step="confirmed"] {
+  --signal: var(--ok-ink);
+  stroke-dasharray: 0.25 0;
+  stroke-dashoffset: 0.153;
+}
+
+button.cap[data-travelling] {
+  z-index: 7;
+}
+
+button.cap[data-travelling] .cap-body {
+  pointer-events: none;
+}
+
+button.cap:is([data-travelling="tap"], [data-travelling="hold"]) .cap-body,
+button.cap[data-travelling="hold"] .cap-front {
+  overflow: visible;
+}
+
+button.cap[data-travelling="hold"] .cap-front,
+button.cap[data-travelling="tap"] .cap-face :is(.cap-tap, .cap-detail) {
+  isolation: isolate;
+}
+
+button.cap[data-travelling="hold"] .cap-front::before,
+button.cap[data-travelling="tap"] .cap-face :is(.cap-tap, .cap-detail)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -0.28em -0.42em;
+  border-radius: 0.35em;
+  background: var(--top-hi);
+  box-shadow: 0 0 0 1px var(--pending-ink), 0 3px 8px rgb(0 0 0 / 25%);
+  animation: carry-tap 390ms ease-in-out both;
+}
+
+button.cap[data-travelling="hold"] .cap-front::before {
+  inset: -0.3em 0;
+}
+
+@keyframes carry-tap {
+  0%, 73%, 100% { opacity: 0; }
+  15%, 50% { opacity: 1; }
+}
+
+button.cap[data-travelling=""] .cap-seat::before {
+  content: "";
+  position: absolute;
+  inset: 22%;
+  border-radius: 16%;
+  background:
+    linear-gradient(var(--skirt-hi) 0 0) center / 46% 15% no-repeat,
+    linear-gradient(var(--skirt-hi) 0 0) center / 15% 46% no-repeat,
+    var(--skirt-lo);
+  box-shadow: inset 0 1px 0 var(--top-rim), 0 1px 2px #0006;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .key-signal {
+    transition: stroke 160ms ease-out, stroke-dasharray 230ms var(--ease-out), stroke-dashoffset 230ms var(--ease-out);
+  }
+
+  button.cap[data-verified="true"] .cap-body {
+    animation: received-key 780ms ease-out;
+  }
+
+  @keyframes received-key {
+    0% { filter: drop-shadow(0 0 0 transparent); }
+    25% { filter: drop-shadow(0 0 calc(var(--u) * 0.22) var(--ok)); }
+    100% { filter: drop-shadow(0 0 0 transparent); }
+  }
+
+  .keyboard button.cap:is(:active, [data-dragging], [data-drop="true"]) {
+    will-change: transform;
+  }
+
+  .keyboard button.cap[data-drop="true"] .cap-body {
+    transform: translateY(calc(var(--u) * -0.085)) scale(1.055);
+  }
+}

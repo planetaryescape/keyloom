@@ -3,6 +3,13 @@ import type { GeometryKey } from "../../boards/schema.ts";
 
 export type Direction = "left" | "right" | "up" | "down";
 
+export const ARROWS: Record<string, Direction> = {
+  ArrowLeft: "left",
+  ArrowRight: "right",
+  ArrowUp: "up",
+  ArrowDown: "down",
+};
+
 interface Point {
   x: number;
   y: number;

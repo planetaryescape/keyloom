@@ -1,8 +1,73 @@
 # 10: CLI
 
-Status: CLI built, including layout export, layout settings, board geometry, provider selection, review-finding controls and deterministic workload evaluation/comparison (D-470). The [audit closeout](../research/blueprint-audit-closeout.md) records earlier verification, and [workload evidence](../research/workload-evaluator.md) covers the new evaluator. Use the installed version's `--help` to check availability. Round 3 (D-512): failures name the command that gets past them, and `doctor --restart-docker` also restarts a Colima that won't start (D-511). The page's Fix Colima's files has no command of its own: `doctor` prints Colima's command, as `remap setup` does for kanata, or, while a file in `~/.colima` has a second name, says why it holds the command back (D-533, D-493). Round 8 (D-543): in that held case `doctor` names where Fix Colima's files is (Build and flash in `keyloom serve` or the desktop app) and prints Colima's stop on its own; a full Docker disk's build error still names `docker builder prune`, which the page runs for you.
+Source update, 2026-12-20. Use `copyHold` in `keyloom change check` to preview a hold and its timing on another key. `from` and `to` are slots. `keyloom change show` names both positions and says which tap stays put (D-734).
+
+Source update, 2026-12-20. `keyloom review show` can name the keys to hold and tap when a ZMK layer lacks a direct return key (D-733).
+
+Source update, 2026-12-20. If keyloom finished writing the current revision but could not confirm it, `keyloom sync status` gives the command to check that write (D-731).
+
+Source update, 2026-12-13. QMK now gets the same 100 ms before the first key in `keyloom emulate` and Typing lab. Report times still start at the first keypress (D-708).
+
+Status: `keyloom live` controls the running server and its open windows (D-722). The existing offline commands still work without a server. For the original checks, see the [audit closeout](../research/blueprint-audit-closeout.md) and [workload evidence](../research/workload-evaluator.md).
 
 The CLI is the canonical surface (D-030, taken from spotuify). Everything the web app can do, a `keyloom` subcommand can do, and both call the same core modules ([01](01-architecture.md)). The CLI is how coding agents check their own work while building keyloom, and how BK or an agent scripts it. A feature that exists only in the web app is incomplete.
+
+## Control a running Keyloom session
+
+If the desktop app is open, use its data directory. Otherwise, run `keyloom serve --no-open` in a separate terminal. Use the same `--data-dir` on both commands. A server can sync an edit to a keyboard automatically. Use a scratch directory for experiments.
+
+```sh
+keyloom live --help
+keyloom live actions
+keyloom live layouts
+keyloom live configs --archived 1
+```
+
+`actions` lists the server commands as JSON. Read each path parameter in order as a positional argument. Pass query fields as options. For example, `configs/:config/compare?to` takes `keyloom live compare "$config" --to "$revision"`.
+
+For commands with JSON input, use `--schema` to see the fields without sending a request. Use `--input file.json` or pipe JSON to `--input -`. Keep credentials out of shell arguments and history.
+
+```sh
+keyloom live parse-binding synchronized --schema
+printf '%s\n' '{"expression":"KC_A"}' | keyloom live parse-binding synchronized --input -
+```
+
+On the synchronized Moonlander example, the result contains `{"kind":"key","code":"A"}`. Replace `synchronized` with the layout name or ID from `live layouts`. To validate edits before saving, compare `live check "$layout" --schema` and `live apply "$layout" --schema`. Send the proposed edits to `check` first. Apply only after you review the result.
+
+Live commands return the server's JSON. A failed request writes the error to stderr and exits with a nonzero code. A lost reply leaves the outcome unknown. Check the state before you retry a write. The commands `events`, `agent-events` and `chat` stream server-sent events. Stop watching with Ctrl-C. To cancel a job, use its cancel command.
+
+| Task | Command |
+|---|---|
+| Watch sync and layout changes | `keyloom live events` |
+| Check a build | `keyloom live build-status "$build"` |
+| Stop a build | `keyloom live build-cancel "$build"` |
+| Save firmware to a new file | `keyloom live artifact "$build" --out firmware.bin` |
+| Check a flash | `keyloom live flash-check "$flash"` |
+| Stop waiting for a bootloader | `keyloom live flash-cancel "$flash"` |
+| Check Docker | `keyloom live docker` |
+| Read the restart log | `keyloom live docker-log` |
+| Find the Keyloom log | `keyloom live log` |
+
+`live import` accepts the original file with `--input` and requires `--board`. For stdin, also pass `--filename`. Use `live keyboard-contribute --input board.json --out contribution.zip` to save a board archive. Both download commands refuse to overwrite files.
+
+### Control a specific window
+
+Open the updated app or a page served by the updated server. Run `keyloom live windows` and set `window` to one of the returned IDs. An empty list means that no page is connected. The other server commands work without a page.
+
+```sh
+keyloom live window "$window" --schema
+printf '%s\n' '{"action":"inspect"}' | keyloom live window "$window" --input -
+```
+
+Inspection returns visible text and numbered controls. It can include private layout and conversation data. Use a target from the latest inspection of that window. For example, if target 3 opens the keyboard, run the following command.
+
+```sh
+printf '%s\n' '{"action":"click","target":3}' | keyloom live window "$window" --input -
+```
+
+Inspect again to check the result. `dispatched` means the page received the event. The action can still fail or need confirmation. Each inspection replaces the previous targets. Reloading the page changes the window ID. A sleeping tab can stay listed. If a window times out, bring it to the front and inspect it again. The page discards actions that arrive after five seconds.
+
+Use `fill` with `value`, `key` with `key` and optional `code`, or `drag` with a destination target in `to`. The other actions are `hover`, `leave`, `focus`, `blur` and `contextmenu`. Use the file commands for uploads and downloads. Browser permission prompts, operating system authorisation and physical keyboard steps still require a person.
 
 ## Command tree
 
@@ -10,21 +75,21 @@ Encoder turns use `setSensorBindings` through `change check`, `change propose` a
 
 ```
 keyloom
+  live <command>                           control the running server or an open window; see Control a running Keyloom session
   serve [--port 4477] [--no-open]          start the local web app and open it in the browser (also: web)
                                            [--reuse | --replace] [--client-protocol N]   see Serving beside another keyloom
   boards list                              boards keyloom has definitions for
   boards show <board>                      physical keys, hands, firmware, build and flash recipe
   boards check <dir>                       validate a board definition (for contributors, 04)
   boards geometry <board-or-dir>           regenerate geometry.json from the pinned firmware tree
-  keyboard list                            your keyboard collection, including removed boards that can be restored
-  keyboard remove <board>                  stop managing a keyboard; keep configs and history; never flash
-  keyboard restore <board>                 bring back a removed keyboard, with sync paused
-  keyboard contribute <board> [--as M/B] --out <dir>   package a board-only contribution folder; publishes nothing
+  keyboard list                            your keyboards, including removed ones you can restore
+  keyboard remove|restore <board>          stop managing a keyboard, or bring it back with sync paused; never flashes
+  keyboard contribute <board> --out <dir> [--as <maker/keyboard>]   package a board-only contribution; publishes nothing
   keyboard detect [--search T]             the QMK and ZMK keyboards on USB: the board keyloom has, or ranked candidates with the reasons (22)
-  keyboard add --candidate C [--home-row N] [--layout L] [--controller B]   derive a board from the firmware tree, check it, store it in the data directory
-  keyboard put <layout> --on <board> [--name N]   map a layout onto that board as proposals on a new config; nothing is applied or flashed
+  keyboard add --candidate C [--home-row N] [--layout L] [--controller B] [--force]   derive a board from the firmware tree, check it, store it in the data directory
+  keyboard put <layout> --on <board> [--name N] [--placements <pairs...>] [--layers <layers...>] [--activities <ids>]   map a layout onto that board as proposals on a new config; nothing is applied or flashed
 
-  import --board <board> <file> [--name N] import an existing layout; prints the new layout ID and an import report
+  import --board <board> <file> [--name N] [--activities <ids>]   import an existing layout; prints the new layout ID and an import report
   layout list
   layout recent                            the boards on the home wall: up to four, most recently opened (or edited) first
   layout show <layout> [--layer L] [--rev R]   grid per layer, or the IR with --format json; L is the layer's number from 1, its ID or its name (D-683)
@@ -32,7 +97,7 @@ keyloom
   layout export <layout> [--rev R] --out <file.json>
   layout upgrade <layout>                 read recognised kept Oryx colours and tap dances into the model
 
-  change check <layout> --ops <file|->     validate ops against head; prints the ValidationResult (07)
+  change check <layout> --ops <file|-> [--base <revision>]   validate ops against head; prints the ValidationResult (07)
   change propose <layout> --ops <file|-> --explain <text> [--reason <text>]   save an editor-style change set; --reason is remembered when it is applied
   change list <layout> [--status proposed]
   change show <cs>                         ops, explanation, trade-offs, validation, reminders
@@ -40,7 +105,7 @@ keyloom
   change reject <cs>
   undo <layout> [--rev R]                  undo the head; --rev asserts the expected head, not a restore target
 
-  chat <layout> [--conversation C] [--select L:12,13,14] <message>
+  chat [layout] [message] [--message TEXT] [--conversation C] [--select L:12,13,14] [--provider P]
                                            one agent turn; streams the reply; prints any proposals
   conversations list <layout>
   conversations show <conversation>         stored public messages and working details
@@ -51,11 +116,14 @@ keyloom
   agent answer <run> <question-tool-id> <text> --request-id <id>
   agent cancel <run-or-request>             request Stop; committed preparation remains
   agent cancel <request-id> --request       save Stop even before the request is accepted
+  provider use openai --base-url URL --model M [--key-stdin | --forget-key] [--json]
   provider status [--json]                 active provider/model and credential availability; no generation
-  provider use <provider> [--model M]      save the default for new conversations in config.json
-  provider key set|forget <provider>       save a validated key from stdin in the system keyring, or remove it
+  provider use <provider> [--model M]       save the default for new conversations in config.json
+  provider key set|forget <provider>       save a checked key from stdin in the system key store, or remove it (D-496)
   review [layout] [--run] [--force] [--provider P] [--activities prose,shortcuts|none]
                                              show saved review; selected tests need Docker; --run can call a model
+  review rolls [layout] [--finding <id>] [--json]   preview a local fix for accidental home-row modifiers
+  review rolls [layout] --finding <id> --apply --base <revision>   save one preview
   review fix [layout] [--provider P]         one agent run for all visible problems and hints (legacy)
   review fix [layout] --finding <id> [--draft] [--provider P]   request or print a repair for one current visible finding
   review dismiss|restore <item> [--layout L]   hide or restore a finding
@@ -85,11 +153,12 @@ keyloom
                                            test an existing config without recording or changing it
   workload compare <layout> --ops <file|-> [--builtin S | --suite <file>] [--rev R] [--board-rev B]
                                            compare a supplied patch in memory
+  flash ... --volumes-root <dir>            where UF2 boot drives appear, for boards that flash to a drive
   flash ... --wait <minutes>                how long to wait for a bootloader key press (1 to 60, default 2)
   flash --reboot-only [--board B]          only restart the attached keyboard into its bootloader (keyloom firmware only)
   flash --reboot-only --board B --half H  ZMK: ask one half (left|right) to restart; the bootloader is not verified
   flash --check <flash>                    read which build the keyboard runs now, for a flash that wasn't verified; flashes nothing (D-501)
-  sync <layout> [--wait]                   build the head, flash it hands-free and check the keyboard came back running it
+  sync run <layout> [--wait]               build the head, flash it hands-free and check the keyboard came back running it
   sync status                              each board's state, and the config on its keyboard
   config list [--board B] [--archived]     a board's configs, marking the one on the keyboard
   config new <name> --from <config> [--rev R | --from-version V] | --from import <file> --board B | --blank --board B
@@ -105,13 +174,30 @@ keyloom
   doctor [--device-helper-only]            installed helper; normally also Docker, checkouts, keyboards, API key and database
   doctor --start-docker                    the same, starting Docker Desktop, Colima or the service first when it isn't running
   doctor --install-docker                  the same, installing Docker first (Colima, with Homebrew on a Mac) and starting it, only where there is no Docker (D-500)
-  doctor --download kanata|zapp            on a Mac without Homebrew: download the pinned release, verify SHA-256, and check
+  doctor --download kanata|zapp            on a Mac without Homebrew: download the pinned release and check its SHA-256 first
   doctor --restart-docker                  the same, quitting and reopening the Mac app that refuses this account Docker's socket; a working Docker is left alone (D-499)
 ```
 
 `<board>` is a board ID, such as `zsa/moonlander` or `moergo/glove80`. `<layout>` takes the `lay_` ID or the layout's name, provided the name is unique.
 
 `layout history` and `layout delete` were planned names, not implemented aliases. Use `version list <config>` for history and `config delete <config> <name>` for guarded deletion. `boards check --offline` checks local files without fetching the pinned geometry.
+
+### Stop a quick pair of letters from turning into a shortcut
+
+```sh
+keyloom review rolls Travel --format table
+keyloom review rolls Travel --json
+```
+
+Replace `Travel` with your config name or ID. The table lists the affected keys, how long to wait for a one-handed shortcut and the command to save that preview. Check the scope first. QMK's setting covers tap-holds on **every layer**. A fix for a ZMK or Kanata config lists just the affected letters.
+
+```sh
+keyloom review rolls Travel --finding <finding-id> --apply --base <base-revision-id>
+```
+
+Use the command from the table. It includes the absolute path to your data directory if you passed `--data-dir`. Without `--apply`, this command only previews. Saving needs both `--base` and `--finding`, even for a single hint. Another window can hide a hint without changing the revision. A missing hint ID or base exits with code 2. A changed base exits with code 5. Preview again if the config changed or the hint was hidden. One Undo restores the previous config. Your usual sync settings still apply.
+
+The preview JSON includes `layout_id`, `base_revision_id` and `previews`. Each entry has `finding_id`, `summary`, `scope` (`letters` or `layout`), `tradeoff`, `keys`, `ops` and `validation`. An empty list means no visible hint qualifies. The save result includes `layout_id`, `revision_id`, `change_set_id` and `validation`. Use `--format ids` for finding IDs in a preview or the new revision ID after saving.
 
 ### Request a repair for one review finding
 
@@ -261,11 +347,13 @@ The key script (`src/firmware/emulate/script.ts`) numbers keys as the editor doe
 
 `keyloom sync status` prints a row per board that has a layout: `{ board_id, board_name, layout_id, layout_name, config_id, config_name (the config on the keyboard), other_configs, head_revision_id, state, needs_mac, step, changes, why, error, instruction, reason, detail, auto_sync: { on, choice, paused, proven, proven_at }, last_sync }`. `state` is `in_sync`, `syncing`, `behind`, `needs_hand`, `not_connected` or `not_keyloom`. `needs_mac` is true for the MacBook keyboard when keyloom isn't running on a Mac. The table says the web's words for the MacBook: "needs a Mac" first, then kanata's states, such as "kanata isn't running" (D-685). It reads physical keyboards over USB and the MacBook through kanata, so it reports the keyboards as they are now. It exits 0 whatever it finds.
 
+When a board has sync history, `last_sync` includes `build_id`, `flash_id` and `error_code`. For a completed write of the current revision with `error_code` of `not_confirmed`, run `keyloom flash --check <flash_id>`. This reads the keyboard without rewriting it. The previous sync keeps its original outcome.
+
 `keyloom autosync on|off|pause|resume|status <board>` prints `{ board_id, auto_sync: "on"|"off", choice, paused, proven, proven_at }`. `on` before a flash keyloom did by itself was verified is exit 2, with how to get one. The choice lives in the database, so a running `keyloom serve` sees it at its next look.
 
 ## review shows what keyloom found in a config
 
-`keyloom review [layout]` prints the newest review of the config in plain words: problems, suggestions, hints, what the last revision fixed, what was checked and how the agent's part went. `--run` makes the head's review now and waits for the agent (it needs a model provider; the checks run without one), `--force` runs the agent again on a revision it already looked at, `--provider` picks the model as for `chat`. JSON is `{ layout_id, head_revision_id, stale, review }`, where `review` is null before any, and otherwise `{ id, layout_id, revision_id, trigger, checked_at, checks, ai: { status, reason, model }, items: [{ id, source, kind, severity, code, title, body, keys, layers, proposal_id, fixes, dismissed_at }], fixed }`; `title` and `body` keep the `{key:…}` and `{layer:…}` markers. `--format ids` prints the item ids. [27](27-board-review.md) has the design.
+`keyloom review [layout]` shows local checks of the saved layout if the full review is missing or out of date (D-726). A blank import waits for a layout to copy. When a current review exists, the command prints its problems, suggestions, hints, what the last revision fixed, what was checked and how the agent's part went. `--run` makes the head's review now and waits for the agent (it needs a model provider; the checks run without one), `--force` runs the agent again on a revision it already looked at, `--provider` picks the model as for `chat`. JSON can include `local` with `revision_id`, `summary` and `items` alongside `{ layout_id, head_revision_id, stale, review }`, where `review` is null before any, and otherwise `{ id, layout_id, revision_id, trigger, checked_at, checks, ai: { status, reason, model }, items: [{ id, source, kind, severity, code, title, body, keys, layers, proposal_id, fixes, dismissed_at }], fixed }`; `title` and `body` keep the `{key:…}` and `{layer:…}` markers. `--format ids` prints the item ids. [27](27-board-review.md) has the design.
 
 `review --run --activities prose,shortcuts` remembers explicit workload activities and independently tests the review's suggestions (D-473). Choices are `prose`, `typescript`, `python`, `json`, `shell`, `shortcuts`; no activities are assumed. `--activities` requires `--run`, implies a fresh look at this revision, and `none` turns tests off. A config with activities also runs them on later automatic reviews. Baseline tests need Docker but not a model; suggestions still need one. Invalid/duplicate IDs exit 2. Execution availability and coverage are review evidence, not a process-success proof of improvement: inspect `review.workload.status`, each task and each comparison's verdict.
 
@@ -275,7 +363,9 @@ CLI JSON adds optional `workload_activities` at the root and `workload` in the r
 
 `review dismiss <item> --layout <config>` hides a finding; `review restore` shows it again. Neither runs a model. `--layout` may be omitted only when there is one saved config. `review show` is the explicit form of the default read, and `--json` forces JSON output.
 
-`provider status` (also bare `provider`) reports `{ active, locked_by, providers }`; `active` carries provider, model and effort or is null. `provider use <provider> [--model <model>]` saves a default without generating text. Existing conversations stay pinned; a flag or `KEYLOOM_PROVIDER` can override the saved choice. Both accept `--json`. This checks availability, not whether an API key is accepted; `doctor` performs the credential read.
+## Check the default for new conversations
+
+`provider status --json` reports `active`, `locked_by`, `providers` and `key_store`. The CLI also prints a schema version. An active provider can still need setup. `provider use <provider> [--model <model>]` saves a default without generating text. A flag or `KEYLOOM_PROVIDER` can override the saved choice. Existing conversations keep their provider and any recorded model. [Older chats without a model ID](19-model-providers.md#choosing-a-provider) can use a new default. See [Connect a model](../connect-a-model.md) for the compatible server options and a check that sends a request.
 
 ## config and version keep several layouts per board and go back to old ones
 
@@ -296,7 +386,7 @@ keyloom --data-dir /tmp/keyloom-doctor-scratch doctor --device-helper-only --for
 
 The flag skips database, provider, Docker, USB/serial discovery and remapper probes. Without it, doctor keeps those checks and adds the helper row. A successful helper check verifies the embedded manifest/hash, exact release/protocol/target handshake, ping, shutdown acknowledgement and observed child exit. It does not check device permissions or enumerate keyboards.
 
-JSON retains `{ schema_version, ok, checks }`. The `device helper` row adds `deviceHelper: { available, hostVersion, protocol, target, capabilities, helperVersion?, helperSha256?, code? }`. On Apple Silicon Macs, the paired helper advertises `hid.list`, `hid.open`, `hid.write`, `serial.list`, `serial.open`, `serial.touch.1200` and `serial.touch.1201` (D-433). Intel Macs, Linux and Windows advertise `capabilities: []`. A source/dev invocation has no helper asset: it reports `not_bundled` as a warning, without starting a process.
+JSON retains `{ schema_version, ok, checks }`. The `device helper` row adds `deviceHelper: { available, hostVersion, protocol, target, capabilities, helperVersion?, helperSha256?, code? }`. On Apple Silicon the paired helper advertises `hid.list`, `hid.open`, `hid.write`, `serial.list`, `serial.open`, `serial.touch.1200` and `serial.touch.1201` (D-433). On Intel Macs, Linux and Windows it advertises `capabilities: []`. A source/dev invocation has no helper asset: it reports `not_bundled` as a warning, without starting a process.
 
 An invalid installed pair sets `ok: false` and exits 1, matching doctor's existing failed-check convention. Stable helper codes are `version_mismatch`, `integrity_error`, `unsafe_cache`, `protocol_error`, `timeout`, `helper_exited` and `helper_unavailable`. The helper exchange has a two-second deadline; cleanup has separate bounded waits and terminates a stalled child. Error output contains no helper payload or stderr text.
 
@@ -393,7 +483,7 @@ Moonlander -> Corne
   and 104 more
 8 combos copied
 4 layer keys had nowhere of their own and were placed on free keys
-2 layer keys could not be placed: the layer has no way back on this board
+2 layer keys could not be placed. Their layers need a direct return key on this board.
 left out:
   LED colours were not carried: ...
   5 firmware settings on Moonlander daily (timings, features) were not carried; set them for this board once it works

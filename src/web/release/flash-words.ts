@@ -2,6 +2,7 @@
 // Pure, so the wording is tested without a browser.
 import type { BoardSync, FlashCheckResponse, FlashErrorCode } from "../../api/http.ts";
 import type { SettingsPaneName } from "../../api/system-remapper.ts";
+import { revisionSync, unconfirmedWrite } from "../sync/revision-sync.ts";
 import { wayOutFor } from "../shell/unexpected.ts";
 
 /**
@@ -166,7 +167,7 @@ export type AfterApply = {
   /** The same news in a few words, for the Applied toast that follows an Apply from chat. */
   toast: string;
   /** `open_status` opens the keyboard's status, where kanata's setup checklist is; `replace_foreign` the confirm that replaces kanata's config. */
-  action: { id: "apply_now" | "open_release" | "put_on" | "open_status" | "replace_foreign"; label: string } | null;
+  action: { id: "apply_now" | "open_release" | "put_on" | "open_status" | "replace_foreign"; label: string; verify?: true } | null;
 };
 
 const UNDO = "Undo above the board takes it back.";
@@ -183,16 +184,23 @@ export function afterApply(board: { firmware: string; name: string }, sync: Boar
   const name = board.name;
   const kanata = board.firmware === "kanata";
   if (sync !== undefined && sync.layoutId !== layoutId) {
-    const text = `Your ${name} runs “${sync.layoutName}”, so this one isn't on it.`;
-    const toast = `Your ${name} runs “${sync.layoutName}”.`;
+    const verified = sync.state.kind === "in_sync" && !sync.needsMac;
+    const toast = verified ? `Your ${name} runs “${sync.layoutName}”.` : `“${sync.layoutName}” is selected for your ${name}.`;
+    const text = verified ? `Your ${name} runs “${sync.layoutName}”, so this one isn't on it.` : toast;
     return board.firmware === "kanata"
       ? { lead: "Applied to this layout.", text, toast, action: { id: "put_on", label: "Put this layout on it" } }
       : { lead: "Applied to this layout.", text: `${text} ${UNDO}`, toast, action: { id: "open_release", label: "Build and flash" } };
   }
   const state = sync?.state;
-  const fresh = sync !== undefined && revisionId !== undefined && sync.headRevisionId === revisionId;
-  if (fresh && state?.kind === "in_sync") return { lead: "Applied.", text: `It is on your ${name}. ${UNDO}`, toast: `It is on your ${name}.`, action: null };
-  if (fresh && state?.kind === "syncing") {
+  const progress = revisionSync(sync, layoutId, revisionId);
+  if (progress?.kind === "confirmed") return { lead: "Applied.", text: `It is on your ${name}. ${UNDO}`, toast: `It is on your ${name}.`, action: null };
+  if (progress?.kind === "checking") return { lead: "Applied to your layout.", text: progress.detail, toast: progress.detail, action: null };
+  const write = sync && unconfirmedWrite(sync);
+  if (write) {
+    const text = "Firmware written. Check which version is running.";
+    return { lead: "Saved here.", text, toast: text, action: write.action ?? { id: "open_status", label: "Show steps" } };
+  }
+  if (progress?.kind === "syncing") {
     const now = kanata ? `keyloom is applying it to your ${name} now.` : `keyloom is putting it on your ${name} now.`;
     return { lead: "Applied.", text: `${now} ${UNDO}`, toast: now, action: null };
   }
@@ -217,8 +225,16 @@ export function afterApply(board: { firmware: string; name: string }, sync: Boar
     return { lead: "Applied to your layout.", text: `It isn't on your ${name} yet. ${UNDO}`, toast: `It isn't on your ${name} yet.`, action: { id: "apply_now", label: "Apply now" } };
   }
   if (autoRuns) return { lead: "Applied.", text: `Auto-sync builds it and puts it on your ${name} by itself. ${UNDO}`, toast: `Auto-sync puts it on your ${name}.`, action: null };
+  if (state?.kind === "not_connected" && state.firstFlash) {
+    const toast = `Flash once to detect your ${name}.`;
+    return { lead: "Applied to your layout.", text: `${toast} ${UNDO}`, toast, action: { id: "open_release", label: "Build and flash" } };
+  }
   if (auto && state?.kind === "not_connected") {
     return { lead: "Applied.", text: `Auto-sync puts it on your ${name} when you connect it by USB. ${UNDO}`, toast: `Auto-sync puts it on your ${name} when you connect it by USB.`, action: null };
+  }
+  if (state?.kind === "not_connected") {
+    const toast = `Connect your ${name} by USB.`;
+    return { lead: "Applied to your layout.", text: `${toast} ${UNDO}`, toast, action: { id: "open_release", label: "Build and flash" } };
   }
   return { lead: "Applied to your layout.", text: "It isn't on your keyboard yet, and Undo above the board takes it back.", toast: "It isn't on your keyboard yet.", action: { id: "open_release", label: "Build and flash" } };
 }

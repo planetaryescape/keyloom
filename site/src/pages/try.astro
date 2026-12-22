@@ -1,0 +1,38 @@
+---
+import { Image } from "astro:assets";
+import proposal from "../assets/screens/proposal.webp";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="canonical" href="https://keyloom.planetaryescape.xyz/" />
+    <title>Try keyloom's editor</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <script is:inline>
+      if (window !== window.parent && window.name === "") {
+        window.name = "editor";
+        location.reload();
+      }
+      (() => {
+        const outer = window.parent.document.documentElement;
+        const match = () => {
+          const own = outer === document.documentElement ? null : outer.dataset.theme;
+          if (own) document.documentElement.dataset.theme = own;
+        };
+        match();
+        new MutationObserver(match).observe(outer, { attributes: true, attributeFilter: ["data-theme"] });
+      })();
+    </script>
+  </head>
+  <body>
+    <noscript>
+      <p class="still-words">You need JavaScript to change a key here. This is what it looks like in the app.</p>
+      <Image class="still" src={proposal} width={1600} loading="eager" alt="keyloom showing a Moonlander layout with a change waiting beside the keys." />
+    </noscript>
+    <div id="bench"></div>
+    <script src="../try/main.tsx"></script>
+  </body>
+</html>

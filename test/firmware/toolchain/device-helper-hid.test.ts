@@ -227,20 +227,33 @@ describe.skipIf(!binary)("native synthetic-only HID through real TS client", () 
   }, 15000);
   test.skipIf(process.env.KEYLOOM_TEST_HID_SOAK !== "1")("ten-minute sustained synthetic report stream stays ordered and closes", async () => {
     const client = await connect();
-    let reports = 0, writes = 0;
+    let reports = 0, writes = 0, outOfOrder = 0;
     const before = launches;
     try {
       const transport = helperHidTransport(client);
       const target = (await transport.list())[0];
       if (!target || !transport.openSession) throw new Error("missing synthetic endpoint");
-      const session = await transport.openSession(target, () => { reports++; });
-      const until = performance.now() + 600_000;
-      while (performance.now() < until) { await session.write(new Uint8Array(32)); writes++; await Bun.sleep(50); }
+      const session = await transport.openSession(target, (report) => {
+        if (Buffer.from(report).readUInt32LE(4) !== reports) outOfOrder++;
+        reports++;
+      });
+      let next = performance.now();
+      const until = next + 600_000;
+      while (performance.now() < until) {
+        const report = Buffer.alloc(32);
+        report.writeUInt32LE(writes, 4);
+        await session.write(report);
+        writes++;
+        const now = performance.now();
+        next = Math.max(next + 50, now);
+        await Bun.sleep(Math.ceil(next - now));
+      }
       await session.close();
       expect(reports).toBe(writes);
+      expect(outOfOrder).toBe(0);
       expect(writes).toBeGreaterThan(10_000);
       expect(launches).toBe(before);
-      console.log(JSON.stringify({ syntheticSoakMs: 600_000, writes, reports, explicitStarts: 1 }));
+      console.log(JSON.stringify({ syntheticSoakMs: 600_000, writes, reports, outOfOrder, explicitStarts: 1 }));
     } finally { await client.shutdown(); }
   }, 650_000);
 });

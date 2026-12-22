@@ -351,8 +351,10 @@ test("new-board activity review waits for the copied mapping to be applied, not 
     engine.start(); clock = Date.now() + 1000;
     await engine.tick();
     expect(engine.show(copied.config.id).review).toBeNull();
+    expect(engine.show(copied.config.id).local).toBeUndefined();
     expect(calls).toBe(0);
     applyChange(w.app, copied.proposals[0]!.changeSetId);
+    expect(engine.show(copied.config.id).local?.summary.keys).toBe(80);
     await engine.tick();
     expect(engine.show(copied.config.id).review).toMatchObject({ trigger: "apply", workload: { activities: ["prose"], baseline: [{ id: "prose-prose" }] } });
   } finally { await engine.stop(); w.app.db.close(); }

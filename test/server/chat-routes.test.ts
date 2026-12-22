@@ -26,7 +26,7 @@ async function serve(script: ScriptStep[], withModel = true) {
   const ctx = await optionOptionApp();
   const backend = appChatBackend(ctx.app, withModel ? { model: anthropicModel(fakeAnthropic(script).client) } : {});
   const server = Bun.serve({
-    port: 0,
+    hostname: "127.0.0.1", port: 0,
     fetch: async (request) => (await handleChatRoute(request, new URL(request.url).pathname, backend, TOKEN)) ?? new Response("not a chat route", { status: 404 }),
   });
   servers.push(server);
@@ -37,6 +37,7 @@ async function serve(script: ScriptStep[], withModel = true) {
 
 async function events(res: Response) {
   const text = await res.text();
+  expect(res.status, res.ok ? undefined : text).toBe(200);
   return text.split("\n\n").filter(Boolean).map((f) => {
     const data = f.split("\n").find((l) => l.startsWith("data: ")) ?? "";
     return ChatEventSchema.parse(JSON.parse(data.slice(6)));
@@ -102,7 +103,7 @@ describe("chat routes", () => {
       expect((await call("/api/chat/provider", {}, null)).status).toBe(401);
       const body = await (await call("/api/chat/provider")).json();
       expect(body.active).toBeNull();
-      expect(body.providers.map((p: { id: string }) => p.id)).toEqual(["anthropic", "openrouter", "codex"]);
+      expect(body.providers.map((p: { id: string }) => p.id)).toEqual(["anthropic", "openrouter", "codex", "openai"]);
     });
   });
 
@@ -115,6 +116,11 @@ describe("chat routes", () => {
     const saved = await call("/api/chat/provider", post({ provider: "anthropic", model: "claude-test" }));
     expect(saved.status).toBe(200);
     expect((await saved.json()).active).toMatchObject({ provider: "anthropic", model: "claude-test" });
+    const local = { provider: "openai", model: "fixture", endpoint: "http://localhost:11434/v1" };
+    expect((await call("/api/chat/provider", post({ ...local, endpoint: "http://example.org" }))).status).toBe(400);
+    const response = await call("/api/chat/provider", post(local));
+    expect(response.status).toBe(200);
+    expect((await response.json()).active).toMatchObject({ provider: local.provider, model: local.model });
   });
 
   test("a model failure after the stream opened arrives as an error event", async () => {
@@ -139,7 +145,7 @@ describe("chat routes", () => {
       retirePriority: async () => false,
     };
     const server = Bun.serve({
-      port: 0,
+      hostname: "127.0.0.1", port: 0,
       fetch: async (request) => (await handleChatRoute(request, new URL(request.url).pathname, backend, TOKEN)) ?? new Response("no", { status: 404 }),
     });
     servers.push(server);
@@ -210,7 +216,7 @@ describe("setting up a provider over the wire (D-496)", () => {
     })));
     const ctx = await optionOptionApp();
     const backend = appChatBackend(ctx.app, { verifyKey: async () => (verify === "ok" ? { status: "ok" } : { status: "rejected", reason: "invalid x-api-key" }) });
-    const server = Bun.serve({ port: 0, fetch: async (request) => (await handleChatRoute(request, new URL(request.url).pathname, backend, TOKEN)) ?? new Response("no", { status: 404 }) });
+    const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: async (request) => (await handleChatRoute(request, new URL(request.url).pathname, backend, TOKEN)) ?? new Response("no", { status: 404 }) });
     servers.push(server);
     const call = (path: string, init: RequestInit = {}) =>
       fetch(`http://127.0.0.1:${server.port}${path}`, { ...init, headers: { "x-keyloom-token": TOKEN, "content-type": "application/json", ...init.headers } });

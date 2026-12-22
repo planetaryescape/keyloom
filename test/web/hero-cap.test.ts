@@ -3,6 +3,28 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { HeroCap } from "../../src/web/card/HeroCap.tsx";
 import { loadBoardDir } from "../../src/boards/load.ts";
+import { moonlander } from "../helpers/board.ts";
+
+test.each([84, 112])("the Moonlander thumb key keeps its shortcut below the peak at %s px", async (size) => {
+  const board = await moonlander();
+  const shape = board.definition.display!.keyShapes!["59"];
+  const render = (doubleTap: { text: string; name: string } | null) => renderToStaticMarkup(createElement(HeroCap, {
+    legend: { tap: "⌃←" }, tone: "key", hold: { text: null, ghost: "hold…", name: "When held" },
+    doubleTap, tapThenHold: null, open: null, draft: false, onOpen: () => {}, label: "Control + Left", size, shape, keycap: "red",
+  }));
+  const html = render(null);
+  const value = (name: string) => Number(new RegExp(`${name}:([\\d.]+)px`).exec(html)?.[1]);
+  expect(html).toContain('data-shaped="true"');
+  expect(html.split("clip-path:path(")).toHaveLength(3);
+  expect(value("--hero-y")).toBeCloseTo(size * 0.38);
+  expect(value("font-size")).toBeGreaterThanOrEqual(11);
+  expect(value("font-size") * 1.1 + 1).toBeLessThanOrEqual(value("--hero-h") - value("--hero-front"));
+  expect(html).toContain("When tapped: ⌃←");
+  expect(html).not.toContain('class="hero-extra-slots"');
+  const withCorners = render({ text: "B", name: "When double-tapped" });
+  expect(withCorners).toContain('class="hero-extra-slots"');
+  expect(withCorners).toContain("When double-tapped: B");
+});
 
 test.each([false, true])("a short flat button keeps space for its tap, hold and corners=%s", (corners) => {
   const html = renderToStaticMarkup(createElement(HeroCap, {
@@ -72,4 +94,15 @@ test.each([84, 112])("an A+ button at %s px keeps filled slots readable", async 
     expect(html).toContain("When tapped, then held: C");
     expect(html).toContain("When double-tapped: B");
   } else expect(html).not.toContain('class="hero-extra-slots"');
+});
+
+test("the enlarged key keeps a pinned black cap or the laptop deck in a light room", () => {
+  const render = (appearance: { capTone?: "light" | "dark" | null; deck?: boolean }) => renderToStaticMarkup(createElement(HeroCap, {
+    legend: { tap: "W" }, tone: "key", hold: null, doubleTap: null, tapThenHold: null,
+    open: null, draft: true, onOpen: () => {}, label: "W", ...appearance,
+  }));
+  expect(render({ capTone: "dark" })).toContain('data-caps-room="dark"');
+  expect(render({ capTone: "light" })).not.toContain("data-caps-room");
+  expect(render({ capTone: null })).not.toContain("data-caps-room");
+  expect(render({ deck: true })).toContain('data-surface="deck"');
 });

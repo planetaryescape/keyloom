@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import type { Build, RevisionInfo } from "../../api/http.ts";
+import type { BoardSync, Build, RevisionInfo } from "../../api/http.ts";
+import { unconfirmedWrite } from "../sync/revision-sync.ts";
 import { undoChange } from "../api-write.ts";
 import type { BoardDefinition } from "../../boards/schema.ts";
 import { ReleaseDialog } from "./ReleaseDialog.tsx";
@@ -19,12 +20,13 @@ type AutoSync = { on: boolean; paused: boolean; onPause: () => void; onResume?: 
  * Build and flash for one layout: its builds, its flashes, the Docker it needs and the dialog. A board that is never built (the
  * MacBook keyboard, D-501) doesn't mount this, so it never asks for Docker's readiness or offers the dialog.
  */
-export function ReleaseHost({ token, layoutId, head, boardName, boardRevisions, autoSync, onChanged, onAskAboutBuild, children }: {
+export function ReleaseHost({ token, layoutId, head, boardName, boardRevisions, boardSync, autoSync, onChanged, onAskAboutBuild, children }: {
   token: string;
   layoutId: string;
   head: Pick<RevisionInfo, "id" | "summary">;
   boardName: string;
   boardRevisions: BoardDefinition["revisions"];
+  boardSync?: BoardSync | undefined;
   autoSync: AutoSync;
   /** Reads the layout again, after Go back made a new revision. */
   onChanged: () => Promise<void>;
@@ -43,12 +45,15 @@ export function ReleaseHost({ token, layoutId, head, boardName, boardRevisions, 
     status,
     open: (revision, failedBuildId) => {
       setTarget(revision === undefined || revision.id === head.id ? null : revision);
-      if (failedBuildId !== undefined) release.showBuild(failedBuildId);
+      const write = !revision && boardSync?.layoutId === layoutId && boardSync.headRevisionId === head.id ? unconfirmedWrite(boardSync) : null;
+      if (write?.action && write.flashId && (!failedBuildId || failedBuildId === write.action.buildId)) release.showBuild(write.action.buildId, write.flashId);
+      else if (failedBuildId !== undefined) release.showBuild(failedBuildId);
       setOpen(true);
     },
   };
   // A restart still waiting for work stops with the dialog, so it never stops Docker and builds with nothing on screen (PR #303 review).
   const close = () => {
+    if (release.openingWrite) release.cancelRead();
     release.cancelRestartWait();
     setOpen(false);
   };
@@ -63,6 +68,7 @@ export function ReleaseHost({ token, layoutId, head, boardName, boardRevisions, 
       autoSync={autoSync}
       boardName={boardName}
       boardRevisions={boardRevisions}
+      layoutId={layoutId}
       status={status}
       now={now}
       // The undo with `to` (D-170, D-502): a new revision checked against the rules, so the one that failed stays in History.

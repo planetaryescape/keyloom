@@ -7,8 +7,8 @@ import { defineTool } from "./define.ts";
 import { validationForModel } from "./validation-text.ts";
 
 const InputSchema = z.object({
-  positions: z.array(z.number().int().nonnegative()).min(1).max(100).describe("The positions to give the behaviour of their mirror-image keys, as in the Selected header or get_layout. Position numbers, for ops only; name keys to BK by legend and place."),
-  layer: z.string().min(1).describe("Layer id, name or index: the layer named in the Selected header, or the one BK is talking about."),
+  positions: z.array(z.number().int().nonnegative()).min(1).max(100).describe("The positions to give the behaviour of their mirror-image keys, as in the Selected header or get_layout. Position numbers, for ops only; name keys to the user by legend and place."),
+  layer: z.string().min(1).describe("Layer id, name or index: the layer named in the Selected header, or the one the user is talking about."),
 });
 
 export const mirrorKeysTool = (ports: AgentPorts) =>

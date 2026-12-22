@@ -29,7 +29,7 @@ async function serve() {
     ],
   });
   const backend = appLabBackend(app, scriptedLabDeps(view.board.definition, () => getLayout(app, layoutId).document, { delayMs: 5 }));
-  const server = Bun.serve({ port: 0, fetch: async (r) => (await handleLabRoute(r, new URL(r.url).pathname, backend, TOKEN)) ?? new Response("no", { status: 404 }) });
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: async (r) => (await handleLabRoute(r, new URL(r.url).pathname, backend, TOKEN)) ?? new Response("no", { status: 404 }) });
   servers.push(server);
   const call = (path: string, init: RequestInit = {}, token: string | null = TOKEN) =>
     fetch(`http://127.0.0.1:${server.port}${path}`, { ...init, headers: { ...(token ? { "x-keyloom-token": token } : {}), "content-type": "application/json", ...init.headers } });
@@ -52,10 +52,14 @@ describe("a session through the routes", () => {
     const passages = LabPassagesResponseSchema.parse(await (await call(`/api/lab/${layoutId}/passages`)).json());
     expect(passages.canRecord).toBe(true);
     expect(passages.passages.map((p) => p.id)).toContain("finger-drill");
+    expect(passages.passages.find((passage) => passage.id === "starter")?.steps?.[0]?.kind).toBe("hold");
+    expect(passages.passages.find((passage) => passage.id === "home-row-rolls")?.steps?.[0]?.kind).toBe("text");
 
-    const started = await post(`/api/lab/${layoutId}/recording`, { text: SCRIPT });
+    const started = await post(`/api/lab/${layoutId}/recording`, { text: `  ${SCRIPT.toUpperCase()}!   ` });
     expect(started.status).toBe(201);
-    RecordingResponseSchema.parse(await started.json());
+    const { recording } = RecordingResponseSchema.parse(await started.json());
+    expect(recording.passage.text).toEqual(SCRIPT);
+    expect(recording.passage.steps).toEqual([{ kind: "text", text: SCRIPT }]);
     // One keyboard, one recording.
     expect((await post(`/api/lab/${layoutId}/recording`, { text: SCRIPT })).status).toBe(409);
 
@@ -75,11 +79,15 @@ describe("a session through the routes", () => {
     const pinky = r?.fingers.find((f) => f.finger === "left-pinky");
     expect(pinky?.typos).toBeGreaterThan(0);
     expect(r?.fingers.every((f) => f.typos + f.misfires === f.errors)).toBe(true);
-    expect(r?.fingersLead).toContain("left ring is your slowest finger");
+    expect(r?.fingersLead).toContain("left ring finger was slowest at 240 ms");
     // Every space was pressed, so nothing is missed on the thumbs.
     expect(r?.counts.missed).toBe(0);
     // A suggestion carries its proposal card, so the screen's Apply is the ordinary change set apply.
     expect(r?.suggestions.some((s) => s.proposal !== null)).toBe(true);
+    const proposed = r?.suggestions.find((s) => s.proposal !== null);
+    const diff = proposed?.proposal?.validation.diff;
+    expect(proposed?.affected?.flatMap((l) => l.keys)).toHaveLength((diff?.changed.length ?? 0) + (diff?.retuned.length ?? 0));
+    expect(proposed?.affected?.some((l) => l.keys.some((key) => key.startsWith("S ")))).toBe(true);
     // Findings name the keys to mark, never the typed text.
     expect(JSON.stringify(r)).not.toContain(SCRIPT);
 
@@ -135,7 +143,7 @@ test("a start during route cancellation is refused, and a later start succeeds",
     replay: () => modelReplay(getLayout(app, layoutId).board.definition),
   };
   const backend = appLabBackend(app, deps);
-  const server = Bun.serve({ port: 0, fetch: async (r) => (await handleLabRoute(r, new URL(r.url).pathname, backend, TOKEN)) ?? new Response("no", { status: 404 }) });
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: async (r) => (await handleLabRoute(r, new URL(r.url).pathname, backend, TOKEN)) ?? new Response("no", { status: 404 }) });
   servers.push(server);
   const post = (path: string, body: unknown = {}) => fetch(`http://127.0.0.1:${server.port}${path}`, {
     method: "POST", headers: { "x-keyloom-token": TOKEN, "content-type": "application/json" }, body: JSON.stringify(body),
@@ -252,7 +260,7 @@ describe("a read-out that can't replay (R6-02)", () => {
     const view = getLayout(app, layoutId);
     const scripted = scriptedLabDeps(view.board.definition, () => getLayout(app, layoutId).document, { delayMs: 5 });
     const backend = appLabBackend(app, { ...scripted, replay: () => async () => { throw error; } });
-    const server = Bun.serve({ port: 0, fetch: async (r) => (await handleLabRoute(r, new URL(r.url).pathname, backend, TOKEN)) ?? new Response("no", { status: 404 }) });
+    const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: async (r) => (await handleLabRoute(r, new URL(r.url).pathname, backend, TOKEN)) ?? new Response("no", { status: 404 }) });
     servers.push(server);
     const post = (path: string, body: unknown = {}) => fetch(`http://127.0.0.1:${server.port}${path}`, {
       method: "POST", headers: { "x-keyloom-token": TOKEN, "content-type": "application/json" }, body: JSON.stringify(body),

@@ -15,6 +15,7 @@ import type { DecisionsBackend } from "./decisions-backend.ts";
 import { handleDecisionRoute } from "./decisions-routes.ts";
 import type { EditorBackend } from "./editor-backend.ts";
 import { MAX_IMPORT_BYTES, handleEditorRoute, isEditorPath } from "./editor-routes.ts";
+import { windowControl } from "./windows.ts";
 import { checkHost, checkToken } from "./guard.ts";
 import type { LayoutSource } from "./layout-source.ts";
 import type { SyncBackend } from "./sync-backend.ts";
@@ -81,7 +82,9 @@ const NO_IDLE_LIMIT = new Set(["/api/system/docker/start", "/api/system/docker/r
 export function startServer({ port, source, editor, chat, decisions, sync, configs, keyboards, review, lab, system, remapperSetup, restart, log, boardDev, token, open = false }: ServerOptions): RunningServer {
   const sessionToken = token ?? randomBytes(32).toString("base64url");
 
+  const windows = windowControl();
   const server = Bun.serve({
+    websocket: windows.websocket,
     hostname: "127.0.0.1",
     port,
     // The JSON routes enforce their own, smaller limit; only the upload route needs this one.
@@ -90,6 +93,14 @@ export function startServer({ port, source, editor, chat, decisions, sync, confi
       const denied = checkHost(request, boundPort());
       if (denied) return denied;
       const url = new URL(request.url);
+      if (url.pathname === "/api/windows/connect") {
+        if (request.headers.get("origin") !== url.origin || url.searchParams.get("t") !== sessionToken) return new Response("forbidden", { status: 403 });
+        if (server.upgrade(request, { data: { id: crypto.randomUUID() } })) return;
+        return new Response("upgrade required", { status: 426 });
+      }
+      if (url.pathname === "/api/windows" || url.pathname.startsWith("/api/windows/")) {
+        return checkToken(request, sessionToken) ?? windows.handle(request, url.pathname);
+      }
       if (NO_IDLE_LIMIT.has(url.pathname)) server.timeout(request, 0);
       // Before the layout routes: POST /api/layouts/:ref/chat shares their prefix. The handler checks
       // the token itself and answers null for any path that isn't a chat route.

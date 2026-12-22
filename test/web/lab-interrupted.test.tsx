@@ -8,9 +8,21 @@ import { INTERNAL_WORDS, NOT_FOUND_WORDS, UNREADABLE_WORDS } from "../../src/web
 
 const fixes = { onSync: () => {}, onOpenRelease: () => {}, onOpenInputMonitoring: () => {} };
 const baseLab = (over: Partial<Lab>): Lab => ({
-  token: "t", phase: { kind: "start" }, passages: [], canRecord: { ok: true, why: null }, sessions: [], typed: "", problem: null, problemCode: null, loadFailed: false, reload: () => {},
-  setTyped: () => {}, start: async () => {}, retry: async () => {}, stop: async () => {}, cancel: async () => {},
+  token: "t", phase: { kind: "start" }, passages: [], canRecord: { ok: true, why: null }, sessions: [], problem: null, problemCode: null, loadFailed: false, reload: () => {},
+  startPending: false, discardPending: false, deleting: null, start: async () => {}, interrupted: null, stop: async () => {}, cancel: async () => {},
   showSession: async () => {}, remove: async () => {}, openFinding: () => {}, tryFix: () => {}, again: () => {}, readAgain: null, ...over,
+});
+
+test("a focused exercise only preselects a passage and explains a missing exercise", () => {
+  const starter = { id: "starter", title: "Starter", why: "Try several keys", text: "starter" };
+  const rolls = { id: "home-row-rolls", title: "Home row rolls", why: "Try one hand", text: "asas" };
+  const show = (offered: boolean) => renderToStaticMarkup(<LabStage lab={baseLab({ passages: offered ? [starter, rolls] : [starter] })} initialPassage="home-row-rolls" boardName="Corne" phone={false} onClose={() => {}} onType={() => {}} fixes={fixes} />);
+  const present = show(true);
+  expect(present).toMatch(/<input[^>]*(?:checked=""[^>]*value="home-row-rolls"|value="home-row-rolls"[^>]*checked="")/);
+  expect(present).toContain("Start listening");
+  expect(present).toContain("Your recording stays on this computer");
+  expect(present).not.toContain("Choose another passage");
+  expect(show(false)).toContain("Choose another passage");
 });
 
 for (const phone of [false, true]) {
@@ -46,8 +58,8 @@ test("firmware keyloom didn't build offers Build and flash only, never a Sync no
   expect(html).not.toContain("Sync now");
 });
 
-test("macOS's refusal opens Input Monitoring and offers Try again, in the page's own words (R3-09)", () => {
-  expect(labFixes("permission_input_monitoring", false).map((f) => f.label)).toEqual(["Open Input Monitoring settings", "Try again"]);
+test("macOS's refusal opens Input Monitoring without recording (R3-09)", () => {
+  expect(labFixes("permission_input_monitoring", false).map((f) => f.label)).toEqual(["Open Input Monitoring settings"]);
   const server = "macOS didn't let keyloom read the keyboard. Allow keyloom in System Settings > Privacy & Security > Input Monitoring, then try again.";
   const html = renderToStaticMarkup(<LabStage lab={baseLab({ problem: server, problemCode: "permission_input_monitoring" })} boardName="Moonlander" phone={false} onClose={() => {}} onType={() => {}} fixes={fixes} />);
   expect(html).toContain("Open Input Monitoring settings");
@@ -75,8 +87,8 @@ test("a past session's fix that is no longer proposed says why instead of offeri
   expect(labFixClosed("applied")).toContain("applied already");
 });
 
-test("a keyboard connection that stopped answering offers Try again, which gets a new one (R4-03)", () => {
-  expect(labFixes("connection_lost", false)).toEqual([{ id: "retry", label: "Try again" }]);
+test("a lost connection does not add another recording button (R4-03)", () => {
+  expect(labFixes("connection_lost", false)).toEqual([]);
 });
 
 test("a connection only a restart clears offers Restart keyloom, never Try again (R5-15)", () => {
@@ -92,7 +104,7 @@ test("an incomplete recording in Earlier sessions says why it can't be read and 
   const session = (id: string, incomplete: boolean) => ({ id, layoutId: "lay", passageId: "p", startedAt: 1, endedAt: 60_001, eventCount: 3, analysed: false, warnings: [], incomplete });
   const html = renderToStaticMarkup(<LabStage lab={baseLab({ sessions: [session("a", true), session("b", false)] })} boardName="Moonlander" phone={false} onClose={() => {}} onType={() => {}} fixes={fixes} />);
   expect(html).toContain("incomplete, so it can&#x27;t be read");
-  expect(html).toMatch(/<span class="lab-past-row" data-incomplete="true">/);
+  expect(html).toMatch(/<span class="lab-past-row" data-incomplete="true" tabindex="-1">/);
   expect(html).toMatch(/<button type="button" class="lab-past-row">/);
 });
 
@@ -116,8 +128,7 @@ test("any other replay failure says so in words, keeps the recording, and offers
 
 test("a Cancel that failed, or a start refused because a recording runs, offers to stop and discard that recording, never Try again (R6-20)", () => {
   for (const code of ["cancel_failed", "recording_running"]) expect(labFixes(code, false)).toEqual([{ id: "stop_recording", label: "Stop and discard that recording" }]);
-  // Another app holding the keyboard is not a recording keyloom can stop: it keeps Try again.
-  expect(labFixes("busy", false)).toEqual([{ id: "retry", label: "Try again" }]);
+  expect(labFixes("busy", false)).toEqual([]);
   expect(labProblemText("cancel_failed", "The server didn't answer.")).toBe("keyloom couldn't stop listening, so it may still be recording your keyboard. The server didn't answer. Stopping it discards what it heard.");
   // The stop is the cancel route, which keeps nothing; the words say so before the press (D-528).
   expect(labProblemText("recording_running", "A recording is already running. Stop it first.")).toContain("nothing from it is saved");
@@ -126,24 +137,25 @@ test("a Cancel that failed, or a start refused because a recording runs, offers 
   expect(html).not.toContain("Try again");
 });
 
-test("no keyboard to listen to says to plug it in, with Try again (R7-07)", () => {
-  expect(labFixes("not_connected", false)).toEqual([{ id: "retry", label: "Try again" }]);
+test("a missing keyboard needs USB and an explicit start (R7-07)", () => {
+  expect(labFixes("not_connected", false)).toEqual([]);
   const text = labProblemText("not_connected", "no ZSA keyboard is connected", "Moonlander");
-  expect(text).toBe("keyloom can't find your Moonlander. Plug it into this computer with a USB cable, then try again.");
+  expect(text).toBe("Connect your Moonlander by USB to record key presses.");
   const html = renderToStaticMarkup(<LabStage lab={baseLab({ problem: "no ZSA keyboard is connected", problemCode: "not_connected" })} boardName="Moonlander" phone={false} onClose={() => {}} onType={() => {}} fixes={fixes} />);
-  expect(html).toContain("Plug it into this computer");
-  expect(html).toContain("Try again");
+  expect(html).toContain("Connect your Moonlander by USB");
+  expect(html).not.toContain("Try again");
+  expect(html).toContain("Start listening");
   expect(html).not.toContain("no ZSA keyboard is connected");
 });
 
-test("a computer that refused the keyboard says so with the platform's step and Try again (R7-07)", () => {
-  expect(labFixes("permission_denied", false)).toEqual([{ id: "retry", label: "Try again" }]);
+test("a computer that refused the keyboard gives the platform's step (R7-07)", () => {
+  expect(labFixes("permission_denied", false)).toEqual([]);
   expect(labProblemText("permission_denied", "Join the group owning the port, log out and back in, then try again.", "Corne"))
     .toBe("Your computer didn't let keyloom read your Corne. Join the group owning the port, log out and back in, then try again.");
 });
 
-test("a Stop after another tab ended the recording says the passage was lost and offers Start listening again (R7-07)", () => {
-  expect(labFixes("not_recording", false)).toEqual([{ id: "retry", label: "Start listening again" }]);
+test("a Stop after another tab ended the recording explains how to restart (R7-07)", () => {
+  expect(labFixes("not_recording", false)).toEqual([]);
   expect(labProblemText("not_recording", "No recording is running.")).toContain("the passage you typed was lost");
   const html = renderToStaticMarkup(<LabStage lab={baseLab({ problem: "No recording is running.", problemCode: "not_recording" })} boardName="Moonlander" phone={false} onClose={() => {}} onType={() => {}} fixes={fixes} />);
   expect(html).toContain("Start listening again");

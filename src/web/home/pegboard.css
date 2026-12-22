@@ -35,15 +35,16 @@
   border-radius: var(--radius-lg);
   background-color: var(--room-spot);
   box-shadow:
-    0 30px 80px var(--cap-drop),
-    0 4px 16px var(--well),
-    inset 0 1px 0 var(--top-rim);
+    0 18px 52px var(--cap-drop),
+    0 3px 6px var(--well),
+    inset 0 1px 0 var(--top-rim),
+    inset 0 -2px 0 var(--well);
   /* The SKÅDIS slot pattern: 5x15mm rounded slots, 40mm pitch with 20mm offset grid */
   background-image:
-    radial-gradient(ellipse 2.5px 7.5px at 20px 20px, var(--room-floor) 85%, transparent 95%),
-    radial-gradient(ellipse 2.5px 7.5px at 40px 40px, var(--room-floor) 85%, transparent 95%);
-  background-size: 40px 40px;
-  background-position: 0 0, 0 0;
+    radial-gradient(ellipse 2.2px 6.4px at 10px 10px, var(--line-2) 64%, transparent 97%),
+    radial-gradient(ellipse 2.2px 6.4px at 30px 30px, var(--line-2) 64%, transparent 97%),
+    linear-gradient(155deg, #ffffff0a, transparent 36%, #070a170d);
+  background-size: 40px 40px, 40px 40px, 100% 100%;
   box-sizing: border-box;
 }
 
@@ -60,8 +61,18 @@
 
 /* 1 board: center single column. 2 boards: side-by-side or stacked. 3-4 boards: 2x2 */
 .pegboard[data-count="1"] .peg-grid {
-  grid-template-columns: minmax(0, 700px);
+  grid-template-columns: minmax(0, 960px);
   justify-content: center;
+}
+
+@media (min-width: 901px) {
+  .pegboard[data-count="1"] .peg-board {
+    height: clamp(340px, 56vh, 520px);
+  }
+
+  .pegboard[data-count="2"] .peg-board {
+    height: clamp(280px, 40vh, 380px);
+  }
 }
 
 .pegboard[data-count="2"] .peg-grid {
@@ -109,8 +120,14 @@
   border-radius: var(--radius-md);
 }
 
-.peg-board:hover {
-  transform: translateY(-4px);
+@media (prefers-reduced-motion: no-preference) {
+  .peg-board:is(:has(.peg-open:focus-visible), :has(.peg-open:hover)) .peg-tilt {
+    transform: perspective(900px) rotateX(5deg) translateY(-6px) scale(1.018);
+  }
+
+  .peg-tilt {
+    transition: transform 260ms var(--ease-out);
+  }
 }
 
 .peg-board-empty {
@@ -156,17 +173,18 @@
   left: 50%;
   transform-origin: 50% 50%;
   pointer-events: none;
-  filter: drop-shadow(0 18px 25px var(--case-shadow));
+  filter: drop-shadow(0 8px 10px color-mix(in srgb, var(--case-shadow) 62%, transparent));
 }
 
 /* The physical ledge / cradle bracket holding the board against the pegboard */
 .peg-ledge {
   position: absolute;
-  height: 6px;
-  background: var(--leg);
-  border-radius: 3px 3px 2px 2px;
+  height: 8px;
+  background: linear-gradient(180deg, var(--leg-rim), var(--leg) 26%, var(--knob) 40%, var(--knurl));
+  border-radius: 3px;
   box-shadow:
-    0 3px 6px var(--case-shadow),
+    0 3px 4px var(--cap-drop),
+    0 7px 9px var(--case-shadow),
     inset 0 1px 0 var(--top-rim);
   pointer-events: none;
   z-index: 2;
@@ -175,17 +193,23 @@
 /* Label below the board */
 .peg-label {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  overflow-wrap: anywhere;
   align-items: baseline;
   gap: var(--space-2);
   margin: 0;
-  padding: 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 1px 1px var(--well), 0 3px 7px var(--cap-drop), inset 0 1px var(--top-rim);
   font-family: var(--font-ui);
   line-height: 1.2;
 }
 
 .peg-name {
   font-size: var(--text-md);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-semibold);
   color: var(--ink);
 }
 
@@ -312,7 +336,8 @@
 }
 
 @media (max-width: 900px) {
-  .peg-grid {
+  .peg-grid,
+  .pegboard[data-count="2"] .peg-grid {
     grid-template-columns: 1fr;
     gap: var(--space-5);
   }

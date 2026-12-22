@@ -6,6 +6,7 @@ import { BuildFailedError, FlashFailedError } from "./firmware-errors.ts";
 import { type DefaultDepsOptions, type SyncDeps, appSyncDeps } from "./sync-deps.ts";
 import { type BoardSyncView, SyncEngine, type SyncOptions } from "./sync-engine.ts";
 import { activeSyncs, findSync, type BoardSyncRow, type SyncRow } from "../persistence/syncs.ts";
+import { findFlash } from "../persistence/builds.ts";
 import { processAlive } from "../firmware/toolchain/lock.ts";
 import { logsDir } from "../persistence/paths.ts";
 import { join } from "node:path";
@@ -84,7 +85,9 @@ export async function runSync(app: App, ref: string, opts: RunSyncOptions = {}):
     const log = join(logsDir(app.dataDir), `sync-${done.id}.log`);
     const message = `sync ${done.id} ${done.status === "cancelled" ? "was cancelled" : "failed"}: ${done.error ?? "unknown error"} (log: ${log})`;
     if (done.failure === "build") throw new BuildFailedError(message, done.buildId ?? done.id, log);
-    throw new FlashFailedError(message, done.flashId ?? done.id, log);
+    const next = done.flashId && findFlash(app.db, done.flashId)?.errorCode === "not_confirmed"
+      ? ` Read the keyboard again with \`keyloom flash --check ${done.flashId}\`.` : "";
+    throw new FlashFailedError(message + next, done.flashId ?? done.id, log);
   } finally {
     opts.signal?.removeEventListener("abort", stop);
   }

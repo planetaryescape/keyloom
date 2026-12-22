@@ -1,9 +1,10 @@
 // The validator reports functions as canonical strings (key:LEFT+LCTL, layer:toggle:layer-4). People
 // read the same legends the board shows, so this turns one into the other for the diff lines.
+import { MOD_ORDER } from "../../layout/functions.ts";
 import { keyCodeLabel } from "../../layout/keycodes.ts";
 import { modsText, tapText } from "../../layout/render-grid.ts";
 import type { Layout, Mod } from "../../layout/schema.ts";
-import { cardTitle, macroWords } from "../card/card-words.ts";
+import { cardTitle, macroWords, sidedModWords } from "../card/card-words.ts";
 
 const LAYER_ACTION: Readonly<Record<string, string>> = { momentary: "Hold", toggle: "Toggle", to: "Go to", oneShot: "One-shot" };
 
@@ -44,6 +45,11 @@ export function functionLabel(fn: string, layout: Layout): string {
  */
 export function functionName(fn: string, layout: Layout): string {
   const [kind, ...rest] = fn.split(":");
+  if (kind === "mod") {
+    const parts = rest.join(":").split("+");
+    const modifiers = MOD_ORDER.filter((mod) => parts.includes(mod));
+    if (modifiers.length === parts.length) return sidedModWords(modifiers);
+  }
   if (kind !== "key") return functionLabel(fn, layout);
   const [code = "", ...mods] = rest.join(":").split("+");
   const label = keyCodeLabel(code);

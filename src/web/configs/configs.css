@@ -285,10 +285,9 @@
   color: var(--ink-2);
 }
 
-/* Deleting for good is the one red action; the shared .button-danger reads tokens the light theme no longer defines. */
 .bar-apply.config-danger {
   background: var(--bad);
-  color: #fff;
+  color: var(--primary-ink);
 }
 
 /* Why the dialog's action is off (R6-24): advice under the field, quiet until there is something to say. */

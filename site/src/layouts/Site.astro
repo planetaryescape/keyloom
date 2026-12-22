@@ -1,0 +1,71 @@
+---
+import "../../../src/web/tokens.css";
+import "../../../src/web/fonts/fonts.css";
+import "../styles/site.css";
+import latin from "../../../src/web/fonts/instrument-sans-latin.woff2?url";
+import ThemeToggle from "../components/ThemeToggle.astro";
+import { REPO } from "../site.ts";
+
+type Props = { title: string; description: string; ends?: "stone" | "sand" };
+const { title, description, ends = "stone" } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const image = new URL("/og.png", Astro.site);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="preload" as="font" type="font/woff2" href={latin} crossorigin />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <meta name="theme-color" content="#1a1615" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#dad3d1" media="(prefers-color-scheme: light)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="keyloom" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:alt" content="A laptop keyboard drawn in line, with the path of each finger sewn over it. The trips to Backspace are in red." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script is:inline>
+      (() => {
+        let saved = "";
+        try { saved = localStorage.getItem("starlight-theme") || ""; } catch {}
+        const theme = saved || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        document.documentElement.dataset.theme = theme === "light" ? "light" : "dark";
+      })();
+    </script>
+    <slot name="head" />
+  </head>
+  <body data-way={ends}>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top" data-way="stone">
+      <a class="wordmark" href="/">keyloom</a>
+      <nav aria-label="Main">
+        <a href="/docs/">Docs</a>
+        <a href={REPO}>GitHub</a>
+        <ThemeToggle />
+        <a class="button small" href="/#install">Install</a>
+      </nav>
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="foot" data-way={ends}>
+      <nav aria-label="Footer">
+        <a href="/docs/">Docs</a>
+        <a href="/docs/guides/add-a-keyboard/">Add a keyboard</a>
+        <a href={REPO}>Source</a>
+        <a href={`${REPO}/releases`}>Releases</a>
+        <a href={`${REPO}/blob/main/LICENSE`}>AGPL-3.0 licence</a>
+      </nav>
+      <p>
+        keyloom isn't affiliated with the people who make these keyboards, and their product names belong to them. The drawings are keyloom's own.
+      </p>
+    </footer>
+  </body>
+</html>

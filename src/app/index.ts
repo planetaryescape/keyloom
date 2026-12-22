@@ -27,15 +27,18 @@ export {
 } from "./versions.ts";
 export { type Board, type CheckResult, boardDevView, checkBoard, listBoardDefinitions, loadUserBoards, regenerateGeometry, showBoard } from "./boards.ts";
 export type { GeometryOptions } from "../boards/geometry.ts";
-export { type AddDeps, type AddInput, type AddOutcome, type KeyboardAddCode, KeyboardAddError, type KeyboardPreview, type PreviewBoard, addKeyboard, previewKeyboard } from "./keyboard-add.ts";
+export { type AddDeps, type AddInput, type AddOutcome, type KeyboardAddCode, KeyboardAddError, type KeyboardPreview, type LocalBoardFileInput, type LocalFilePreview, type PreviewBoard, addKeyboard, addLocalBoardFile, previewKeyboard, previewLocalBoardFile } from "./keyboard-add.ts";
 export { type CandidateView, type DetectedKeyboard, type KeyboardDeps, detectKeyboards, findCandidate, searchKeyboards } from "./keyboard-detect.ts";
 export { type PutInput, type PutOutcome, type PutPreview, type PutProposal, previewPut, putConfig } from "./keyboard-put.ts";
 export { renderLayoutText, renderPositionGrid, selectLayers } from "./render.ts";
 export { type CredentialOverrides, type DoctorCheck, runCredentialChecks, runDeviceHelperCheck, runDoctor, runKeyboardChecks, runRemapperChecks, runToolchainChecks } from "./doctor.ts";
 export { type DockerReadiness, type EnsureDockerResult, type ToolchainOverrides, dockerAutoStart, dockerReadiness, ensureDocker, reasonWithHint, restartDocker, startDocker } from "./toolchain.ts";
 export {
-  type RemapperOverrides, EXIT_CHORD_WINDOW_MS, applyToRemapper, confirmExitChord, disableRemapperFor, lookAtRemapper, probeRemapper, readRemapper, remapperDoctor, setupRemapper,
+  type RemapperOverrides, EXIT_CHORD_WINDOW_MS, ROOT_KANATA_PATH, applyToRemapper, confirmExitChord, disableRemapperFor, lookAtRemapper, noteKanataSeen, probeRemapper, readRemapper, remapperDoctor, setupRemapper,
 } from "./remapper.ts";
+export {
+  type ActionResult, type RemapperSetupStatus, type SetupDeps, installKanata, installKarabinerDriver, openSettingsPane, realSetupDeps, remapperSetupStatus, startKanataDaemon,
+} from "./remapper-setup.ts";
 export { type HandsFreeDeps, type HandsFreeOverrides, type RebootOutcome, rebootKeyboard } from "./keyboard.ts";
 export {
   type BuildOptions, type BuildView, type FlashOptions, type FlashView, type GenerateOutcome, buildAndWait, flashAndWait, generateFirmware,
@@ -68,6 +71,8 @@ export { type ChangeOp, ChangeOpSchema } from "../layout/change.ts";
 export { describeBinding } from "../layout/functions.ts";
 export { type ValidationResult, ValidationResultSchema } from "../validation/result.ts";
 export { fixableFindings } from "../validation/review-item.ts";
+export { reviewKeyName, rollRepairs } from "./review-read.ts";
+export { rollTradeoff } from "../validation/roll-repair.ts";
 export type { ChangeSetSource, ChangeSetStatus } from "../persistence/change-sets.ts";
 export type { LayoutRow, RevisionRow } from "../persistence/layouts.ts";
 export { dataDir, logsDir } from "../persistence/paths.ts";
@@ -98,7 +103,7 @@ export { type ConditionalBackfillOutcome, backfillConditionalLayers } from "./co
 export { type UpgradeOffer, type UpgradeOutcome, upgradeLayout, upgradeOffer } from "./upgrade.ts";
 export {
   type AnalyseOptions, type LabDeps, type PassageView, type RecordingInProgress, type StoredAnalysis, analyseSession, beginRecording, deleteSession,
-  endRecording, labPassages, realLabDeps, incompleteRecording, sessionAnalysis, sessionContent, sessions as labSessions, labReadout, cannotRecord, fingersLead, type LabReadout,
+  endRecording, labPassages, passageView, realLabDeps, incompleteRecording, sessionAnalysis, sessionContent, sessions as labSessions, labReadout, cannotRecord, fingersLead, type LabReadout, type TypingComparison,
 } from "./lab.ts";
 export { PlatformUnavailableError, requireCommandSupport, windowsUnavailable } from "../firmware/toolchain/platform-support.ts";
 export { WRITE_IN_PROGRESS_MESSAGE, keyboardWriteInProgress } from "../firmware/toolchain/write-guard.ts";

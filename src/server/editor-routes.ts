@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { ReviewActivitiesSchema } from "../api/review.ts";
 import {
-  ApplyRequestSchema,
+  ApplyPayloadSchema,
   ApplyResponseSchema,
   BoardListResponseSchema,
   BuildRequestSchema,
@@ -179,9 +179,9 @@ async function parseBinding(backend: EditorBackend, ref: string, request: Reques
 }
 
 async function apply(backend: EditorBackend, ref: string, request: Request): Promise<Response> {
-  const body = await readBody(request, ApplyRequestSchema);
+  const body = await readBody(request, ApplyPayloadSchema);
   if (body instanceof Response) return body;
-  return Response.json(ApplyResponseSchema.parse(await backend.apply(ref, body)));
+  return Response.json(ApplyResponseSchema.parse(await backend.apply(ref, body.rollPreview ?? body)));
 }
 
 // The body is `{}`, like a flash's: the change set is already stored, so the request carries nothing else.

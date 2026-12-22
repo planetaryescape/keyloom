@@ -10,7 +10,10 @@
 // question that refines none of them, so applying the proposal closes it. Nothing here can build or flash; the build routes are not served.
 import Anthropic from "@anthropic-ai/sdk";
 import { anthropicModel } from "../src/agent/anthropic-model.ts";
-import { importLayout, listLayouts, openApp } from "../src/app/index.ts";
+import { appConfigsBackend } from "../src/cli/configs-backend.ts";
+import { appReviewBackend } from "../src/cli/review-backend.ts";
+import { ConfigsError } from "../src/server/configs-backend.ts";
+import { ReviewEngine, importLayout, listLayouts, openApp } from "../src/app/index.ts";
 import { appChatBackend } from "../src/cli/chat-backend.ts";
 import { appEditorBackend } from "../src/cli/editor-backend.ts";
 import { type EditorBackend, EditorError } from "../src/server/editor-backend.ts";
@@ -37,7 +40,20 @@ const model = anthropicModel(client);
 // The real editor backend serves build and flash routes; a demo must not reach a keyboard, so they refuse.
 const noHardware = () => Promise.reject(new EditorError(503, "demo_no_hardware", "This demo doesn't build or flash."));
 const editor = { ...appEditorBackend(app), startBuild: noHardware, startFlash: noHardware } satisfies EditorBackend;
+const configs = appConfigsBackend(app, {
+  useConfig: async () => { throw new ConfigsError(409, "demo_no_hardware", "This demo doesn't put a config on a keyboard."); },
+  views: () => [],
+  notifyApplied: () => {},
+});
+const review = appReviewBackend(new ReviewEngine(app, { model: async () => model }));
+const chat = appChatBackend(app, { model });
+chat.provider = async () => ({
+  active: { provider: model.provider, model: model.model, effort: model.effort },
+  lockedBy: "--provider", keyStore: null, codexSignIn: { state: "idle" },
+  providers: [{ id: model.provider, defaultModel: model.model, label: "Scripted model", ready: true, installed: true, canInstall: false, credential: null, setup: "Scripted model", command: "Scripted model" }],
+});
 const server = startServer({
-  port, source: appLayoutSource(app), editor, chat: appChatBackend(app, { model }), token: "dev-token",
+  configs, review,
+  port, source: appLayoutSource(app), editor, chat, token: "dev-token",
 });
 console.log(server.url);

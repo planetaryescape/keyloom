@@ -5,6 +5,12 @@ description: Drive the keyloom keyboard configurator through its CLI to inspect 
 
 # Drive keyloom through the CLI
 
+## Control a running app
+
+Run `keyloom live actions` for the server command list. Use `--schema` on a JSON action to inspect its fields. Pass JSON with `--input <file|->`. Use the same data directory as the running app. Live commands return server JSON, files or event streams.
+
+For a browser preference or an unsaved editor selection, run `live windows`. Use [window inspection](../../docs/blueprint/10-cli.md#control-a-specific-window) to identify the window and control. Inspect again after an action to check its result. Never replay an uncertain write. The same limits on user data, credentials, provider costs and hardware apply to live commands and clicks.
+
 ## Establish the target
 
 1. Run `keyloom --help` and the relevant subcommand's `--help` on the installed version. From a source checkout, substitute `bun src/cli/main.ts` for `keyloom`.

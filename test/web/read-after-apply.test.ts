@@ -33,14 +33,16 @@ test("a direct edit that was written but couldn't be shown comes back applied, w
   globalThis.fetch = Object.assign(async () => Response.json({ revisionId: "r2", changeSetId: "c1", validation, decisionId: null }), { preconnect: original.preconnect });
   const notShown: unknown[] = [];
   let stale = 0;
+  const saved: string[] = [];
   try {
     const outcome = await applyOps(
-      { token: "t", layoutRef: "l", revisionId: "r1", onChanged: async () => { throw new Error("read failed"); }, onNotShown: (error) => notShown.push(error), onStale: () => stale++ },
+      { token: "t", layoutRef: "l", revisionId: "r1", onChanged: async (applied) => { saved.push(applied.revisionId); throw new Error("read failed"); }, onNotShown: (error) => notShown.push(error), onStale: () => stale++ },
       [],
       "Swapped A and B",
     );
     expect(outcome).toEqual({ ok: true, shown: false, warnings: [] });
     expect(notShown).toHaveLength(1);
+    expect(saved).toEqual(["r2"]);
     expect(stale).toBe(0);
   } finally {
     globalThis.fetch = original;

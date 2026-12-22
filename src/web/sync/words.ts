@@ -6,6 +6,7 @@ import { syncBuildFailureLine } from "../release/build-failure-words.ts";
 import { type PermissionFix, permissionFix } from "../release/flash-words.ts";
 import { plain } from "../release/release-words.ts";
 import { wayOutFor } from "../shell/unexpected.ts";
+import { revisionSync, unconfirmedWrite } from "./revision-sync.ts";
 
 export type SyncTone = "success" | "busy" | "neutral" | "warning" | "error";
 /**
@@ -17,7 +18,7 @@ export type SyncTone = "success" | "busy" | "neutral" | "warning" | "error";
 export type SyncActionId = "sync_now" | "flash_keyloom" | "put_on" | "open_release" | "replace_foreign" | "open_settings" | "undo_change" | "open_history";
 
 /** `buildId`: the sync's failed build, which `open_release` opens the dialog on (R8-01). `pane`: the pane `open_settings` opens. */
-export type SyncAction = { id: SyncActionId; label: string; buildId?: string; pane?: SettingsPaneName };
+export type SyncAction = { id: SyncActionId; label: string; buildId?: string; pane?: SettingsPaneName; verify?: true };
 
 export interface SyncLine {
   /** The pill's text. */
@@ -104,15 +105,24 @@ function openFailedBuild(board: BoardSync): SyncAction & { id: "open_release" } 
 export const NEEDS_MAC: SyncLine = { label: "Needs a Mac", short: "Needs a Mac", detail: "The MacBook keyboard needs keyloom running on a Mac. You can still read and edit its layout on this computer.", tone: "neutral", action: null };
 
 /** `selectedLayoutId` is the layout on screen: a keyboard that runs another layout of the same board says so. */
-export function syncLine(board: BoardSync, selectedLayoutId: string | null): SyncLine {
+export function syncLine(board: BoardSync, selectedLayoutId: string | null, revisionId?: string): SyncLine {
+  const line = boardLine(board, selectedLayoutId);
+  const progress = selectedLayoutId === null ? null : revisionSync(board, selectedLayoutId, revisionId);
+  if (progress?.kind !== "checking") return line;
+  if (board.state.kind === "syncing") return { ...line, detail: [progress.detail, line.detail].filter(Boolean).join(" ") };
+  return { tone: "busy", label: "Checking the latest change", short: "Checking", detail: "The keyboard has not confirmed this version yet.", action: null };
+}
+
+function boardLine(board: BoardSync, selectedLayoutId: string | null): SyncLine {
   if (board.needsMac === true) return NEEDS_MAC;
   const name = board.boardName;
   const s = board.state;
   const other = selectedLayoutId !== null && selectedLayoutId !== board.layoutId;
   if (other && (s.kind === "in_sync" || s.kind === "behind")) {
     return {
-      label: `Your ${name} runs “${board.layoutName}”`, short: "Other layout",
-      detail: `This layout isn't on it. Put it there and “${board.layoutName}” stops being what the ${name} runs.`,
+      label: s.kind === "in_sync" ? `Your ${name} runs “${board.layoutName}”` : `“${board.layoutName}” is selected for your ${name}`,
+      short: "Other layout",
+      detail: `Putting this layout on your ${name} replaces “${board.layoutName}” as the selected layout.`,
       tone: "neutral", action: { id: "put_on", label: "Put this layout on it" },
     };
   }
@@ -127,6 +137,11 @@ export function syncLine(board: BoardSync, selectedLayoutId: string | null): Syn
         tone: "busy", action: null,
       };
     case "behind": {
+      const write = unconfirmedWrite(board);
+      if (write) return {
+        label: "Firmware written, verification needed", short: "Unverified", tone: "warning",
+        detail: failedSyncText(board, s.error ?? "Check the keyboard before writing again."), action: write.action,
+      };
       const label = s.changes === null || s.changes === 0 ? `Changes not on your ${name}` : `${plural(s.changes, "change", "changes")} not on your ${name}`;
       const detail =
         s.why === "failed" && buildFailed(board) ? syncBuildFailureLine(board.last?.errorCode)
@@ -323,6 +338,10 @@ function remapperLine(board: BoardSync, name: string, s: BoardSync["state"]): Sy
  */
 export type AutoSyncLine = { name: "Auto-sync" | "Auto-apply"; on: boolean; canTurnOn: boolean; note: string | null; exitChord: boolean };
 
+export function autoPaused({ auto }: BoardSync): boolean {
+  return auto.paused && auto.proven && auto.choice !== false;
+}
+
 export function autoSyncLine(board: BoardSync): AutoSyncLine {
   const a = board.auto;
   // The server sends it true only for an unproven remapper (D-509).
@@ -339,7 +358,13 @@ export function autoSyncLine(board: BoardSync): AutoSyncLine {
   };
 }
 
-const seconds = (ms: number | null): string | null => (ms === null ? null : `${Math.max(1, Math.round(ms / 1000))} s`);
+export function syncDuration(board: BoardSync): string | null {
+  const { last } = board;
+  if (last?.status !== "succeeded" || last.revisionId !== board.headRevisionId) return null;
+  const ms = last.timings.totalMs;
+  if (ms === null || ms < 0) return null;
+  return board.remapper && ms < 1000 ? `${Math.round(ms)} ms` : `${Math.max(1, Math.round(ms / 1000))} s`;
+}
 
 /** The toast for a board whose state just changed, or null when nothing needs saying. `action` is the toast's button. */
 export type SyncNotice = {
@@ -370,10 +395,7 @@ export function syncNotice(before: BoardSync | undefined, after: BoardSync): Syn
   const now = after.state;
   if (was === "syncing" && now.kind === "in_sync") {
     if (after.last?.status === "failed") return { kind: "error", message: `Couldn't put the change on your ${after.boardName}`, detail: plain(after.last.error ?? "The sync failed.") };
-    const took = seconds(after.last?.timings.totalMs ?? null);
-    const ms = after.last?.timings.totalMs ?? null;
-    // Under a second is the point of a remapper, so it says milliseconds instead of rounding up to one second.
-    if (after.remapper === true && ms !== null && ms < 1000) return { kind: "success", message: `On your ${after.boardName}`, detail: `${Math.round(ms)} ms from your change.` };
+    const took = syncDuration(after);
     return { kind: "success", message: `On your ${after.boardName}`, ...(took ? { detail: `${took} from your change.` } : {}) };
   }
   // Turn remapping on that was refused leaves the state `remapping_off`, so the file is checked before the failed state is.
@@ -392,6 +414,11 @@ export function syncNotice(before: BoardSync | undefined, after: BoardSync): Syn
     };
   }
   if (was === "syncing" && now.kind === "behind" && now.why === "failed") {
+    const write = unconfirmedWrite(after);
+    if (write) return {
+      kind: "error", message: `Couldn't verify your ${after.boardName}`, detail: "The firmware was written. Check the keyboard before writing again.",
+      ...(write.action ? { action: write.action } : {}),
+    };
     if (dockerNotReady(after)) return { kind: "error", message: "Docker isn't ready", detail: `keyloom couldn't build the change for your ${after.boardName}. Build and flash shows what Docker needs.`, action: openFailedBuild(after) };
     // A stopped build has nothing to show in Build and flash; the pill offers Sync now.
     if (buildFailed(after)) {

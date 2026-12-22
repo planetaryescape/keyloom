@@ -9,6 +9,7 @@ import { importUpload } from "../../src/app/import-upload.ts";
 import { ValidationFailedError } from "../../src/app/index.ts";
 import { appendRevision } from "../../src/persistence/revisions.ts";
 import { safeFilename } from "../../src/app/import-upload.ts";
+import { revisionStep } from "../../src/layout/history-summary.ts";
 import { FIXTURE_DIR } from "../helpers/board.ts";
 import { setKey } from "../helpers/ops.ts";
 import { tempDir } from "../helpers/tmp.ts";
@@ -74,6 +75,22 @@ describe("listRevisions", () => {
 });
 
 describe("undo to an earlier revision", () => {
+  test("undo, redo and undo again offer the next action for the keyboard shortcut", async () => {
+    const { app, ref } = await setup();
+    try {
+      const original = getLayout(app, ref).revision;
+      let head = original;
+      for (const direction of ["undo", "redo", "undo", "redo"] as const) {
+        expect(revisionStep(head)).toEqual({ direction, summary: original.summary });
+        head = undo(app, ref, { revisionId: head.id }).revision;
+        expect(key6(app, ref)).toMatchObject({ code: direction === "undo" ? "F18" : "F19" });
+        expect(head.summary).toBe(`${direction === "undo" ? "Undo" : "Redo"}: ${original.summary}`);
+      }
+    } finally {
+      closeApp(app);
+    }
+  });
+
   test("three revisions back is one new revision holding that document, and the old ones stay", async () => {
     const { app, ref, revisions } = await setup();
     const head = revisions[3] as string;

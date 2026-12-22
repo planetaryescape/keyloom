@@ -51,7 +51,7 @@ export function RemapperSetup({ sync, boardId, mode = "setup" }: { sync: SyncApi
   // kanata's last log lines, once Show kanata's log has read them through the password dialog (R11-02). Kept until a restart, which makes
   // them old.
   const [kanataLog, setKanataLog] = useState<string[] | null>(null);
-  const { status: readStatus, installKanata, cancelInstall, startKanata, restartKanata, kanataLog: readKanataLog, openSettings } = sync.remapperSetup;
+  const { status: readStatus, installKanata, cancelInstall, startKanata, restartKanata, kanataLog: readKanataLog, installDriver, openSettings } = sync.remapperSetup;
 
   const check = useCallback(async () => {
     setChecking(true);
@@ -70,11 +70,12 @@ export function RemapperSetup({ sync, boardId, mode = "setup" }: { sync: SyncApi
   // An install runs on the server: the list follows it, with Homebrew's last lines, until it ends. One started earlier (the popover was
   // closed meanwhile) is followed the same way.
   const installing = load.kind === "ready" && load.status.install.state === "running";
+  const following = installing || (load.kind === "ready" && load.status.driverInstall?.running === true);
   useEffect(() => {
-    if (!installing) return;
+    if (!following) return;
     const timer = window.setInterval(() => void check(), INSTALL_POLL_MS);
     return () => window.clearInterval(timer);
-  }, [installing, check]);
+  }, [following, check]);
 
   const act = async (id: SetupActionId): Promise<{ ok: true } | { ok: false; code: string; reason: string }> => {
     switch (id.kind) {
@@ -92,6 +93,9 @@ export function RemapperSetup({ sync, boardId, mode = "setup" }: { sync: SyncApi
         if (r.ok) setKanataLog(r.lines);
         return r.ok ? { ok: true } : r;
       }
+      case "install_driver":
+        if (!installDriver) return { ok: false, code: "unsupported", reason: "This server does not install the keyboard driver automatically." };
+        return installDriver();
       case "open_settings": return openSettings(id.pane);
     }
   };
@@ -105,7 +109,7 @@ export function RemapperSetup({ sync, boardId, mode = "setup" }: { sync: SyncApi
     if (onReturn) setAwaitingReturn(true);
     try {
       const r = await act(id);
-      if (!r.ok) setProblem(setupFailure(r.code, r.reason, id.kind));
+      if (!r.ok && id.kind !== "install_driver") setProblem(setupFailure(r.code, r.reason, id.kind));
       if (!r.ok && onReturn) setAwaitingReturn(false);
     } catch (error) {
       const failure = pageFailure(error, "That didn't work.");

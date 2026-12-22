@@ -35,19 +35,25 @@ gated("a generated keymap built in Docker", () => {
     return { ...r, bytes: await Bun.file(artifactPath).bytes() };
   }
 
-  test("the template's default keymap, round-tripped through keyloom, builds to one combined UF2 with an image per half", async () => {
+  test("the default keymap with the keyloom module builds to one combined UF2 with an image per half", async () => {
     const board = await glove80();
     const first = await importZmkSource(TEMPLATE_FIXTURE, board.definition);
     const source = generateZmkSource({ layout: first.layout, board: board.definition, geometry: board.geometry, revisionId: "rev_test" });
-    const again = await importZmk({ name: "x", keymap: source.files[0]?.content as string, conf: source.files[1]?.content as string }, board.definition);
+    const keymap = source.files.find((file) => file.path === `${source.keymapName}.keymap`);
+    const conf = source.files.find((file) => file.path === `${source.keymapName}.conf`);
+    if (!keymap || !conf) throw new Error("The generated Glove80 source needs both the keymap and the configuration.");
+    const again = await importZmk({ name: "x", keymap: keymap.content, conf: conf.content }, board.definition);
     expect(isDeepStrictEqual(again.layout, first.layout)).toBe(true);
 
     const built = await build(first.layout);
     expect(uf2Problem(built.bytes)).toBeUndefined();
-    const info = inspectUf2(built.bytes);
-    expect("problem" in info).toBe(false);
-    if (!("problem" in info)) expect(info.images.map((i) => i.family)).toEqual([0x9807b007, 0x9808b007]);
-    expect(built.bytes.length).toBe(819_200);
+    expect(inspectUf2(built.bytes)).toMatchObject({
+      bytes: 833_536,
+      images: [
+        { family: 0x9807b007, blocks: 910, firstAddress: 0x26000 },
+        { family: 0x9808b007, blocks: 718, firstAddress: 0x26000 },
+      ],
+    });
   }, TIMEOUT);
 
   test("a layout with a hold-tap profile, a macro and a combo, edited and written by keyloom, compiles", async () => {

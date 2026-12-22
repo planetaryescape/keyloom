@@ -193,6 +193,11 @@ describe("Host check covers the page and its assets", () => {
       const good = await api(port, path, { host: `127.0.0.1:${port}` });
       expect(good.status).toBe(200);
       expect(good.headers.get("content-type")).toBeTruthy();
+      if (path.endsWith(".js")) {
+        const source = await good.text();
+        expect(source.includes(".jsxDEV")).toBe(false);
+        expect(source.includes("react_stack_bottom_frame")).toBe(false);
+      }
     }
   });
 

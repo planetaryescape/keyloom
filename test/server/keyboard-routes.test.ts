@@ -41,7 +41,7 @@ async function serve(opts: { hideCommittedCorne?: boolean; fetchText?: (url: str
   const keyboards = appKeyboardsBackend(app, engine, { fetchText: opts.fetchText ?? tree, cacheDir: opts.cacheDir ?? tempDir(), boards });
   const configs = appConfigsBackend(app, engine);
   const server = Bun.serve({
-    port: 0,
+    hostname: "127.0.0.1", port: 0,
     fetch: async (r) => {
       const path = new URL(r.url).pathname;
       return (await handleKeyboardRoute(r, path, keyboards, TOKEN)) ?? (await handleConfigRoute(r, path, configs, TOKEN)) ?? new Response("no", { status: 404 });

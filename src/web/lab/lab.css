@@ -12,12 +12,28 @@
      less the top bar's row bounds it too, and the card scrolls inside. */
   max-height: min(calc(100% - 2 * var(--space-5)), calc(100dvh - 120px));
   overflow-y: auto;
-  padding: var(--space-5) var(--space-5) var(--space-4);
+  --lab-edge: var(--space-5);
+  padding: 0 var(--lab-edge) var(--space-4);
+  scroll-padding-top: calc(var(--lab-edge) + var(--space-7));
   border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--card-shadow);
   transform: translateX(-50%);
   animation: pane-in 0.2s var(--ease-out);
+}
+
+.workbench[data-side="chat"] > .lab-start {
+  position: relative;
+  inset: auto;
+  grid-column: 2;
+  grid-row: 1;
+  width: auto;
+  min-width: 0;
+  max-height: none;
+  margin: 0 var(--space-3) var(--space-3) 0;
+  border: 1px solid var(--line);
+  box-shadow: none;
+  transform: none;
 }
 
 .lab-head {
@@ -27,7 +43,16 @@
   gap: var(--space-3);
 }
 
-.lab-head h2 {
+.lab-card > .lab-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--lab-edge) 0 var(--space-1);
+  background: var(--surface);
+}
+
+.lab-head h2,
+.lab-preview h2 {
   margin: 0;
   color: var(--ink);
   font-size: var(--text-xl);
@@ -40,6 +65,38 @@
   color: var(--ink-3);
   font-size: var(--text-sm);
   line-height: 1.5;
+}
+
+.lab-review {
+  display: grid;
+  scroll-margin-bottom: var(--space-3);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.lab-review small {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: normal;
+}
+
+.lab-review:is(:hover, :focus-visible) {
+  box-shadow: inset 0 0 0 1px var(--ink-2);
 }
 
 .lab-note {
@@ -57,19 +114,23 @@
 
 .lab-choices {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin-top: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  min-inline-size: 0;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  border: 0;
 }
 
 .lab-choice {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-3) 42px;
   border: 0;
   border-radius: var(--radius-md);
-  background: var(--surface-2);
+  background: transparent;
   color: var(--ink-2);
   font: inherit;
   font-size: var(--text-xs);
@@ -84,9 +145,55 @@
   font-weight: var(--weight-semibold);
 }
 
-.lab-choice[aria-checked="true"] {
-  background: var(--surface);
-  box-shadow: 0 0 0 1.5px var(--ink-2);
+.lab-choice::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--ink-3);
+  border-radius: 50%;
+}
+
+.lab-choice:hover {
+  background: color-mix(in srgb, var(--surface) 55%, var(--surface-2));
+}
+
+.lab-choice:has(input:checked) {
+  background: var(--surface-2);
+}
+
+.lab-choice:has(input:checked)::before {
+  border-color: var(--ink);
+  background: var(--ink);
+  box-shadow: inset 0 0 0 3px var(--surface-2);
+}
+
+.lab-passage-preview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding-block: var(--space-2) var(--space-1);
+}
+
+.lab-passage-preview kbd {
+  min-width: 29px;
+  padding: var(--space-1) var(--space-2);
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  text-align: center;
+  background: var(--surface-3);
+  border: 1px solid var(--line);
+  border-bottom-width: 3px;
+  border-radius: var(--radius-sm);
+}
+
+.lab-choice:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .lab-own {
@@ -105,12 +212,19 @@
 .lab-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: var(--space-4);
 }
 
 .lab-actions .lab-note {
+  flex-basis: 100%;
+  margin-bottom: var(--space-1);
+}
+
+.lab-start .lab-actions .bar-apply {
   flex: 1;
+  justify-content: center;
 }
 
 .lab-past {
@@ -120,7 +234,7 @@
 }
 
 .lab-past h3,
-.lab-fixes h3,
+.lab-suggestions h3,
 .lab-fingers h3 {
   margin: 0 0 var(--space-1);
   color: var(--ink-3);
@@ -142,7 +256,11 @@
 .lab-past-row {
   display: flex;
   flex: 1;
+  align-items: center;
+  gap: var(--space-2);
   justify-content: space-between;
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);
@@ -152,6 +270,35 @@
   font-size: var(--text-sm);
   text-align: left;
   cursor: pointer;
+}
+
+.lab-past .link-button {
+  padding: var(--space-2);
+}
+
+.lab-past .sheet-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.lab-session-name {
+  display: grid;
+  min-width: 0;
+  gap: calc(var(--space-1) / 2);
+  font-variant-numeric: tabular-nums;
+}
+
+.lab-duration {
+  white-space: nowrap;
+}
+
+.lab-session-action {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
 }
 
 .lab-past-row:hover {
@@ -169,36 +316,101 @@
 /* ---------- listening ---------- */
 
 .lab-listening {
-  position: absolute;
+  position: relative;
   z-index: 9;
-  top: var(--space-4);
-  right: var(--space-6);
-  left: var(--space-6);
+  grid-area: 1 / 1;
+  padding: 0 var(--space-6);
   pointer-events: none;
 }
 
-.lab-passage {
-  max-width: 1000px;
-  margin: 0 auto;
+.lab-passage,
+.lab-instruction {
+  position: relative;
+  width: min(100%, 42em);
+  height: 3lh;
+  overflow: hidden;
+  margin: var(--space-3) auto 0;
   color: var(--ink-3);
-  font-size: var(--text-2xl);
+  font-size: clamp(var(--text-lg), 2vw, var(--text-2xl));
   font-weight: var(--weight-regular);
-  line-height: 1.45;
+  line-height: 1.5;
   letter-spacing: -0.005em;
+  overflow-wrap: anywhere;
+}
+
+.lab-instruction {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  color: var(--ink);
+}
+
+.lab-instruction kbd {
+  display: inline-block;
+  min-width: 1.65em;
+  margin: 0 var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: inset 0 -0.12em color-mix(in oklab, var(--ink) 9%, transparent), 0 0.12em 0.16em rgb(0 0 0 / 10%);
+  font: inherit;
+  font-weight: var(--weight-semibold);
   text-align: center;
+}
+
+.lab-instruction button {
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+
+.lab-step,
+.lab-end {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.lab-step {
+  margin-right: var(--space-4);
+  font-variant-numeric: tabular-nums;
 }
 
 .lab-passage-done {
   color: var(--ink);
 }
 
+.lab-mismatch {
+  color: var(--rec);
+  background: color-mix(in oklab, var(--rec) 18%, transparent);
+  border-radius: 3px;
+  text-decoration-line: underline;
+  text-decoration-color: var(--rec);
+  text-decoration-thickness: 0.12em;
+  text-underline-offset: 0.16em;
+}
+
 .lab-caret {
-  display: inline-block;
+  position: relative;
+}
+
+.lab-caret::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
   width: 2px;
-  height: 1.05em;
-  margin: 0 1px calc(-1 * var(--space-1));
+  height: 100%;
   background: var(--ink);
   animation: lab-blink 1s steps(1) infinite;
+  content: "";
+}
+
+@media (max-height: 650px) {
+  .lab-passage,
+  .lab-instruction {
+    height: 2lh;
+    margin-top: var(--space-2);
+    font-size: var(--text-lg);
+  }
 }
 
 @keyframes lab-blink {
@@ -252,32 +464,35 @@
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--rec) 22%, transparent), 0 0 10px var(--rec);
 }
 
-.lab-sep {
+.lab-sep,
+.lab-timer {
   color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
 }
 
 .lab-stop {
-  padding: 0;
+  padding: var(--space-1) var(--space-3);
   border: 0;
-  background: none;
-  color: var(--ink);
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
   font: inherit;
   font-weight: var(--weight-semibold);
   cursor: pointer;
 }
 
-/* While listening, everything but the passage, the board and the pill steps back (D-314). */
+.lab-listening .lab-pill {
+  height: auto;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+  gap: var(--space-3);
+}
+
 .workbench[data-lab="listening"] .stage-floor,
 .workbench[data-lab="listening"] .view-controls,
 .workbench[data-lab="listening"] .stage > .caption {
-  opacity: 0.18;
-  pointer-events: none;
-  transition: opacity 0.3s ease;
-}
-
-:root[data-lab="listening"] .topbar :is(.topbar-middle, .board-switch, .board-menu-trigger, .topbar-end) {
-  opacity: 0.25;
-  transition: opacity 0.3s ease;
+  display: none;
 }
 
 /* The recording light on the case, where the status LEDs are: the keyboard is what's being listened to. */
@@ -316,6 +531,7 @@
   flex: 1;
   padding: var(--space-2) var(--space-5) var(--space-4);
   overflow-y: auto;
+  container-type: inline-size;
 }
 
 .lab-foot {
@@ -354,8 +570,20 @@
 }
 
 .lab-finding:hover,
+.lab-finding[aria-pressed="true"],
 .lab-finding[aria-expanded="true"] {
   background: var(--surface-2);
+}
+
+.lab-finding svg {
+  flex: none;
+  align-self: center;
+  margin-left: auto;
+  color: var(--ink-2);
+}
+
+.lab-finding[aria-expanded="true"] svg {
+  transform: rotate(180deg);
 }
 
 .lab-dot {
@@ -456,15 +684,16 @@
   text-align: right;
 }
 
-.lab-fixes {
+.lab-suggestions {
   margin-top: var(--space-4);
 }
 
 .lab-fix {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-1) var(--space-3);
   padding: var(--space-3) 0;
   border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
 }
 
 .lab-fix p {
@@ -476,64 +705,54 @@
   justify-self: end;
 }
 
-.lab-count {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
-  align-items: baseline;
-  gap: var(--space-2) var(--space-3);
-  font-size: var(--text-sm);
+@container (min-width: 340px) {
+  .lab-fix .bar-apply {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: center;
+    white-space: nowrap;
+  }
 }
 
-.lab-gone {
-  color: var(--ok-ink);
-  font-weight: var(--weight-semibold);
+.lab-preview > .lab-head {
+  padding-bottom: 0;
 }
 
-.lab-example {
+.lab-preview .lab-count {
   margin-top: var(--space-4);
 }
 
-.lab-timeline {
-  position: relative;
-  height: 64px;
-  margin-top: var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-}
-
-.lab-tbar {
-  position: absolute;
-  top: 34px;
-  height: 18px;
-  overflow: hidden;
-  border-radius: 6px;
-  background: color-mix(in oklab, var(--ink) 14%, transparent);
-  color: var(--ink);
-  font-size: 11px;
-  line-height: 18px;
-  text-indent: var(--space-1);
-  white-space: nowrap;
-}
-
-.lab-tbar-held {
-  top: 10px;
-  background: color-mix(in oklab, var(--finding) 32%, transparent);
-}
-
-.lab-term {
-  position: absolute;
-  top: var(--space-1);
-  bottom: var(--space-1);
-  border-left: 1.5px dashed var(--ink-3);
-}
-
-.lab-term span {
-  position: absolute;
-  bottom: 0;
-  left: var(--space-1);
+.lab-legend {
+  align-self: center;
   color: var(--ink-3);
-  font-size: 10.5px;
-  white-space: nowrap;
+  font-size: var(--text-xs);
+}
+
+@media (pointer: coarse) {
+  .lab-panel :is(.bar-apply, .sheet-action, .sheet-close, .lab-finding, .lab-toggle button, summary) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .lab-panel summary {
+    padding-block: var(--space-3);
+    box-sizing: border-box;
+  }
+}
+
+.lab-preview h2:focus-visible {
+  border-radius: var(--radius-sm);
+  outline-offset: 1px;
+}
+
+.lab-explain summary {
+  width: fit-content;
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.lab-explain p {
+  margin: var(--space-2) 0 0;
 }
 
 .lab-explain {
@@ -549,31 +768,276 @@
     font-size: var(--text-lg);
     line-height: 1.4;
   }
+}
 
+@media (max-width: 900px), (max-height: 700px) {
+  .lab-preview > .lab-head {
+    padding-top: var(--space-2);
+  }
+
+  .lab-preview .lab-back {
+    margin-bottom: 0;
+  }
+
+  .lab-preview .lab-body {
+    padding-block: var(--space-1);
+  }
+
+  .lab-preview h2 {
+    font-size: var(--text-lg);
+    line-height: 1.3;
+  }
+
+  .lab-preview .lab-count,
+  .lab-preview .lab-example,
+  .lab-preview .lab-explain {
+    margin-top: var(--space-2);
+  }
+
+  .lab-preview .lab-count caption {
+    padding-bottom: var(--space-1);
+  }
+
+  .lab-preview .lab-foot {
+    padding-block: var(--space-1) var(--space-2);
+  }
+}
+
+@media (max-height: 780px) {
   .lab-card {
     top: var(--space-3);
-    padding: var(--space-4);
+    --lab-edge: var(--space-4);
   }
 
   .lab-choices {
-    margin-top: var(--space-3);
+    gap: 2px;
+    margin-top: var(--space-2);
+  }
+
+  .lab-choice {
+    padding-block: var(--space-2);
+    gap: 0;
+  }
+
+  .lab-choice:not(:has(input:checked)) > span {
+    display: none;
+  }
+
+  .lab-choice::before {
+    top: 10px;
+  }
+
+  .lab-passage-preview {
+    padding-block: var(--space-1) 0;
+  }
+
+  .lab-actions {
+    margin-top: var(--space-2);
+  }
+}
+
+@media (max-height: 560px) {
+  .lab-preview .lab-explain,
+  .lab-preview .lab-count {
+    margin-top: var(--space-1);
+  }
+
+  .lab-card {
+    --lab-edge: var(--space-3);
+  }
+
+  .lab-start .lab-choice > span:not(.lab-passage-preview) {
+    display: none;
+  }
+
+  .lab-start .lab-own {
+    min-height: 48px;
+  }
+
+  .lab-start .lab-actions .lab-note {
+    margin: 0;
+  }
+}
+
+@media (max-height: 520px) {
+  .lab-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-1);
+  }
+
+  .lab-choice {
+    padding: 7px 7px 7px 30px;
+  }
+
+  .lab-choice::before {
+    top: 9px;
+    left: 7px;
+  }
+
+  .lab-passage-preview {
+    gap: 3px;
+  }
+
+  .lab-passage-preview kbd {
+    min-width: 19px;
+    padding: 1px 3px;
   }
 }
 
 /* A phone: the card is the bottom of the screen, the passages don't show (recording needs a keyboard on the Mac). */
-@media (max-width: 600px) {
-  .lab-choices {
-    grid-template-columns: 1fr;
+@media (max-width: 900px) {
+  .workbench[data-lab="readout"] {
+    grid-template-rows: minmax(0, 1fr) clamp(212px, min(63dvh, 100dvh - 296px), 564px);
   }
 
-  .lab-card {
-    top: auto;
-    bottom: var(--space-3);
+  .workbench[data-lab="readout"] > .lab-sheet {
+    grid-area: 2 / 1;
+    position: relative;
+    inset: auto;
+    max-height: none;
+    min-height: 0;
+    margin: 0 var(--space-3) var(--space-3);
+  }
+
+  .workbench[data-lab="readout"] .stage > .stage-floor {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 0;
+  }
+
+  .workbench[data-lab="readout"] .stage-floor > :not(.toasts),
+  .workbench[data-lab="readout"] :is(.caption-layout, .caption-reach) {
+    display: none;
+  }
+
+  .workbench[data-lab="readout"] :is(.caption, .caption-aside) {
+    padding-top: 0;
+  }
+
+  .workbench[data-lab="readout"] .caption-layer {
+    font-size: var(--text-lg);
+  }
+
+  .lab-sheet .lab-panel {
+    min-width: 0;
+  }
+
+  .lab-sheet .lab-panel > .lab-head {
+    padding: var(--space-1) var(--space-4) 0;
+  }
+
+  .lab-sheet .lab-body {
+    padding: var(--space-1) var(--space-4);
+    overflow-wrap: anywhere;
+  }
+
+  .lab-sheet .lab-headline {
+    margin-block: var(--space-1);
+  }
+
+  .lab-sheet .lab-finding {
+    padding: var(--space-2);
+  }
+
+  .lab-sheet .lab-suggestions {
+    margin-top: var(--space-2);
+  }
+
+  .lab-sheet .lab-fix {
+    padding-block: var(--space-2);
+  }
+
+  .lab-sheet .lab-panel:not(.lab-preview) .lab-foot {
+    padding-block: var(--space-2);
+  }
+
+  .workbench[data-lab="start"] {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .workbench[data-lab="start"] > .lab-start {
+    position: relative;
+    inset: auto;
+    grid-area: 2 / 1;
+    margin: 0 auto var(--space-3);
+    max-height: 48dvh;
+    transform: none;
+  }
+
+  .workbench:is([data-lab="start"], [data-lab="readout"]) .keyboard-well {
+    padding-block: var(--space-1);
+  }
+}
+
+@media (min-width: 540px) and (max-width: 900px) and (max-height: 680px) {
+  .workbench[data-lab="readout"]:has(> .lab-sheet) {
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 48vw, 408px);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .workbench[data-lab="readout"] > .lab-sheet {
+    grid-area: 1 / 2;
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 900px) and (max-height: 720px) {
+  .workbench[data-lab="start"] :is(.caption-layout, .caption-reach, .film-mini, .stage-hint) {
+    display: none;
+  }
+
+  .workbench[data-lab="start"] :is(.caption, .caption-aside) {
+    padding-top: 0;
+  }
+
+  .workbench[data-lab="start"] .stage-floor {
+    padding-bottom: var(--space-1);
+    gap: var(--space-1);
+  }
+
+  .workbench[data-lab="start"] .layer-tab {
+    min-height: 44px;
+    min-width: 72px;
+    justify-content: center;
+  }
+}
+
+@media (min-width: 540px) and (max-width: 900px) and (max-height: 590px) {
+  .workbench[data-lab="start"]:has(> .lab-start) {
+    grid-template-columns: minmax(0, 1fr) clamp(304px, 44vw, 360px);
+  }
+
+  .workbench[data-lab="start"] > .lab-start {
+    grid-area: 1 / 2;
+    align-self: center;
+    width: auto;
+    min-width: 0;
+    max-height: calc(100% - var(--space-2));
+    margin: 0 var(--space-3) 0 0;
+  }
+
+  .workbench[data-lab="start"] > .stage {
+    grid-area: 1 / 1 / -1 / -1;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+  }
+
+  .workbench[data-lab="start"] .stage > .caption {
+    grid-area: 2 / 1;
+    align-self: center;
+  }
+
+  .workbench[data-lab="start"] .stage > .keyboard-well {
+    grid-area: 1 / 1;
+  }
+
+  .workbench[data-lab="start"] .stage > .stage-floor {
+    grid-area: 2 / 2;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lab-caret {
+  .lab-caret::after {
     animation: none;
   }
 }
@@ -600,4 +1064,17 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.caption-notice .lab-urgent {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rec) 45%, transparent);
+  color: var(--ink);
+}
+
+.caption-notice .lab-urgent .sheet-action {
+  background: var(--primary);
+  color: var(--primary-ink);
 }

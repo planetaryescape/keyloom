@@ -1,6 +1,7 @@
 // The built-in passages (24-typing-lab.md): ordinary words so the rolls are the ones real typing makes, a drill built from the layout's
 // own home-row pairs and mod-tap keys so every pair is rolled and every hold is asked for, and a finger drill so each finger is measured.
 import type { BoardDefinition } from "../boards/schema.ts";
+import { keptDefinitions } from "../layout/kept-behaviours.ts";
 import type { Layout } from "../layout/schema.ts";
 import { codeOfChar, holdModsOf, tapCodeOf } from "./intent.ts";
 import type { Passage, PassageStep } from "./passage-types.ts";
@@ -16,7 +17,7 @@ const text = (t: string): PassageStep => ({ kind: "text", text: t });
 
 /** The letter a base-layer position types when tapped, if it is a letter. */
 function letterAt(layout: Layout, position: number): string | undefined {
-  const code = tapCodeOf(layout.layers[0]?.bindings[position]);
+  const code = tapCodeOf(layout.layers[0]?.bindings[position], keptDefinitions(layout.passthrough));
   return code !== undefined && /^[A-Z]$/.test(code) ? code.toLowerCase() : undefined;
 }
 
@@ -40,7 +41,7 @@ function rolls(layout: Layout, board: BoardDefinition): Passage | undefined {
   if (pairs.length === 0) return undefined;
   return {
     id: "home-row-rolls", title: "Home row rolls",
-    why: "Each neighbouring pair on the home row, rolled both ways, so any pair where a tap-hold key turns into a hold shows up.",
+    why: "Type neighbouring letters to see if a tap turns into a hold.",
     steps: [text(pairs.map(([a, b]) => `${a}${b}${a}${b}${a}${b} ${b}${a}${b}${a}${b}${a}`).join(" "))],
   };
 }
@@ -65,7 +66,7 @@ function holds(layout: Layout, board: BoardDefinition): Passage | undefined {
       }
     }
   }
-  return steps.length === 0 ? undefined : { id: "home-row-holds", title: "Home row holds", why: "Each home row modifier held while another key is pressed, which is the other half of getting them right.", steps };
+  return steps.length === 0 ? undefined : { id: "home-row-holds", title: "Home row holds", why: "Hold one letter as you press another to test shortcuts.", steps };
 }
 
 function fingers(layout: Layout, board: BoardDefinition): Passage | undefined {
@@ -75,7 +76,7 @@ function fingers(layout: Layout, board: BoardDefinition): Passage | undefined {
     if (letter !== undefined && !finger.endsWith("thumb")) byFinger.set(finger, [...(byFinger.get(finger) ?? []), letter]);
   }
   const lines = [...byFinger.values()].filter((l) => l.length >= 2).map((l) => `${l.join("")} ${[...l].reverse().join("")} ${l.join("")}`);
-  return lines.length === 0 ? undefined : { id: "finger-drill", title: "Finger drill", why: "Each finger's own keys, in order and back, so every finger has a speed and an error rate.", steps: [text(lines.join(" "))] };
+  return lines.length === 0 ? undefined : { id: "finger-drill", title: "Finger drill", why: "Compare speed and mistakes across fingers.", steps: [text(lines.join(" "))] };
 }
 
 export function builtinPassages(layout: Layout, board: BoardDefinition): Passage[] {
@@ -83,7 +84,7 @@ export function builtinPassages(layout: Layout, board: BoardDefinition): Passage
   const parts = [holds(layout, board), rolls(layout, board), fingers(layout, board)].filter((p): p is Passage => p !== undefined);
   const starter: Passage = {
     id: "starter", title: "Starter",
-    why: "A few holds, the home row rolled, then a few sentences: about three minutes.",
+    why: "Try a mix of keys and sentences in about three minutes.",
     steps: [...(parts.find((p) => p.id === "home-row-holds")?.steps ?? []), ...(parts.find((p) => p.id === "home-row-rolls")?.steps ?? []), text(" "), ...prose.steps.slice(0, 1), text(` ${PROSE[1]}`)],
   };
   return [starter, ...parts, prose];

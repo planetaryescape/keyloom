@@ -1,8 +1,18 @@
 # 03: Agent
 
+Source update, 2026-12-20. Ask accepts **Copy D’s hold to W** locally. With two keys selected, **Copy hold** asks which key to copy if either would work. If a person asks for a whole key, the preview also offers just the hold when the other key has a tap to keep (D-734).
+
+Source update, 2026-12-20. Ask shows the first finding alongside **Review this config**. For a home-row timing hint it can demonstrate two letters from the saved layout. A MacBook typing request offers a local review (D-730).
+
+Source update, 2026-12-20. Ask accepts **swap taps on D and P** and **swap what D and P type** locally. With two keys selected, **swap their taps** uses that pair. When a key has a hold, choose **Taps only** or **Whole keys** and compare both keys before saving. See [the preview and Undo](../research/ui-audit/swap-taps/README.md) (D-729).
+
+Source update, 2026-12-15. Function lookup covers key gestures, combos and encoder turns. Review reads use the current saved layout (D-725, D-726).
+
 Source update, 2026-11-01: encoder edits use the same checked proposals as key edits (D-471). `get_layout` includes effective per-layer sensor bindings and their press positions; `find_function` includes understood encoder turns and accepts firmware aliases and media labels. Invalid calls carry public failure codes, not proof of a keyboard limitation (D-472).
 
 Status update, 2026-11-11 (D-517): a run the provider fails after acceptance saves `failure: { code, message }` on its presentation, so a watched or reopened run shows the same reason and buttons as a streamed failure. A prompt too long for the model is `context_full`.
+
+Status update, 2026-12-20: `open_view` also opens Board review, since v0.96.0 (D-737).
 
 Status update, 2026-11-01: D-469 adds `open_view` for four existing views. App/CLI tests and CI pass. BK approved release with independent review and Computer Use/visual checks waived, not passed; [evidence and limits](../research/ui-audit/d-open-view/README.md).
 
@@ -13,6 +23,10 @@ Extension, 2026-10-18: [28](28-agent-experience.md), [29](29-agent-app-control.m
 The agent turns BK's frustrations and goals into proposals (D-004, D-005, D-010). It reads the layout, the board, BK's stated priorities and the remembered decisions. It asks what it needs to know, puts its best change set on the board, and refines it with questions one at a time, each answer giving a revised proposal (D-452, which replaced D-020's one to three alternatives). It never applies a change and never writes firmware source (D-014). Applying is BK's action, in the editor or with `keyloom change apply`.
 
 ## Model and SDK
+
+The [provider factory](../../src/app/chat-model.ts) chooses an adapter for each conversation. Anthropic and OpenRouter share the Tool Runner. Codex uses a local process and MCP. OpenAI-compatible servers use Chat Completions with function calls. See [model providers](19-model-providers.md) for routing and credentials.
+
+### Anthropic defaults
 
 - **Provider:** Anthropic, through `@anthropic-ai/sdk` (D-031). The SDK's Tool Runner (`client.beta.messages.toolRunner` with `betaZodTool`) drives the tool loop. keyloom's zod schemas are already the source of truth for change sets, so the tools reuse them directly.
 - **Model:** `claude-opus-5-5`, with adaptive thinking and `output_config.effort` set explicitly, because Opus 5.5's default effort is `medium` (claude-api skill, cached 2026-10-06). Start at `medium`. Raise it only if the evals in [11](11-observability-and-evals.md) show proposals improving. The model ID is a config value, `agent.model`.
@@ -39,7 +53,7 @@ Each tool is a `betaZodTool` in `src/agent/tools/`, one file per tool.
 
 | Tool | Input | Returns | Why it exists |
 |---|---|---|---|
-| `open_view` | `{ view: history \| lab \| decisions \| settings }` | Version 1 `opened`, `already-open`, or `unavailable` with a bounded reason | Opens only the initiating foreground browser's existing view on this config. History is layout versions. Success follows a React render acknowledgement, not a state setter. No recording, settings mutation, Apply or hardware effect; unsupported clients return immediately (D-469) |
+| `open_view` | `{ view: history \| lab \| decisions \| settings \| review }` | Version 1 `opened`, `already-open`, or `unavailable` with a bounded reason | Opens only the initiating foreground browser's existing view on this config. History is layout versions. Success follows a React render acknowledgement, not a state setter. No recording, settings mutation, Apply or hardware effect; unsupported clients return immediately (D-469, D-737) |
 | `list_layouts` | `{}` | Every layout: id, name, board, firmware, layers, and what its board can and cannot do ([20](20-cross-board.md)) | So the agent looks at BK's other keyboards before asking him for them (D-220) |
 | `get_layout` | `{ layout?: string, layers?: string[] }` | The head revision as one text grid per layer (labels placed by the board's physical rows, with a legend), plus the IR JSON for the requested layers | The grid is how the model reasons about position. The JSON is what it edits against |
 | `find_function` | `{ function: string }` (canonical ID, firmware alias or recognised key label) | Matching key positions and modelled encoder turns; access paths for matching key layers | Answers "where is Option now?" deterministically, not by reading grids. Inspect opaque sensor calls with `get_layout` |
@@ -71,6 +85,8 @@ type ChangeOp =
   | { op: "setSensorBindings"; layerId: string; sensorBindings: SensorBinding[] | null } // replace all turns on one layer; null restores board defaults
   | { op: "moveBinding"; from: Slot; to: Slot }        // what was at `to` is displaced
   | { op: "swapBindings"; a: Slot; b: Slot }
+  | { op: "swapTaps"; a: Slot; b: Slot }
+  | { op: "copyHold"; from: Slot; to: Slot }
   | { op: "addLayer"; layer: { id: string; name: string }; afterLayerId: string } // filled with transparent
   | { op: "removeLayer"; layerId: string }
   | { op: "renameLayer"; layerId: string; name: string }
@@ -87,6 +103,10 @@ type ChangeOp =
 ```
 
 Ops apply in order to a copy of the head document. `src/layout/apply-ops.ts` is a pure function, `(Layout, ChangeOp[]) => Layout | OpError`, shared by the editor, the agent, the CLI and the validator.
+
+`swapBindings` exchanges all actions. `swapTaps` exchanges two plain tap codes. Each position keeps its hold and timing profile. A shortcut, macro, modifier or gesture needs a different edit. If a tap cannot move, ask before proposing a whole-key swap.
+
+`copyHold` reads the hold and timing profile at `from` and keeps the tap at `to`. Operations before the copy can change which hold is there. Check the proposal on the target board. A tap dance and a custom firmware action keep their own settings.
 
 For encoder edits, read the sensor count and order first. On the Keebart Corne, four sensor slots represent two physical knobs; the key card changes alternate footprints together, but a CLI or agent proposal must provide all four entries. Presses use ordinary `setBinding` ops. [The encoder recipe](../encoder-layers.md) checks and applies a complete example without flashing.
 
@@ -105,9 +125,9 @@ BK's bulk request (D-011, D-012), such as "give these five keys the same hold be
 
 ## What a reply may name, and how it names it (D-468)
 
-For a request to open one of the four views above, use `open_view`, not a marker. Claim it opened only after `opened` or `already-open`; `unavailable` means no confirmed open. Rendering can precede a lost acknowledgement, so unavailable is not proof that nothing appeared. A render acknowledgement does not prove data loaded, a recording started or a setting was saved. Autonomous reviews, copied configs' child runs, legacy streaming and terminal clients have no view capability. Follow [the view-opening guide](../agent-views.md) to try it.
+For a request to open one of the five views above, use `open_view`, not a marker. Claim it opened only after `opened` or `already-open`; `unavailable` means no confirmed open. Rendering can precede a lost acknowledgement, so unavailable is not proof that nothing appeared. A render acknowledgement does not prove data loaded, a recording started or a setting was saved. Autonomous reviews, copied configs' child runs, legacy streaming and terminal clients have no view capability. Follow [the view-opening guide](../agent-views.md) to try it.
 
-A reply names a config, a proposal, a layer or a key with a typed marker instead of the name: `{config:<config id>}`, `{proposal:<change set id>}`, `{layer:<layer id>}`, `{key:<layer id>:<position>}`. The marker carries an id and nothing else, so the client draws the name it can resolve and nothing the model writes can become a link, an href, HTML or a scheme (D-404). The prompt teaches the four forms beside the reply rules and says where the ids come from (`list_layouts`, `get_layout`, `find_function`, the `propose_changes` result), that keyloom draws the name, and that a screen, a setting or a menu has no marker. The stored message keeps its markers: the page and the terminal parse them where they render ([28](28-agent-experience.md#results-use-app-owned-views-instead-of-prose-imitations), [10](10-cli.md#chatting-from-the-terminal)). Grammar, resolution and the words for a marker that names nothing are one pure module, `src/layout/references.ts`, so both clients read a reply the same way.
+A reply names a config, a proposal, a layer or a key with a typed marker instead of the name: `{config:<config id>}`, `{proposal:<change set id>}`, `{layer:<layer id>}`, `{key:<layer id>:<position>}`. The marker carries an id and nothing else, so the client draws the name it can resolve and nothing the model writes can become a link, an href, HTML or a scheme (D-404). The prompt teaches the four forms beside the reply rules and says where the ids come from (`list_layouts`, `get_layout`, `find_function`, the `propose_changes` result), that keyloom draws the name, and that a screen, a setting or a menu has no marker. The stored message keeps its markers: the page and the terminal parse them where they render ([28](28-agent-experience.md#results-use-app-owned-views-instead-of-prose-imitations), [10](10-cli.md#what-a-reply-names)). Grammar, resolution and the words for a marker that names nothing are one pure module, `src/layout/references.ts`, so both clients read a reply the same way.
 
 ## Option–Option, worked through
 

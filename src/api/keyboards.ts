@@ -79,6 +79,34 @@ export type AddRequest = z.infer<typeof AddRequestSchema>;
 export const AddResponseSchema = z.object({ boardId: z.string(), name: z.string(), displayName: z.string(), warnings: z.array(z.string()) });
 export type AddResponse = z.infer<typeof AddResponseSchema>;
 
+export const LocalFilePreviewRequestSchema = z.object({
+  filename: z.string().min(1),
+  content: z.string().min(1),
+  name: z.string().min(1).optional(),
+  homeRow: z.number().int().positive().optional(),
+  layout: z.string().min(1).optional(),
+});
+export type LocalFilePreviewRequest = z.infer<typeof LocalFilePreviewRequestSchema>;
+
+export const LocalFileAddRequestSchema = LocalFilePreviewRequestSchema.extend({
+  homeRow: z.number().int().positive(),
+  force: z.boolean().optional(),
+});
+export type LocalFileAddRequest = z.infer<typeof LocalFileAddRequestSchema>;
+
+export const LocalFilePreviewResponseSchema = z.object({
+  firmware: z.enum(["qmk", "zmk"]),
+  name: z.string(),
+  boardId: z.string(),
+  keyCount: z.number().int(),
+  rows: z.array(z.object({ row: z.number().int(), keys: z.number().int() })),
+  guessedHomeRow: z.number().int(),
+  layout: z.string().nullable(),
+  layouts: z.array(z.object({ name: z.string(), keys: z.number().int() })),
+  board: PreviewBoardSchema,
+});
+export type LocalFilePreviewResponse = z.infer<typeof LocalFilePreviewResponseSchema>;
+
 export const PutRequestSchema = z.object({
   from: z.string().min(1),
   board: z.string().min(1),

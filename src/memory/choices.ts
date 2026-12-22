@@ -123,10 +123,10 @@ export class OutcomeError extends Error {
 export function recordOutcome(db: Database, id: string, outcome: { status: OutcomeStatus; note: string }, now = Date.now()): DecisionRow {
   const d = findDecision(db, id);
   if (!d) throw new OutcomeError(`no decision "${id}"`);
-  if (d.kind !== "choice") throw new OutcomeError(`${id} is a priority, which BK states and removes; an outcome applies to a choice`);
+  if (d.kind !== "choice") throw new OutcomeError(`${id} is a priority, which the user states and removes; an outcome applies to a choice`);
   if (!isActive(d)) throw new OutcomeError(`${id} is ${d.status}, so it no longer applies and has no outcome to record`);
   const note = outcome.note.trim();
-  if (!note) throw new OutcomeError("an outcome needs BK's own words as the note");
+  if (!note) throw new OutcomeError("an outcome needs the user's own words as the note");
   // Answering the question is also asking it: a verdict given unprompted must not be asked about again.
   updateDecision(db, id, { status: outcome.status, outcomeNote: note, outcomeAskedAt: d.outcomeAskedAt ?? now }, now);
   return findDecision(db, id) as DecisionRow;

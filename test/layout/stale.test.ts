@@ -16,6 +16,31 @@ const set = (layerId: string, position: number, code = "Z"): ChangeOp => ({ op: 
 describe("staleConflicts", () => {
   const base = tiny();
 
+  test("a hold copy checks the timing seen after earlier edits in the proposal", () => {
+    const doc = tiny();
+    const from = at("base", 0);
+    const to = at("base", 1);
+    const other = at("num", 1);
+    doc.holdTapProfiles = ["first", "second", "unrelated"].map((id) => ({
+      id, name: id, firmware: "qmk", options: { TAPPING_TERM: 155 },
+    }));
+    const original = head(doc, [
+      { op: "setBinding", at: other, binding: { kind: "holdTap", profileId: "first", tap: { code: "K" }, hold: { mods: ["LCTL"] } } },
+    ]);
+    const ops: ChangeOp[] = [
+      { op: "swapBindings", a: other, b: from },
+      { op: "setBinding", at: to, binding: { kind: "holdTap", profileId: "second", tap: { code: "B" }, hold: { mods: ["LSFT"] } } },
+      { op: "copyHold", from, to },
+      { op: "setBinding", at: from, binding: key("Z") },
+    ];
+    expect(head(original, ops).layers[0]?.bindings[1]).toMatchObject({ profileId: "first", tap: { code: "B" } });
+    for (const profile of original.holdTapProfiles) {
+      const later = head(original, [{ op: "upsertHoldTapProfile", profile: { ...profile, options: { TAPPING_TERM: 215 } } }]);
+      const expected = profile.id === "unrelated" ? [] : [{ label: `hold-tap profile ${profile.id}` }];
+      expect(staleConflicts(original, later, ops)).toEqual(expected);
+    }
+  });
+
   test("a head equal to the base has no conflicts", () => {
     expect(staleConflicts(base, base, [set("base", 0)])).toEqual([]);
   });
@@ -35,6 +60,10 @@ describe("staleConflicts", () => {
     expect(staleConflicts(base, moved, [{ op: "moveBinding", from: at("base", 0), to: at("num", 1) }])).toHaveLength(1);
     expect(staleConflicts(base, moved, [{ op: "swapBindings", a: at("num", 1), b: at("base", 0) }])).toHaveLength(1);
     expect(staleConflicts(base, moved, [{ op: "swapBindings", a: at("base", 0), b: at("base", 1) }])).toEqual([]);
+    const taps = { op: "swapTaps", a: at("base", 0), b: at("num", 1) } as const;
+    expect(staleConflicts(base, moved, [taps])).toHaveLength(1);
+    expect(staleConflicts(base, head(base, [set("base", 0, "F")]), [taps])).toHaveLength(1);
+    expect(staleConflicts(base, head(base, [set("base", 1, "Q")]), [taps])).toEqual([]);
   });
 
   test("a head that wrote back the same binding is not a change", () => {

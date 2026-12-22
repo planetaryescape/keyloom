@@ -1,6 +1,8 @@
 // What a passage asks the hands to do, key by key, so a recording can be compared with it. A character becomes the positions that type it
 // on the base layer; a "hold" step becomes a held mod-tap key and a key pressed while it is down.
 import type { BoardDefinition } from "../boards/schema.ts";
+import { keptDefinitions } from "../layout/kept-behaviours.ts";
+import { type KeptBehaviorMap, nativeTapCode } from "../layout/native-tap.ts";
 import type { Binding, Layout, Mod } from "../layout/schema.ts";
 import type { Passage } from "./passage-types.ts";
 
@@ -29,10 +31,11 @@ export function codeOfChar(ch: string): string | undefined {
 }
 
 /** What a binding types when tapped, as a key code, or undefined for a binding that types nothing by itself. */
-export function tapCodeOf(b: Binding | undefined): string | undefined {
+export function tapCodeOf(b: Binding | undefined, kept?: KeptBehaviorMap): string | undefined {
   if (b === undefined) return undefined;
   if (b.kind === "key") return b.mods === undefined ? b.code : undefined;
   if (b.kind === "holdTap") return b.tap.mods === undefined ? b.tap.code : undefined;
+  if (b.kind === "native" && kept !== undefined) return nativeTapCode(b, kept);
   return undefined;
 }
 
@@ -40,9 +43,10 @@ export const holdModsOf = (b: Binding | undefined): Mod[] | undefined => (b?.kin
 
 /** Positions on the base layer by the code they type when tapped. */
 export function positionsByCode(layout: Layout): Map<string, number[]> {
+  const kept = keptDefinitions(layout.passthrough);
   const found = new Map<string, number[]>();
   for (const [position, b] of (layout.layers[0]?.bindings ?? []).entries()) {
-    const code = tapCodeOf(b);
+    const code = tapCodeOf(b, kept);
     if (code !== undefined) found.set(code, [...(found.get(code) ?? []), position]);
   }
   return found;

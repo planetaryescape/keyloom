@@ -1,3 +1,5 @@
+import { ProviderPicker } from "../chat/ProviderPicker.tsx";
+import { useProviderStatus } from "../chat/useProviderStatus.ts";
 import { openPlace } from "../shell/open-place.ts";
 import { LoaderCircle, Search } from "lucide-react";
 import { type ReactNode, useId, useMemo, useState } from "react";
@@ -50,6 +52,7 @@ const GROUPS = ["Typing feel", "Keys", "Power", "Pairing"] as const;
 export function SettingsPane(props: Props) {
   const { token, layoutRef, layout, board, revisionId, advanced, lighting, onLighting, onClose, onApplied, onStale } = props;
   const search = useId();
+  const provider = useProviderStatus(token);
   const [filter, setFilter] = useState("");
   const [staged, setStaged] = useState<ReadonlyMap<string, number | boolean>>(new Map());
   const [applying, setApplying] = useState(false);
@@ -76,6 +79,7 @@ export function SettingsPane(props: Props) {
   const shown = specs.filter(matches);
   const others = otherSettings(layout, board).filter((s) => needle === "" || s.key.toLowerCase().includes(needle));
   const colourways = board.display?.colourways;
+  const showAgent = needle === "" || "agent model provider chatgpt chat gpt codex openai openrouter anthropic api key sign in".includes(needle);
   const showColourway = colourways !== undefined && (needle === "" || "your keyboard's colour colourway color black white grey theme case keycaps caps".includes(needle));
   const showLighting = needle === "" || "layer colours colors lighting led rgb on-screen display".includes(needle) || "colour".includes(needle);
 
@@ -123,13 +127,23 @@ export function SettingsPane(props: Props) {
 
   return (
     <section className="settings-pane" aria-label="Settings">
-      <SheetHead title="Settings" lead="For the whole keyboard. One key's timing is tuned from that key's card." closeLabel="Close the settings" onClose={onClose} />
+      <SheetHead title="Settings" lead="Choose a model and tune your keyboard. For one key, open its card." closeLabel="Close the settings" onClose={onClose} />
       <div className="settings-search">
         <Search size={14} aria-hidden="true" />
         <label htmlFor={search} className="sr-only">Filter the settings</label>
-        <input id={search} type="search" placeholder="Filter, such as caps or combo" value={filter} onChange={(event) => setFilter(event.target.value)} />
+        <input id={search} type="search" placeholder="Find a setting or model" value={filter} onChange={(event) => setFilter(event.target.value)} />
       </div>
       <div className="settings-body">
+        {showAgent ? (
+          <section className="settings-group settings-agent" aria-label="Agent">
+            <h3>Agent for new conversations</h3>
+            {provider.status && !provider.failed ? (
+              <ProviderPicker token={token} status={provider.status} pinned={null} onChanged={provider.replace} onReload={provider.reload} />
+            ) : provider.failed ? (
+              <button type="button" className="link-button" onClick={() => provider.reload()}>Couldn’t read the model. Try again</button>
+            ) : <span role="status">Checking available models…</span>}
+          </section>
+        ) : null}
         {colourways === undefined || !showColourway ? null : (
           <ColourwaySetting boardName={props.boardName} colourways={colourways} value={props.colourway} onChange={props.onColourway} />
         )}
@@ -166,7 +180,7 @@ export function SettingsPane(props: Props) {
         {showLighting ? (
           <LightingSection board={board} layout={layout} draft={lighting} onChange={onLighting} currentLayerId={props.currentLayerId} onShowLayer={props.onShowLayer} />
         ) : null}
-        {shown.length === 0 && !showLighting && !showColourway && others.length === 0 ? <p className="muted settings-empty">Nothing matches &ldquo;{filter}&rdquo;.</p> : null}
+        {shown.length === 0 && !showAgent && !showLighting && !showColourway && others.length === 0 ? <p className="muted settings-empty">Nothing matches &ldquo;{filter}&rdquo;.</p> : null}
         <OtherSettings passthrough={layout.passthrough} settings={others} />
       </div>
       {/* Apply appears only once something changed, and says the change in words (23#shared-patterns). */}

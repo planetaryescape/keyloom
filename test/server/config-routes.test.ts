@@ -32,7 +32,7 @@ async function serve(opts: { quietMs?: number } = {}) {
   await engine.start();
   const backend = appConfigsBackend(w.app, engine, { fetchText: defaultKeymapTree(), cacheDir: tempDir() });
   const server = Bun.serve({
-    port: 0,
+    hostname: "127.0.0.1", port: 0,
     fetch: async (request) => (await handleConfigRoute(request, new URL(request.url).pathname, backend, TOKEN)) ?? new Response("not a config route", { status: 404 }),
   });
   servers.push(server);

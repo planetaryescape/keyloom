@@ -1,6 +1,18 @@
 # 18: Visual and interaction design
 
-Status: built where [23](23-design-concept.md) didn't replace it: the legend floor, the words, the states, keyboard use and the 1440 and 390 screenshot gate (rungs 14 to P5, 2026-10-16). Design loop round 1 (2026-12-02) changed the phone fit (D-675), the legend plan (D-676) and the outage words (D-678). Round 2 (2026-12-03) splits a one-piece board on a phone when its keys would fall under 24 px (D-681) and moves focus into menus and sheets as they open (D-682). Round 3 (2026-12-03) gives small touching keys one shared touch target with a chooser (D-687), makes a blocked proposal's way forward its primary action (D-688) and puts a disabled key card Apply's reason beside it (D-689). Round 4 (2026-12-03) makes review row source plain text (D-690) and uses "this config's source" in the review lead (D-691). Round 6 verified 142 surface x viewport runs with zero axe violations on v0.83.3 (`e5c5eb14`). Proposed 2026-10-15 against origin/main at `65cc12a` (v0.10.1).
+Source update, 2026-12-20. The [hold preview](../research/ui-audit/copy-hold/README.md) puts the old and new keycaps next to each other. When the hold action stays the same, compare the profile names and delays below the caps (D-734). On a short phone in landscape, controls sit alongside the keyboard. Save and Undo leave the key in view (D-735).
+
+Source update, 2026-12-20. [Returning from a layer](../research/ui-audit/layer-return/README.md) pairs the two keycaps in the instructions with numbered marks on the keyboard. With reduced motion, both marks appear together (D-733).
+
+Source update, 2026-12-20. [Repeating an edit](../research/ui-audit/repeat-selection/README.md) shows the original and proposed keys. The [saved card](../research/ui-audit/key-delivery/README.md) uses the keyboard's outline to show where the pending keys are (D-731, D-732).
+
+Source update, 2026-12-20. The [home-row checks](../research/ui-audit/roll-repair/README.md) cover the warning, preview, affected keys and save on four keyboards (D-727).
+
+Source update, 2026-12-15. The [editor checks](../research/ui-audit/revision-feedback/README.md) cover the key card, touch targets, combos, Ask, review, practice and sync (D-723 to D-726).
+
+Source update, 2026-12-15. The [workshop check](../research/ui-audit/key-workshop/README.md) covers key travel, lighting, labels, controls, phone layout, sync feedback and replay timing. It measures where each line meets the visible key, whether two lines cross and how far apart the keys stay during a swap. A small preview measures the hold at the size it prints, just as the board does (D-699 to D-707, D-710 to D-721).
+
+Status: built where [23](23-design-concept.md) didn't replace it: the legend floor, the words, the states, keyboard use and the 1440 and 390 screenshot gate (rungs 14 to P5, 2026-10-16). Design loop round 1 (2026-12-02) changed the phone fit (D-675), the legend plan (D-676) and the outage words (D-678). Round 2 (2026-12-03) splits a one-piece board on a phone when its keys would fall under 24 px (D-681) and moves focus into menus and sheets as they open (D-682). Round 3 (2026-12-03) gives small touching keys one shared touch target with a chooser (D-687), makes a blocked proposal's way forward its primary action (D-688) and puts a disabled key card Apply's reason beside it (D-689). Proposed 2026-10-15 against origin/main at `65cc12a` (v0.10.1).
 
 **Partly replaced on 2026-10-16 by [23](23-design-concept.md) (D-260).** These rules no longer hold: kind shown by fill and shape at rest (D-264), one blue accent (D-263), no gradients or glow (D-263), Inter (D-261), trays (D-266), the toolbar row, the permanent side panel and the bottom chat bar (D-260). The rest of this chapter (legend floor, words, states, keyboard use, the 1440 and 390 screenshot gate) still holds.
 
@@ -183,6 +195,7 @@ Kept: one tab stop for the board, arrow keys moving by geometry, the ARIA tablis
 |---|---|
 | Enter | Open the focused key's panel, or apply the panel's change |
 | Escape | Close the picker, then the panel |
+| Shift + Space | Add or remove the focused key from a selection |
 | 1 to 9 | Switch to layer 1 to 9 |
 | ⌘Z, ⇧⌘Z | Undo and redo revisions |
 | ⌘K | Open the chat |
@@ -193,6 +206,8 @@ Kept: one tab stop for the board, arrow keys moving by geometry, the ARIA tablis
 Typing a character while a key's panel is open and its picker is closed fills the tap slot. Oryx does this by accident; keyloom does it on purpose, because it makes "click the key, press A" a complete edit.
 
 ## How a rung proves it looks good
+
+The [editor scorecard](../research/ui-audit/README.md) compares reading a key, remapping it, fixing a typing problem and checking what reached the board. Record how much work an edit triggers and how long the user waits separately.
 
 A visual change is done only when these have been checked against the released binary on BK's layouts (D-100):
 

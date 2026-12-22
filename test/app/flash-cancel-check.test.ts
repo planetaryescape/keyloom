@@ -126,15 +126,18 @@ describe("Cancel while waiting for the bootloader", () => {
     });
   }, 30_000);
 
+  function readyForReset(flash: FlashView): boolean {
+    return flash.instruction?.includes("reset button") === true && flash.logTail.some((line) => line.startsWith("Firmware loaded:"));
+  }
+
   test("a Cancel that comes before keyloom has seen the bootloader is still refused once it is there", async () => {
     const s = await built();
     // One look at USB when zapp has loaded the file, then none for a minute: only the cancel itself can see the reset.
     const { keyboard, press } = pressedReset(s, { pollMs: 60_000 });
     await s.run(async () => {
       const started = await startFlash(s.e.app, { buildId: s.build.id, handsFree: keyboard.deps });
-      const waiting = await until(() => getFlash(s.e.app, started.id), (f) => f.instruction?.includes("reset button") === true);
+      const waiting = await until(() => getFlash(s.e.app, started.id), readyForReset);
       expect(waiting.cancellable).toBe(true);
-      await Bun.sleep(100);
       await press();
       const refused = await cancelFlash(s.e.app, started.id).catch((err: unknown) => err);
       expect(refused).toBeInstanceOf(FlashNotCancellableError);
@@ -152,8 +155,7 @@ describe("Cancel while waiting for the bootloader", () => {
     const stop = new AbortController();
     await s.run(async () => {
       const started = await startFlash(s.e.app, { buildId: s.build.id, handsFree: keyboard.deps, signal: stop.signal });
-      await until(() => getFlash(s.e.app, started.id), (f) => f.instruction?.includes("reset button") === true);
-      await Bun.sleep(100);
+      await until(() => getFlash(s.e.app, started.id), readyForReset);
       await press();
       stop.abort();
       const done = await until(() => getFlash(s.e.app, started.id), (f) => f.status === "succeeded" || f.status === "failed", 20_000);

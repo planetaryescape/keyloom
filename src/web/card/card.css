@@ -9,8 +9,6 @@
   max-height: calc(100% - var(--space-5));
   flex-direction: column;
   border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--card-shadow);
   color: var(--ink);
   transform-origin: center;
 }
@@ -20,12 +18,19 @@
   transition: transform 0.36s var(--ease-out);
 }
 
-/* The rest of the board steps back while one key is open. */
+.stage[data-card="true"] .stage-hint {
+  visibility: hidden;
+}
+
+.stage[data-card="true"] .keyboard-well {
+  z-index: 1;
+}
+
 .card-spotlight {
   position: absolute;
-  z-index: 6;
+  z-index: 0;
   inset: 0;
-  background: radial-gradient(circle at var(--sx) var(--sy), transparent 0, transparent 70px, var(--spot-dim) 360px);
+  background: radial-gradient(ellipse 520px 420px at var(--sx) var(--sy), transparent 10%, color-mix(in srgb, var(--spot-dim) 65%, transparent));
   opacity: 1;
   pointer-events: none;
   transition: opacity 0.3s ease;
@@ -188,6 +193,21 @@
   padding: var(--space-2) 0;
 }
 
+.card-hero.key-lift {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 28;
+  width: max-content;
+  padding: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.hero-cap[data-lifting] {
+  opacity: 0;
+}
+
 .hero-cap {
   position: relative;
   flex: none;
@@ -253,12 +273,13 @@
   opacity: var(--bleed);
 }
 
-.hero-cap[data-keycap="red"] .cap-body {
-  background: linear-gradient(180deg, var(--red-skirt-hi), var(--red-skirt-lo));
+.hero-cap[data-keycap="red"] {
+  --ghost: var(--red-front);
 }
 
-.hero-cap[data-keycap="red"] .cap-top {
-  background: radial-gradient(130% 100% at 50% 20%, var(--red-top-hi), var(--red-top-lo) 72%);
+.hero-cap[data-keycap="red"] .hero-region {
+  outline-color: var(--red-legend);
+  opacity: 1;
 }
 
 .hero-cap[data-keycap="red"] .cap-tap {
@@ -366,8 +387,8 @@
 }
 
 /* Physical buttons keep the board's contour and safe print area at both preview sizes. */
-.hero-cap[data-profile="flat"] .hero-tap,
-.hero-cap[data-profile="flat"] .cap-body[data-corners="true"] .hero-tap {
+.hero-cap:is([data-profile="flat"], [data-shaped="true"]) .hero-tap,
+.hero-cap:is([data-profile="flat"], [data-shaped="true"]) .cap-body[data-corners="true"] .hero-tap {
   inset: auto;
   top: calc(var(--hero-y) + var(--hero-corners));
   left: var(--hero-x);
@@ -375,7 +396,7 @@
   height: calc(var(--hero-h) - var(--hero-front) - var(--hero-corners));
   border-radius: 3px;
 }
-.hero-cap[data-profile="flat"] .hero-front {
+.hero-cap:is([data-profile="flat"], [data-shaped="true"]) .hero-front {
   inset: auto;
   top: calc(var(--hero-y) + var(--hero-h) - var(--hero-front));
   left: var(--hero-x);
@@ -390,7 +411,46 @@
 }
 .hero-cap[data-profile="flat"] .hero-corner-start { left: var(--hero-x); }
 .hero-cap[data-profile="flat"] .hero-corner-end { right: calc(100% - var(--hero-x) - var(--hero-w)); }
-.hero-cap[data-profile="flat"][data-rotary] .hero-tap { border-radius: 50%; }
+.hero-cap[data-surface="deck"] {
+  --legend: var(--mac-legend);
+  --front: #c6cad2;
+  --ghost: #bfc2c8;
+  --pending-ink: #ffb340;
+}
+
+.hero-cap:is([data-caps-room], [data-surface="deck"]) .hero-region {
+  --ink: var(--legend);
+}
+
+.hero-cap[data-rotary]:not([data-profile="flat"]) {
+  --legend: #f5f6f7;
+  --front: #eef0f3;
+  --ghost: #e0e2e6;
+  --ink: #ffffff;
+  --pending-ink: #ffcc78;
+}
+
+.hero-cap[data-rotary]:not([data-profile="flat"]) .hero-corner-start {
+  left: 23%;
+}
+
+.hero-cap[data-rotary]:not([data-profile="flat"]) .hero-corner-end {
+  right: 23%;
+}
+
+.hero-cap[data-rotary]:not([data-profile="flat"]) .hero-front {
+  bottom: 7%;
+}
+
+.hero-cap[data-rotary]:not([data-profile="flat"]) .hero-tap {
+  bottom: calc(7% + 24px);
+}
+
+.hero-cap[data-rotary] .cap-bleed,
+.hero-cap[data-rotary] .hero-tap {
+  border-radius: 50%;
+}
+
 
 .hero-ghost {
   color: var(--ghost);
@@ -631,6 +691,26 @@
   border-top: 1px solid var(--line);
 }
 
+.card-saved {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  background: var(--surface-2);
+}
+
+.card-saved p {
+  flex: 1 1 150px;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.card-saved strong {
+  display: block;
+  color: var(--ink);
+}
+
 .card-foot-note {
   display: flex;
   align-items: flex-start;
@@ -675,10 +755,10 @@
 .card-apply {
   display: inline-flex;
   min-width: 0;
-  height: 38px;
+  min-height: 38px;
   align-items: center;
   gap: var(--space-2);
-  padding: 0 var(--space-3) 0 var(--space-4);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
   border: 0;
   border-radius: var(--radius-md);
   background: var(--primary);
@@ -686,6 +766,9 @@
   font: inherit;
   font-size: var(--text-md);
   font-weight: var(--weight-semibold);
+  line-height: 1.25;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
@@ -873,24 +956,67 @@
   pointer-events: none;
 }
 
+.card-thread[data-key-light="pending"] {
+  --thread-light: var(--pending);
+}
+
+.card-thread[data-key-light="ok"] {
+  --thread-light: var(--ok);
+}
+
 .card-thread line {
-  stroke: var(--ink-3);
+  stroke: var(--thread-light, var(--ink-3));
   stroke-width: 1;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .card-thread .exchange-thread {
+    stroke-dasharray: 1;
+    animation: draw-move 190ms var(--ease-out);
+  }
+
+  .card-thread[data-key-light] .thread-pulse {
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-dasharray: 0.16 1;
+    animation: carry-light 440ms var(--ease-out) both;
+  }
+
+  .card-thread[data-key-light="ok"] .thread-pulse {
+    animation-direction: reverse;
+  }
+
+  @keyframes carry-light {
+    from { stroke-dashoffset: 0.16; opacity: 0; }
+    25%, 70% { opacity: 1; }
+    to { stroke-dashoffset: -1; opacity: 0; }
+  }
+}
+
 .card-thread circle {
-  fill: var(--ink);
+  fill: var(--thread-light, var(--ink));
+  stroke: var(--room);
+  stroke-width: 1;
 }
 
 /* The card is capped to the board's row and its body scrolls; the head and the footer stay. */
 /* The card clips while its height springs to the content's; the content keeps its natural height, capped so its body scrolls.
    clip, not hidden: a hidden box is still scrollable, so focusing a picker's search scrolled the whole card up for a moment. */
-.floating-card {
-  overflow: clip;
+.floating-card-surface {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+  pointer-events: none;
+  transform-origin: top;
 }
 
 .floating-card-content {
+  position: relative;
   display: flex;
+  overflow: clip;
+  border-radius: inherit;
   min-height: 0;
   flex: none;
   flex-direction: column;
@@ -911,6 +1037,21 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   gap: var(--space-3);
+}
+
+.card-heading {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.card-previous {
+  color: var(--ink-3);
+  font-weight: var(--weight-medium);
+}
+
+.card-previous svg {
+  vertical-align: -0.1em;
+  margin: 0 var(--space-2);
 }
 
 .card-heading h2 {
@@ -934,15 +1075,328 @@
 }
 
 .card-tools .card-moves {
-  gap: var(--space-1);
+  gap: 2px;
+  padding-right: var(--space-1);
+  border-right: 1px solid var(--line);
 }
 
-/* Why Swap, Copy and Paste are off, under the header rather than only in their tooltips (R6-16). */
-.card-tools-note {
-  margin: 0;
-  padding: var(--space-1) var(--space-3) 0 var(--space-5);
-  color: var(--ink-3);
+.card-head:has(.card-tools-note) .card-moves:has(:disabled),
+.card-head:has(.card-tools-note) .key-colour:has(fieldset:disabled) {
+  display: none;
+}
+
+.card-moves .card-icon {
+  align-content: center;
+  gap: 4px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--ink-2);
+  font: inherit;
   font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+}
+
+.card-moves .card-icon.card-paste-hold {
+  width: auto;
+  min-width: 4.5rem;
+  padding-inline: var(--space-1);
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+.card-moves .card-icon[data-ready="true"] {
+  background: var(--surface-2);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+
+.key-card > .card-head {
+  align-items: center;
+  padding: var(--space-3) var(--space-3) 0 var(--space-4);
+}
+
+.key-card > .card-head .card-tools > .card-icon,
+.key-card > .card-head .card-tools .key-colour summary {
+  width: 36px;
+  height: 40px;
+}
+
+.key-card .card-hero .card-mods[data-row="false"] {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.key-card .card-hero .card-mods[data-row="false"] .card-mod {
+  width: 46px;
+  height: 46px;
+  font-size: var(--text-lg);
+}
+
+.key-card .card-hero .card-mod {
+  position: relative;
+  z-index: 0;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 1px var(--line), inset 0 -1px 2px var(--cap-drop);
+  color: var(--ink-2);
+}
+
+.key-card .card-hero .card-mod::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 var(--space-1);
+  border-radius: inherit;
+  background: linear-gradient(168deg, var(--surface), var(--surface-2));
+  box-shadow: inset 0 0 0 1px var(--line), 0 1px 2px var(--cap-drop);
+}
+
+.key-card .card-hero .card-mod span {
+  translate: 0 -2px;
+}
+
+.key-card .card-hero .card-mod[aria-pressed="false"]:hover {
+  color: var(--ink);
+}
+
+.key-card .card-hero .card-mod[aria-pressed="false"]:hover::before {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-2), 0 1px 4px var(--cap-drop);
+}
+
+.key-card .card-hero .card-mod:is([aria-pressed="true"], [aria-checked="true"]) {
+  color: var(--primary-ink);
+}
+
+.key-card .card-hero .card-mod:is([aria-pressed="true"], [aria-checked="true"])::before {
+  background: var(--primary);
+  box-shadow: inset 0 1px 4px var(--cap-drop);
+}
+
+.key-card .card-hero .card-mod:is(:active, [aria-pressed="true"], [aria-checked="true"])::before {
+  translate: 0 var(--space-1);
+}
+
+.key-card .card-hero .card-mod:is(:active, [aria-pressed="true"], [aria-checked="true"]) span {
+  translate: 0 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .key-card .card-hero .card-mod::before,
+  .key-card .card-hero .card-mod span {
+    transition: translate 115ms var(--ease-out), background-color 115ms ease;
+  }
+}
+
+.key-card .card-hero {
+  gap: var(--space-5);
+}
+
+.key-card .card-slot-add {
+  min-height: 36px;
+}
+
+@media (max-width: 760px), (max-height: 700px) {
+  .key-card .card-scroll .card-body {
+    padding-block: var(--space-2);
+    gap: var(--space-2);
+  }
+
+  .key-card > .card-head {
+    padding-top: 0;
+    gap: var(--space-2);
+  }
+
+  .key-card .card-tools {
+    gap: 2px;
+  }
+
+  .key-card .card-hero {
+    padding: var(--space-1) 0;
+  }
+}
+
+.card-scroll > .card-tools-note {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.card-swap-offer {
+  user-select: none;
+  -webkit-touch-callout: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.card-head:has(.card-swap-offer) .card-tools-note {
+  color: var(--ink-2);
+}
+
+.card-edit {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.card-edit > .card-scroll {
+  isolation: isolate;
+}
+
+.card-exchange {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  container-type: size;
+  place-items: center;
+  overflow: clip;
+  background: var(--surface);
+}
+
+.card-exchange-pair {
+  --pair-scale: 1;
+  --orbit: 80px;
+  --pair-gap: var(--space-4);
+  display: grid;
+  grid-template-columns: 128px 32px 128px;
+  grid-template-rows: 0 auto 0;
+  place-items: center;
+  color: var(--ink-2);
+  zoom: var(--pair-scale);
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.card-exchange-pair > svg:not(.silhouette) {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  color: var(--pending-ink);
+}
+
+.card-exchange-pair > .silhouette {
+  grid-row: 1;
+  align-self: end;
+  margin-bottom: var(--pair-gap);
+}
+
+.card-exchange-pair > .cap {
+  grid-row: 2;
+}
+
+.card-exchange-pair > span:not(.cap) {
+  grid-row: 3;
+  align-self: start;
+  margin-top: var(--pair-gap);
+  font-size: calc(var(--text-md) / var(--pair-scale));
+}
+
+.card-exchange-pair strong {
+  color: var(--ink);
+}
+
+@container (height < 248px) or (width < 300px) {
+  .card-exchange-pair {
+    --pair-scale: 0.86;
+    --pair-gap: var(--space-3);
+  }
+}
+
+@container (height < 212px) {
+  .card-exchange-pair {
+    --pair-scale: 0.72;
+  }
+}
+
+@container (height < 178px) {
+  .card-exchange-pair {
+    --pair-scale: 0.56;
+  }
+}
+
+@container (height < 140px) {
+  .card-exchange-pair {
+    --pair-scale: 0.44;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card-exchange-pair:not([data-taps-only]) > .cap {
+    animation: exchange-keys 340ms cubic-bezier(0.36, 0, 0.2, 1) both;
+  }
+
+  .card-exchange-pair[data-taps-only] .cap-tap {
+    animation: exchange-taps 260ms var(--ease-out) both;
+  }
+
+  .card-exchange-pair > .cap:nth-child(3) {
+    --orbit: -80px;
+  }
+
+  .card-exchange-pair > :not(.cap) {
+    animation: show-exchange 120ms 200ms ease-out both;
+  }
+}
+
+@keyframes show-exchange {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes exchange-taps {
+  from { opacity: 0; transform: translateX(calc(var(--orbit) * 0.45)) scale(0.94); }
+  70% { opacity: 1; transform: translateX(calc(var(--orbit) * -0.03)) scale(1.04); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes exchange-keys {
+  from { transform: translateX(var(--orbit)) scaleY(0.8) rotate(0deg) translateX(var(--orbit)) rotate(0deg) scaleY(1.25); }
+  to { transform: translateX(var(--orbit)) scaleY(0.8) rotate(180deg) translateX(var(--orbit)) rotate(-180deg) scaleY(1.25); }
+}
+
+@media (max-width: 900px) {
+  .card-swap-offer {
+    min-height: 44px;
+  }
+}
+
+.card-swap-offer:is(:hover, :focus-visible) {
+  background: var(--surface-3);
+}
+
+.card-swap-offer:focus-visible {
+  outline-offset: -2px;
+}
+
+.card-swap-offer:active {
+  box-shadow: inset 0 1px 2px #0003;
+}
+
+.workspace[data-key-draft] :is(#topbar-undo-why, #layer-tab-why) {
+  display: none;
 }
 
 .card-tools .key-colour summary {
@@ -1252,4 +1706,152 @@
 
 .card-head .card-heading p {
   margin-top: calc(-1 * var(--space-2));
+}
+
+@media (max-width: 539px), (max-width: 900px) and (max-height: 500px) {
+  .key-panel > .card-head {
+    --tool-size: 44px;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-rows: repeat(2, minmax(var(--tool-size), auto));
+    align-items: center;
+    gap: 0 var(--space-1);
+    padding-block: 0 var(--space-1);
+  }
+
+  .key-panel .card-head .card-tools {
+    display: contents;
+  }
+
+  .key-panel .card-head .card-heading h2 {
+    grid-column: 1 / 3;
+  }
+
+  .key-panel .card-previous:has(.saved-key) {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+  }
+
+  .key-panel .card-head .saved-key {
+    flex-direction: row;
+    min-height: 36px;
+  }
+
+  .key-panel .card-head .key-colour {
+    grid-area: 1 / 3;
+  }
+
+  .key-panel .card-head .card-tools > .card-icon {
+    grid-area: 1 / 4;
+  }
+
+  .key-panel .card-head .card-heading p {
+    grid-area: 2 / 1;
+    margin: 0;
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+
+  .key-panel .card-head :is(.card-moves, .card-swap-offer) {
+    grid-area: 2 / 2 / 3 / -1;
+    border-right: 0;
+  }
+
+  .key-panel .card-head .card-moves {
+    justify-content: end;
+    padding-right: 0;
+  }
+
+  .key-panel .card-hero {
+    padding-block: 0;
+  }
+
+  .key-panel .card-foot-row :is(.card-discard, .card-apply) {
+    min-height: 44px;
+  }
+
+  .key-panel .card-apply kbd {
+    display: none;
+  }
+}
+
+@media (max-height: 440px) and (max-width: 900px) {
+  .key-card > .card-head {
+    padding-bottom: var(--space-1);
+  }
+
+  .key-card .card-foot {
+    gap: var(--space-1);
+    padding-block: var(--space-1);
+  }
+
+  .key-card .card-scroll .card-body {
+    padding-top: var(--space-1);
+  }
+
+  .key-card .card-hero {
+    padding-block: 0;
+  }
+}
+
+@media (max-height: 400px) and (max-width: 900px) {
+  .key-panel > .card-head {
+    --tool-size: 36px;
+  }
+
+  .key-panel > .card-head .card-tools :is(.card-icon, .key-colour summary, .card-swap-offer) {
+    height: var(--tool-size);
+    min-height: var(--tool-size);
+  }
+}
+
+@media (max-height: 740px) {
+  .key-card .card-picker .picker {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(108px, 34%);
+    gap: var(--space-1) var(--space-2);
+  }
+
+  .key-card .card-picker .picker > :not(.picker-search, .picker-category) {
+    grid-column: 1 / -1;
+  }
+
+  .key-card .card-picker .picker-tabs {
+    display: none;
+  }
+
+  .key-card .card-picker .picker-category {
+    display: block;
+    min-width: 0;
+    min-height: 38px;
+    padding-inline: var(--space-2);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+
+  .key-card .card-picker .picker-search[hidden] {
+    display: none;
+  }
+
+  .key-card .card-picker .picker-search[hidden] + .picker-category {
+    grid-column: 1 / -1;
+  }
+
+  .key-card .card-picker {
+    padding-top: var(--space-1);
+    gap: var(--space-1);
+  }
+
+  .key-card .card-body:has(.card-picker) .card-hero {
+    padding-block: 0;
+  }
+
+  .key-card .card-body:has(.card-picker) .card-mods[data-row="false"] .card-mod {
+    height: 40px;
+  }
 }

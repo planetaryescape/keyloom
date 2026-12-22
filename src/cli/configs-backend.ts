@@ -25,7 +25,7 @@ async function translate<T>(fn: () => Promise<T> | T): Promise<T> {
 }
 
 /** `firmware` is where a blank config's default keymap is read from; tests pass fixtures, otherwise the pinned tree on GitHub (D-370). */
-export function appConfigsBackend(app: App, engine: SyncEngine, firmware: GeometryOptions = {}): ConfigsBackend {
+export function appConfigsBackend(app: App, engine: Pick<SyncEngine, "useConfig" | "views" | "notifyApplied">, firmware: GeometryOptions = {}): ConfigsBackend {
   return {
     list: (opts) => translate(() => listConfigs(app, { ...(opts.board === undefined ? {} : { board: opts.board }), includeArchived: opts.includeArchived })),
     create: (request) =>

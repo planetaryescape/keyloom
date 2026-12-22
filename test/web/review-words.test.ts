@@ -33,7 +33,8 @@ describe("the marker and the groups", () => {
     ]);
     expect(markerWords(r)).toBe("1 problem · 1 hint · 1 suggestion");
     expect(grouped(r).hints.map((i) => i.id)).toEqual(["h"]);
-    expect(markerWords(review([item({ dismissedAt: 1 })]))).toBeNull();
+    expect(markerWords(review([item({ dismissedAt: 1 })]))).toBe("1 hidden finding");
+    expect(markerWords(review([]))).toBeNull();
   });
 });
 

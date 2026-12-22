@@ -66,7 +66,7 @@ describe("serve.json", () => {
     const gone = Bun.spawn(["sleep", "30"]);
     let probes = 0;
     const server = Bun.serve({
-      port: 0,
+      hostname: "127.0.0.1", port: 0,
       fetch: async () => {
         // The first server answers, exits, and its successor announces, all while liveServer is waiting.
         if (probes++ === 0) {
@@ -95,7 +95,7 @@ describe("serve.json", () => {
     for (const change of ["removed", "replaced"]) {
       const dir = tempDir();
       const server = Bun.serve({
-        port: 0,
+        hostname: "127.0.0.1", port: 0,
         fetch: () => {
           if (change === "removed") rmSync(join(dir, "serve.json"));
           else write(dir, JSON.stringify({ pid: process.ppid, url: `http://127.0.0.1:${server.port}/?t=x`, startedAt: "other" }));

@@ -77,7 +77,9 @@ export function Pegboard({ token, layouts, sync, flying, onOpen, onOpenById }: {
         <ul className="peg-grid">
           {hung.map((layout) => {
             const detail = details.get(detailKey(layout));
-            const tone = boardLight(sync.boards.find((candidate) => candidate.boardId === layout.boardId));
+            const status = sync.live ? sync.boards.find((candidate) => candidate.boardId === layout.boardId) : undefined;
+            const light = boardLight(status);
+            const tone = light === "ok" && (status?.layoutId !== layout.id || status.headRevisionId !== layout.revisionId || status.needsMac) ? null : light;
             const boardName = boardDisplayName(detail?.board.name ?? layout.boardId);
             return (
               <li key={layout.boardId} className="peg-slot" data-flying={flying === layout.id ? "" : undefined}>
@@ -134,7 +136,7 @@ function WallBoard({ detail, name, flying, onOpen }: { detail: LayoutDetail; nam
   const frame = useRef<HTMLDivElement>(null);
   const tiltRef = useRef<HTMLSpanElement>(null);
   const [scale, setScale] = useState(0);
-  const [ledges, setLedges] = useState<readonly { left: number; width: number; top: number }[]>([]);
+  const [mount, setMount] = useState<{ offset: number; ledges: readonly { left: number; width: number }[] }>({ offset: 0, ledges: [] });
 
   const handleClick = () => {
     if (tiltRef.current) {
@@ -164,7 +166,7 @@ function WallBoard({ detail, name, flying, onOpen }: { detail: LayoutDetail; nam
 
   // The cradles sit under the case pieces as drawn: one ledge for a one-piece board, one per half for a split board, so each half rests
   // on its own bracket the way a split board is hung on a real wall.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = frame.current;
     if (element === null || scale === 0) return;
     const measure = () => {
@@ -172,11 +174,15 @@ function WallBoard({ detail, name, flying, onOpen }: { detail: LayoutDetail; nam
       const pieces = [...element.querySelectorAll<SVGGraphicsElement>(".keyboard-case > path, .keyboard-case > g")];
       const rects = pieces.map((piece) => piece.getBoundingClientRect()).filter((rect) => rect.width > 0);
       const spans = rects.length === 0 ? [] : mergeSpans(rects.map((rect) => ({ left: rect.left - box.left, right: rect.right - box.left })));
-      const bottom = Math.max(...rects.map((rect) => rect.bottom)) - box.top;
-      setLedges(spans.map((span) => ({ left: span.left + (span.right - span.left) * 0.14, width: (span.right - span.left) * 0.72, top: bottom - 2 })));
+      if (rects.length === 0) return;
+      const offset = Number.parseFloat(tiltRef.current?.style.top || "0");
+      const bottom = Math.max(...rects.map((rect) => rect.bottom)) - offset;
+      setMount({
+        offset: box.bottom - 6 - bottom,
+        ledges: spans.map((span) => ({ left: span.left + (span.right - span.left) * 0.14, width: (span.right - span.left) * 0.72 })),
+      });
     };
-    const frameId = requestAnimationFrame(measure);
-    return () => cancelAnimationFrame(frameId);
+    measure();
   }, [scale, keys]);
 
   // Opening it is still the way on: the layout page says why it can't be drawn and offers a way back (R3-22).
@@ -196,7 +202,7 @@ function WallBoard({ detail, name, flying, onOpen }: { detail: LayoutDetail; nam
   return (
     // The drawn keyboard's caps are buttons, so the board can't be one: an open button is laid over it instead.
     <div ref={frame} className="peg-board">
-      <span ref={tiltRef} className={`peg-tilt${flying ? " peg-flying-cradle" : ""}`}>
+      <span ref={tiltRef} style={{ top: mount.offset }} className={`peg-tilt${flying ? " peg-flying-cradle" : ""}`}>
         <span className="peg-stage" style={{ width: STAGE_W, height: STAGE_H, transform: `translate(-50%, -50%) scale(${scale})` }} inert>
           <Keyboard
             keys={keys}
@@ -216,8 +222,8 @@ function WallBoard({ detail, name, flying, onOpen }: { detail: LayoutDetail; nam
           />
         </span>
       </span>
-      {ledges.map((ledge, index) => (
-        <span key={index} className="peg-ledge" style={{ left: ledge.left, width: ledge.width, top: ledge.top }} aria-hidden="true" />
+      {mount.ledges.map((ledge, index) => (
+        <span key={index} className="peg-ledge" style={{ left: ledge.left, width: ledge.width, bottom: 0 }} aria-hidden="true" />
       ))}
       <button type="button" className="peg-open" onClick={handleClick} aria-label={`Open ${boardDisplayName(board.name)}`} />
     </div>

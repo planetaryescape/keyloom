@@ -55,7 +55,7 @@ describe("Anthropic: the order of the calls in the paused reply", () => {
     // Applying the later proposal: Closed, not Skipped.
     applyChange(afterP2.app, afterP2.ids.P2 ?? "");
     const closed = questionOf(afterP2.app, afterP2.conversationId);
-    expect(closed).toMatchObject({ closed: true, answer: expect.stringContaining('BK applied another proposal ("P2")') });
+    expect(closed).toMatchObject({ closed: true, answer: expect.stringContaining('The user applied another proposal ("P2")') });
     expect(closed?.skipped).toBeUndefined();
     // Applying the one before it: Skipped.
     const afterP1 = await make();

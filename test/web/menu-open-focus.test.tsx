@@ -19,6 +19,9 @@ test("opening a popup focuses its first item that is on", async () => {
   );
   await press("Sync");
   expect(document.activeElement?.textContent).toBe("Pause auto-apply");
+  const enter = (repeat: boolean) => new window.KeyboardEvent("keydown", { key: "Enter", repeat, bubbles: true, cancelable: true });
+  expect(document.activeElement?.dispatchEvent(enter(true))).toBe(false);
+  expect(document.activeElement?.dispatchEvent(enter(false))).toBe(true);
 });
 
 test("opening a menu focuses its first item, not the checked one further down (D-682)", async () => {

@@ -1,0 +1,17 @@
+.silhouette[data-point] rect {
+  fill: var(--ink);
+  opacity: 0.28;
+}
+
+.silhouette[data-point] rect[data-marked] {
+  fill: var(--pending);
+  stroke: var(--pending);
+  stroke-width: 0.075;
+  opacity: 1;
+}
+
+.silhouette[data-point] circle {
+  fill: var(--pending);
+  stroke: var(--surface-2);
+  stroke-width: 0.28;
+}

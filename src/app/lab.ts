@@ -3,7 +3,9 @@ import { requirePlatformSupport, WINDOWS_BUSY_HINT } from "../firmware/toolchain
 // replaying it through the real firmware logic, propose what that proves as ordinary change sets, and delete it.
 // Hardware and the emulator are parameters (LabDeps), so the CLI's end-to-end test runs on a fake keyboard and a model.
 import type { BoardDefinition } from "../boards/schema.ts";
-import type { TypingFindings } from "../agent/ports.ts";
+import { keyName as boardKeyName } from "../boards/key-names.ts";
+import type { Board } from "../boards/load.ts";
+import type { TypingComparison } from "../agent/ports.ts";
 import type { CaptureHooks, CapturedTrace, KeyCapture } from "../firmware/emulate/trace.ts";
 import { findQmkStreamDevice, startQmkCapture } from "../firmware/qmk/typing-capture.ts";
 import { defaultHidTransport } from "../firmware/toolchain/hid-default.ts";
@@ -13,15 +15,16 @@ import { defaultSerialTransport } from "../firmware/toolchain/serial-default.ts"
 import { findZmkStreamPort, startZmkCapture } from "../firmware/zmk/typing-capture.ts";
 import { CaptureError, incompleteRecording } from "../firmware/emulate/trace.ts";
 import { LogSink } from "../firmware/toolchain/run.ts";
-import { type Analysis, type Replay, analyse } from "../lab/analyse.ts";
+import { type Replay, analyse } from "../lab/analyse.ts";
 import { builtinPassages, customPassage, passageLines } from "../lab/passages.ts";
 import type { Passage } from "../lab/passage-types.ts";
 import { keyName } from "../lab/sentences.ts";
 import type { Example, Suggestion } from "../lab/search.ts";
 import { prepareEvents } from "../lab/replay-input.ts";
 import type { Layout } from "../layout/schema.ts";
+import { layerDisplayName } from "../layout/cap-words.ts";
 import {
-  type TypingSessionRow, type TypingSessionSummary, deleteTypingSession, findTypingSession, insertTypingSession, listTypingSessions, saveAnalysis,
+  type TypingSessionRow, type TypingSessionSummary, deleteTypingSession, insertTypingSession, listTypingSessions, saveAnalysis,
 } from "../persistence/typing-sessions.ts";
 import { transact } from "../persistence/transaction.ts";
 import { rejectChange, proposeChange } from "./changes.ts";
@@ -36,6 +39,9 @@ import { type LayoutView, getLayout } from "./layouts.ts";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 
+import { type StoredAnalysis, compareAnalysedSessions, hasAnalysis, sessionRow, typingFindings } from "./lab-read.ts";
+export { type StoredAnalysis, typingFindings };
+export type { TypingComparison };
 export { incompleteRecording };
 
 export type LabDeps = {
@@ -70,21 +76,22 @@ export async function startRealCapture(
   }
 }
 
-/** Quiet time before a recording is replayed: a real keyboard has been running for a while, and QMK reads a timer of zero as "not started". */
-const REPLAY_LEAD_MS = 100;
-
 const emulatorReplay: LabDeps["replay"] = (app, view, boardRevision, hooks) => async (doc: Layout, events) =>
-  emulateEvents(app, { ...view, document: doc }, events, { boardRevision, log: hooks.log, leadMs: REPLAY_LEAD_MS, cache: false, work: "a lab analysis", ...(hooks.onProgress ? { onProgress: hooks.onProgress } : {}), ...(hooks.signal ? { signal: hooks.signal } : {}) });
+  emulateEvents(app, { ...view, document: doc }, events, { boardRevision, log: hooks.log, cache: false, work: "a lab analysis", ...(hooks.onProgress ? { onProgress: hooks.onProgress } : {}), ...(hooks.signal ? { signal: hooks.signal } : {}) });
 
 export const realLabDeps = (): LabDeps => ({ startCapture: startRealCapture, replay: emulatorReplay });
 
 // --- passages ---------------------------------------------------------------------------------
 
-export type PassageView = { id: string; title: string; why: string; text: string };
+export type PassageView = { id: string; title: string; why: string; text: string; steps: Passage["steps"] };
+
+export function passageView(passage: Passage): PassageView {
+  return { id: passage.id, title: passage.title, why: passage.why, text: passageLines(passage), steps: passage.steps };
+}
 
 export function labPassages(app: App, ref: string): PassageView[] {
   const view = getLayout(app, ref);
-  return builtinPassages(view.document, view.board.definition).map((p) => ({ id: p.id, title: p.title, why: p.why, text: passageLines(p) }));
+  return builtinPassages(view.document, view.board.definition).map(passageView);
 }
 
 /** The passage a session will ask for: a built-in by ID, the person's own text, or the starter. */
@@ -188,15 +195,6 @@ export async function deleteSession(app: App, id: string): Promise<void> {
 
 const labLogPath = (app: App, id: string): string => join(app.dataDir, "logs", `lab-${id}.log`);
 
-/** An analysis in the shape this version reads; an older or newer one is treated as not made, so it is redone and never misread. */
-const hasAnalysis = (row: TypingSessionRow): boolean => (row.analysis as { schemaVersion?: number } | null)?.schemaVersion === 1;
-
-function sessionRow(app: App, id: string): TypingSessionRow {
-  const row = findTypingSession(app.db, id);
-  if (!row) throw new NotFoundError(`no typing session "${id}"`);
-  return row;
-}
-
 // --- analysing --------------------------------------------------------------------------------
 
 /** The validator's first error, from a refusal that carries its result: its words for the person (`plain`, D-101), else its message. */
@@ -207,9 +205,6 @@ export function firstErrorOf(err: ValidationFailedError): string | null {
   for (const words of [first?.plain, first?.message]) if (typeof words === "string" && words !== "") return words;
   return null;
 }
-
-/** An analysis as it is stored: the engine's result, and the change sets made from its suggestions. */
-export type StoredAnalysis = Analysis & { proposals: Array<{ candidateId: string; changeSetId: string | null; problem?: string }> };
 
 export type AnalyseOptions = {
   /** Store each clear suggestion as a proposed change set (default). */
@@ -331,40 +326,6 @@ export function sessionContent(app: App, id: string): { passage: Passage; typedT
   return { passage: row.passage, typedText: row.typedText, seconds: (prepareEvents(row.events).at(-1)?.at ?? 0) / 1000 };
 }
 
-// --- the agent --------------------------------------------------------------------------------
-
-/** What the agent may know: counts, per-finger numbers, sentences, suggestions and key-name examples (D-280). */
-export function typingFindings(app: App, layoutId: string): TypingFindings {
-  const all = listTypingSessions(app.db, { layoutId });
-  const rows = all.filter((s) => s.analysed).map((s) => sessionRow(app, s.id)).filter(hasAnalysis);
-  const row = rows[0];
-  if (!row) return { sessions: all.length, analysed: 0 };
-  const analysed = rows;
-  const stored = row.analysis as StoredAnalysis;
-  const view = getLayout(app, layoutId, row.revisionId);
-  const byCandidate = new Map(stored.proposals.map((p) => [p.candidateId, p.changeSetId]));
-  return {
-    sessions: all.length,
-    analysed: analysed.length,
-    latest: {
-      sessionId: row.id, recordedAt: row.startedAt, seconds: stored.durationMs / 1000, presses: stored.presses, counts: stored.counts,
-      findings: stored.findings.slice(0, 8).map((f) => ({ kind: f.kind, sentence: f.sentence })),
-      fingers: stored.stats.fingers.map((f) => ({ finger: f.finger, keys: f.attempts, errors: f.errors, medianMsBetweenKeys: f.interKey.median })),
-      sameFinger: stored.stats.sameFinger.map((r) => ({ finger: r.finger, from: r.from, to: r.to, medianGapMs: r.interKey.median })),
-      rolls: stored.stats.rolls.map((r) => ({ fromFinger: r.fromFinger, toFinger: r.toFinger, from: r.from, to: r.to, rolls: r.rolls, n: r.n, medianOverlapMs: r.overlap.median })),
-      holds: stored.stats.holds.map((h) => ({ position: h.position, tapsMedianMs: h.taps.median, holdsMedianMs: h.holds.median, ...(h.termMs !== undefined ? { termMs: h.termMs } : {}), nearTerm: h.nearTerm })),
-      suggestions: stored.suggestions.map((s) => ({
-        title: s.candidate.title, changeSetId: byCandidate.get(s.candidate.id) ?? null, before: s.evidence.before, after: s.evidence.after,
-        removed: s.evidence.removed, introduced: s.evidence.introduced,
-        examples: s.evidence.examples.map((e) => ({
-          kind: e.kind, keys: [keyName(view.document, e.position), ...(e.nextPosition === undefined ? [] : [keyName(view.document, e.nextPosition)])], heldMs: e.facts.heldMs, overlapMs: e.facts.overlapMs,
-        })),
-      })),
-      notes: stored.notes,
-    },
-  };
-}
-
 // --- the screens --------------------------------------------------------------------------------
 
 /** Why a board can't be recorded, in words; null when it can (24-typing-lab.md, capturing what the hands do). */
@@ -372,23 +333,32 @@ export function cannotRecord(board: BoardDefinition): string | null {
   return board.firmware === "kanata" ? `The lab can't listen to the ${board.name}: its software remapper exposes no stream of physical key events.` : null;
 }
 
-const fingerWords = (finger: string) => finger.replaceAll("-", " ");
+const fingerWords = (finger: string) => finger.replaceAll("-", " ") + (/(?:ring|index|middle)$/.test(finger) ? " finger" : "");
 
 /** The sentence that leads the fingers block (D-314): the slowest finger and the one with most errors, or that they are even. */
 export function fingersLead(rows: readonly { finger: string; keys: number; errors: number; medianMs: number }[]): string {
   const measured = rows.filter((r) => r.keys >= 5);
   if (measured.length === 0) return "Not enough typing yet to tell your fingers apart.";
-  const slow = [...measured].filter((r) => r.medianMs > 0).sort((a, b) => b.medianMs - a.medianMs)[0];
+  const timed = measured.filter((r) => r.medianMs > 0).sort((a, b) => b.medianMs - a.medianMs);
+  const slow = timed[0];
   // "Most errors" is a count, as the engine's errors-by-finger finding counts them; the rate only breaks a tie.
   const rate = (r: { keys: number; errors: number }) => r.errors / r.keys;
   const err = [...measured].filter((r) => r.errors > 0).sort((a, b) => b.errors - a.errors || rate(b) - rate(a))[0];
   const parts: string[] = [];
-  if (slow !== undefined) parts.push(`Your ${fingerWords(slow.finger)} is your slowest finger`);
-  if (err === undefined) parts.push("no finger made an error");
-  else if (err.finger === slow?.finger) parts[0] = `Your ${fingerWords(err.finger)} is your slowest finger and makes the most errors`;
-  else parts.push(`most errors come from your ${fingerWords(err.finger)}`);
-  const text = parts.join(", and ");
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+  if (slow) {
+    const ms = `${Math.round(slow.medianMs)} ms`;
+    const tied = timed.filter((r) => r.medianMs === slow.medianMs);
+    if (timed.length === 1) parts.push(`Your ${fingerWords(slow.finger)} took ${ms} between keys.`);
+    else if (tied.length > 1) parts.push(`${tied.length} fingers shared the longest median gap of ${ms}.`);
+    else parts.push(`Your ${fingerWords(slow.finger)} was slowest at ${ms}.`);
+  }
+  if (err) {
+    const name = err === slow && timed[1]?.medianMs !== slow.medianMs ? "It" : `Your ${fingerWords(err.finger)}`;
+    const count = `${err.errors} ${plural(err.errors, "error", "errors")}`;
+    const most = measured.length > 1 && rows.every((row) => row === err || row.errors < err.errors);
+    parts.push(most ? `${name} made the most errors (${err.errors}).` : `${name} made ${count}.`);
+  } else if (rows.every((r) => !r.errors)) parts.push("No finger errors recorded.");
+  return parts.join(" ") || "Not enough typing yet to tell your fingers apart.";
 }
 
 /** The read-out as the screen takes it; src/api/lab.ts checks the same shape on the wire. */
@@ -398,14 +368,29 @@ export type LabReadout = {
   sameFinger?: Array<{ finger: string; from: number; to: number; medianGapMs: number }>;
   rolls?: Array<{ fromFinger: string; toFinger: string; from: number; to: number; rolls: number; n: number; medianOverlapMs: number }>;
   holds?: Array<{ position: number; tapsMedianMs: number; holdsMedianMs: number; termMs?: number; nearTerm: number }>;
+  comparison?: TypingComparison;
   findings: Array<{ id: string; kind: string; sentence: string; positions: number[] }>;
   suggestions: Array<{
     title: string; before: number; after: number; removed: number; introduced: number;
     example: { position: number; held: string; next: string | null; heldMs: number; overlapMs: number; termMs: number | null } | null;
     proposal: ReturnType<typeof toCard> | null;
+    affected: Array<{ layer: string; keys: string[] }>;
   }>;
   notes: string[];
 };
+
+function affectedKeys(board: Board, layout: Layout, proposal: ReturnType<typeof toCard> | null) {
+  if (!proposal) return [];
+  const { changed, retuned } = proposal.validation.diff;
+  const slots = [...changed, ...retuned];
+  return layout.layers.flatMap((layer) => {
+    const positions = new Set(slots.filter((slot) => slot.layerId === layer.id).map((slot) => slot.position));
+    if (!positions.size) return [];
+    const keys = [...positions].sort((a, b) => a - b).map((position) =>
+      boardKeyName(board.definition, layout, { layerId: layer.id, position }, { geometry: board.geometry, withLayer: false }));
+    return [{ layer: layerDisplayName(layer.name), keys }];
+  });
+}
 
 /** A session's read-out for the screen: counts, sentences, per-finger rows and positions to mark, with each suggestion's proposal card. */
 export function labReadout(app: App, id: string): { session: TypingSessionSummary; readout: LabReadout | null } {
@@ -442,16 +427,24 @@ export function labReadout(app: App, id: string): { session: TypingSessionSummar
   };
   const byCandidate = new Map(stored.proposals.map((p) => [p.candidateId, p.changeSetId]));
   const problemOf = new Map(stored.proposals.map((p) => [p.candidateId, p.problem ?? null]));
+  const earlier = listTypingSessions(app.db, { layoutId: row.layoutId })
+    .filter((s) => s.analysed && s.id !== row.id)
+    .map((s) => sessionRow(app, s.id))
+    .filter((candidate) => hasAnalysis(candidate) && candidate.startedAt <= row.startedAt);
+  const previous = earlier.find((candidate) => candidate.passageId === row.passageId) ?? earlier[0];
+  const comparison = previous ? compareAnalysedSessions({ revisionId: row.revisionId, analysis: stored }, { id: previous.id, startedAt: previous.startedAt, revisionId: previous.revisionId, analysis: previous.analysis as StoredAnalysis }) : undefined;
   return {
     session,
     readout: {
       presses: stored.presses, durationMs: stored.durationMs, passageId: row.passageId, counts: stored.counts,
       fingersLead: fingersLead(fingers), fingers, sameFinger, rolls, holds,
+      ...(comparison === undefined ? {} : { comparison }),
       findings: stored.findings.slice(0, 6).map((f) => ({ id: f.id, kind: f.kind, sentence: f.sentence, positions: positionsOf(f) })),
       suggestions: stored.suggestions.map((s) => {
         const e = s.evidence.examples[0];
         const changeSetId = byCandidate.get(s.candidate.id) ?? null;
         const cs = changeSetId === null ? undefined : findChangeSet(app.db, changeSetId);
+        const proposal = cs === undefined ? null : toCard(cs);
         const binding = e === undefined ? undefined : layout.layers[0]?.bindings[e.position];
         return {
           title: s.candidate.title, before: s.evidence.before, after: s.evidence.after, removed: s.evidence.removed, introduced: s.evidence.introduced,
@@ -459,7 +452,8 @@ export function labReadout(app: App, id: string): { session: TypingSessionSummar
             position: e.position, held: keyName(layout, e.position), next: e.nextPosition === undefined ? null : keyName(layout, e.nextPosition), heldMs: e.facts.heldMs, overlapMs: e.facts.overlapMs,
             termMs: binding?.kind === "holdTap" ? (tappingTermOf(layout, binding.profileId) ?? null) : null,
           },
-          proposal: cs === undefined ? null : toCard(cs),
+          proposal,
+          affected: affectedKeys(view.board, layout, proposal),
           // Why keyloom's check refused the fix on the layout, so the lab says it beside the fix, not only in the notes (R10-12).
           problem: problemOf.get(s.candidate.id) ?? null,
         };

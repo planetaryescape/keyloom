@@ -1,11 +1,17 @@
 import { ArrowRight, LoaderCircle, MousePointerClick, Plus, Trash2, X } from "lucide-react";
-import { MiniCap, SheetHead } from "../shell/Sheet.tsx";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { SheetHead } from "../shell/Sheet.tsx";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { ApplyResponse } from "../../api/http.ts";
+import { describeKey } from "../../layout/describe.ts";
+import type { ChangeOp } from "../../layout/change.ts";
+import { deepEqual } from "../../layout/equal.ts";
 import type { Binding, Combo, Layout } from "../../layout/schema.ts";
 import { ApiError } from "../api.ts";
 import { applyChange } from "../api-write.ts";
 import { bindingFromDraft, bindingSummary, draftFromBinding, type Draft } from "../editor/draft.ts";
 import { CardMods } from "../card/CardMods.tsx";
+import { functionName } from "../editor/function-label.ts";
+import { dropsToAllow } from "../editor/lost-functions.ts";
 import { useOpsCheck } from "../editor/useCheck.ts";
 import { ApplyProblem, applyProblem, applyStopped } from "../editor/ApplyProblem.tsx";
 import { Validation } from "../editor/Validation.tsx";
@@ -13,29 +19,18 @@ import type { PageFailure } from "../shell/unexpected.ts";
 import type { PickerTab } from "../panel/picker-items.ts";
 import { SlotPicker } from "../panel/SlotPicker.tsx";
 import { canToggleTapMods, pickTap, tapMods, toggleTapMod, type TapPick } from "../panel/slots.ts";
-import { comboNameFor, comboProblem, comboSummary, layersFromChoice, MIN_COMBO_KEYS, removeComboOps, upsertComboOps } from "./combo-ops.ts";
+import { comboAction, comboKeys, comboLayer, newComboId, comboNameFor, comboProblem, comboSummary, layersFromChoice, MIN_COMBO_KEYS, removeComboOps, upsertComboOps } from "./combo-ops.ts";
+import { draftFromCombo, keepComboDraft, refreshComboDraft, type ComboDraft, type ComboField } from "./combo-draft.ts";
+import { ComboReview } from "./ComboReview.tsx";
 import "./combos.css";
 import "../card/card.css";
 import { bindingLegend } from "../../layout/legend.ts";
 import { layerDisplayName } from "../../layout/cap-words.ts";
-import { Cap } from "../keyboard/Cap.tsx";
+import { KeySample } from "../keyboard/KeySample.tsx";
 import { HeroCap } from "../card/HeroCap.tsx";
 import { cardTitle } from "../card/card-words.ts";
 
-/** A combo being made or edited. The output is null until the person picks one, and nothing is saved before then. */
-export interface ComboDraft {
-  id: string;
-  isNew: boolean;
-  name: string;
-  positions: number[];
-  layerIds: Combo["layerIds"];
-  output: Binding | null;
-  timeoutMs: number | undefined;
-}
-
-export function draftFromCombo(combo: Combo): ComboDraft {
-  return { id: combo.id, isNew: false, name: combo.name, positions: [...combo.positions], layerIds: combo.layerIds, output: combo.output, timeoutMs: combo.timeoutMs };
-}
+export { draftFromCombo, keepComboDraft, type ComboDraft };
 
 /**
  * What Open combo from another place (the delete-layer dialog) does while a combo card may hold edits (#290 review). An unchanged card
@@ -43,10 +38,9 @@ export function draftFromCombo(combo: Combo): ComboDraft {
  * until the card is applied or closed (`blocked`).
  */
 export function openComboFromElsewhere(draft: ComboDraft | null, combos: readonly Combo[], id: string): "open" | "show_draft" | "blocked" {
-  if (draft === null) return "open";
-  const saved = combos.find((combo) => combo.id === draft.id);
-  if (saved !== undefined && JSON.stringify(draftFromCombo(saved)) === JSON.stringify(draft)) return "open";
-  return draft.id === id ? "show_draft" : "blocked";
+  const pending = keepComboDraft(draft, combos);
+  if (!pending) return "open";
+  return pending.id === id ? "show_draft" : "blocked";
 }
 
 /** Why Open combo waits while another combo's card holds edits (R5-13), said in the dialog the person is in. */
@@ -58,6 +52,8 @@ export function comboDraftWaits(draft: ComboDraft): string {
 
 interface ListProps {
   layout: Layout;
+  layerId?: string;
+  recent?: { combo: Combo; note: ReactNode } | undefined;
   onOpen: (combo: Combo) => void;
   onHover: (id: string | null) => void;
   onClose: () => void;
@@ -65,72 +61,71 @@ interface ListProps {
   onNew?: (() => void) | undefined;
 }
 
-// A combo's keys by what they print on the first layer, the way the board shows them (D-279).
-const keyLegends = (layout: Layout, positions: readonly number[]) => {
-  const base = layout.layers[0];
-  const ctx = { layers: layout.layers, macros: layout.macros, tapDances: layout.tapDances };
-  return positions.map((position) => {
-    const binding = base?.bindings[position];
-    return binding === undefined ? "?" : bindingLegend(binding, ctx).tap || "blank";
-  });
-};
 const layersText = (layout: Layout, layerIds: Combo["layerIds"]) =>
-  layerIds === "all" ? "All layers" : layerIds.map((id) => layout.layers.find((layer) => layer.id === id)?.name ?? id).join(", ");
+  layerIds === "all" ? "All layers" : layerIds.map((id) => layerDisplayName(layout.layers.find((layer) => layer.id === id)?.name ?? id)).join(", ");
 
-// Every combo in the layout, whatever layer is showing. Hovering a row lights its keys on the board.
-export function ComboList({ layout, onOpen, onHover, onClose, onNew }: ListProps) {
+function ComboRow({ combo, layout, layerId, onOpen, onHover }: Pick<ListProps, "layout" | "layerId" | "onOpen" | "onHover"> & { combo: Combo }) {
+  const index = comboLayer(layout, combo, layerId);
+  const faces = combo.positions.map((pos) => describeKey(layout, index, pos));
+  const keys = faces.map((face) => face?.legend.tap || "blank key").join(" and ");
+  const sends = cardTitle(combo.output, layout);
+  const scope = layersText(layout, combo.layerIds);
+  return (
+    <button type="button" className="sheet-row" aria-label={`${keys} together send ${sends} · ${scope}`}
+      onClick={() => onOpen(combo)}
+      onPointerEnter={() => onHover(combo.id)} onPointerLeave={() => onHover(null)}
+      onFocus={() => onHover(combo.id)} onBlur={() => onHover(null)}>
+      <span className="combo-label">
+        {faces.map((face, i) => face && (
+          <span key={combo.positions[i]} className="combo-label-key">
+            {i > 0 && <Plus size={11} aria-hidden="true" />}
+            <KeySample position={combo.positions[i]} layer={layout.layers[index]} unit={36} tone={face.kind} legend={face.legend} />
+          </span>
+        ))}
+        <span className="combo-result"><ArrowRight size={14} aria-hidden="true" />{sends}</span>
+      </span>
+      <span className="sheet-row-meta">{scope}</span>
+    </button>
+  );
+}
+
+export function ComboList({ layout, recent, onNew, onClose, ...actions }: ListProps) {
+  const saved = layout.combos.find((item) => item.id === recent?.combo.id);
+  const items = saved ? [saved, ...layout.combos.filter((item) => item !== saved)] : layout.combos;
+  const create = onNew && (
+    <button type="button" className="sheet-action" onClick={onNew}>
+      <Plus size={14} aria-hidden="true" />
+      New combo
+    </button>
+  );
+  const delivery = recent?.note && (
+    <div className="card-foot card-saved combo-delivery" role="status" aria-atomic="true">
+      <span className={saved ? "sr-only" : "combo-removed"}>{!saved && "Removed "}{comboAction(layout, saved ?? recent.combo)}</span>
+      {recent.note}
+    </div>
+  );
   return (
     <section className="combo-pane" aria-label="Combos">
-      <SheetHead
-        title="Combos"
-        lead={layout.combos.length === 0 ? "Keys pressed together that send something else." : "Keys pressed together that send something else. Point at one to see it on the board."}
-        closeLabel="Close the combos list"
-        onClose={onClose}
-      />
+      <SheetHead title="Combos" lead={!items.length && !delivery ? "Press two or more keys together for a shortcut." : undefined}
+        closeLabel="Close the combos list" onClose={onClose}>
+        {items.length ? create : null}
+      </SheetHead>
       <div className="sheet-body">
-        {layout.combos.length === 0 ? (
-          <div className="sheet-empty">
-            <p>None yet. {onNew === undefined ? "Shift-click two or more keys on the board, then choose Make a combo." : "Make one, then click its keys on the board."}</p>
-            {onNew === undefined ? null : (
-              <button type="button" className="sheet-action" onClick={onNew}>
-                <Plus size={14} aria-hidden="true" />
-                New combo
-              </button>
-            )}
-          </div>
-        ) : (
+        {!saved && delivery}
+        {items.length ? (
           <ul className="sheet-rows">
-            {layout.combos.map((combo) => {
-              const legends = keyLegends(layout, combo.positions);
-              const sends = bindingSummary(combo.output, layout);
-              return (
-                <li key={combo.id}>
-                  <button
-                    type="button"
-                    className="sheet-row"
-                    aria-label={`${legends.join(" and ")} together send ${sends}`}
-                    onClick={() => onOpen(combo)}
-                    onPointerEnter={() => onHover(combo.id)}
-                    onPointerLeave={() => onHover(null)}
-                    onFocus={() => onHover(combo.id)}
-                    onBlur={() => onHover(null)}
-                  >
-                    <span className="mini-caps">
-                      {legends.map((legend, i) => (
-                        <span key={`${combo.positions[i]}`} className="mini-caps">
-                          {i === 0 ? null : <span className="plus" aria-hidden="true">+</span>}
-                          <MiniCap>{legend}</MiniCap>
-                        </span>
-                      ))}
-                      <ArrowRight size={13} className="combo-arrow" aria-hidden="true" />
-                      <span className="sheet-row-title combo-sends">{sends}</span>
-                    </span>
-                    <span className="sheet-row-meta">{layersText(layout, combo.layerIds)}</span>
-                  </button>
-                </li>
-              );
-            })}
+            {items.map((combo) => (
+              <li key={combo.id}>
+                <ComboRow layout={layout} combo={combo} {...actions} />
+                {saved === combo && delivery}
+              </li>
+            ))}
           </ul>
+        ) : (
+          <div className="sheet-empty">
+            {!delivery && <p>{onNew ? "Create a combo, then click its keys on the board." : "Shift-click two or more keys on the board, then choose Make a combo."}</p>}
+            {create}
+          </div>
         )}
       </div>
     </section>
@@ -151,23 +146,102 @@ interface EditorProps {
   onPicking: (on: boolean) => void;
   onBack: () => void;
   /** Shows the new layout. Never rejects for a failed read: the change is written, so the Viewer says so with Show the new layout (R6-03). */
-  onApplied: (summary: string) => Promise<void>;
+  onApplied: (result: ApplyResponse, changes: ChangeOp[]) => Promise<void>;
+  busy?: boolean;
+  onSaving?: (saving: boolean) => void;
   onStale: () => void;
 }
 
-// A combo's own panel: the output with the key panel's picker, the keys (picked on the board), the
-// layers and the timeout (16#combos-are-made-from-a-selection).
-export function ComboEditor({ token, layoutRef, revisionId, layout, layerId, draft, onDraft, picking, onPicking, onBack, onApplied, onStale }: EditorProps) {
+const fieldNames = { name: "name", positions: "keys", layerIds: "layers", output: "action", timeoutMs: "timing" };
+
+function fieldValue(layout: Layout, combo: ComboDraft, field: ComboField) {
+  switch (field) {
+    case "name": return combo.name || "Automatic name";
+    case "positions": return comboKeys(layout, combo) || "No keys";
+    case "layerIds": return layersText(layout, combo.layerIds);
+    case "output": return combo.output ? cardTitle(combo.output, layout) : "No action";
+    case "timeoutMs": return combo.timeoutMs ? `${combo.timeoutMs} ms` : "Default timing";
+  }
+}
+
+export function ComboEditor(props: EditorProps) {
+  const { layout, draft, busy, onDraft, onBack } = props;
+  const saved = layout.combos.find((combo) => combo.id === draft.id);
+  const update = useMemo(() => saved && !busy ? refreshComboDraft(draft, saved) : null, [draft, saved, busy]);
+  useLayoutEffect(() => {
+    if (update && !update.conflict) onDraft(update.merged);
+  }, [update, onDraft]);
+  const unavailable = draft.isNew ? saved !== undefined : saved === undefined;
+  if (!busy && unavailable) {
+    const again = () => {
+      const { source, ...values } = draft;
+      onDraft({ ...values, id: newComboId(layout), isNew: true });
+    };
+    return (
+      <section className="combo-pane" aria-label="Combo changed">
+        <SheetHead title={draft.isNew ? "Another combo was added" : "This combo was deleted"} closeLabel="Discard this draft"
+          lead="You can keep your draft as a new combo. Nothing has been saved yet." onClose={onBack} />
+        <div className="sheet-body">
+          <button className="button" type="button" onClick={again}>Continue as a new combo</button>
+        </div>
+      </section>
+    );
+  }
+  if (update?.conflict) {
+    const { conflict, mine, theirs } = update;
+    return (
+      <section className="combo-pane" aria-label="Combo changed">
+        <SheetHead title={`Choose the ${fieldNames[conflict]}`} closeLabel="Discard this draft" onClose={onBack}
+          lead={`${comboKeys(layout, theirs) || "This combo"} changed while you were editing. Choose what to keep in your draft.`} />
+        <div className="sheet-body">
+          <div className="combo-options">
+            <button className="sheet-row" type="button" onClick={() => onDraft(theirs)}>
+              <span className="sheet-row-meta">Use the saved {fieldNames[conflict]}</span>
+              <strong>{fieldValue(layout, theirs, conflict)}</strong>
+            </button>
+            <button className="sheet-row" type="button" onClick={() => onDraft(mine)}>
+              <span className="sheet-row-meta">Keep my {fieldNames[conflict]}</span>
+              <strong>{fieldValue(layout, mine, conflict)}</strong>
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+  return <ComboForm {...props} />;
+}
+
+function ComboForm({ token, layoutRef, revisionId, layout, layerId, draft, onDraft, picking, onPicking, onBack, onApplied, onStale, busy, onSaving }: EditorProps) {
   const [pickerOpen, setPickerOpen] = useState(draft.output === null);
   // Esc, Tab, Backspace and Enter are what combos usually send, and they live on Navigation, so the picker opens there.
   const [tab, setTab] = useState<PickerTab>("navigation");
-  const [applying, setApplying] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const applying = busy || submitting;
   // A failed Apply keeps its code, so the pane offers Restart keyloom and turns Apply off where pressing it fails the same way (R10-07).
   const [error, setError] = useState<PageFailure | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [review, setReview] = useState<"delete" | "replace" | null>(null);
+  const writing = useRef(false);
   const root = useRef<HTMLElement>(null);
   const nameId = useId();
   const timeoutId = useId();
+
+  function focusPicker() {
+    const input = root.current?.querySelector<HTMLInputElement>(".picker-search input");
+    input?.focus({ preventScroll: true });
+    input?.scrollIntoView?.({ block: "nearest" });
+  }
+
+  const wasOpen = useRef(pickerOpen);
+  useLayoutEffect(() => {
+    if (wasOpen.current === pickerOpen) return;
+    wasOpen.current = pickerOpen;
+    if (pickerOpen) focusPicker();
+    else {
+      const scroll = root.current?.querySelector(".card-scroll");
+      if (scroll) scroll.scrollTop = 0;
+      root.current?.querySelector<HTMLButtonElement>(".hero-tap")?.focus({ preventScroll: true });
+    }
+  }, [pickerOpen]);
 
   // The picker works on a Draft of the output; the combo keeps the Binding it builds.
   const [pickerDraft, setPickerDraft] = useState<Draft>(() => draftFromBinding(draft.output ?? { kind: "none" }, layout, layerId));
@@ -185,6 +259,11 @@ export function ComboEditor({ token, layoutRef, revisionId, layout, layerId, dra
     onDraft({ ...draft, output: binding });
   }
 
+  function pickOutput(choice: TapPick) {
+    setOutput(pickTap(pickerDraft, choice));
+    setPickerOpen(false);
+  }
+
   const combo: Combo | null = useMemo(() => {
     if (draft.output === null) return null;
     const name = draft.name.trim() === "" ? comboNameFor(layout, draft.output, draft.isNew ? undefined : draft.id) : draft.name.trim();
@@ -198,21 +277,41 @@ export function ComboEditor({ token, layoutRef, revisionId, layout, layerId, dra
     };
   }, [draft, layout]);
 
+  const original = layout.combos.find((candidate) => candidate.id === draft.id);
+  const deleting = review === "delete";
+  const same = !draft.isNew && !!original && deepEqual(original, combo);
   const problem = combo === null ? null : comboProblem(layout, combo, draft.isNew);
-  const ops = combo !== null && problem === null ? upsertComboOps(combo) : null;
+  const ops = deleting && original ? removeComboOps(original.id)
+    : combo && !problem && !same ? upsertComboOps(combo) : null;
   const check = useOpsCheck({ token, layoutRef, revisionId, ops });
+  const { checkNow } = check;
+  useEffect(() => {
+    if (deleting) void checkNow();
+  }, [deleting, checkNow]);
   const result = check.state.status === "done" ? check.state.result : null;
-  const same = combo !== null && !draft.isNew && JSON.stringify(layout.combos.find((candidate) => candidate.id === draft.id)) === JSON.stringify(combo);
-  const canApply = combo !== null && problem === null && result !== null && result.ok && !applying && !same && !applyStopped(error);
-  const why =
-    draft.output === null ? "Pick what the keys send." : problem ?? (same ? "Nothing has changed." : check.state.status === "checking" ? "Checking the change." : result !== null && !result.ok ? "Fix the errors above first." : null);
+  const lost = result && !result.ok && original ? dropsToAllow(result) ?? [] : [];
+  const losses = lost.map((fn) => functionName(fn, layout));
+  const canApply = !!ops && (!!result?.ok || lost.length > 0) && !applying && !applyStopped(error);
+  const why = problem ?? (check.state.status === "checking" ? "Checking the change."
+    : lost.length ? `This removes the last copy of ${losses.join(", ")}.`
+    : result && !result.ok ? result.errors[0]?.plain ?? "Check the problems above." : null);
 
-  async function save(change: { ops: ReturnType<typeof upsertComboOps>; summary: string }) {
-    setApplying(true);
+  async function save() {
+    const target = deleting ? original : combo;
+    if (writing.current || !target || !ops || !canApply) return;
+    if (lost.length && !review) {
+      setReview("replace");
+      return;
+    }
+    const summary = comboSummary(layout, target, deleting ? "Removed" : draft.isNew ? "Added" : "Changed");
+    const changes = [...ops, ...lost.map((fn): ChangeOp => ({ op: "dropFunction", function: fn, reason: summary }))];
+    writing.current = true;
+    setSubmitting(true);
+    onSaving?.(true);
     setError(null);
     try {
-      await applyChange(token, layoutRef, { baseRevisionId: revisionId, ops: change.ops, summary: change.summary });
-      await onApplied(change.summary);
+      const applied = await applyChange(token, layoutRef, { baseRevisionId: revisionId, ops: changes, summary });
+      await onApplied(applied, changes);
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 409 && caught.code?.startsWith("stale")) onStale();
       else {
@@ -220,7 +319,9 @@ export function ComboEditor({ token, layoutRef, revisionId, layout, layerId, dra
         setError(applyProblem(caught, "This change has problems, listed above. Nothing was saved."));
       }
     } finally {
-      setApplying(false);
+      writing.current = false;
+      setSubmitting(false);
+      onSaving?.(false);
     }
   }
 
@@ -232,8 +333,9 @@ export function ComboEditor({ token, layoutRef, revisionId, layout, layerId, dra
     if (layers !== null) onDraft({ ...draft, layerIds: layers });
   };
 
-  const tooFew = draft.positions.length <= MIN_COMBO_KEYS;
-  const summaryWord = draft.output === null ? "Choose a key" : bindingSummary(draft.output, layout);
+  const missing = Math.max(0, MIN_COMBO_KEYS - draft.positions.length);
+  const need = missing === 1 ? "Choose one more key on the board." : "Choose two keys on the board.";
+  const summaryWord = draft.output === null ? "Choose a key" : cardTitle(draft.output, layout);
 
   // The keys as their caps show on this layer, and what they send as a cap of its own (23#the-key-card, P2).
   const ctx = { layers: layout.layers, macros: layout.macros, tapDances: layout.tapDances, passthrough: layout.passthrough };
@@ -252,28 +354,30 @@ export function ComboEditor({ token, layoutRef, revisionId, layout, layerId, dra
     const taps = steps.flatMap((step) => (step.op === "tap" && step.code !== undefined ? [bindingLegend({ kind: "key", code: step.code, ...(step.mods === undefined ? {} : { mods: step.mods }) }, ctx).tap] : []));
     return taps.length === 0 ? legend : { ...legend, tap: taps.join(" ") };
   })();
-  const title = draft.positions.length === 0 ? "New combo" : keyLegends.map((legend, i) => legend.tap || "a blank key").join(" + ");
+  const title = draft.positions.length === 0 ? (draft.isNew ? "New combo" : draft.name || "Edit combo") : keyLegends.map((legend, i) => legend.tap || "a blank key").join(" + ");
   const where = draft.layerIds === "all" ? "every layer" : draft.layerIds.map((id) => layerDisplayName(layout.layers.find((candidate) => candidate.id === id)?.name ?? id)).join(", ");
-  const applyText = applying ? "Applying" : draft.output === null ? (draft.isNew ? "Add combo" : "Apply") : `Send ${cardTitle(draft.output, layout)} from ${title}`;
+  const offer = !missing && draft.output === null;
+  const applyText = applying ? "Saving" : lost.length ? "Review change" : draft.isNew ? "Add combo" : "Save combo";
+
+  const issues = check.state.status === "error" || (result && (!result.ok || result.warnings.length > 0))
+    ? <Validation token={token} layout={layout} idleNote="" state={check.state} onRecheck={check.recheck} hideLost={lost.length > 0} />
+    : null;
+  const failure = error && <ApplyProblem token={token} failure={error} className="apply-problem" />;
 
   return (
     <section ref={root} className="combo-pane combo-editor key-card" aria-label={draft.isNew ? "New combo" : `Combo ${draft.name}`}>
       <header className="card-head">
         <div className="card-heading">
           <h2>{title}</h2>
-          <p>{draft.isNew ? "New combo" : "Combo"} · {where}</p>
+          <p>{draft.positions.length === 0 ? "Works on" : draft.isNew ? "New combo ·" : "Combo ·"} {where}</p>
         </div>
         <div className="card-tools">
-          {draft.isNew ? null : confirmDelete ? (
-            <button type="button" className="card-chip card-chip-danger" disabled={applying} onClick={() => void save({ ops: removeComboOps(draft.id), summary: comboSummary(layout, layout.combos.find((c) => c.id === draft.id) ?? (combo as Combo), "Removed") })}>
-              Delete for good
-            </button>
-          ) : (
-            <button type="button" className="card-icon" aria-label="Delete this combo" title="Delete this combo" disabled={applying} onClick={() => setConfirmDelete(true)}>
+          {!draft.isNew && original && (
+            <button type="button" className="card-icon" aria-label="Delete this combo" title="Delete this combo" disabled={applying} onClick={() => { setError(null); setReview("delete"); }}>
               <Trash2 size={15} aria-hidden="true" />
             </button>
           )}
-          <button type="button" className="card-icon" aria-label="Close the combo" title="Close (Esc)" onClick={onBack}>
+          <button type="button" className="card-icon" aria-label="Close the combo" title="Close (Esc)" disabled={applying} onClick={onBack}>
             <X size={16} aria-hidden="true" />
           </button>
         </div>
@@ -282,45 +386,57 @@ export function ComboEditor({ token, layoutRef, revisionId, layout, layerId, dra
       <div className="card-scroll">
       <fieldset className="card-body" disabled={applying}>
         <div className="combo-hero" aria-label={`${title} pressed together`}>
-          {keyLegends.map((legend, i) => (
-            <span key={draft.positions[i]} className="combo-hero-key">
-              {i === 0 ? null : <span className="combo-hero-op" aria-hidden="true">+</span>}
-              <Cap as="span" tone={legend.kind} legend={legend} unit={56} width={1} style={{ width: 56, height: 56 }} />
-            </span>
-          ))}
-          <span className="combo-hero-op" aria-hidden="true">→</span>
+          {keyLegends.map((legend, i) => {
+            const position = draft.positions[i];
+            const label = legend.tap || "blank key";
+            const repeated = keyLegends.some((other, j) => i !== j && legend.tap === other.tap);
+            const remove = `Remove ${label}${repeated ? ` from position ${i + 1}` : ""}`;
+            const cap = <KeySample position={position} tone={legend.kind} legend={legend} unit={52} />;
+            return <span key={position} className="combo-hero-key">
+              {i > 0 && <Plus className="combo-hero-op" size={14} aria-hidden="true" />}
+              {picking ? <button type="button" className="combo-key-choice" aria-label={remove} title={remove}
+                onClick={() => onDraft({ ...draft, positions: draft.positions.filter((candidate) => candidate !== position) })}>
+                {cap}<span className="combo-remove"><X size={12} aria-hidden="true" /></span>
+              </button> : cap}
+            </span>;
+          })}
+          {Array.from({ length: missing }, (_, i) => <span key={`gap-${i}`} className="combo-hero-key" aria-hidden="true">
+            {(keyLegends.length > 0 || i > 0) && <Plus className="combo-hero-op" size={14} />}
+            <span className="combo-space" data-next={i === 0 && picking}>{i === 0 && <MousePointerClick size={18} />}</span>
+          </span>)}
+          <ArrowRight className="combo-hero-op" size={16} aria-hidden="true" />
           <HeroCap
-            legend={outputLegend ?? { tap: "" }}
+            legend={outputLegend ?? { tap: "Choose" }}
+            tapLabel={draft.output === null ? "Choose what the keys send" : `Change what the keys send, now ${summaryWord}`}
             tone={outputLegend?.kind ?? "none"}
             hold={null}
             doubleTap={null}
             tapThenHold={null}
             open={pickerOpen ? "tap" : null}
             draft={!same && draft.output !== null}
-            onOpen={() => setPickerOpen((open) => !open)}
+            onOpen={() => {
+              if (pickerOpen && !draft.output) focusPicker();
+              else setPickerOpen(!pickerOpen);
+            }}
             label={draft.output === null ? "Choose what they send" : `Sends ${summaryWord}`}
             size={72}
           />
         </div>
-        <p className="card-sentence">
-          {draft.output === null ? "Pick what these keys send together." : `Press them together for ${summaryWord}.`}
-          {picking ? " Click keys on the board to add or remove them." : ""}
+        <p className={offer ? "card-sentence combo-offer" : "card-sentence"} aria-live="polite">
+          {missing ? picking ? need : "A combo needs at least two keys." : draft.output === null ? "Choose what the keys send together." : `Press them together for ${summaryWord}.`}
         </p>
-        <div className="card-chips">
+        {offer && <div className="combo-common" role="group" aria-label="Common combo actions">
+          {(["ESCAPE", "TAB", "ENTER", "BACKSPACE"] as const).map((code) => {
+            const label = bindingSummary({ kind: "key", code }, layout);
+            return <button type="button" key={code} aria-label={`Send ${label}`} onClick={() => pickOutput({ t: "key", code })}>{label}</button>;
+          })}
+        </div>}
+        {(!picking || !missing) && <div className="card-chips">
           <button type="button" className="card-chip" aria-pressed={picking} onClick={() => onPicking(!picking)}>
             <MousePointerClick size={13} aria-hidden="true" />
             {picking ? "Done choosing keys" : "Change keys"}
           </button>
-          {picking
-            ? draft.positions.map((position) => (
-                <button key={position} type="button" className="card-chip" disabled={tooFew} aria-describedby={tooFew ? "combo-too-few" : undefined} onClick={() => onDraft({ ...draft, positions: draft.positions.filter((candidate) => candidate !== position) })}>
-                  Remove this key
-                </button>
-              ))
-            : null}
-        </div>
-        {/* Said beside the chips, not only in a hover title (R4-17). */}
-        {picking && tooFew && draft.positions.length > 0 ? <p id="combo-too-few" className="card-note">A combo needs at least two keys. Click another key on the board to add it before you remove one.</p> : null}
+        </div>}
 
         <div className="card-picker combo-sends" hidden={!pickerOpen && !canToggleTapMods(pickerDraft)}>
           {pickerOpen ? (
@@ -334,14 +450,11 @@ export function ComboEditor({ token, layoutRef, revisionId, layout, layerId, dra
               advanced={false}
               selectedIds={new Set()}
               initialLayerAction={pickerDraft.layerAction}
-              autoFocus={draft.isNew}
+              autoFocus={draft.isNew && !picking}
               token={token}
               layoutRef={layoutRef}
               position={draft.positions[0] ?? 0}
-              onPick={(choice: TapPick) => {
-                setOutput(pickTap(pickerDraft, choice));
-                setPickerOpen(false);
-              }}
+              onPick={pickOutput}
               onUseBinding={(parsed) => {
                 setOutput(draftFromBinding(parsed, layout, layerId));
                 setPickerOpen(false);
@@ -389,25 +502,27 @@ export function ComboEditor({ token, layoutRef, revisionId, layout, layerId, dra
           </div>
         </details>
 
-        {combo === null || !(check.state.status === "error" || (check.state.status === "done" && (!check.state.result.ok || check.state.result.warnings.length > 0))) ? null : (
-          <Validation token={token} layout={layout} idleNote="" state={check.state} onRecheck={check.recheck} hideLost />
-        )}
+        {!review && issues}
       </fieldset>
       </div>
 
+      {review && original && <ComboReview
+        layout={layout} before={original} after={deleting ? null : combo} discard={deleting && !same} losses={losses}
+        checking={check.state.status === "checking"} applying={applying} canApply={canApply}
+        onCancel={() => { setReview(null); setError(null); }} onConfirm={() => void save()}>
+        {issues}
+        {failure}
+      </ComboReview>}
       {same && error === null ? null : (
         <footer className="card-foot">
-          {error !== null ? <ApplyProblem token={token} failure={error} className="apply-problem" /> : why !== null && draft.output !== null ? (
-            <p className="card-foot-note">{why}</p>
-          ) : null}
+          {!review && (failure ?? (why !== null && !missing && <p className="card-foot-note" role="status">{why}</p>))}
           <div className="card-foot-row">
             <button type="button" className="card-discard" disabled={applying} onClick={onBack}>
               Discard
             </button>
-            <button type="button" className="card-apply" disabled={!canApply} onClick={() => combo !== null && void save({ ops: upsertComboOps(combo), summary: comboSummary(layout, combo, draft.isNew ? "Added" : "Changed") })}>
+            <button type="button" className="card-apply" disabled={!canApply || !!review} onClick={() => void save()}>
               {applying ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : null}
               {applyText}
-              {applying ? null : <kbd aria-hidden="true">↵</kbd>}
             </button>
           </div>
         </footer>

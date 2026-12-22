@@ -27,6 +27,7 @@ export interface SyncApi {
   /** Why the last action failed, until the next one starts. `code` is the server's (R1-16), which the toast turns into an action. */
   error: { message: string; code: string | undefined; generic?: true } | null;
   syncNow: (layoutId: string) => Promise<void>;
+  requestingLayout?: string | null;
   /** Stops a Sync now that waits for a running build or flash (R3-18). The layout page calls it when it closes, since this hook outlives it. */
   stopWaiting: () => void;
   setAuto: (boardId: string, enabled: boolean) => Promise<void>;
@@ -54,6 +55,7 @@ export interface SyncApi {
     restartKanata: (boardId: string) => Promise<SetupActionResponse>;
     /** kanata's last log lines, read through macOS's password dialog (R11-02). */
     kanataLog: () => Promise<KanataLogResponse>;
+    installDriver?: () => Promise<SetupActionResponse>;
     openSettings: (pane: SettingsPaneName) => Promise<SetupActionResponse>;
   };
 }
@@ -129,13 +131,16 @@ export function useSync(token: string): SyncApi {
   // after a newer frame would otherwise put an old state back on screen.
   const liveRef = useRef(false);
   liveRef.current = live;
-  // The Sync now that is waiting for a running build or flash to end (R3-18). A new Sync now, or leaving the page, stops it.
-  const waiting = useRef<AbortController | null>(null);
-  useEffect(() => () => waiting.current?.abort(), []);
+  const waiting = useRef<{ layoutId: string; controller: AbortController } | null>(null);
+  const [requestingLayout, setRequestingLayout] = useState<string | null>(null);
+  useEffect(() => () => waiting.current?.controller.abort(), []);
   const syncNow = useCallback(async (layoutId: string) => {
-    waiting.current?.abort();
+    const pending = waiting.current;
+    if (pending?.layoutId === layoutId && !pending.controller.signal.aborted) return;
+    pending?.controller.abort();
     const controller = new AbortController();
-    waiting.current = controller;
+    waiting.current = { layoutId, controller };
+    setRequestingLayout(layoutId);
     setError(null);
     try {
       const answer = await retryWhileBusy((signal) => request("POST", "/api/sync", token, SyncNowResponseSchema, signal, { layoutId }), {
@@ -150,7 +155,10 @@ export function useSync(token: string): SyncApi {
     } catch (e) {
       if (!controller.signal.aborted) setError(asSyncError(e));
     } finally {
-      if (waiting.current === controller) waiting.current = null;
+      if (waiting.current?.controller === controller) {
+        waiting.current = null;
+        setRequestingLayout(null);
+      }
     }
   }, [token]);
   const act = useCallback(async (run: () => Promise<readonly BoardSync[]>) => {
@@ -165,8 +173,14 @@ export function useSync(token: string): SyncApi {
 
   return {
     token, boards, newKeyboards, setupBoards, lastReview, lastLayoutUpdated, live, tokenRejected, error, replaceAsk, setReplaceAsk,
-    syncNow,
-    stopWaiting: () => waiting.current?.abort(),
+    syncNow, requestingLayout,
+    stopWaiting: () => {
+      if (!waiting.current) return;
+      waiting.current.controller.abort();
+      waiting.current = null;
+      setRequestingLayout(null);
+      setError((e) => e?.code === "busy_waiting" ? null : e);
+    },
     setAuto: (boardId, enabled) => act(async () => (await request("POST", "/api/sync/auto", token, SyncStatusResponseSchema, undefined, { boardId, enabled })).boards),
     disableRemapping: (boardId) => act(async () => (await request("POST", "/api/sync/disable-remapping", token, SyncStatusResponseSchema, undefined, { boardId })).boards),
     remapperSetup: {
@@ -176,6 +190,7 @@ export function useSync(token: string): SyncApi {
       startKanata: (boardId) => request("POST", "/api/system/remapper/start", token, SetupActionResponseSchema, undefined, { boardId }),
       restartKanata: (boardId) => request("POST", "/api/system/remapper/restart", token, SetupActionResponseSchema, undefined, { boardId }),
       kanataLog: () => request("POST", "/api/system/remapper/log", token, KanataLogResponseSchema, undefined, {}),
+      installDriver: () => request("POST", "/api/system/remapper/install-driver", token, SetupActionResponseSchema, undefined, {}),
       openSettings: (pane) => request("POST", "/api/system/open-settings", token, SetupActionResponseSchema, undefined, { pane }),
     },
     replaceForeign: async (layoutId) => {

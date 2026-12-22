@@ -1,6 +1,7 @@
 // Native shell around the unchanged `keyloom serve`: runs (or attaches to) the server, shows its page in a window, and puts the
 // sync line in the menu bar. No product logic lives here (chapter 26); the server words every string about keyboards. When there is
 // no server to show, the shell's problem window says why and offers the way out (problem.rs).
+mod cli_link;
 mod external;
 mod log;
 mod login_path;
@@ -57,10 +58,21 @@ pub struct AppState {
     pub update_offered: std::sync::atomic::AtomicBool,
 }
 
-// Open keyloom, the Dock icon and a second launch bring forward the page, or the problem window while there is no page to show.
 pub(crate) fn show_window(app: &AppHandle) {
-    if !problem::bring_forward_problem(app) {
+    if problem::bring_forward_problem(app) {
+        return;
+    }
+    if app.get_webview_window("main").is_some() {
         problem::bring_forward(app, "main");
+        return;
+    }
+    let url = {
+        let state = app.state::<AppState>();
+        let guard = state.server.lock().unwrap();
+        guard.as_ref().map(|s| s.url.clone())
+    };
+    if let Some(url) = url {
+        present_main(app, &url, true);
     }
 }
 
@@ -70,31 +82,32 @@ pub fn navigate(app: &AppHandle, url: &str) {
     }
 }
 
-// Shows the server's page: opens the window the first time, and points it at the new server after a restart. `reveal` brings back a
-// window that is hidden; an automatic restart passes false, so a window the person closed stays closed.
 fn present_main(app: &AppHandle, url: &str, reveal: bool) {
     let (handle, url) = (app.clone(), url.to_string());
-    // Window creation must happen on the main thread.
     let _ = app.run_on_main_thread(move || {
         let Ok(parsed) = url.parse() else { return };
         if let Some(w) = handle.get_webview_window("main") {
             let _ = w.navigate(parsed);
             if reveal {
                 let _ = w.show();
+                let _ = w.set_focus();
             }
             return;
         }
-        // Links to other sites open in the browser and downloads land in Downloads; without these the page's links did nothing (R4-01).
+        if !reveal {
+            return;
+        }
         let built = external::attach(&handle, WebviewWindowBuilder::new(&handle, "main", WebviewUrl::External(parsed)))
-            // Tauri's own drag-and-drop handler takes every drag for Tauri drag events, which nothing here listens to, so a file dropped
-            // on the import card and a dragged layer tab never reached the page (R5-01). Without it WKWebView gives the page its drags.
             .disable_drag_drop_handler()
             .title("keyloom")
             .inner_size(1440.0, 900.0)
             .min_inner_size(900.0, 600.0)
             .build();
-        if let Err(err) = built {
-            log::say(&handle, &format!("window failed: {err}"));
+        match built {
+            Ok(w) => {
+                let _ = w.set_focus();
+            }
+            Err(err) => log::say(&handle, &format!("window failed: {err}")),
         }
     });
 }
@@ -103,7 +116,7 @@ fn hide_main(app: &AppHandle) {
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         if let Some(w) = handle.get_webview_window("main") {
-            let _ = w.hide();
+            let _ = w.close();
         }
     });
 }
@@ -112,15 +125,12 @@ fn hide_main(app: &AppHandle) {
 /// (restarts.rs). When there is none to show, opens the problem window and waits for the person to pick Try again (or the CLI's
 /// replace offer) in it or in the menu bar, then starts again.
 async fn supervise(app: AppHandle, tray: TrayIcon, items: menu_bar::Items) {
-    // macOS shows a notification only after the user has allowed it; this asks on first launch.
-    if let Err(err) = app.notification().request_permission() {
-        log::say(&app, &format!("notification permission failed: {err}"));
-    }
     let state = app.state::<AppState>();
     let mut mode = sidecar::Mode::Reuse;
     let mut restarts = Restarts::default();
     // False only after an automatic restart: the window keeps whatever the person left it as.
     let mut reveal = true;
+    let mut asked_notifications = false;
     loop {
         // Quitting stops the server on purpose; starting it again would undo that.
         if state.quit.is_set() {
@@ -133,6 +143,12 @@ async fn supervise(app: AppHandle, tray: TrayIcon, items: menu_bar::Items) {
                 *state.server.lock().unwrap() = Some(server);
                 problem::close(&app);
                 present_main(&app, &url, reveal);
+                if !asked_notifications {
+                    asked_notifications = true;
+                    if let Err(err) = app.notification().request_permission() {
+                        log::say(&app, &format!("notification permission failed: {err}"));
+                    }
+                }
                 menu_bar::watch(&app, &tray, &items).await;
                 if state.quit.is_set() {
                     return;
@@ -218,6 +234,7 @@ pub fn run() {
             let summary = MenuItem::with_id(&handle, "summary", "Starting", false, None::<&str>)?;
             let sync_now = MenuItem::with_id(&handle, "sync_now", "Sync now", false, None::<&str>)?;
             let open = MenuItem::with_id(&handle, "open", "Open keyloom", true, None::<&str>)?;
+            let install_cli = MenuItem::with_id(&handle, "install_cli", cli_link::label_for_current(), true, None::<&str>)?;
             let restart = MenuItem::with_id(&handle, menu_bar::RESTART, menu_bar::RESTART_LABEL, false, None::<&str>)?;
             #[cfg(feature = "updater")]
             let update = MenuItem::with_id(&handle, "update", "Checking for updates…", false, None::<&str>)?;
@@ -232,6 +249,7 @@ pub fn run() {
                     &menu_bar::separator(&handle)?,
                     &sync_now,
                     &open,
+                    &install_cli,
                     &restart,
                     &update,
                     &login,
@@ -242,7 +260,7 @@ pub fn run() {
             #[cfg(not(feature = "updater"))]
             let menu = Menu::with_items(
                 &handle,
-                &[&summary, &menu_bar::separator(&handle)?, &sync_now, &open, &restart, &login, &menu_bar::separator(&handle)?, &quit],
+                &[&summary, &menu_bar::separator(&handle)?, &sync_now, &open, &install_cli, &restart, &login, &menu_bar::separator(&handle)?, &quit],
             )?;
 
             let tray = TrayIconBuilder::with_id("tray")
@@ -252,8 +270,14 @@ pub fn run() {
                 .menu(&menu)
                 .on_menu_event({
                     let login = login.clone();
+                    let install_cli = install_cli.clone();
                     move |app, event| match event.id().as_ref() {
                         "open" => show_window(app),
+                        "install_cli" => {
+                            if cli_link::install_from_menu(app) {
+                                let _ = install_cli.set_text("Command-line tool installed");
+                            }
+                        }
                         "sync_now" => menu_bar::sync_now(app),
                         menu_bar::RESTART => menu_bar::restart(app),
                         id @ (problem::REPLACE | problem::TRY_AGAIN | problem::DOWNLOAD | problem::STOP_DOWNLOAD) => problem::act(app, id),
@@ -291,16 +315,20 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Closing a window keeps the menu-bar extra and its watcher alive; Quit (menu bar or Cmd+Q) ends the app.
             if let WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
+                if window.label() != "main" {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
             }
         })
         .build(tauri::generate_context!())
         .expect("error while building keyloom-desktop");
 
     app.run(|app, event| match event {
+        RunEvent::ExitRequested { api, code, .. } if code.is_none() && !app.state::<AppState>().quit.is_set() => {
+            api.prevent_exit();
+        }
         RunEvent::Reopen { .. } => show_window(app),
         RunEvent::Exit => sidecar::stop(app),
         _ => {}

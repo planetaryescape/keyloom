@@ -41,6 +41,10 @@ export function Menu({ trigger, label, children, align = "start", triggerClassNa
   }, [open]);
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (event.key === "Enter" && event.repeat && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === "Escape") {
       event.stopPropagation();
       close(true);

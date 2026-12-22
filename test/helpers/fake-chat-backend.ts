@@ -6,7 +6,7 @@ import type { AgentRunRequest, AgentRunSnapshot } from "../../src/api/agent-runs
 import { runFailure } from "../../src/app/conversations.ts";
 import { classifiedFailure, type ShownFailureKind } from "./model-failures.ts";
 import type {
-  ChatPresentation, ChatEvent, ChatOutcome, ChatProviderKey, ChatProviderKeySaved, ChatProviderStatus, ChatRequest, ConversationDetail, ConversationSummary, ChatMessage, ProposalCard, QuestionCard,
+  ChatPresentation, ChatEvent, ChatOutcome, ChatProviderChoice, ChatProviderKey, ChatProviderKeySaved, ChatProviderStatus, ChatRequest, ConversationDetail, ConversationSummary, ChatMessage, ProposalCard, QuestionCard,
 } from "../../src/api/http.ts";
 import type { ChangeOp } from "../../src/layout/change.ts";
 import { ChatError, type ChatBackend } from "../../src/server/chat-backend.ts";
@@ -187,7 +187,7 @@ export class FakeChat implements ChatBackend {
     const providers: ChatProviderStatus["providers"] = [
       { id: "anthropic", label: "Anthropic API key", defaultModel: "claude-opus-5-5", ready: this.ready("anthropic"), setup: "Start keyloom with ANTHROPIC_API_KEY set.", command: "ANTHROPIC_API_KEY=<your key> keyloom serve", credential: credential("anthropic"), installed: true, canInstall: false },
       { id: "openrouter", label: "OpenRouter API key", defaultModel: "anthropic/claude-opus-5.5", ready: this.ready("openrouter"), setup: "Start keyloom with OPENROUTER_API_KEY set.", command: "OPENROUTER_API_KEY=<your key> keyloom serve", credential: credential("openrouter"), installed: true, canInstall: false },
-      { id: "codex", label: "Codex (ChatGPT login)", defaultModel: "gpt-6.1-sol", ready: this.ready("codex"), setup: "Sign in once with the Codex CLI, then start keyloom.", command: "codex login", credential: null, installed: true, canInstall: false },
+      { id: "codex", label: "Codex", defaultModel: "gpt-6.1-sol", ready: this.ready("codex"), setup: "Sign in once with the Codex CLI, then start keyloom.", command: "codex login", credential: null, installed: true, canInstall: false },
     ];
     const locked = this.options.codexLocked;
     if (locked !== null) {
@@ -233,7 +233,8 @@ export class FakeChat implements ChatBackend {
 
   private chosen: { provider: "anthropic" | "openrouter" | "codex"; model: string } = { provider: "openrouter", model: "anthropic/claude-opus-5.5" };
 
-  async chooseProvider(choice: { provider: "anthropic" | "openrouter" | "codex"; model?: string | undefined }): Promise<ChatProviderStatus> {
+  async chooseProvider(choice: ChatProviderChoice): Promise<ChatProviderStatus> {
+    if (choice.provider === "openai") throw new ChatError(400, "usage", "The scripted demo only supports its listed providers.");
     this.chosen = { provider: choice.provider, model: choice.model ?? { anthropic: "claude-opus-5-5", openrouter: "anthropic/claude-opus-5.5", codex: "gpt-6.1-sol" }[choice.provider] };
     return this.provider();
   }

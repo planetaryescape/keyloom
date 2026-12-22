@@ -1,15 +1,16 @@
-// `keyloom review` (D-340, 10#command-tree): what keyloom found in a config's head revision. Without --run it shows the review the
-// server made (or the last one); with --run it makes the head's review now, agent part included, and waits for it.
+import { resolve } from "node:path";
 import type { Command } from "commander";
 import {
   type BoardReview, EmulateFailedError, PROVIDERS, type ProviderId, type ReviewItem, type ReviewView, type WorkloadDeps, ReviewEngine, UsageError, defaultAgentModel, dismissReviewItem, fixableFindings, listLayouts, restoreReviewItem, reviewWords, showReview,
+  applyOps, checkChange, getLayout, reviewKeyName, rollRepairs, rollTradeoff, StaleBaseError,
 } from "../../app/index.ts";
 import { startAgentRun } from "../../app/agent-runs.ts";
 import { formatFindingRepairRequest, REVIEW_FIX_REQUEST, REVIEW_ACTIVITIES, ReviewActivitiesSchema, workloadVerdictWords, isReviewCurrent, selectableFinding } from "../../api/review.ts";
 import { followAgentRun, parseProvider, type ChatDeps } from "./chat.ts";
-import { type Format, print } from "../output.ts";
+import { type Format, print, shellWord } from "../output.ts";
 import type { CliContext } from "./context.ts";
 import { untilInterrupted } from "./firmware.ts";
+import { printingValidationFailure } from "./change.ts";
 
 const itemJson = (i: ReviewItem) => ({
   id: i.id, source: i.source, kind: i.kind, severity: i.severity, code: i.code, title: i.title, body: i.body,
@@ -24,9 +25,19 @@ const reviewJson = (r: BoardReview) => ({
   items: r.items.map(itemJson), fixed: r.fixed.map((f) => ({ ...itemJson(f), fixed_since: f.fixedSince })),
 });
 
-export const viewJson = (v: ReviewView) => ({ layout_id: v.layoutId, head_revision_id: v.headRevisionId, stale: v.review !== null && !isReviewCurrent(v.review, v.headRevisionId), review: v.review && reviewJson(v.review), ...(v.workloadActivities ? { workload_activities: v.workloadActivities } : {}) });
+export const viewJson = (v: ReviewView) => ({
+  layout_id: v.layoutId, head_revision_id: v.headRevisionId,
+  stale: v.review !== null && !isReviewCurrent(v.review, v.headRevisionId),
+  review: v.review && reviewJson(v.review),
+  ...(v.local ? { local: { revision_id: v.local.revisionId, summary: v.local.summary, items: v.local.items.map(itemJson) } } : {}),
+  ...(v.workloadActivities ? { workload_activities: v.workloadActivities } : {}),
+  ...(v.typingEvidence ? { typing_evidence: v.typingEvidence } : {}),
+  ...(v.ergonomics ? { ergonomics: v.ergonomics } : {}),
+});
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+const runCommand = (view: ReviewView, name: string) => `keyloom review ${/^[a-z0-9][\w.-]*$/i.test(name) ? name : view.layoutId} --run`;
 
 const sentence = (text: string): string => text.trim().replace(/([^.!?])$/, "$1.");
 
@@ -35,10 +46,49 @@ const AI_WORDS: Record<BoardReview["ai"]["status"], string> = {
   unavailable: "keyloom's own look needs a model", failed: "keyloom's own look did not finish",
 };
 
+function typingEvidenceLine(v: ReviewView): string[] {
+  const t = v.typingEvidence;
+  if (!t) return [];
+  const base = `Typing evidence: ${count(t.misfires, "misfire")} (${count(t.errors, "total error")}) in the latest analysed session.`;
+  if (!t.comparison) return ["", base];
+  const scope = t.comparison.revisionChanged ? "after a layout change" : "on the same layout";
+  const trend = `Compared with the earlier session (${scope}): misfires ${t.comparison.misfiresBefore} -> ${t.comparison.misfiresAfter} (${t.comparison.verdict}).`;
+  return ["", `${base} ${trend}`];
+}
+
+function ergonomicsTextLines(v: ReviewView): string[] {
+  const e = v.ergonomics;
+  if (!e) return [];
+  const pairs = e.topSameFingerPairs.length ? ` Top same-finger pairs: ${e.topSameFingerPairs.slice(0, 3).map((p) => `${p.pair} (${p.finger.replaceAll("-", " ")})`).join(", ")}.` : "";
+  const layers = e.layers.map((l) => `${l.layerName} ${l.layerSharePct}%${l.source === "observed" ? ` (${l.observedPresses} recorded presses)` : ""}`).join(", ");
+  return [
+    "",
+    `Static ergonomics (estimated): left ${e.leftHandPct}% / right ${e.rightHandPct}%, pinkies ${e.pinkyPct}%, same-finger bigrams ${e.sameFingerBigramPct}%.${pairs}`,
+    ...(layers ? [`Layer usage share: ${layers}.`] : []),
+  ];
+}
+
 /** The review in plain words: problems first, then suggestions, then hints; hidden items are counted, not listed. */
 export function reviewText(app: Parameters<typeof reviewWords>[0], v: ReviewView, name: string): string {
   const r = v.review;
-  if (r === null) return `No review of ${name} yet. Make one with: keyloom review ${name} --run`;
+  if (v.local) {
+    const { revisionId, items, summary } = v.local;
+    const shown = items.filter((item) => item.dismissedAt === null);
+    const words = (text: string) => reviewWords(app, { layoutId: v.layoutId, revisionId }, text);
+    const hidden = items.length - shown.length;
+    return [
+      `Local checks of ${name} covered ${count(summary.keys, "key")} across ${count(summary.layers, "layer")}.`,
+      ...shown.flatMap((item) => [`${item.kind === "problem" ? "Problem" : "Hint"} · ${words(item.title)}`, `  ${words(item.body)}`]),
+      ...(!items.length ? ["No layout issues found."] : []),
+      ...(hidden ? [count(hidden, "hidden finding")] : []),
+      ...typingEvidenceLine(v),
+      ...ergonomicsTextLines(v),
+      "",
+      r ? `The full review is out of date. ${r.freshness.reason ?? ""}`.trimEnd() : "No full review yet.",
+      `Run a full review with ${runCommand(v, name)}`,
+    ].join("\n");
+  }
+  if (r === null) return `No review of ${name} yet. Run ${runCommand(v, name)}`;
   const words = (t: string) => reviewWords(app, r, t);
   const shown = r.items.filter((i) => i.dismissedAt === null);
   const hidden = r.items.length - shown.length;
@@ -70,6 +120,8 @@ export function reviewText(app: Parameters<typeof reviewWords>[0], v: ReviewView
       ...(r.workload.reason ? [r.workload.reason] : []),
       "Selected US-ANSI tasks only; not speed or comfort. Nothing applied."] : []),
     ...(r.fixed.length === 0 ? [] : ["", "Fixed since the last look", ...r.fixed.map((f) => `  ${words(f.title)}`)]),
+    ...typingEvidenceLine(v),
+    ...ergonomicsTextLines(v),
     "",
     `${checked}. ${sentence(`${AI_WORDS[r.ai.status]}${r.ai.reason ? `: ${r.ai.reason}` : ""}`)}${hidden > 0 ? ` ${count(hidden, "hidden item")}.` : ""}`,
   ].join("\n");
@@ -117,7 +169,54 @@ export function registerReviewCommand(program: Command, ctx: CliContext, deps: C
         }
         const view = engine.show(ref);
         const name = listLayouts(app).find((l) => l.id === view.layoutId)?.name ?? ref;
-        print(ctx.io, format, { json: viewJson(view), table: reviewText(app, view, name), ids: view.review?.items.map((i) => i.id) ?? [] });
+        print(ctx.io, format, { json: viewJson(view), table: reviewText(app, view, name), ids: (view.local ?? view.review)?.items.map((i) => i.id) ?? [] });
+      });
+    });
+
+  review
+    .command("rolls")
+    .description("preview a local fix for accidental home-row modifiers")
+    .argument("[layout]", "config ID or name")
+    .option("--finding <id>", "select one of the listed hints")
+    .option("--base <revision>", "the saved revision from the preview")
+    .option("--apply", "save the preview as one change (requires --finding and --base)")
+    .option("--json", "print JSON, whatever the output format")
+    .action(async (layoutArg: string | undefined, opts: { apply?: boolean; base?: string; finding?: string; json?: boolean }) => {
+      if (opts.apply && (!opts.base || !opts.finding)) throw new UsageError("Preview the change first, then use --finding <id> --apply --base <revision>.");
+      const format = opts.json ? "json" : ctx.format();
+      await ctx.withApp(async (app) => {
+        const head = getLayout(app, resolveLayoutArg(app, layoutArg));
+        const layoutId = head.layout.id;
+        const baseRevisionId = head.revision.id;
+        if (opts.base !== undefined && opts.base !== baseRevisionId) throw new StaleBaseError("The layout changed. Preview the fix again.");
+        const fixes = rollRepairs(app, head, opts.finding);
+        const first = fixes[0];
+        if (opts.apply) {
+          if (!first) throw new UsageError("No current home-row fix matches this preview. Check the layout again.");
+          const out = await printingValidationFailure(ctx, async () => applyOps(app, layoutId, { baseRevisionId, rollFindingId: first.findingId, ops: first.ops, summary: first.summary }));
+          print(ctx.io, format, {
+            json: { layout_id: layoutId, revision_id: out.revisionId, change_set_id: out.changeSetId, validation: out.validation },
+            table: `Saved to ${head.layout.name}. ${first.summary}.\n${out.revisionId}`, ids: [out.revisionId],
+          });
+          return;
+        }
+        const previews = fixes.map((fix) => ({
+          finding_id: fix.findingId, summary: fix.summary, scope: fix.scope, tradeoff: rollTradeoff(fix),
+          keys: fix.slots.map((slot) => reviewKeyName(head, slot)),
+          ops: fix.ops, validation: checkChange(app, layoutId, { baseRevisionId, ops: fix.ops }),
+        }));
+        const dataOption = program.opts<{ dataDir?: string }>().dataDir ? ` --data-dir ${shellWord(resolve(app.dataDir))}` : "";
+        const lines = previews.flatMap((p) => [
+          p.summary, p.tradeoff, ...p.keys.map((key) => `  ${key}`),
+          ...p.validation.errors.map((issue) => issue.plain ?? issue.message),
+          ...p.validation.warnings.map((issue) => issue.plain ?? issue.message),
+          ...(p.validation.ok ? [`To save this change, run keyloom${dataOption} review rolls ${shellWord(layoutId)} --finding ${shellWord(p.finding_id)} --apply --base ${shellWord(baseRevisionId)}`] : []),
+        ]);
+        print(ctx.io, format, {
+          json: { layout_id: layoutId, base_revision_id: baseRevisionId, previews },
+          ids: previews.map((p) => p.finding_id),
+          table: lines.length ? lines.join("\n") : "No visible home-row hint has a local fix for this layout.",
+        });
       });
     });
 
@@ -137,7 +236,7 @@ export function registerReviewCommand(program: Command, ctx: CliContext, deps: C
         const ref = resolveLayoutArg(app, layoutArg);
         const view = showReview(app, ref);
         const name = listLayouts(app).find((l) => l.id === view.layoutId)?.name ?? ref;
-        if (view.review === null) throw new UsageError(`no review of ${name} yet; make one with: keyloom review ${name} --run`);
+        if (view.review === null) throw new UsageError(`no full review of ${name} yet. Run ${runCommand(view, name)}`);
         if (opts.finding !== undefined) {
           if (view.headRevisionId !== view.review.revisionId || !isReviewCurrent(view.review, view.headRevisionId)) throw new UsageError(`the review of ${name} is out of date; make a fresh review before choosing a finding`);
           const item = selectableFinding(view.review.items, opts.finding);
@@ -158,7 +257,7 @@ export function registerReviewCommand(program: Command, ctx: CliContext, deps: C
           await followAgentRun(ctx, app, run, format);
           return;
         }
-        if (fixableFindings(view.review.items).length === 0) throw new UsageError(`${name} has nothing to fix: no problems or hints that you have not hidden`);
+        if (fixableFindings((view.local ?? view.review).items).length === 0) throw new UsageError(`${name} has nothing to fix: no problems or hints that you have not hidden`);
         // The same run and the same fixed request the review panel's Fix issues sends (D-461); the findings are read by the get_review tool.
         const run = await startAgentRun(app, { version: 1, requestId: crypto.randomUUID(), layoutRef: view.layoutId, input: { message: REVIEW_FIX_REQUEST } }, { ...(deps.model ? { model: deps.model } : {}), ...(provider ? { provider } : {}) });
         await followAgentRun(ctx, app, run, format);

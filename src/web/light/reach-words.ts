@@ -7,7 +7,7 @@ import { niceLayerName } from "../../layout/layer-ops.ts";
 /** "Hold", the key's legend, "on the left thumb": the key is drawn as a keycap between the words. */
 export type ReachWords = { before: string; key: string | null; after: string };
 
-function fingerWords(finger: string | undefined): string | null {
+export function fingerWords(finger: string | undefined): string | null {
   if (finger === undefined) return null;
   const [side, digit] = finger.split("-");
   if (side === undefined || digit === undefined) return null;

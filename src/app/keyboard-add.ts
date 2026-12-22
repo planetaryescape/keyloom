@@ -5,6 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type DerivedBoard, DeriveError, type DeriveErrorCode, deriveBoard, localBoardId, previewRows } from "../boards/derive/build-board.ts";
+import { type LocalBoardFileInput, deriveBoardFromLocalFile } from "../boards/derive/local-file.ts";
 import type { Candidate } from "../boards/derive/detect.ts";
 import { zmkBootVolume } from "../boards/derive/flash-recipe.ts";
 import { keyboardIndex } from "../boards/derive/keyboard-index.ts";
@@ -18,6 +19,7 @@ import { listBoards, setUserBoards } from "../boards/registry.ts";
 import type { GeometryKey } from "../boards/schema.ts";
 import { readUserBoards, userBoardDir, writeUserBoard } from "../boards/user-boards.ts";
 import { parsePhysicalLayout } from "../boards/zmk-geometry.ts";
+import { listLayoutRows } from "../persistence/layouts.ts";
 import { cacheDir } from "../persistence/paths.ts";
 import type { App } from "./context.ts";
 import { UsageError } from "./errors.ts";
@@ -320,6 +322,90 @@ export async function addKeyboard(app: App, input: AddInput, opts: AddDeps = {})
     setUserBoards(readUserBoards(app.dataDir).boards);
     return {
       boardId: derived.definition.id, name: derived.definition.name, displayName: displayNameFor(c, (opts.boards ?? listBoards()).map((b) => b.definition)), dir: stored, derived: derived.summary,
+      warnings: result.issues.filter((i) => i.level === "warning").map((i) => i.message),
+    };
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+  }
+}
+
+export type { LocalBoardFileInput };
+
+export type LocalFilePreview = {
+  firmware: "qmk" | "zmk";
+  name: string;
+  boardId: string;
+  keyCount: number;
+  rows: Array<{ row: number; keys: number }>;
+  guessedHomeRow: number;
+  layout: string | null;
+  layouts: Array<{ name: string; keys: number }>;
+  board: PreviewBoard;
+};
+
+export function previewLocalBoardFile(input: LocalBoardFileInput): LocalFilePreview {
+  let derived;
+  try {
+    derived = deriveBoardFromLocalFile(input);
+  } catch (err) {
+    if (err instanceof DeriveError) throw new KeyboardAddError(err.code, err.message);
+    throw err;
+  }
+  return {
+    firmware: derived.firmware,
+    name: derived.definition.name,
+    boardId: derived.definition.id,
+    keyCount: derived.geometry.keys.length,
+    rows: derived.summary.rows.map((r, i) => ({ row: i + 1, keys: r.positions.length })),
+    guessedHomeRow: derived.summary.guessedHomeRow,
+    layout: derived.layoutName,
+    layouts: derived.layouts.length > 1 ? derived.layouts : [],
+    board: {
+      name: derived.definition.name,
+      keys: derived.geometry.keys,
+      hands: derived.definition.hands,
+      fingers: derived.definition.fingers,
+      thumbs: derived.summary.thumbs,
+      rows: derived.summary.rows,
+      homeRow: derived.summary.homeRow,
+      flash: { kind: "manual", manualReason: derived.summary.manualFlashReason, steps: [] },
+      assumedController: null,
+    },
+  };
+}
+
+export async function addLocalBoardFile(app: App, input: LocalBoardFileInput & { force?: boolean }): Promise<AddOutcome> {
+  let derived;
+  try {
+    derived = deriveBoardFromLocalFile(input);
+  } catch (err) {
+    if (err instanceof DeriveError) throw new KeyboardAddError(err.code, err.message);
+    throw err;
+  }
+  const staging = await mkdtemp(join(tmpdir(), "keyloom-local-board-"));
+  try {
+    const dir = writeUserBoard(staging, derived);
+    const result = await checkBoardDir(dir, { offline: true });
+    if (!result.ok) {
+      throw new KeyboardAddError("board_check_failed", `the custom ${derived.definition.name} board fails \`keyloom boards check\`: ${result.issues.filter((i) => i.level === "error").map((i) => i.message).join("; ")}`);
+    }
+    const existing = userBoardDir(app.dataDir, derived.definition.id);
+    if (input.force !== true && (await Bun.file(join(existing, "board.json")).exists())) {
+      throw new KeyboardAddError("board_known", `${derived.definition.name} is already stored as ${derived.definition.id}. Pass --force to replace it.`, derived.definition.id, derived.definition.name);
+    }
+    const known = listBoards().find((board) => board.definition.id === derived.definition.id)?.definition;
+    const configs = listLayoutRows(app.db).filter((row) => row.boardId === derived.definition.id).length;
+    if (known !== undefined && configs > 0 && (known.keyCount !== derived.definition.keyCount || known.firmware !== derived.definition.firmware)) {
+      throw new KeyboardAddError("board_check_failed", `${known.name} has ${configs} saved config${configs === 1 ? "" : "s"} for its ${known.keyCount} ${known.firmware.toUpperCase()} keys, and this file has ${derived.definition.keyCount} ${derived.definition.firmware.toUpperCase()} keys. Give this keyboard another name, so those configs keep working.`);
+    }
+    const stored = writeUserBoard(app.dataDir, derived);
+    setUserBoards(readUserBoards(app.dataDir).boards);
+    return {
+      boardId: derived.definition.id,
+      name: derived.definition.name,
+      displayName: derived.definition.name,
+      dir: stored,
+      derived: derived.summary,
       warnings: result.issues.filter((i) => i.level === "warning").map((i) => i.message),
     };
   } finally {

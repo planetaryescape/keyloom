@@ -20,7 +20,9 @@ export function readPinned(boardId: string, colourways: Colourways | undefined):
   const caseId = readStored(CASE_KEY(boardId));
   const capsId = readStored(CAPS_KEY(boardId));
   if (caseId !== null || capsId !== null) return { case: known(colourways.cases, caseId), caps: known(colourways.caps, capsId) };
-  return fromLegacy(readStored(LEGACY_KEY(boardId)), colourways);
+  const legacy = readStored(LEGACY_KEY(boardId));
+  const stock = legacy === null ? colourways.cases.find((c) => c.id === colourways.defaultCase) : undefined;
+  return stock ? { case: stock.id, caps: stock.stockCaps } : fromLegacy(legacy, colourways);
 }
 
 /** D-395's single choice as the two: its case, and the caps of the same name or else the caps that case is sold with. */

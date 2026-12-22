@@ -2,6 +2,7 @@
 // and the named sets get their words; on a cap too small for the symbol and the word, the word alone. Which side's modifier it is
 // is in the key's name and its card, not on the cap.
 import { CAP_INSET, CONDENSED_EM, HOLD_SIZE, LEGEND_FLOOR_PX, textEm } from "./fit.ts";
+import { measureText } from "./measure.ts";
 
 // With the symbol, then the word alone. Words are never abbreviated (D-270).
 const WORDS: Readonly<Record<string, readonly string[]>> = {
@@ -27,6 +28,17 @@ export type FrontMode = "both" | "word" | "mark";
  */
 /** The front print keeps this far from the cap body's edges, in key units; the per-key check in Cap.tsx uses the same room. */
 export const FRONT_INSET = 0.1;
+
+export function measureFront(text: string, unit: number, floorPx = LEGEND_FLOOR_PX): number | null {
+  const size = Math.max(floorPx, unit * HOLD_SIZE.min);
+  return measureText(text, `560 condensed ${size}px "Instrument Sans"`);
+}
+
+export function fittedFrontMode(unit: number, gap: number, floor = LEGEND_FLOOR_PX, ready = true): FrontMode {
+  const both = ready ? measureFront(WIDEST_WITH_SYMBOL, unit, floor) : null;
+  const word = ready ? measureFront(WIDEST_WORD, unit, floor) : null;
+  return frontMode(unit, both === null || word === null ? null : { both, word }, gap, floor);
+}
 
 export function frontMode(unit: number, measured: { both: number; word: number } | null, gapUnits: number, floorPx = LEGEND_FLOOR_PX): FrontMode {
   // The same room the per-key check allows: with a looser limit here, a print that fit the board's choice was cut on its own cap

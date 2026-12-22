@@ -12,7 +12,7 @@ import { cacheDir } from "../persistence/paths.ts";
 import type { App } from "./context.ts";
 import { EMULATORS } from "./emulators.ts";
 import { UsageError } from "./errors.ts";
-import { checkoutDirFor, sourceFor } from "./firmware.ts";
+import { checkoutDirFor, requireFirmwareTarget, sourceFor } from "./firmware.ts";
 import { EmulateFailedError } from "./firmware-errors.ts";
 import { type LayoutView, getLayout } from "./layouts.ts";
 import { ensureDocker, holdContainerWork } from "./toolchain.ts";
@@ -65,6 +65,8 @@ export async function emulateEvents(app: App, view: LayoutView, events: readonly
   const board = view.board.definition;
   const emulator = board.firmware === "kanata" ? undefined : EMULATORS[board.firmware];
   if (!emulator) throw new UsageError(`emulating ${board.firmware.toUpperCase()} boards isn't available yet`);
+
+  requireFirmwareTarget(view.board, opts.boardRevision, "run it in the emulator");
 
   const id = `emu_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const logRel = `logs/emulate-${id}.log`;

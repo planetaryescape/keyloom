@@ -41,7 +41,7 @@ The app and its `keyloom` sidecar are one release. `fetch-sidecar.sh` with no ar
 - The shell logs to `~/Library/Logs/dev.planetaryescape.keyloom/keyloom.log` (its own lines and the server's output, never the URL with its token). **Show log** opens it.
 - **Restart keyloom** in the menu bar, and the page's Restart keyloom, post `/api/restart`. The server finishes any keyboard write and exits 11, and the shell starts it again at once without counting a stop (D-521). It is off for a server the shell attached to, which a terminal started.
 - The window has no Tauri drag-and-drop handler, so the page gets drops and drags itself (D-521).
-- Closing a window hides it; the menu-bar extra and Dock icon stay. Quit (menu bar or Cmd-Q) sends SIGTERM to a server it started and waits up to 30 seconds, so a keyboard write in progress finishes.
+- Closing the main window destroys it, which frees its WebKit memory, and opening keyloom again creates a new one (D-739). Other windows hide. The menu-bar extra, the Dock icon and the server stay. Quit (menu bar or Cmd-Q) sends SIGTERM to a server it started and waits up to 30 seconds, so a keyboard write in progress finishes.
 - Launch at login is a menu-bar checkbox and is off until it is ticked.
 - A link to another site opens in the default browser and the window keeps keyloom; a download goes to Downloads, never over an existing file, and Finder shows it (D-515, `src/external.rs`).
 

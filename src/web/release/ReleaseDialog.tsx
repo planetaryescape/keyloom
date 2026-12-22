@@ -33,6 +33,7 @@ interface Props {
   boardName: string;
   /** The board's hardware revisions, for "Which <board> is this?". */
   boardRevisions: BoardDefinition["revisions"];
+  layoutId: string;
   status: ReleaseStatus;
   now: number;
   /** Goes back to an earlier revision as a new one (D-502), then shows it; for a build that fails the same way every time (R5-02). */
@@ -86,9 +87,9 @@ function Progress({ label }: { label: string }) {
   );
 }
 
-export function ReleaseDialog({ token, open, onClose, release, head, earlierRevision = false, autoSync = null, boardName, boardRevisions, status, now, onGoBack, onShowLatest, onAskAboutBuild }: Props) {
+export function ReleaseDialog({ token, open, onClose, release, head, earlierRevision = false, autoSync = null, boardName, boardRevisions, layoutId, status, now, onGoBack, onShowLatest, onAskAboutBuild }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [confirming, setConfirming] = useState(false);
+  const [confirmation, setConfirmation] = useState<string | null>(null);
   // Go back to the last version that built (R5-02): while it runs, what the server refused, and the revision it went back to. Both
   // belong to one build, so a later build never shows an older build's refusal or "back to" line.
   const [goingBack, setGoingBack] = useState(false);
@@ -109,6 +110,7 @@ export function ReleaseDialog({ token, open, onClose, release, head, earlierRevi
   const wentBack = wentBackSummary(wentBackTo, lastBuildId, head.id);
   const dockerNow = dockerView(docker.readiness, docker.starting, docker.problem, release.dockerInstall.state, docker.lastAction, docker.problemCode, docker.linkedFile);
   const blocked = buildBlockedReason(dockerNow);
+  const layoutOnly = boardRevisions.length > 0 && boardRevisions.every((revision) => revision.layoutOnly === true);
   const buildOff = buildDisabledReason(blocked, release.needsBoardRevision, release.boardRevision, boardName);
   // While Docker is missing, the dialog asks again by itself, so installing it elsewhere needs no click here (D-488).
   useDockerRecheck(docker, open && recheckDocker(dockerNow));
@@ -129,6 +131,9 @@ export function ReleaseDialog({ token, open, onClose, release, head, earlierRevi
   const buildGone = release.errorCode === SYNC_BUILD_GONE_CODE;
   const build = buildStopped || buildGone ? null : shownBuild;
   const flash = build !== null && lastFlash !== null && lastFlash.buildId === build.id ? lastFlash : null;
+  const target = flash?.id ?? build?.id;
+  const confirming = target !== undefined && confirmation === target;
+  const setConfirming = (next: boolean) => setConfirmation(next && target ? target : null);
   const earlier = lastBuild !== null && shownBuild === null;
   const flashing = flash?.status === "waiting_for_bootloader" || flash?.status === "writing";
   // A build whose file is gone can't be flashed again; Build again above makes one that can (R8-12).
@@ -195,7 +200,7 @@ export function ReleaseDialog({ token, open, onClose, release, head, earlierRevi
       ref={dialog}
       className="release"
       aria-labelledby="release-title"
-      onClose={onClose}
+      onClose={() => { setConfirmation(null); onClose(); }}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -203,7 +208,7 @@ export function ReleaseDialog({ token, open, onClose, release, head, earlierRevi
       <div className="release-card">
         <header className="release-head">
           <div>
-            <h2 id="release-title">Build and flash</h2>
+            <h2 id="release-title">{release.openingWrite || (flash?.checkable && !confirming) ? `Verify ${boardName}` : "Build and flash"}</h2>
             <p className="muted">
               {earlierRevision ? "From an earlier revision: " : "From the latest layout: "}<strong>{headline(head.summary)}</strong>
             </p>
@@ -212,6 +217,15 @@ export function ReleaseDialog({ token, open, onClose, release, head, earlierRevi
             <X size={18} aria-hidden="true" />
           </button>
         </header>
+        {release.openingWrite === "reading" ? (
+          <p role="status">Opening the saved write…</p>
+        ) : release.openingWrite === "unavailable" ? (
+          <div className="callout callout-error" role="alert">
+            <CircleAlert size={18} aria-hidden="true" />
+            <p>keyloom couldn't read the record of this write. Nothing was sent to your keyboard.</p>
+            <button type="button" className="button" onClick={release.retry}>Try again</button>
+          </div>
+        ) : <>
         <p className="sr-only" role="status">{status.label}</p>
 
         {error === null ? null : (
@@ -267,7 +281,12 @@ export function ReleaseDialog({ token, open, onClose, release, head, earlierRevi
 
         <ol className="release-steps">
           <Step number={1} title="Build the firmware" state={buildState} {...(build === null ? {} : { aside: elapsedOf(build, now) })}>
-            {build === null ? (
+            {layoutOnly ? (
+              <>
+                <p>You added {boardName} from a layout file, which doesn't name its firmware target, so keyloom can't build its firmware. Write the keymap source, then build it in your own QMK or ZMK repository.</p>
+                <CopyCommand command={`keyloom generate ${layoutId} --rev ${head.id} --out keymap`} />
+              </>
+            ) : build === null ? (
               <>
                 {buildStopped ? <p className="muted" role="status">Build stopped.</p> : null}
                 <p>
@@ -317,11 +336,13 @@ export function ReleaseDialog({ token, open, onClose, release, head, earlierRevi
               </>
             ) : build.status === "succeeded" ? (
               <>
-                <p className="ok">Built in {elapsedOf(build, now)}. The firmware is ready to flash.</p>
-                <details className="log-details">
-                  <summary>Build log</summary>
-                  <LogTail label="Build log" lines={build.logTail} />
-                </details>
+                <p className="ok">Built in {elapsedOf(build, now)}.{flash === null ? " The firmware is ready to flash." : null}</p>
+                {build.logTail.length ? (
+                  <details className="log-details">
+                    <summary>Build log</summary>
+                    <LogTail label="Build log" lines={build.logTail} />
+                  </details>
+                ) : null}
               </>
             ) : (
               <>
@@ -476,7 +497,7 @@ export function ReleaseDialog({ token, open, onClose, release, head, earlierRevi
               <p className="muted">Available once you build again.</p>
             ) : flash === null ? (
               !canFlash ? (
-                <p className="muted">Available once the build succeeds.</p>
+                <p className="muted">{layoutOnly ? "Flash the firmware you build with the tool your keyboard uses." : "Available once the build succeeds."}</p>
               ) : flashPlan?.kind === "manual" ? (
                 <ManualFlash view={flashPlan} boardName={boardName} onDownload={release.download} onReveal={release.reveal} onBuildAgain={() => release.buildNow(head.id)} problem={release.fileProblem} />
               ) : flashPlan?.kind === "needs-tool" ? (
@@ -537,10 +558,7 @@ export function ReleaseDialog({ token, open, onClose, release, head, earlierRevi
                   </p>
                 </div>
                 {flash.verified || flash.checkable !== true ? null : <CheckAgain token={token} release={release} boardName={boardName} onFlashAgain={() => setConfirming(true)} confirming={confirming} confirmBlock={confirmBlock} />}
-                <details className="log-details">
-                  <summary>Flash log</summary>
-                  <LogTail label="Flash log" lines={flash.logTail} />
-                </details>
+                <FlashLog lines={flash.logTail} />
               </>
             ) : flash.errorCode === "cancelled" ? (
               <>
@@ -564,10 +582,13 @@ export function ReleaseDialog({ token, open, onClose, release, head, earlierRevi
                   <FailedText code={flash.errorCode} error={flash.error} />
                 </div>
                 <PermissionFix token={token} code={flash.errorCode} release={release} />
-                <LogTail label="Flash log, last lines" lines={flash.logTail} />
+                {flash.logTail.length > 0 && !flash.checkable && <LogTail label="Flash log, last lines" lines={flash.logTail} />}
                 {/* Written but not confirmed: reading the keyboard comes first, and flashing again stays one click away (D-506). */}
                 {flash.checkable === true ? (
-                  <CheckAgain token={token} release={release} boardName={boardName} onFlashAgain={() => setConfirming(true)} confirming={confirming} confirmBlock={confirmBlock} flashAlways />
+                  <>
+                    <CheckAgain token={token} release={release} boardName={boardName} onFlashAgain={() => setConfirming(true)} confirming={confirming} confirmBlock={confirmBlock} flashAlways />
+                    <FlashLog lines={flash.logTail} />
+                  </>
                 ) : confirming ? (
                   confirmBlock
                 ) : (
@@ -577,12 +598,22 @@ export function ReleaseDialog({ token, open, onClose, release, head, earlierRevi
             )}
           </Step>
         </ol>
+        </>}
       </div>
     </dialog>
   );
 }
 
-/** Check the keyboard again (R1-15): a read of what the keyboard runs, never a build or a flash, then what it found. */
+function FlashLog({ lines }: { lines: readonly string[] }) {
+  if (!lines.length) return null;
+  return (
+    <details className="log-details">
+      <summary>Flash log</summary>
+      <LogTail label="Flash log" lines={lines} />
+    </details>
+  );
+}
+
 function FailedText({ code, error }: { code: Flash["errorCode"]; error: string | null }) {
   const text = failedFlashText(code, error);
   return (
@@ -598,6 +629,7 @@ function FailedText({ code, error }: { code: Flash["errorCode"]; error: string |
   );
 }
 
+/** Check the keyboard again (R1-15): a read of what the keyboard runs, never a build or a flash, then what it found. */
 /** `flashAlways` offers Flash again before any check has answered, for a flash that failed after its write. */
 function CheckAgain({ token, release, boardName, onFlashAgain, confirming, confirmBlock, flashAlways = false }: { token: string; release: Release; boardName: string; onFlashAgain: () => void; confirming: boolean; confirmBlock: ReactNode; flashAlways?: boolean }) {
   const { check } = release;

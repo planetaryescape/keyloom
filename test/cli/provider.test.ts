@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { Credentials, keychainStore, useCredentials } from "../../src/app/credentials.ts";
+import { providerStatus } from "../../src/app/chat-model.ts";
 import { runCli } from "../../src/cli/main.ts";
 import type { Io } from "../../src/cli/output.ts";
 import { optionOptionApp } from "../helpers/option-option.ts";
@@ -23,7 +24,7 @@ describe("keyloom provider commands", () => {
 
     const json = JSON.parse((await cli(["provider", "status", "--json", "--data-dir", dir])).out);
     expect(json.schema_version).toBe(1);
-    expect(json.providers).toHaveLength(3);
+    expect(json.providers).toHaveLength(4);
   });
 
   test("provider use sets provider and model in config.json", async () => {
@@ -63,7 +64,7 @@ describe("keyloom provider key (D-496)", () => {
     })));
     const seen: string[] = [];
     const api = Bun.serve({
-      port: 0,
+      hostname: "127.0.0.1", port: 0,
       fetch: (request) => {
         seen.push(request.headers.get("x-api-key") ?? "");
         return answer === 200
@@ -84,6 +85,52 @@ describe("keyloom provider key (D-496)", () => {
   afterEach(() => {
     useCredentials(undefined);
     for (const c of cleanups.splice(0)) c();
+  });
+
+  test("short local keys work across data directories without exposing the key", async () => {
+    world(200);
+    const { dir } = await optionOptionApp();
+    const endpoint = "http://localhost:11434/v1";
+    const result = await cli(["provider", "use", "openai", "--data-dir", dir, "--model", "fixture", "--base-url", endpoint, "--key-stdin", "--json"], piped("x7q"));
+    expect(result.code).toBe(0);
+    expect(result.out).not.toContain("x7q");
+    const other = await optionOptionApp();
+    const status = await providerStatus(other.dir, {}, { KEYLOOM_PROVIDER: "openai", KEYLOOM_OPENAI_BASE_URL: endpoint, KEYLOOM_CODEX_BIN: "/missing" });
+    expect(status.providers.find(p => p.id === "openai")).toMatchObject({ ready: true, credential: { source: "keychain", last4: "••••" } });
+  });
+
+  test("KEYLOOM_PROVIDER alone finds the default server key saved in another data directory", async () => {
+    world(200);
+    const { dir } = await optionOptionApp();
+    const result = await cli(["provider", "use", "openai", "--data-dir", dir, "--key-stdin", "--json"], piped(KEY));
+    expect(result.code).toBe(0);
+    const other = await optionOptionApp();
+    const status = await providerStatus(other.dir, {}, { KEYLOOM_PROVIDER: "openai", KEYLOOM_CODEX_BIN: "/missing" });
+    expect(status.providers.find(p => p.id === "openai")).toMatchObject({ ready: true, credential: { source: "keychain", last4: "WXYZ" } });
+  });
+
+  test("an invalid compatible URL leaves other providers available", async () => {
+    world(200);
+    const { dir } = await optionOptionApp();
+    const status = await providerStatus(dir, {}, { ANTHROPIC_API_KEY: KEY, KEYLOOM_OPENAI_BASE_URL: "http://remote.example/v1", KEYLOOM_OPENAI_API_KEY: "fixture", KEYLOOM_CODEX_BIN: "/missing" });
+    expect(status.active?.provider).toBe("anthropic");
+    expect(status.providers.find(p => p.id === "openai")).toMatchObject({ ready: false, credential: null });
+  });
+
+  test("a compatible key belongs to one base URL and stays out of config and status", async () => {
+    const w = world(200);
+    const { dir } = await optionOptionApp();
+    const use = (url: string, flags: string[] = []) => cli(["provider", "use", "openai", "--data-dir", dir, "--model", "fixture", "--base-url", url, "--json", ...flags], piped(KEY));
+    const first = await use("https://first.example/v1/", ["--key-stdin"]);
+    expect(first.code).toBe(0);
+    expect(first.out).not.toContain(KEY);
+    expect(await Bun.file(dir + "/config.json").text()).not.toContain(KEY);
+    expect(JSON.parse(first.out).providers.at(-1).credential.last4).toBe("WXYZ");
+    const second = await use("https://second.example/v1");
+    expect(JSON.parse(second.out).providers.at(-1).credential).toBeNull();
+    expect(w.items.size).toBe(1);
+    expect((await use("https://first.example/v1", ["--forget-key"])).code).toBe(0);
+    expect(w.items.size).toBe(0);
   });
 
   test("set checks the piped key, saves it, and status says where it came from", async () => {

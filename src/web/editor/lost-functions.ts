@@ -21,10 +21,17 @@ export interface Placement {
   binding: Binding;
 }
 
+export type PlaceRequest = Pick<Placement, "function" | "binding"> & { problem?: string };
+
 /** The functions the validator says the change would lose and that nobody has licensed yet. */
 export function lostFunctionsIn(result: ValidationResult): LostFunction[] {
   return result.errors.flatMap((issue) =>
     issue.code === "function_lost" && issue.function !== undefined ? [{ function: issue.function, was: issue.slots ?? [] }] : []);
+}
+
+export function dropsToAllow(result: ValidationResult): string[] | null {
+  const lost = lostFunctionsIn(result);
+  return lost.length === result.errors.length ? lost.map((entry) => entry.function) : null;
 }
 
 const sameSlot = (a: Slot, b: Slot) => a.layerId === b.layerId && a.position === b.position;

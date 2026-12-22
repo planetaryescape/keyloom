@@ -23,6 +23,7 @@ import m0020 from "./migrations/0020_flash_error_code.sql" with { type: "text" }
 import m0021 from "./migrations/0021_kanata_seen.sql" with { type: "text" };
 import m0022 from "./migrations/0022_review_ai_code.sql" with { type: "text" };
 import m0023 from "./migrations/0023_sync_codes.sql" with { type: "text" };
+import m0024 from "./migrations/0024_openai_conversations.sql" with { type: "text" };
 
 export const MIGRATIONS: ReadonlyArray<{ version: number; name: string; sql: string }> = [
   { version: 1, name: "0001_layouts_and_revisions", sql: m0001 },
@@ -48,4 +49,5 @@ export const MIGRATIONS: ReadonlyArray<{ version: number; name: string; sql: str
   { version: 21, name: "0021_kanata_seen", sql: m0021 },
   { version: 22, name: "0022_review_ai_code", sql: m0022 },
   { version: 23, name: "0023_sync_codes", sql: m0023 },
+  { version: 24, name: "0024_openai_conversations", sql: m0024 },
 ];

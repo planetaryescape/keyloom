@@ -60,6 +60,7 @@ export type SyncRunView = {
   errorCode: string | null;
   /** The build this sync made, or null before it started one: Build and flash opens on it after a failed build (R8-01). */
   buildId: string | null;
+  flashId: string | null;
   startedAt: number;
   finishedAt: number | null;
   timings: SyncTimings;
@@ -169,6 +170,7 @@ export class SyncEngine {
   readonly id = crypto.randomUUID();
   private readonly quietMs: number;
   private readonly tickMs: number;
+  private readonly idleTickMs: number;
   private readonly pollMs: number;
   private readonly now: () => number;
   private readonly alive: (pid: number) => boolean;
@@ -182,26 +184,22 @@ export class SyncEngine {
   private started = false;
   private failure: string | undefined;
   private chain: Promise<unknown> = Promise.resolve();
-  /** Board to the config a manual sync is waiting to put on. Checked again when it starts: BK may have chosen another since. */
+  private lastTickStamp = "";
+  private nextDueAt: number | null = null;
   private readonly pendingManual = new Map<string, string>();
   private readonly listeners = new Set<(boards: BoardSyncView[], newKeyboards: DetectedKeyboard[], setupBoards: DetectedKeyboard[]) => void>();
-  /** Every keyboard on USB from the last read, known and unknown (D-336). */
   private detected: DetectedKeyboard[] = [];
   private lastPublished = "";
   private readonly sameDocument = new Map<string, boolean>();
-  /** A failed build's code, by build: it never changes, and the views are built every tick. */
   private readonly buildCodes = new Map<string, string | null>();
   private readonly flashCodes = new Map<string, string | null>();
-  /**
-   * The board's latest sync when this engine last turned remapping off. A `foreign_file` failure that is that sync no longer stands
-   * for the person's choice: replacing then would turn remapping back on (#290 review). Kept in memory, so a restart forgets it.
-   */
   private readonly remappingOffAfter = new Map<string, string | null>();
 
   constructor(private readonly app: App, private readonly deps: SyncDeps, opts: SyncOptions = {}) {
     this.quietMs = opts.quietMs ?? 3000;
     this.tickMs = opts.tickMs ?? 500;
     this.pollMs = opts.pollMs ?? 5000;
+    this.idleTickMs = opts.tickMs ?? Math.max(this.tickMs, this.pollMs);
     this.now = opts.now ?? Date.now;
     this.alive = opts.alive ?? processAlive;
   }
@@ -240,14 +238,32 @@ export class SyncEngine {
     await Promise.race([run.done, Bun.sleep(opts.flashGraceMs ?? 120_000)]);
   }
 
-  private schedule(): void {
-    if (this.stopping) return;
-    this.timer = setTimeout(() => void this.tick().finally(() => this.schedule()), this.tickMs);
+  private dbStamp(): string {
+    const changes = (this.app.db.query("SELECT total_changes() AS n").get() as { n: number } | null)?.n ?? 0;
+    const version = (this.app.db.query("PRAGMA data_version").get() as { data_version: number } | null)?.data_version ?? 0;
+    return `${changes}:${version}:${this.readAt}:${this.listeners.size}`;
   }
 
-  /** Makes the next decision now instead of at the next tick: an Apply just happened. */
+  private nextDelayMs(): number {
+    if (this.running || this.pendingManual.size > 0) return this.tickMs;
+    if (this.nextDueAt !== null) {
+      const wait = Math.max(this.tickMs, this.nextDueAt - this.now() + 25);
+      return Math.min(wait, this.idleTickMs);
+    }
+    return this.idleTickMs;
+  }
+
+  private schedule(): void {
+    if (this.stopping) return;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.tick().finally(() => this.schedule()), this.nextDelayMs());
+  }
+
   notifyApplied(): void {
-    if (this.started && !this.stopping) void this.tick();
+    if (!this.started || this.stopping) return;
+    this.lastTickStamp = "";
+    clearTimeout(this.timer);
+    void this.tick().finally(() => this.schedule());
   }
 
   /** The keyboards on USB keyloom has no board for, as of the last read (D-336). */
@@ -276,24 +292,45 @@ export class SyncEngine {
     return next;
   }
 
-  /** One look at the keyboards and the database, and a sync if one is due. The timer calls it; tests call it with a clock they hold. */
   tick(): Promise<void> {
-    // Never rejects: this runs from timers, where an error nobody catches ends the whole server, and the engine is a guest in it.
     return this.exclusive(async () => {
       if (this.stopping) return;
       try {
-        if (!this.running && this.now() - this.readAt >= this.pollMs) await this.refresh(true);
+        let refreshed = false;
+        if (!this.running && this.now() - this.readAt >= this.pollMs) {
+          await this.refresh(true);
+          refreshed = true;
+        }
+        const stamp = this.dbStamp();
+        const dueReached = this.nextDueAt !== null && this.now() >= this.nextDueAt;
+        if (!refreshed && !this.running && this.pendingManual.size === 0 && !dueReached && stamp === this.lastTickStamp) {
+          return;
+        }
         this.supersedeStale();
-        await this.startDue();
-        this.publish();
+        const facts = await this.startDue();
+        this.updateNextDue(facts);
+        this.publish(facts);
+        this.lastTickStamp = this.dbStamp();
         this.failure = undefined;
       } catch (err) {
-        // Said once per kind of failure, not every tick: a database that is gone would otherwise fill the terminal.
         const text = err instanceof Error ? err.message : String(err);
         if (text !== this.failure) console.error(`keyloom: keyboard sync could not check the keyboards: ${text}`);
         this.failure = text;
       }
     });
+  }
+
+  private updateNextDue(facts?: readonly BoardFacts[]): void {
+    const list = facts ?? this.allFacts();
+    let earliest: number | null = null;
+    for (const b of list) {
+      const state = deriveState(b.facts);
+      if (state.kind === "behind" && state.why === "waiting") {
+        const dueAt = b.layout.updatedAt + this.quietMs;
+        if (earliest === null || dueAt < earliest) earliest = dueAt;
+      }
+    }
+    this.nextDueAt = earliest;
   }
 
   // --- reading the keyboards ----------------------------------------------------------------
@@ -370,8 +407,7 @@ export class SyncEngine {
     const left = findRevision(this.app.db, layoutId, a);
     const right = findRevision(this.app.db, layoutId, b);
     const same = left !== undefined && right !== undefined && (deepEqual(withoutLayerNumbers(left.layout), withoutLayerNumbers(right.layout)) || this.sameAlongTheLine(layoutId, a, b));
-    // The recorded layer numbers (D-378) don't change what is generated for a layout whose keys and kept code are the same, so a
-    // head that differs only in them is what the keyboard already runs. Revisions never change, so a verdict never goes stale.
+    if (this.sameDocument.size >= 512) this.sameDocument.clear();
     this.sameDocument.set(key, same);
     return same;
   }
@@ -446,10 +482,15 @@ export class SyncEngine {
     const lines = known && builds.every((build) => build?.layoutId === layout.id)
       ? builds.map((build) => revisionLine(db, layout.id, build!.revisionId)) : [];
     const runningRevisionLine = lines[0]?.filter((revision) => lines.every((line) => line.includes(revision))) ?? [];
+    const latestSync = this.withWrittenFlash(lastSyncOfBoard(db, boardId));
+    const checked = latestSync?.status === "failed" && latestSync.failure === "flash" && latestSync.flashId
+      && latestSync.layoutId === layout.id && builds.length === 1 && builds[0]?.id === latestSync.buildId
+      ? findFlash(db, latestSync.flashId) : undefined;
     const facts: SyncFacts = {
       remapperHeadRunning: definition.firmware === "kanata" && loaded === layout.headRevisionId, runningRevisionLine,
+      ...(checked?.status === "succeeded" && checked.buildId === latestSync?.buildId ? { checkedFlashId: checked.id } : {}),
       ...(runningFlashedAt === undefined ? {} : { runningFlashedAt }),
-      reading, running, active, headSync: lastSyncOfRevision(db, boardId, layout.headRevisionId), latestSync: lastSyncOfBoard(db, boardId),
+      reading, running, active, headSync: this.withWrittenFlash(lastSyncOfRevision(db, boardId, layout.headRevisionId)), latestSync,
       split: definition.firmware === "zmk" && zmkRevision(definition).flash.steps.length > 1,
       auto: { on: proven && (bs.autoSync ?? true), paused: bs.paused, proven },
       quiet: this.now() - layout.updatedAt >= this.quietMs,
@@ -478,6 +519,11 @@ export class SyncEngine {
     };
   }
 
+  private withWrittenFlash(sync: SyncRow | undefined): SyncRow | undefined {
+    if (sync?.failure !== "disconnected" || !sync.flashId || this.flashCodeOf(sync.flashId) !== "not_confirmed") return sync;
+    return { ...sync, failure: "flash" };
+  }
+
   private runView(s: SyncRow): SyncRunView {
     return {
       id: s.id, trigger: s.trigger, status: s.status, step: s.step, revisionId: s.revisionId, failure: s.failure, error: s.error,
@@ -486,7 +532,7 @@ export class SyncEngine {
         : this.replaceable(s) ? "foreign_file"
         // A failure found before any flash row, such as a flash tool that isn't installed (R9-10).
         : s.status === "failed" ? s.errorCode : null,
-      buildId: s.buildId,
+      buildId: s.buildId, flashId: s.flashId,
       startedAt: s.startedAt, finishedAt: s.finishedAt, timings: this.timingsOf(s),
     };
   }
@@ -502,7 +548,7 @@ export class SyncEngine {
     if (code === undefined) {
       const flash = findFlash(this.app.db, flashId);
       code = flash?.errorCode ?? null;
-      if (flash !== undefined && flash.status !== "waiting_for_bootloader" && flash.status !== "writing") this.flashCodes.set(flashId, code);
+      if (flash !== undefined && flash.status !== "waiting_for_bootloader" && flash.status !== "writing" && code !== "not_confirmed") this.flashCodes.set(flashId, code);
     }
     return code;
   }
@@ -526,7 +572,7 @@ export class SyncEngine {
   private viewOf(b: BoardFacts): BoardSyncView {
     const state = deriveState(b.facts);
     const bs = getBoardSync(this.app.db, b.boardId);
-    const last = lastSyncOfBoard(this.app.db, b.boardId);
+    const last = b.facts.latestSync;
     return {
       boardId: b.boardId, boardName: b.boardName, remapper: isRemapper(b.boardId),
       ...(isRemapper(b.boardId) && this.deps.platform !== undefined && this.deps.platform !== "darwin" ? { needsMac: true as const } : {}),
@@ -544,9 +590,9 @@ export class SyncEngine {
     };
   }
 
-  private publish(): void {
+  private publish(facts?: readonly BoardFacts[]): void {
     if (this.listeners.size === 0) return;
-    const boards = this.views();
+    const boards = facts ? facts.map((b) => this.viewOf(b)) : this.views();
     const newKeyboards = this.newKeyboards();
     const setupBoards = this.setupBoards();
     const text = JSON.stringify([boards, newKeyboards, setupBoards]);
@@ -579,10 +625,10 @@ export class SyncEngine {
     return getBoardConfig(this.app.db, row.boardId) !== row.layoutId;
   }
 
-  private async startDue(): Promise<void> {
-    if (this.running || this.stopping) return;
-    if (activeSyncs(this.app.db).some((s) => this.alive(s.pid))) return; // another process is syncing
-    if (firmwareBusy(this.app)) return;
+  private async startDue(): Promise<BoardFacts[] | undefined> {
+    if (this.running || this.stopping) return undefined;
+    if (activeSyncs(this.app.db).some((s) => this.alive(s.pid))) return undefined;
+    if (firmwareBusy(this.app)) return undefined;
 
     for (const [boardId, layoutId] of [...this.pendingManual]) {
       this.pendingManual.delete(boardId);
@@ -591,16 +637,21 @@ export class SyncEngine {
       await this.refresh(true);
       const b = this.factsFor(boardId, showBoard(boardId).definition.name, listLayoutRows(this.app.db).filter((l) => l.boardId === boardId), layout);
       if (b && deriveState(b.facts).kind !== "in_sync" && b.reading.state !== "absent" && b.reading.state !== "other") {
-        if (this.launch(b, "manual")) return;
+        if (this.launch(b, "manual")) return undefined;
       }
     }
 
-    const due = this.allFacts().filter((b) => autoSyncDue(b.facts)).sort((a, b) => a.layout.updatedAt - b.layout.updatedAt)[0];
-    if (!due) return;
-    // The reading may be seconds old; a keyboard swapped for another firmware or unplugged since must not be acted on.
+    const facts = this.allFacts();
+    const due = facts.filter((b) => autoSyncDue(b.facts)).sort((a, b) => a.layout.updatedAt - b.layout.updatedAt)[0];
+    if (!due) return facts;
     await this.refresh(true);
-    const fresh = this.allFacts().find((b) => b.boardId === due.boardId);
-    if (fresh && autoSyncDue(fresh.facts)) this.launch(fresh, "auto");
+    const freshFacts = this.allFacts();
+    const fresh = freshFacts.find((b) => b.boardId === due.boardId);
+    if (fresh && autoSyncDue(fresh.facts)) {
+      this.launch(fresh, "auto");
+      return undefined;
+    }
+    return freshFacts;
   }
 
   // --- running a sync -------------------------------------------------------------------------
@@ -707,7 +758,8 @@ export class SyncEngine {
         if (run.reason !== undefined && !run.recovering && !wrote) return cancelled();
         await this.exclusive(() => this.refresh(true));
         const after = this.readingOf(row.boardId);
-        const failure = run.recovering ? "flash" : stepNow === "needs_hand" ? "needs_hand" : after.state === "absent" ? "disconnected" : "flash";
+        const written = flashed.flashId && this.flashCodeOf(flashed.flashId) === "not_confirmed";
+        const failure = run.recovering || written ? "flash" : stepNow === "needs_hand" ? "needs_hand" : after.state === "absent" ? "disconnected" : "flash";
         return finish({ status: "failed", failure, error: flashed.error, code: flashed.code });
       }
       if (!flashed.verified) {
@@ -730,6 +782,7 @@ export class SyncEngine {
       return finish({ status: "failed", failure: "flash", error: `Unexpected error: ${err instanceof Error ? err.message : String(err)}` });
     } finally {
       log.close();
+      Bun.gc(false);
     }
   }
 

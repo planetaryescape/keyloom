@@ -41,6 +41,15 @@ test("the agent reads effective encoders, finds firmware aliases and prepares on
   } finally { app.db.close(); }
 });
 
+test("a bare modifier names a hold and a named chord follows the layout's modifier order", () => {
+  expect(normalizeFunction("LALT")).toBe("mod:LALT");
+  expect(normalizeFunction("RGUI")).toBe("mod:RGUI");
+  expect(normalizeFunction("key:LALT")).toBe("key:LEFT_ALT");
+  expect(normalizeFunction("mod:LGUI+LSFT")).toBe("mod:LSFT+LGUI");
+  expect(normalizeFunction("key:KC_C+RGUI+LSFT")).toBe("key:C+LSFT+RGUI");
+  expect(normalizeFunction("mod:Ctrl+bogus")).toBeNull();
+});
+
 test.each(["C_VOL_UP", "KC_VOLU", "Volume up", "key:C_VOL_UP"])("find_function accepts %s", (input) => {
   expect(normalizeFunction(input)).toBe("key:AUDIO_VOL_UP");
 });

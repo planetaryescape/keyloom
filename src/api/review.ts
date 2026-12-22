@@ -3,7 +3,7 @@
 //   GET  /api/layouts/:ref/review                       -> ReviewResponse (the newest review, whatever revision it was of; `review` is null before any)
 //   POST /api/layouts/:ref/review/run   RunReviewRequest -> ReviewResponse (202: the checks of the head are in; `ai.status` says what is still coming)
 //   POST /api/layouts/:ref/review/stop  {}               -> ReviewResponse (R5-17: stops the run going, activity tests included; answers once it has stopped)
-//   POST /api/layouts/:ref/review/items/:id/dismiss {}   -> ReviewResponse (404 for an id the latest review doesn't have)
+//   POST /api/layouts/:ref/review/items/:id/dismiss {}   -> ReviewResponse
 //   POST /api/layouts/:ref/review/items/:id/restore {}   -> ReviewResponse
 //   GET  /api/events: besides `event: sync` frames, an `event: review` frame (ReviewEvent) whenever a review is made or its agent part changes
 // A review is stale when revisions differ or `review.freshness.current` is false. `:id` is a stable item id, URL-encoded.
@@ -11,10 +11,12 @@ import { z } from "zod";
 import { FixedItemSchema, ReviewItemSchema, fixableFindings } from "../validation/review-item.ts";
 import { ReviewActivitiesSchema, ReviewWorkloadSchema } from "../layout/review-workload.ts";
 import { BehaviorEvidenceSchema } from "../layout/review-evidence.ts";
+import { TypingComparisonSchema } from "./lab.ts";
 export { isReviewCurrent } from "../layout/review-evidence.ts";
 export { ReviewActivitiesSchema, REVIEW_ACTIVITIES, REVIEW_ACTIVITY_LABELS, workloadVerdictWords, type ReviewActivity } from "../layout/review-workload.ts";
 
 export const AiStatusSchema = z.enum(["pending", "running", "done", "unavailable", "failed"]);
+const SummarySchema = z.object({ layers: z.number().int(), keys: z.number().int(), combos: z.number().int() });
 
 export const BoardReviewSchema = z.object({
   id: z.string().min(1),
@@ -23,7 +25,7 @@ export const BoardReviewSchema = z.object({
   revisionId: z.string().min(1),
   trigger: z.enum(["connect", "apply", "import", "manual"]),
   checkedAt: z.number().finite(),
-  checks: z.object({ status: z.literal("done"), summary: z.object({ layers: z.number().int(), keys: z.number().int(), combos: z.number().int() }) }),
+  checks: z.object({ status: z.literal("done"), summary: SummarySchema }),
   ai: z.object({
     status: AiStatusSchema,
     /** In words, when the agent's part is unavailable or failed: "No model provider is set up." */
@@ -42,24 +44,65 @@ export const BoardReviewSchema = z.object({
 });
 export type BoardReview = z.infer<typeof BoardReviewSchema>;
 
+export const ReviewTypingEvidenceSchema = z.object({
+  sessions: z.number().int().nonnegative(),
+  analysed: z.number().int().nonnegative(),
+  recordedAt: z.number().finite(),
+  misfires: z.number().int().nonnegative(),
+  errors: z.number().int().nonnegative(),
+  testedProposals: z.number().int().nonnegative(),
+  comparison: TypingComparisonSchema.optional(),
+});
+export type ReviewTypingEvidence = z.infer<typeof ReviewTypingEvidenceSchema>;
+
+const ErgonomicSlotSchema = z.object({ layerId: z.string().min(1), position: z.number().int().nonnegative() });
+
+export const StaticErgonomicsSchema = z.object({
+  leftHandPct: z.number(),
+  rightHandPct: z.number(),
+  pinkyPct: z.number(),
+  sameFingerBigramPct: z.number(),
+  fingers: z.array(z.object({ finger: z.string(), hand: z.enum(["left", "right"]), sharePct: z.number() })),
+  topSameFingerPairs: z.array(z.object({ pair: z.string(), finger: z.string(), weightPct: z.number(), slots: z.tuple([ErgonomicSlotSchema, ErgonomicSlotSchema]) })),
+  awkwardShortcuts: z.array(z.object({ shortcut: z.string(), modifier: z.string(), key: z.string(), finger: z.string(), slots: z.tuple([ErgonomicSlotSchema, ErgonomicSlotSchema]) })),
+  layers: z.array(z.object({
+    layerId: z.string(),
+    layerName: z.string(),
+    layerSharePct: z.number(),
+    source: z.enum(["estimated", "observed"]),
+    observedPresses: z.number().int().nonnegative().optional(),
+    keys: z.record(z.string(), z.number()),
+  })),
+});
+export type StaticErgonomics = z.infer<typeof StaticErgonomicsSchema>;
+
 export const ReviewResponseSchema = z.object({
   layoutId: z.string().min(1),
   headRevisionId: z.string().min(1),
   review: BoardReviewSchema.nullable(),
+  local: z.object({
+    revisionId: z.string().min(1),
+    summary: SummarySchema,
+    items: z.array(ReviewItemSchema.refine((item) => item.source === "check" && item.kind !== "suggestion" && item.proposalId === null)),
+  }).optional(),
   workloadActivities: ReviewActivitiesSchema.optional(),
+  typingEvidence: ReviewTypingEvidenceSchema.optional(),
+  ergonomics: StaticErgonomicsSchema.optional(),
 });
 export type ReviewResponse = z.infer<typeof ReviewResponseSchema>;
 
 /** `activities` saves the profile ([] disables tests); like `force`, supplying it reruns a finished review. Omit it to keep the profile. */
 export const RunReviewRequestSchema = z.object({ force: z.boolean().optional(), activities: ReviewActivitiesSchema.optional() }).strict();
 
-export const ReviewEventSchema = z.object({
+const ReviewScopeSchema = z.object({
   type: z.literal("review"),
   layoutId: z.string().min(1),
   revisionId: z.string().min(1),
-  reviewId: z.string().min(1),
-  aiStatus: AiStatusSchema,
 });
+export const ReviewEventSchema = z.union([
+  ReviewScopeSchema.extend({ reviewId: z.string().min(1), aiStatus: AiStatusSchema }),
+  ReviewScopeSchema.extend({ change: z.literal("visibility") }),
+]);
 export type ReviewEvent = z.infer<typeof ReviewEventSchema>;
 
 /**

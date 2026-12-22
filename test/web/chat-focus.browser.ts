@@ -27,6 +27,17 @@ function check(name: string, condition: string): void {
 }
 
 try {
+  browser("set", "viewport", "390", "844");
+  browser("open", url);
+  browser("wait", ".topbar-ask");
+  browser("press", "Meta+k");
+  browser("keyboard", "type", "Swap Q and W");
+  for (const [width, height] of [[1150, 710], [901, 648], [900, 640], [1440, 900]] as const) {
+    browser("set", "viewport", String(width), String(height));
+    check(`${width}: resize keeps the request and cursor`, "document.activeElement === input && input.value === 'Swap Q and W' && input.selectionStart === input.value.length");
+    if (width > 900) check(`${width}: Ask stays beside the keyboard`, "document.querySelector('.command-bar')?.dataset.presentation === 'panel' && document.querySelector('.stage').getBoundingClientRect().right <= document.querySelector('.chat').getBoundingClientRect().left");
+  }
+  browser("press", "Meta+k");
   for (const [width, height] of [[1440, 900], [1100, 700], [390, 844]] as const) {
     browser("set", "viewport", String(width), String(height));
     browser("open", url);

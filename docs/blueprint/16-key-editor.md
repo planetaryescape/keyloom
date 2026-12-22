@@ -1,5 +1,19 @@
 # 16: Key editor: everything about a key is built on the key
 
+Source update, 2026-12-20. **Paste hold…** keeps the key’s tap. The preview shows the source, each target and the timing they will share. It names any action you would lose (D-734). A key can inherit its hold delay from the board. When Keyloom cannot read a delay, the profile name stands on its own.
+
+Source update, 2026-12-20. Select the keys and choose **Repeat…** to see the previous edit on each key. Move or drop any letter that would disappear. One Undo restores all of them (D-732).
+
+Source update, 2026-12-20. **Swap taps** exchanges what two keys type and leaves their holds under the same fingers. [See the four boards](../research/ui-audit/swap-taps/README.md) (D-729).
+
+Source update, 2026-12-20. If a change would remove D, **Move D first** and **Drop D** appear under the key, above extra actions such as Double tap. After Drop or Keep it, the key card keeps focus. Enter checks the draft and saves it if the check passes. See the [phone and keyboard checks](../research/ui-audit/key-response/README.md) (D-728).
+
+Source update, 2026-12-15. A paste that would lose an action can offer a swap. A combo shows what would disappear before replacement or deletion (D-724).
+
+Source update, 2026-12-15. Click a key and press its replacement, including an arrow, Backspace or Delete. Enter can start the check. Point at **Swap**, focus it or hold it on a touch screen to see both actions and their locations. Leaving the preview restores the draft. Returning from Ask restores its reason and timing choice too. A tap change names the hold once. A modifier keeps its side (D-699 to D-701, D-709 to D-712, D-715 to D-719).
+
+Source update, 2026-12-12 (D-692). When a remap changes the key title, the heading shows both titles. After Apply, the card shows the sync state and the next action for that revision. Undo removes the saved action. [The remap check](../research/ui-audit/key-light/README.md) includes desktop and phone screenshots.
+
 Source update, 2026-11-14: the QMK Ploopy A+ has per-layer controls for both wheel directions (D-608). Each knob can retain factory mode or use custom turns. Its press stays separate. The [A+ reference](../../boards/ploopy/aplus/README.md) records the flow and firmware limits.
 
 Source update, 2026-11-13 (D-568): modifier keys offer **For the next key only**. The picker also offers one-shot modifiers. Supported imported one-shots open with the control on. Firmware limits appear beside the disabled control.
@@ -174,10 +188,12 @@ The layer tabs gain the actions that [09](09-web-editor.md#interactions) promise
 
 ### Moving and copying keys
 
+- **Swap taps.** Select D and type P. If either key has a hold, the card offers **Swap taps** when it can identify a single P on this layer and reproduce the draft exactly. Hover, focus or press and hold to preview. Click or tap to save both changes together. Undo restores both. An unfinished edit on the other key takes priority.
 - **Swap.** Choose "Swap" in the panel, then click the destination, on this layer or another. The two keys exchange bindings in one change set (D-091). Oryx takes three clicks for this; keyloom takes two from an open panel.
 - **Drag.** Dragging a key onto another swaps them. Holding Option while dropping copies instead.
+- **Paste hold…** Copy D, open W and choose **Paste hold…** to keep W and give it the same hold as D. For several keys, select them and choose **Paste hold only…**. Review each key and confirm once.
 - **Copy and paste.** Copy in the panel, then Paste onto each selected key, or use Cmd-C and Cmd-V with keys selected. One paste is one change set.
-- **Quick assign.** With keys selected, typed keystrokes are assigned to them in order. [09](09-web-editor.md#interactions) promised this and it's still missing. It's kept, and each run is one change set.
+- **Type to assign.** Select the keys, choose **Type to assign** and type the replacements in order. One Undo restores the whole set.
 
 ### Replacing a key whose function exists nowhere else asks in plain words
 
@@ -187,11 +203,11 @@ When a change would drop a function, the panel says so before Apply:
 
 ```
 F16 won't be on your keyboard any more.
-[ Drop F16 ]   [ Put F16 somewhere first ]
+[ Move F16 first ]   [ Drop F16 ]
 ```
 
 - "Drop F16" adds the `dropFunction` op to the change set, and Apply goes through as normal.
-- "Put F16 somewhere first" opens the picker in "place" mode: the next key clicked gets F16, in the same change set.
+- **Move F16 first** asks you to pick another key on the board. That key gets F16 when you save the change. The prompt and any problem with a destination stay beside **Cancel move**. Enter starts on the original key. Use the arrows and Enter to choose a destination. Escape cancels the move and keeps the rest of the draft.
 - The validator's internal text, with its layer IDs and 0-based positions, never reaches the screen. Each rule gets a sentence written for people (D-101). The raw text stays in the log and the CLI's JSON.
 
 ### The library lists what keys share and is never a required step

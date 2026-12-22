@@ -58,6 +58,24 @@ export type ChoiceFact = {
 
 export type OutcomeInput = { decisionId: string; status: "tried_helpful" | "tried_unhelpful"; note: string };
 
+export type DueOutcomeFact = {
+  decisionId: string;
+  goal: string;
+  choice: string;
+  flashedAt: number;
+};
+
+export type TypingComparison = {
+  previousSessionId: string;
+  previousRecordedAt: number;
+  revisionChanged: boolean;
+  misfiresBefore: number;
+  misfiresAfter: number;
+  errorsBefore: number;
+  errorsAfter: number;
+  verdict: "improved" | "unchanged" | "regressed";
+};
+
 /**
  * What the typing lab found, aggregated and anonymised (D-280, 24-typing-lab.md#privacy): counts, per-finger numbers, the findings in words and
  * the suggestions with their evidence. A key is named by the key it is; the passage, the typed text and the trace never appear here.
@@ -65,6 +83,7 @@ export type OutcomeInput = { decisionId: string; status: "tried_helpful" | "trie
 export type TypingFindings = {
   sessions: number;
   analysed: number;
+  comparison?: TypingComparison;
   latest?: {
     sessionId: string;
     recordedAt: number;
@@ -122,6 +141,15 @@ export type ReviewFinding = {
 /** The newest board review of a config, with the findings BK has not hidden. Read-only. */
 export type ReviewFindings = {
   layoutId: string;
+  local?: { revisionId: string; items: ReviewFinding[]; hidden: number };
+  ergonomics?: {
+    leftHandPct: number;
+    rightHandPct: number;
+    pinkyPct: number;
+    sameFingerBigramPct: number;
+    topPairs: string[];
+    awkwardShortcuts: string[];
+  };
   /** The config's head now. */
   headRevisionId: string;
   /** Null when this config has never been reviewed. */
@@ -142,7 +170,7 @@ export type ReviewFindings = {
 
 export type PlacementCandidate = { target: number; name: string; replaces?: string };
 export type PlacementProposal = {
-  /** Set when no candidate can take the key: the validator would refuse it (a layer it enters has no way back on the new board). */
+  /** Set when no candidate can take the key: the validator would refuse it (a layer it enters needs a direct return key on the new board). */
   blocked?: string;
   /** The key on the source layout and the layer it is on. */
   layerId: string;
@@ -215,7 +243,7 @@ export interface AgentPorts {
   recordPriority(input: PriorityInput): RecordedPriority;
   /** The choices still in force for the layout, for the prompt (08). */
   choices(): ChoiceFact[];
-  /** Records how a choice turned out in BK's words; throws a readable Error for a priority or a decision that no longer applies. */
+  dueOutcomes?: () => DueOutcomeFact[];
   recordOutcome(input: OutcomeInput): ChoiceFact;
   /** What BK's recorded typing sessions on this layout found. Aggregated: no text and no trace. */
   typingFindings(): TypingFindings;

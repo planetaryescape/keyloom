@@ -1,10 +1,11 @@
 import { RetryOrRestart } from "../shell/UnexpectedWayOut.tsx";
-import { Activity, ArrowRightLeft, Cpu, Ellipsis, Keyboard, MessageSquare, MessagesSquare, Plus, ScrollText, SquarePen, X } from "lucide-react";
+import { Activity, ArrowRight, ArrowRightLeft, ClipboardCheck, Cpu, Ellipsis, Flame, History, Library, Lightbulb, SlidersHorizontal, Spline, Keyboard, MessageSquare, MessagesSquare, Plus, ScrollText, SquarePen, X } from "lucide-react";
 import { Menu } from "../shell/Menu.tsx";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import type { ApplyResponse, ChatPresentation, ChatSelection, ProposalCard } from "../../api/http.ts";
 import type { Slot } from "../../layout/change.ts";
-import type { BoardDefinition } from "../../boards/schema.ts";
+import type { BoardDefinition, Geometry } from "../../boards/schema.ts";
 import type { Layout } from "../../layout/schema.ts";
 import { applyChangeSet } from "../api-write.ts";
 import { fetchLayout } from "../api.ts";
@@ -12,13 +13,23 @@ import { fetchOpenProposals } from "../keyboards/api-keyboards.ts";
 import { DecisionsView } from "../decisions/DecisionsView.tsx";
 import { OutcomeQuestions } from "../decisions/OutcomeQuestions.tsx";
 import { useDecisions, useOutcomeQuestions } from "../decisions/useDecisions.ts";
-import type { Command } from "./commands.ts";
+import { holdMove, moveBetween, movePath, tapMove, type KeyMove, type MovePath, type PickKey } from "./key-move.ts";
+import { keySearch } from "./key-search.ts";
+import { focusChoice, KeyChoices } from "./KeyChoices.tsx";
+import { DraftKeys, KeyShortcuts } from "./KeyShortcuts.tsx";
+import { KeyExamples } from "./KeyExamples.tsx";
+import { KeyMovePreview } from "./KeyMovePreview.tsx";
+import { MoveKeys } from "./MoveKeys.tsx";
+import type { ReviewItem } from "../../validation/review-item.ts";
+import { rollExample } from "../../validation/roll-repair.ts";
+import { KeyExample, rollRisk } from "../review/RollPreview.tsx";
+import { defaultCommandIndex, isWatchTypingRequest, TYPING_LAB, type Command } from "./commands.ts";
 import { ChatStopButton, Composer, type SelectedKeys } from "./Composer.tsx";
 import { AgentMotionToggle } from "./AgentWorking.tsx";
 import { ConversationList } from "./ConversationList.tsx";
 import { EmptyChat, MissingKey, ProblemNotice, SwitchFailed } from "./ChatStates.tsx";
 import { ModelSetup } from "./ModelSetup.tsx";
-import { CREDITS_PAGES, PROVIDER_NAMES } from "./setup-words.ts";
+import { CREDITS_PAGES, PROVIDER_NAMES, providerName } from "./setup-words.ts";
 import { ProviderPicker } from "./ProviderPicker.tsx";
 import { chooseProvider, fetchConversation } from "./api-chat.ts";
 
@@ -76,7 +87,8 @@ interface Props {
   selection: ChatSelection | null;
   onRemoveKey: (position: number) => void;
   /** Opens a chip's key in the key panel. */
-  onOpenKey?: (position: number) => void;
+  onOpenCombo?: (id: string, layerId: string) => void;
+  onOpenKey?: (position: number, layerId?: string) => void;
   onClearSelection: () => void;
   /** Puts a selection back after a message was refused, so pointing at keys isn't lost with it. */
   onRestoreSelection: (selection: ChatSelection) => void;
@@ -120,15 +132,16 @@ interface Props {
   /** Key changes kept on the board and not applied (D-317); sent with each message so the agent knows them. */
   drafts?: ChatDrafts;
   /** ⌘K commands (D-315): what the typed text can just do, offered above "Ask keyloom". */
-  commands?: { find: (text: string) => Command[]; run: (command: Command) => void };
+  commands?: { find: (text: string) => Command[]; run: (command: Command, drops?: readonly string[]) => boolean | void; showMove?: (move: MovePath | null) => void; pickKey?: RefObject<PickKey | null>; reviewDetail?: string | undefined; reviewItem?: ReviewItem | undefined; layerId?: string | undefined; geometry?: Geometry; draftSlots?: readonly Slot[] };
 }
 
 // A page that hands in no config names still reads a marker as words: the id it carries.
 const NO_NAMES: ReadonlyMap<string, string> = new Map();
 // Within this distance of the end, new text keeps the log pinned to the bottom; scrolled further up, it stays put.
 const STICK_PX = 48;
+const TYPING_UNAVAILABLE = "Keyloom can’t read press and release times here. Review works without recording.";
 
-export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collapsed = false, onPresentation, sheet = false, token, layoutRef, configName, onActivity, layout, board, revisionId, onHighlightDecision, selection, onRemoveKey, onOpenKey, onClearSelection, onRestoreSelection, pinnedId, onPreview, onPin, onApplied, onOpenRelease, commands, drafts = [], initialConversation, continueCopy, repairDraft = null, repairCurrent = false, repairChecking = false, onRepairDraftChange, onRepairSentStateChange, onRepairSent, onPlanRecovery, onContinueCopy, carried: carriedIn = null, onClearCarried, onTurns, onReplyCompleted, onOpenConfig, onReviewProposals, onShowLayer, onFoundKey, configNames, onFreshReview }: Props) {
+export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collapsed = false, onPresentation, sheet = false, token, layoutRef, configName, onActivity, layout, board, revisionId, onHighlightDecision, selection, onRemoveKey, onOpenCombo, onOpenKey, onClearSelection, onRestoreSelection, pinnedId, onPreview, onPin, onApplied, onOpenRelease, commands, drafts = [], initialConversation, continueCopy, repairDraft = null, repairCurrent = false, repairChecking = false, onRepairDraftChange, onRepairSentStateChange, onRepairSent, onPlanRecovery, onContinueCopy, carried: carriedIn = null, onClearCarried, onTurns, onReplyCompleted, onOpenConfig, onReviewProposals, onShowLayer, onFoundKey, configNames, onFreshReview }: Props) {
   const beginView = useRef<() => OpenRequestedView>(() => async () => ({ version: 1, status: "unavailable", reason: "unsupported" }));
   const chat = useChat(token, layoutRef, onContinueCopy, initialConversation, beginViewRequest === undefined ? undefined : () => beginView.current());
   const arrived = useRef(false);
@@ -215,21 +228,74 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   }
   const planProposal = (proposal: ProposalCard, reasons: string[]) => planRecovery({ kind: "proposal", proposalId: proposal.changeSetId, ...(transcript.conversationId ? { conversationId: transcript.conversationId } : {}) }, proposalContext(proposal, reasons, transcript.turns));
   const [motionPaused, setMotionPaused] = useState(false);
-  // The command rows for what's typed. Enter runs the highlighted one; a short text highlights the first command, a longer one (a
-  // question that happens to say "test") highlights "Ask keyloom", so a real question is never swallowed by a command.
   const findCommands = commands?.find;
-  const commandRows = useMemo(() => (findCommands === undefined || selection !== null ? [] : findCommands(draft)), [findCommands, draft, selection]);
-  const shortText = draft.trim().split(/\s+/).length <= 6;
+  const labSupported = board.firmware !== "kanata";
+  const [move, setMove] = useState<{ command: KeyMove; revision: string } | null>(null);
+  const draftSlots = commands?.draftSlots ?? drafts;
+  const moveLayer = draftSlots.length === 0 && !repairDraft && !streaming && pinnedId === null ? commands?.layerId : undefined;
+  const search = useMemo(() => keySearch(layout, board), [layout, board]);
+  const canSwitch = variant === "bar" && onShowLayer !== undefined;
+  const request = useMemo(() => moveLayer ? search(draft, moveLayer, selection, canSwitch) : null, [draft, moveLayer, selection, canSwitch, search]);
+  const choice = variant === "bar" && (request?.kind === "choose-key" || request?.kind === "choose-output" || request?.kind === "choose-layer" || request?.kind === "locate") ? request : null;
+  const choiceList = useRef<HTMLDivElement>(null);
+  const [watchNotice, setWatchNotice] = useState(false);
+  const typingRequest = isWatchTypingRequest(draft) || /^(?:open (?:the )?)?typing lab[.!]?$/i.test(draft.trim());
+  const offerReview = !labSupported && typingRequest && watchNotice;
+  const commandRows = useMemo((): Command[] => {
+    if (streaming || findCommands === undefined) return [];
+    if (typingRequest) {
+      if (labSupported) return findCommands(draft);
+      return offerReview
+        ? [{ kind: "review", label: "Review saved layout", detail: "Check for problems with your keys" }]
+        : [{ ...TYPING_LAB, label: "Typing options", detail: "This keyboard can’t record timing" }];
+    }
+    if (request) return request.kind === "key-move" || request.kind === "remap" ? [request] : [];
+    return selection === null ? findCommands(draft) : [];
+  }, [streaming, findCommands, draft, selection, labSupported, request, typingRequest, offerReview]);
+  const firstCommand = commandRows[0];
+  const reviewCommand = firstCommand?.kind === "review";
+  const returnGuide = reviewCommand ? firstCommand.guide : undefined;
   const [commandAt, setCommandAt] = useState(0);
-  useEffect(() => setCommandAt(shortText ? 0 : commandRows.length), [commandRows, shortText]);
+  const commandList = useRef<HTMLUListElement>(null);
+  useLayoutEffect(() => setCommandAt(offerReview ? 0 : defaultCommandIndex(draft, commandRows)), [commandRows, draft, offerReview]);
+  useLayoutEffect(() => {
+    const list = commandList.current;
+    if (!list || list.scrollHeight <= list.clientHeight) return;
+    const row = list.children[commandAt];
+    if (row) row.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [commandAt, commandRows.length]);
+  const currentCommand = commandRows[commandAt];
+  const route = movePath(move, currentCommand?.kind === "key-move" || currentCommand?.kind === "remap" ? currentCommand : null, revisionId, moveLayer);
+  const showMove = commands?.showMove;
+  const { layerId, from } = route ?? {};
+  const { to, mode } = route?.kind === "key-move" ? route : {};
+  useLayoutEffect(() => {
+    if (!showMove || collapsed || layerId === undefined || from === undefined) return;
+    showMove(to === undefined || mode === undefined ? { kind: "remap", layerId, from } : { kind: "key-move", layerId, from, to, mode });
+    return () => showMove(null);
+  }, [showMove, collapsed, layerId, from, to, mode]);
   const runCommand = (command: Command) => {
-    setDraft("");
-    commands?.run(command);
+    if (command.kind === "key-move") {
+      setMove({ command, revision: revisionId });
+      return;
+    }
+    if (command.kind === "lab" && !labSupported) {
+      setWatchNotice(true);
+      input.current?.focus();
+      return;
+    }
+    if (commands && commands.run(command) !== false) setDraft("");
   };
   const onCommandKey = (key: string): boolean => {
+    if (choice) {
+      focusChoice(choiceList.current, key === "ArrowUp");
+      return true;
+    }
     if (commandRows.length === 0) return false;
-    if (key === "ArrowDown") setCommandAt((i) => Math.min(commandRows.length, i + 1));
-    else if (key === "ArrowUp") setCommandAt((i) => Math.max(0, i - 1));
+    if (key === "ArrowDown") {
+      const last = needsModel ? commandRows.length - 1 : commandRows.length;
+      setCommandAt((i) => i > last ? 0 : Math.min(last, i + 1));
+    } else if (key === "ArrowUp") setCommandAt((i) => Math.max(0, i - 1));
     else {
       const chosen = commandRows[commandAt];
       if (chosen === undefined) return false;
@@ -275,7 +341,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
     setDecisionRequest(null);
   }, [decisionRequest, view]);
   useEffect(() => () => decisionRequest?.resolve({ version: 1, status: "unavailable", reason: "cancelled" }), [decisionRequest]);
-  const [modelOpen, setModelOpen] = useState(false);
+  const [modelOpener, setModelOpener] = useState<"composer" | "menu" | null>(null);
   // Bumped when the chat moves between the bar and the panel: the log has a new height, so where it rests is worked out again.
   const [placed, setPlaced] = useState(0);
   const decisions = useDecisions(token, layoutRef, revisionId, view === "decisions");
@@ -317,7 +383,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   // has proposals or an open question, it stops at the first card instead, so the options are read from the top.
   useEffect(() => {
     const element = log.current;
-    if (element === null) return;
+    if (element === null || element.querySelector(".key-examples")) return;
     const ours = placedAt.current !== null && Math.abs(element.scrollTop - placedAt.current) < 2;
     if (!stick.current && !ours && chat.observationFailure === null) return;
     const active = document.activeElement;
@@ -420,6 +486,11 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   }, [view, onHighlightDecision]);
 
   const empty = transcript.turns.length === 0;
+  const showLocal = empty && !carried && !chat.problem && !chat.observationFailure;
+  const showExample = showLocal && !repairDraft && !draftSlots.length && reviewCommand;
+  const reviewItem = showExample && !returnGuide ? commands?.reviewItem : undefined;
+  const example = useMemo(() => reviewItem ? rollExample(board, layout, reviewItem) : null, [board, layout, reviewItem]);
+  const match = variant === "bar" && empty && !carried && !chat.problem && draft.trim() ? route : null;
   // After the render that holds the finished reply, so what the parent carries along is the whole reply, not the one before its last words.
   const liveCompleted = chat.liveCompleted;
   useEffect(() => {
@@ -486,10 +557,20 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   // A conversation already going keeps working on its own provider.
   const status = provider.status;
   const activeReady = activeProviderReady(status);
+  const editingRequest = variant === "bar" && view === "chat" && repairDraft !== null && !repairSent && !streaming && !draft.trim() && !drafts.length && chat.problem === null && !chat.observationFailure;
+  const requestNeedsModel = editingRequest && status !== null && !activeReady;
   const needsModel = status !== null && transcript.pinned === null && !activeReady;
   const retryDraft = draft.trim() === "" ? undefined : () => send(draft);
   // A conversation keeps its provider, so switching after an account failure starts a new one with the failed message back in the box.
   const usedProvider = transcript.pinned?.provider ?? status?.active?.provider;
+  const answering = status?.providers.find((candidate) => candidate.id === usedProvider);
+  const modelName = transcript.pinned ? transcript.pinned.model : status?.active?.model;
+  const shortcuts = useMemo(() => {
+    if (variant !== "bar" || streaming || !empty || draft.trim() || selection || carried !== null || !findCommands || repairDraft) return [];
+    const actions: Command[] = [{ kind: "review", label: "Review this config", detail: commands?.reviewDetail ?? "See checks and suggestions" }];
+    if (labSupported) actions.push(sheet ? { ...TYPING_LAB, detail: "Read earlier sessions" } : TYPING_LAB);
+    return actions;
+  }, [variant, streaming, empty, draft, selection, carried, findCommands, commands?.reviewDetail, labSupported, sheet, repairDraft]);
   const readyOthers = (status?.providers ?? []).filter((p) => p.ready && p.id !== usedProvider).map((p) => ({ id: p.id, name: PROVIDER_NAMES[p.id] }));
   const setup = { token, status, reading: provider.reading, onChanged: provider.replace, onReload: reloadProvider };
   // A message refused for a missing key stays in the box; a ready provider takes it in a new conversation, sent when BK is ready.
@@ -558,7 +639,14 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
     newConversation();
     setDraft((current) => current.trim() !== "" ? current : lastAsked?.kind === "user" ? lastAsked.text : "");
   };
-  // New, Conversations, Decisions and the model, folded into one ⋯ (P3 review): the bar's chrome stays quiet.
+  const providerForRequest = status?.providers.find((candidate) => candidate.id === status.active?.provider);
+  const modelButton = (
+    <button type="button" className="chat-model" aria-haspopup="dialog" aria-expanded={modelOpener === "composer"} onClick={() => setModelOpener(modelOpener === "composer" ? null : "composer")}>
+      {needsModel ? <SlidersHorizontal size={14} aria-hidden="true" /> : <Cpu size={14} aria-hidden="true" />}
+      <span>{editingRequest ? (providerForRequest ? providerName(providerForRequest) : "Chat settings") : needsModel ? "Chat settings" : answering ? providerName(answering) : usedProvider ? PROVIDER_NAMES[usedProvider] : "Chat settings"}</span>
+      {editingRequest ? <small>{status?.active?.model}</small> : !needsModel && modelName ? <small title={modelName}>{modelName}</small> : null}
+    </button>
+  );
   const barMenu =
     variant !== "bar" ? null : (
       <Menu trigger={<Ellipsis size={16} aria-hidden="true" />} label="More" align="end" triggerClassName="bar-more">
@@ -576,9 +664,9 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
               <ScrollText size={14} aria-hidden="true" />
               <span className="menu-item-label">Decisions</span>
             </button>
-            <button type="button" role="menuitem" className="menu-item" onClick={() => { close(); setModelOpen(true); }}>
+            <button type="button" role="menuitem" className="menu-item" onClick={() => { close(); setModelOpener("menu"); }}>
               <Cpu size={14} aria-hidden="true" />
-              <span className="menu-item-label">Model…</span>
+              <span className="menu-item-label">Chat settings…</span>
             </button>
           </>
         )}
@@ -594,6 +682,22 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   const presentation: "bar" | "panel" = sheet || variant === "bar" ? "panel" : "bar";
   // The folded line existed only to keep the foot bar off a short board; the side column doesn't cover the board, so it never folds.
   const folded = presentation === "bar" && collapsed && view === "chat" && !needsModel && chat.problem === null && !newestFailed && !streaming && (lineProposal !== undefined || empty);
+  const localStart = variant === "bar" && moveLayer !== undefined && empty && !draft.trim() && !carried && !chat.problem && !folded;
+  const pickExample = (text: string) => {
+    composerEpoch.current++;
+    setDraft(text);
+    input.current?.focus();
+  };
+  function revealOptions(panel: HTMLDetailsElement) {
+    const list = log.current;
+    if (!panel.open || !list) return;
+    const start = panel.getBoundingClientRect().top;
+    const end = panel.querySelector("button, input")?.getBoundingClientRect().bottom ?? start;
+    list.scrollTop += Math.max(start, end + 8 - list.clientHeight) - list.getBoundingClientRect().top;
+  }
+  const prompts = empty && !needsModel && !draft.trim() && !chat.problem && !carried && !folded
+    ? <EmptyChat selection={chips} promptsOnly={!!localStart && (!selection || selection.positions.length <= 2)} onPick={pickExample} />
+    : null;
   useEffect(() => {
     if (variant === "bar" && !sheet) onPresentation?.(presentation);
     // The panel is laid out after this render; rest the log once it has its height.
@@ -607,8 +711,7 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
   return (
     <section className="chat" data-streaming={streaming} data-variant={variant} data-presentation={variant === "bar" ? presentation : undefined} data-folded={folded} data-overlap={variant === "bar" && collapsed && !folded && presentation === "bar"} aria-label="Ask keyloom">
       {variant === "bar" ? (
-        // The model surfaces only from the menu or when it fails (P3 review); its picker opens above the bar.
-        <ProviderPicker token={token} reading={provider.reading} status={provider.status} pinned={transcript.pinned} onChanged={provider.replace} onReload={reloadProvider} menuOpened={{ open: modelOpen, onClose: () => setModelOpen(false) }} />
+        <ProviderPicker token={token} reading={provider.reading} status={provider.status} pinned={editingRequest ? null : transcript.pinned} onChanged={provider.replace} onReload={reloadProvider} menuOpened={{ open: modelOpener !== null, onClose: () => setModelOpener(null) }} />
       ) : null}
       {/* The bar hides the panel's head, so its states' h3s keep a parent heading for a screen reader. */}
       {variant === "bar" ? <h2 className="sr-only">Ask keyloom</h2> : null}
@@ -636,7 +739,19 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
       </header>
 
       {view === "chat" && variant !== "bar" ? <ProviderPicker token={token} reading={provider.reading} status={provider.status} pinned={transcript.pinned} onChanged={provider.replace} onReload={reloadProvider} /> : null}
-      {view !== "chat" ? null : <div className="chat-context"><p>Editing {board.name} · {configName ?? layoutRef}</p>{streaming ? <AgentMotionToggle paused={motionPaused} onChange={setMotionPaused} /> : null}</div>}
+      {view !== "chat" ? null : (
+        <div className="chat-context">
+          <p><strong>{board.name}</strong> · {configName ?? layoutRef}</p>
+          {streaming ? <AgentMotionToggle paused={motionPaused} onChange={setMotionPaused} /> : null}
+          {variant !== "bar" ? null : (
+            <div className="conversation-actions">
+              <button type="button" aria-label="Conversations" title="Conversations" onClick={showHistory}><MessagesSquare size={16} aria-hidden="true" /></button>
+              <button type="button" aria-label="New conversation" title="New conversation" disabled={streaming} onClick={newConversation}><SquarePen size={16} aria-hidden="true" /></button>
+              <button type="button" aria-label="Close (Esc)" title="Close (Esc)" onClick={escape}><X size={17} aria-hidden="true" /></button>
+            </div>
+          )}
+        </div>
+      )}
 
       {view === "decisions" ? (
         <DecisionsView
@@ -690,9 +805,9 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
       ) : (
         <>
           <p className="sr-only" role="status">{announcement}</p>
-          {folded ? null : <OutcomeQuestions token={token} questions={outcomes.questions} onAnswer={outcomes.answer} />}
+          {folded || editingRequest ? null : <OutcomeQuestions token={token} questions={outcomes.questions} onAnswer={outcomes.answer} />}
           <div
-            hidden={folded}
+            hidden={folded || editingRequest || (showLocal && (!!choice || offerReview || !!example || (showExample && !!returnGuide)))}
             ref={log}
             className="chat-log"
             role="log"
@@ -707,39 +822,63 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
               if (placedAt.current !== null && Math.abs(el.scrollTop - placedAt.current) >= 2) placedAt.current = null;
             }}
           >
-            {needsModel && chat.problem === null && variant === "bar" && offersPicker(status) ? (
-              // In the bar, a provider that is ready is one click away; setting up the chosen one is the fallback (comp d2). A provider
-              // fixed by --provider or KEYLOOM_PROVIDER can't be switched from here, so then only its setup is offered.
-              <div className="bar-needs-model">
-                <p>
-                  <b>{PROVIDER_NAMES[status.active?.provider ?? "anthropic"]} isn&apos;t set up.</b> Use one that is ready, or set it up here.
-                </p>
-                <div className="bar-ready">
-                  {status.providers
-                    .filter((candidate) => candidate.ready)
-                    .map((candidate) => (
-                      <button
-                        key={candidate.id}
-                        type="button"
-                        className="bar-ready-choice"
-                        onClick={() => choose(candidate.id, () => {})}
-                      >
-                        Use {PROVIDER_NAMES[candidate.id]}
-                        <span>{candidate.defaultModel}</span>
-                      </button>
-                    ))}
-                </div>
-                <ModelSetup {...setup} only={[status.active?.provider ?? "anthropic"]} />
-              </div>
+            {match && <MoveKeys move={match} board={board} geometry={commands?.geometry} layout={layout} compact={sheet} />}
+            {localStart && !selection && <KeyExamples layout={layout} layerId={moveLayer} search={search}
+              canLocate={canSwitch} compact={sheet} showMove={showMove} onPick={pickExample} />}
+            {localStart && selection ? (
+              <KeyShortcuts
+                board={board} geometry={commands?.geometry} compact={sheet}
+                layout={layout} layerId={moveLayer} selection={selection} onEdit={onOpenKey} onPreview={runCommand}
+              />
+            ) : null}
+            {shortcuts.length === 0 || chat.problem !== null ? null : (
+              <nav className="chat-local-actions" aria-label="For this config">
+                {shortcuts.map((command) => (
+                  <button key={command.kind} type="button" onClick={() => runCommand(command)}>
+                    <CommandIcon kind={command.kind} />
+                    <span><strong>{command.kind === "review" ? <>Review<span> this config</span></> : command.label}</strong><small>{command.detail}</small></span>
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </button>
+                ))}
+              </nav>
+            )}
+            {request?.kind === "no-match" && !chat.problem && <p role="status" className="chat-draft-hint">{request.message}</p>}
+            {needsModel && chat.problem === null && variant === "bar" ? (
+              <>
+              {draft.trim() && !currentCommand && !request ? <p className="chat-draft-hint">{
+                draftSlots.length ? (draftSlots.length === 1 ? "Save or discard your unfinished edit first." : "Save or discard your unfinished edits first.")
+                  : !moveLayer ? "Finish your current edit before changing another key. You can still open History."
+                  : selection?.positions.length === 1 ? "Try “Make this key Escape” or select a second key to swap or copy."
+                    : selection ? "Select two keys and type “swap” to preview the change."
+                      : "Type “Review” to check this layout, or pick two keys to swap or copy. For other questions, set up chat."
+              }</p> : null}
+              <details className="chat-model-setup" hidden={!!match} onToggle={(event) => revealOptions(event.currentTarget)}>
+                <summary><SlidersHorizontal size={16} aria-hidden="true" />Set up chat</summary>
+                {offersPicker(status) ? (
+                  <div className="bar-needs-model">
+                    <p>{PROVIDER_NAMES[status.active?.provider ?? "anthropic"]} needs setup. Choose a model that is ready, or set this one up.</p>
+                    <div className="bar-ready">
+                      {status.providers.filter((candidate) => candidate.ready).map((candidate) => (
+                        <button key={candidate.id} type="button" className="bar-ready-choice" onClick={() => choose(candidate.id, () => {})}>
+                          Use {PROVIDER_NAMES[candidate.id]}
+                          <span>{candidate.defaultModel}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <ModelSetup {...setup} only={[status.active?.provider ?? "anthropic"]} />
+                  </div>
+                ) : <ModelSetup {...setup} />}
+              </details>
+              </>
             ) : needsModel && chat.problem === null ? (
               <MissingKey setup={setup} />
-            ) : empty && chat.problem === null && carried === null ? (
-              <EmptyChat
-                onPick={(prompt) => {
-                  setDraft(prompt);
-                  input.current?.focus();
-                }}
-              />
+            ) : match ? null : empty && chat.problem === null && carried === null ? (
+              draft.trim() ? <p className="chat-draft-hint">{chips ? "Your selected keys go with this message." : "Select keys to include them in your message."} You can review any proposed changes before you apply them.</p>
+                : localStart && !selection ? <details className="chat-model-setup" onToggle={(event) => revealOptions(event.currentTarget)}>
+                  <summary><Lightbulb size={16} aria-hidden="true" />More ideas</summary>
+                  {prompts}
+                </details>
+                  : prompts
             ) : (
               <>
               {carried === null ? null : <CarriedThreadView thread={carried} boardName={board.name.replace(/ keyboard \(ANSI\)$/, "")} {...(configCards === undefined ? {} : { configCards })} reference={drawCarriedReference} />}
@@ -817,39 +956,71 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             {chat.problem === null ? null : <ProblemNotice problem={chat.problem} setup={setup} retry={retry} onStop={streaming ? chat.stop : undefined} onDismiss={chat.dismissProblem} />}
             {switchFailure === null ? null : <SwitchFailed token={token} to={switchFailure.id} failure={switchFailure.failure} onRetry={switchFailure.again} onDismiss={() => setSwitchFailure(null)} />}
           </div>
+          {choice && <KeyChoices
+            key={JSON.stringify([draft, choice.layerId, selection?.positions, revisionId])}
+            openKey={onOpenKey} openCombo={onOpenCombo}
+            choice={choice} list={choiceList} layout={layout} board={board} geometry={commands?.geometry}
+            onShowLayer={(id) => { onShowLayer?.(id); input.current?.focus(); }}
+            pickKey={move || collapsed ? undefined : commands?.pickKey}
+            onPreview={move || collapsed ? undefined : showMove} onChoose={runCommand}
+            onEditText={() => input.current?.focus()} onAsk={needsModel ? undefined : () => send(draft)}
+          />}
+          {example && <KeyExample layout={layout} layerId={example.layerId} first={example.first} second={example.next} action="roll" words={rollRisk(layout, example)} />}
+          {showExample && returnGuide && <KeyExample layout={layout} layerId={returnGuide.baseId} first={returnGuide.hold} second={returnGuide.tap}
+            waitMs={returnGuide.waitMs} action="hold" words={`Start with all keys up. Keep holding ${keyLabel(layout, { layerId: returnGuide.baseId, position: returnGuide.hold })} until you release ${keyLabel(layout, { layerId: returnGuide.baseId, position: returnGuide.tap })}.`} />}
+          {offerReview && commandRows.length > 0 && <p className="chat-local-notice" role="status">{TYPING_UNAVAILABLE}</p>}
           {commandRows.length === 0 ? null : (
-            <ul className="bar-commands" role="listbox" aria-label="Commands">
+            <ul ref={commandList} className="bar-commands" aria-label="Commands" data-review={reviewCommand || undefined} data-pair={commandRows.length === 1 && (commandRows[0]?.kind === "key-move" || commandRows[0]?.kind === "remap")}>
               {commandRows.map((command, i) => (
-                <li key={`${command.kind}:${"id" in command ? command.id : ""}`} role="option" aria-selected={commandAt === i}>
-                  <button type="button" className="bar-command" onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setCommandAt(i)} onClick={() => runCommand(command)}>
+                <li key={`${command.kind}:${"id" in command ? command.id : ""}`} data-current={commandAt === i}>
+                  <button type="button" className="bar-command" aria-current={commandAt === i} onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setCommandAt(i)} onClick={() => runCommand(command)}>
                     <CommandIcon kind={command.kind} />
                     <span className="bar-command-label">{command.label}</span>
-                    <span className="bar-command-detail">{command.detail}</span>
+                    <span className="bar-command-detail">{command.kind === "review" && !command.guide ? commands?.reviewDetail ?? command.detail : command.detail}</span>
                     {commandAt === i ? <kbd className="bar-command-key">↵</kbd> : null}
                   </button>
                 </li>
               ))}
-              <li role="option" aria-selected={commandAt === commandRows.length}>
-                <button type="button" className="bar-command" onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setCommandAt(commandRows.length)} onClick={() => send(draft)}>
+              {!needsModel && <li data-current={commandAt === commandRows.length}>
+                <button type="button" className="bar-command" aria-current={commandAt === commandRows.length} onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setCommandAt(commandRows.length)} onClick={() => send(draft)}>
                   <MessageSquare size={14} aria-hidden="true" />
                   <span className="bar-command-label">Ask keyloom</span>
                   <span className="bar-command-detail">“{draft.trim()}”</span>
                   {commandAt === commandRows.length ? <kbd className="bar-command-key">↵</kbd> : null}
                 </button>
-              </li>
+              </li>}
             </ul>
           )}
-          {drafts.length === 0 ? null : (
-            // Said, so BK knows what the agent is told besides his words (D-317).
-            <p className="composer-drafts">
-              {drafts.length === 1 ? "Your draft on " : "Your drafts on "}
-              {drafts.map((d) => keyLabel(layout, { layerId: d.layerId, position: d.position })).join(", ")} {drafts.length === 1 ? "goes" : "go"} with your message, not applied yet.
-            </p>
-          )}
-          <Composer
+          {move && createPortal(<KeyMovePreview
+            key={move.command.mode === "copyHold" ? "hold" : move.command.mode === "copy" ? "copy" : "swap"}
+            move={move.command} layout={layout} board={board} geometry={commands?.geometry}
+            token={token} layoutRef={layoutRef} revisionId={revisionId}
+            stale={route === null}
+            onPreviewHold={() => {
+              if (route?.kind !== "key-move") return;
+              const hold = holdMove(layout, route.layerId, route.from, route.to);
+              if (hold) runCommand(hold);
+            }}
+            onPreviewSwap={(tapsOnly) => {
+              if (route?.kind !== "key-move") return;
+              const swap = tapsOnly ? tapMove(layout, route.layerId, route.from, route.to) : moveBetween(layout, route.layerId, route.from, route.to, false);
+              if (swap) runCommand(swap);
+            }}
+            onConfirm={(drops) => {
+              if (commands && commands.run(move.command, drops) !== false) setDraft("");
+            }}
+            onClose={() => setMove(null)}
+          />, document.body)}
+          {draftSlots.length > 0 && <DraftKeys layout={layout} slots={draftSlots} drafts={drafts} onEdit={onOpenKey} canSend={!needsModel} />}
+          {editingRequest ? (
+            <div className="repair-provider">
+              {modelButton}
+              {requestNeedsModel && <span>Set up a model to send this request.</span>}
+            </div>
+          ) : <Composer
             onCommandKey={onCommandKey}
             value={draft}
-            onChange={(text) => { composerEpoch.current++; setDraft(text); }}
+            onChange={(text) => { composerEpoch.current++; setWatchNotice(false); setDraft(text); }}
             onSend={() => send(draft)}
             onStop={chat.stop}
             streaming={streaming}
@@ -858,29 +1029,31 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
             {...(onOpenKey === undefined ? {} : { onOpenKey })}
             onClearSelection={onClearSelection}
             inputRef={input}
-            blockedReason={needsModel ? (variant === "bar" ? null : "Set up a model above before sending a message.") : null}
-            {...(variant === "bar" ? { quiet: { onEscape: escape, menu: barMenu, placeholder: empty ? "Describe what isn't working" : "Reply, or ask for something else" } } : {})}
-          />
+            blockedReason={needsModel ? "Find a key or try a command. Set up chat for other questions." : null}
+            {...(variant === "bar" ? { quiet: { model: modelButton, command: choice?.kind === "locate" ? "Review search results" : choice?.kind === "choose-layer" ? "Choose a layer" : choice ? "Choose a key" : commandRows[commandAt]?.label, menu: barMenu, placeholder: empty ? (needsModel ? "Find or change a key" : "Ask or change a key") : "Reply, or ask for something else" } } : {})}
+          />}
         </>
       )}
       {view === "chat" || !streaming ? null : <div className="chat-stop-footer"><span>Working on {board.name}</span><ChatStopButton onStop={chat.stop} /></div>}
       {recoveryNotice === null ? null : <p role="status">{recoveryNotice}</p>}
-      {repairDraft === null ? null : <section className="repair-request" aria-label="Repair request" tabIndex={0}>
-        <p className="repair-request-title">{"source" in repairDraft ? "Request for a revised proposal" : "buildId" in repairDraft ? "Question about a failed build" : "Request for one review finding"}</p>
+      {repairDraft === null ? null : <section className="repair-request" data-editing={editingRequest} aria-label="Repair request" tabIndex={0}>
+        <div className="repair-body">
+        <h3 className="repair-request-title">{"source" in repairDraft ? "Revise this proposal" : "buildId" in repairDraft ? "Ask about the failed build" : "Ask about this finding"}</h3>
         {"source" in repairDraft ? <details><summary>{repairDraft.context.goalBasis === "request" ? "Original request" : "Saved intent (not a verbatim request)"}</summary><p>{repairDraft.context.goal}</p></details> : null}
         <p className="repair-request-scope">{repairView?.scope}</p>
         {repairDraft.request.length > 8000 ? <p role="status">This request exceeds 8000 characters. Edit it shorter before sending; the original source has not changed.</p> : null}
         {draft.trim() || drafts.length ? <p>Finish or clear your composer and key drafts before sending this request. They have been kept.</p> : null}
         <label htmlFor="repair-request-text">Request</label>
-        <textarea id="repair-request-text" value={repairDraft.request} onChange={(event) => onRepairDraftChange?.(repairDraft.id, event.currentTarget.value)} disabled={repairSent} rows={5} />
+        <textarea id="repair-request-text" name="repair" autoComplete="off" value={repairDraft.request} onChange={(event) => onRepairDraftChange?.(repairDraft.id, event.currentTarget.value)} disabled={repairSent} rows={5} />
         {recheck === null ? null : (
           <div className="repair-request-problem" role="alert">
             <p>{recheck.message}</p>
             <div className="unexpected-actions"><UnexpectedWayOut token={token} failure={recheck} primary={failsAgain(recheck)} /></div>
           </div>
         )}
+        </div>
         <div className="repair-request-actions">
-          <button type="button" className="bar-apply" disabled={!repairCurrent || invalidRecovery === repairDraft.id || failsAgain(recheck) || streaming || draft.trim() !== "" || drafts.length > 0 || repairSent || repairDraft.request.trim() === "" || repairDraft.request.length > 8000} onClick={sendRepair}>Send request</button>
+          <button type="button" className="bar-apply" disabled={requestNeedsModel || !repairCurrent || invalidRecovery === repairDraft.id || failsAgain(recheck) || streaming || draft.trim() !== "" || drafts.length > 0 || repairSent || repairDraft.request.trim() === "" || repairDraft.request.length > 8000} onClick={sendRepair}>Send request</button>
           {repairView?.offer === "open_history" ? <button type="button" className="sheet-action" onClick={showHistory}>Open history</button> : null}
           {repairView?.offer === "show_proposal" && "source" in repairDraft ? <button type="button" className="sheet-action" disabled={repairView.offerWaits !== undefined} onClick={() => void showProposal(repairDraft.id, repairDraft.source)}>Dismiss and show the proposal</button> : null}
           {repairView?.offerWaits === undefined ? null : <p className="blocked-reason">{repairView.offerWaits}</p>}
@@ -893,6 +1066,6 @@ export function ChatPanel({ beginViewRequest, variant = "panel", onClose, collap
 }
 
 function CommandIcon({ kind }: { kind: Command["kind"] }) {
-  const Icon = kind === "lab" ? Activity : kind === "new-config" ? Plus : kind === "switch" ? ArrowRightLeft : Keyboard;
+  const Icon = { "key-move": ArrowRightLeft, remap: SquarePen, review: ClipboardCheck, "sync-status": Keyboard, proposals: ScrollText, lab: Activity, "new-config": Plus, switch: ArrowRightLeft, "put-on": Keyboard, settings: SlidersHorizontal, history: History, library: Library, combos: Spline, heatmap: Flame }[kind];
   return <Icon size={14} aria-hidden="true" />;
 }

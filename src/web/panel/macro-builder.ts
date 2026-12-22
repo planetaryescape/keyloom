@@ -3,6 +3,7 @@
 // turns them into the model's Macro. Pure, so the builder is tested without a browser.
 import { tapText } from "../../layout/render-grid.ts";
 import type { Layout, Macro, MacroStep, Mod } from "../../layout/schema.ts";
+import { readChord } from "../editor/chord.ts";
 import { sortMods } from "../editor/draft.ts";
 
 export type BuilderStep =
@@ -131,38 +132,13 @@ export function toMacro(b: Builder, layout: Layout, pending: readonly Macro[] = 
   return { id: own, name: freeName(wanted, layout, pending, own), steps: toSteps(b.steps) };
 }
 
-const MODIFIER_WORDS: ReadonlyArray<[RegExp, Mod]> = [
-  [/^(?:cmd|command|gui|win|super|⌘)/i, "LGUI"],
-  [/^(?:ctrl|control|⌃)/i, "LCTL"],
-  [/^(?:alt|opt|option|⌥)/i, "LALT"],
-  [/^(?:shift|⇧)/i, "LSFT"],
-];
-
 /**
  * "cmd c", "⌘+tab" or "⌘c": leading modifier words become modifiers and the rest is the key to search for, so
  * a chord is one pick instead of a modifier click and a key click. A trailing "wait 100" is the pause after it.
  */
 export function parseChordQuery(query: string): { mods: Mod[]; rest: string; waitMs: number } {
-  const mods: Mod[] = [];
-  // "cmd tab, wait 100": the wait that follows the key, typed in the same pick.
   const wait = /(?:^|[\s,;]+)wait\s+(\d{1,5})\s*(?:ms)?\s*$/i.exec(query);
   const waitMs = wait?.[1] === undefined ? 0 : Number(wait[1]);
-  let rest = (wait === null ? query : query.slice(0, wait.index)).trimStart();
-  for (let progressed = true; progressed; ) {
-    progressed = false;
-    for (const [pattern, mod] of MODIFIER_WORDS) {
-      const match = pattern.exec(rest);
-      if (match === null) continue;
-      const after = rest.slice(match[0].length);
-      const symbol = /^[⌘⌃⌥⇧]/.test(match[0]);
-      // A word modifier needs a separator or the end ("cmd c", "cmd+c"); a symbol can sit against its key ("⌘c").
-      const separated = /^(?:\s*\+\s*|\s+|$)/.exec(after);
-      if (!symbol && separated === null) continue;
-      mods.push(mod);
-      rest = separated === null ? after : after.slice(separated[0].length);
-      progressed = true;
-      break;
-    }
-  }
-  return { mods: sortMods(mods), rest: rest.trim(), waitMs };
+  const { mods, rest } = readChord(wait === null ? query : query.slice(0, wait.index));
+  return { mods: sortMods(mods), rest, waitMs };
 }

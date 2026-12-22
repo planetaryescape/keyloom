@@ -58,7 +58,7 @@ export type { LayoutExportDocument } from "../layout/export-document.ts";
 // session token like the reads, and reports failure with ApiErrorBody.
 //   POST /api/layouts/:ref/check        CheckRequest  -> CheckResponse
 //   POST /api/layouts/:ref/parse-binding ParseBindingRequest -> ParseBindingResponse (reads a typed QMK or ZMK expression; writes nothing)
-//   POST /api/layouts/:ref/apply        ApplyRequest  -> ApplyResponse     (409 on stale_base or invalid ops)
+//   POST /api/layouts/:ref/apply        ApplyPayload  -> ApplyResponse     (409 on stale_base or invalid ops)
 //   POST /api/layouts/:ref/undo         UndoRequest   -> UndoResponse      (409 when the head moved)
 //   POST /api/layouts/:ref/builds       BuildRequest  -> Build             (202; poll GET /api/builds/:id; 400 board_revision_needed when no keyboard says which revision)
 //   GET  /api/builds/:id                              -> Build
@@ -111,12 +111,19 @@ export const ParseBindingResponseSchema = z.discriminatedUnion("ok", [
 export type ParseBindingResponse = z.infer<typeof ParseBindingResponseSchema>;
 
 export const ApplyRequestSchema = CheckRequestSchema.extend({
+  rollFindingId: z.string().min(1).optional(),
   // One line for the revision history, such as "Layer 2, key 31: Left Alt".
   summary: z.string().min(1).max(200),
   // Why, if the person wants keyloom to remember it: a later change to these keys brings it back (08).
   reason: z.string().max(1000).optional(),
 });
 export type ApplyRequest = z.infer<typeof ApplyRequestSchema>;
+
+export const ApplyPayloadSchema = z.union([
+  ApplyRequestSchema.extend({ rollFindingId: z.never().optional(), rollPreview: z.never().optional() }),
+  z.strictObject({ rollPreview: ApplyRequestSchema.required({ rollFindingId: true }) }),
+]);
+export type ApplyPayload = z.infer<typeof ApplyPayloadSchema>;
 
 export const ApplyResponseSchema = z.object({
   revisionId: z.string().min(1),
@@ -385,7 +392,7 @@ export type PriorityCard = z.infer<typeof PriorityCardSchema>;
 
 // Which provider answers, so the panel can say so and, when none is set up, list every way to set one up (19).
 //   GET  /api/chat/provider                           -> ChatProviderStatus
-export const ChatProviderIdSchema = z.enum(["anthropic", "openrouter", "codex"]);
+export const ChatProviderIdSchema = z.enum(["anthropic", "openrouter", "codex", "openai"]);
 export const ChatProviderStatusSchema = z.object({
   // What the next new conversation uses; null when no provider has a credential, which is the missing-key state.
   active: z.object({ provider: ChatProviderIdSchema, model: z.string().min(1), effort: z.string().min(1) }).nullable(),
@@ -401,7 +408,9 @@ export const ChatProviderStatusSchema = z.object({
   ]).default({ state: "idle" }),
   providers: z.array(z.object({
     id: ChatProviderIdSchema,
+    endpoint: z.string().optional(),
     label: z.string().min(1),
+    codexAuth: z.enum(["chatgpt", "api_key"]).optional(),
     // Where the key comes from, with its last four characters only. Never the key.
     credential: z.object({ source: z.enum(["environment", "keychain", "secret-service"]), last4: z.string().max(4) }).nullable().default(null),
     // False only for Codex when its CLI isn't installed, so signing in isn't offered.
@@ -423,6 +432,9 @@ export type ChatProviderStatusInput = z.input<typeof ChatProviderStatusSchema>;
 
 //   POST /api/chat/provider   ChatProviderChoice -> ChatProviderStatus   (writes <data dir>/config.json; the next conversation uses it)
 export const ChatProviderChoiceSchema = z.object({
+  endpoint: z.string().trim().min(1).max(2048).optional(),
+  apiKey: z.string().trim().min(1).max(512).optional(),
+  forgetKey: z.boolean().optional(),
   provider: ChatProviderIdSchema,
   // Omitted means the provider's default model.
   model: z.string().trim().min(1).optional(),
@@ -687,6 +699,7 @@ export const SyncRunSchema = z.object({
   errorCode: z.string().nullable().optional(),
   /** The build this sync made, so Build and flash can open on it (R8-01). Absent on older senders. */
   buildId: z.string().min(1).nullable().optional(),
+  flashId: z.string().min(1).nullable().optional(),
   startedAt: z.number().finite(),
   finishedAt: z.number().finite().nullable(),
   timings: z.object({

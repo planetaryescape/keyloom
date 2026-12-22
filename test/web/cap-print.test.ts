@@ -78,11 +78,46 @@ describe("a cap's tap and front never overprint", () => {
     expect(plan).toMatchObject({ tap: "L3", front: true, fit: { fits: true } });
   });
 
+  test("a compact mark replaces a clipped word with or without a hold", () => {
+    const box = { w: 1, h: 0.91 };
+    const small = { unit: 20, floor: 10 };
+    const large = { unit: 55, floor: 11 };
+    const space = { tap: "Space", short: "␣" };
+    for (const front of [null, 0.5]) {
+      const plan = planPrint(space, front, box, small);
+      expect(plan).toMatchObject({ tap: "␣", fit: { fits: true } });
+      expect(plan.fit.size * small.unit).toBeGreaterThanOrEqual(10);
+    }
+    expect(planPrint(space, HOLD_SIZE.max, box, large)).toMatchObject({ tap: "Space", front: true });
+    expect(planPrint({ tap: "Home", short: "↖" }, null, box, small).tap).toBe("↖");
+  });
+
   test("a tap with no short form prints alone when it can't sit above the front", () => {
     const px = { unit: 30, floor: 10 };
     const plan = planPrint({ tap: "Space" }, 10 / 30, { w: 1, h: 0.6 }, px);
     expect(plan.front).toBe(false);
     expect(plan.tap).toBe("Space");
+  });
+
+  test("a MacBook letter and its hold both fit on the phone and the saved key", () => {
+    for (const [unit, floor, h] of [[33, 10, 0.95], [36, 11, 0.91], [30, 10, 0.91]] as const) {
+      const front = fitLegend("⌘", 1, HOLD_SIZE, { unit, floor }, true);
+      const plan = planPrint({ tap: "W" }, front.size, { w: 1, h }, { unit, floor }, "deck");
+      expect(plan.front).toBe(true);
+      expect(plan.tapBox.top - PRINT_FACE.deck.top).toBeGreaterThanOrEqual(0);
+      expect((plan.frontBox!.top - plan.tapBox.bottom) * unit).toBeGreaterThanOrEqual(0.99);
+      expect(plan.fit.size * unit).toBeGreaterThanOrEqual(floor - 1e-9);
+      expect(plan.frontBox!.bottom).toBeLessThanOrEqual(h);
+    }
+  });
+
+  test("an undersized deck still shows only the tap and a full-size one stays centred", () => {
+    const box = { w: 1, h: 0.95 };
+    const tiny = planPrint({ tap: "W" }, 10 / 20, box, { unit: 20, floor: 10 }, "deck");
+    expect(tiny.front).toBe(false);
+    const large = planPrint({ tap: "W" }, 11 / 58, box, { unit: 58, floor: 11 }, "deck");
+    expect(large.front).toBe(true);
+    expect(large.tapBox).toEqual(printBoxes(large.fit.size, null, box.h, "deck").tapBox);
   });
 
   test("an ordinary cap keeps its hold at a laptop's sizes", () => {

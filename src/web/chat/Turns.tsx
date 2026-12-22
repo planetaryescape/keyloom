@@ -18,6 +18,7 @@ import { AgentWorking } from "./AgentWorking.tsx";
 import { ConfigCardList, type ConfigCards } from "./ConfigCards.tsx";
 import type { AgentWorkStatus, AgentWorkView } from "./work-view.ts";
 import { presentationView } from "./presentation-view.ts";
+import { ReplyActions } from "./ReplyActions.tsx";
 import { TurnUsage } from "./TurnUsage.tsx";
 import { type FailureAction, type FailureView, type Prepared, failureView, preparedWords } from "./failure-words.ts";
 
@@ -183,7 +184,7 @@ function TransferArtifactView({ transfer }: { transfer: Extract<AgentArtifact, {
         </p>
       )}
       {placed > 0 ? <p className="ask-description">{placed === 1 ? "1 layer key had nowhere of its own and was placed on a free key." : `${placed} layer keys had nowhere of their own and were placed on free keys.`}</p> : null}
-      {blocked > 0 ? <p className="ask-description">{blocked === 1 ? "1 layer key could not be placed: the layer it enters has no way back on this board." : `${blocked} layer keys could not be placed: the layers they enter have no way back on this board.`}</p> : null}
+      {blocked > 0 ? <p className="ask-description">{blocked === 1 ? "1 layer key could not be placed. Its layer needs a direct return key on this board." : `${blocked} layer keys could not be placed. Their layers need a direct return key on this board.`}</p> : null}
       {notes.length > 0 ? (
         <div className="transfer-notes">
           <p className="transfer-label">Left out</p>
@@ -308,7 +309,7 @@ export function AssistantMessage({ turn, layout, board, pinnedId, onPreview, onP
     <div className="msg msg-assistant" data-phase={turn.phase}>
       <p className="msg-who">keyloom</p>
       <PriorityChips priorities={turn.priorities} layout={layout} onRemove={onRemovePriority} token={token} />
-      {streaming ? <AgentWorking view={work} motionPaused={motionPaused} /> : null}
+      {streaming ? <AgentWorking key="work" view={work} motionPaused={motionPaused} /> : null}
       {/* Hidden from the live region until the reply is whole, so a screen reader hears it once, not token by token. */}
       <div aria-hidden={streaming || undefined}>
         {turn.text === "" ? null : <Markdown source={turn.text} {...(reference === undefined ? {} : { reference })} />}
@@ -385,8 +386,13 @@ export function AssistantMessage({ turn, layout, board, pinnedId, onPreview, onP
       {/* After the proposal it refines: the proposal is on the board first, and the question asks about it (D-452). */}
       {turn.question === null ? null : <QuestionCard question={turn.question} disabled={busy} onAnswer={onAnswer} />}
       {turn.failure === null ? null : <FailureBox view={failureView(turn.failure)} prepared={{ proposals: turn.proposals.length, priorities: turn.priorities.length, mayHave: turn.presentation?.effectsMayHaveOccurred ?? null }} busy={busy} onRetry={onRetry} switchTo={switchTo} onSwitch={onSwitch} onSetUpModel={onSetUpModel} creditsUrl={creditsUrl} onNewConversation={onNewConversation} onSetUpOther={onSetUpOther} onOpenHistory={onOpenHistory} token={token} />}
-      {streaming ? null : <AgentWorking view={work} motionPaused={motionPaused} />}
-      {streaming ? null : <TurnUsage accounting={turn.accounting} />}
+      {streaming ? null : <AgentWorking key="work" view={work} motionPaused={motionPaused} />}
+      {streaming ? null : (
+        <div className="reply-actions">
+          {turn.phase === "done" && turn.ending === "complete" && turn.text.trim() ? <ReplyActions text={turn.text} /> : null}
+          <TurnUsage accounting={turn.accounting} />
+        </div>
+      )}
     </div>
   );
 }

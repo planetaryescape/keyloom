@@ -1,4 +1,4 @@
-import { SendHorizontal, Square, X } from "lucide-react";
+import { ArrowUp, CornerDownLeft, SendHorizontal, Square, X } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, type Ref } from "react";
 
 export interface SelectedKeys {
@@ -22,24 +22,28 @@ interface Props {
   blockedReason?: string | null;
   /** Keys the ⌘K command rows take first (Enter, the arrows); true when one was used, so the box doesn't send. */
   onCommandKey?: (key: string) => boolean;
-  /** The command bar's input (comp d): one quiet line, Enter sends, no Send button; an esc chip closes the bar. */
-  quiet?: { onEscape: () => void; menu: ReactNode; placeholder: string };
+  quiet?: { model?: ReactNode; menu: ReactNode; placeholder: string; command?: string | undefined };
 }
 
-const MAX_HEIGHT = 160;
+const fitsContent = globalThis.CSS?.supports?.("field-sizing: content");
 
 export function Composer({ value, onChange, onSend, onStop, streaming, selection, onRemoveKey, onOpenKey, onClearSelection, inputRef, blockedReason = null, onCommandKey, quiet }: Props) {
   const canSend = value.trim() !== "" && !streaming && blockedReason === null;
+  const canSubmit = canSend || (quiet?.command !== undefined && value.trim() !== "" && !streaming);
 
   // Grows with the text up to a cap, then scrolls; setting "auto" first lets it shrink again.
   const fit = (element: HTMLTextAreaElement | null) => {
     if (element === null) return;
     element.style.height = "auto";
-    element.style.height = `${Math.min(element.scrollHeight, MAX_HEIGHT)}px`;
+    element.style.height = `${element.scrollHeight}px`;
   };
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.nativeEvent.isComposing || event.shiftKey) return;
+    if (event.key === "Enter" && event.repeat) {
+      event.preventDefault();
+      return;
+    }
     if ((event.key === "Enter" || event.key === "ArrowDown" || event.key === "ArrowUp") && onCommandKey?.(event.key) === true) {
       event.preventDefault();
       return;
@@ -56,12 +60,12 @@ export function Composer({ value, onChange, onSend, onStop, streaming, selection
       data-streaming={streaming}
       onSubmit={(event) => {
         event.preventDefault();
-        if (canSend) onSend();
+        if (canSubmit && !onCommandKey?.("Enter") && canSend) onSend();
       }}
     >
       {selection === null ? null : (
         <div className="composer-selection">
-          <span className="composer-selection-label">Asking about, on {selection.layerName}</span>
+          <span className="composer-selection-label">On {selection.layerName}</span>
           <ul aria-label="Keys sent with your next message">
             {selection.keys.map((key) => (
               <li key={key.position} className="selected-chip">
@@ -82,9 +86,9 @@ export function Composer({ value, onChange, onSend, onStop, streaming, selection
         </div>
       )}
       <div className="composer-row">
-        {streaming ? <span className="composer-running-label">Working…</span> : null}
+        {streaming && quiet === undefined ? <span className="composer-running-label">Working…</span> : null}
         <textarea
-          ref={(element) => {
+          ref={fitsContent ? inputRef : (element) => {
             fit(element);
             if (typeof inputRef === "function") inputRef(element);
             else if (inputRef !== null) inputRef.current = element;
@@ -92,16 +96,21 @@ export function Composer({ value, onChange, onSend, onStop, streaming, selection
           rows={1}
           value={value}
           aria-label="Message to keyloom"
+          aria-describedby={blockedReason === null || canSubmit ? undefined : "composer-why"}
           placeholder={selection !== null ? "Say what to do with these keys" : quiet !== undefined ? quiet.placeholder : "Describe what isn't working"}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={onKeyDown}
         />
         {quiet !== undefined ? (
-          <>
-            {streaming ? <ChatStopButton onStop={onStop} quiet /> : null}
+          <div className="composer-actions">
+            {quiet.model}
             {quiet.menu}
-            <button type="button" className="bar-esc" onClick={quiet.onEscape} aria-label="Close (Esc)">esc</button>
-          </>
+            {streaming ? <ChatStopButton onStop={onStop} quiet /> : (
+              <button type="submit" className="composer-submit" disabled={!canSubmit} aria-label={quiet.command ?? "Send message"} title={quiet.command ?? "Send message (Enter)"}>
+                {quiet.command ? <CornerDownLeft size={17} aria-hidden="true" /> : <ArrowUp size={19} strokeWidth={2.25} aria-hidden="true" />}
+              </button>
+            )}
+          </div>
         ) : streaming ? (
           <ChatStopButton onStop={onStop} />
         ) : (
@@ -111,7 +120,7 @@ export function Composer({ value, onChange, onSend, onStop, streaming, selection
           </button>
         )}
       </div>
-      {quiet !== undefined ? null : blockedReason === null ? (
+      {quiet !== undefined ? blockedReason === null ? null : <span id="composer-why" className="sr-only">{blockedReason}</span> : blockedReason === null ? (
         <p className="composer-hint">Enter sends, Shift+Enter adds a line.</p>
       ) : (
         <p id="composer-why" className="composer-why">{blockedReason}</p>

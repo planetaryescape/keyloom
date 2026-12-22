@@ -1,7 +1,9 @@
 // Use cases for changing a layout: check, propose, apply, reject, list, show and undo
 // (02#applying-undoing-and-stale-bases, 07). The agent proposes and the validator decides (D-014):
 // every path that writes a revision runs `evaluate` against the head it is about to extend.
-import { plainSummary } from "../layout/history-summary.ts";
+import { plainSummary, revisionStep } from "../layout/history-summary.ts";
+import { deepEqual } from "../layout/equal.ts";
+import { rollRepairs } from "./review-read.ts";
 import { proposalReview } from "../persistence/reviews.ts";
 import { reviewFreshness } from "./review-freshness.ts";
 import { automaticReviewErrors } from "../validation/review-policy.ts";
@@ -239,11 +241,17 @@ export function editorDraft(summary: string, reason: string | undefined): Stored
 export function applyOps(
   app: App,
   ref: string,
-  input: { baseRevisionId: string; ops: ChangeOp[]; summary: string; reason?: string | undefined },
+  input: { baseRevisionId: string; ops: ChangeOp[]; summary: string; reason?: string | undefined; rollFindingId?: string | undefined },
 ): ApplyOutcome {
   requireText(input.summary, "the summary");
   const applied = transact(app.db, () => {
     const view = getLayout(app, ref);
+    if (input.rollFindingId !== undefined) {
+      const [repair] = rollRepairs(app, view, input.rollFindingId);
+      if (view.revision.id !== input.baseRevisionId || !repair || !deepEqual(repair.ops, input.ops)) {
+        throw new StaleBaseError("This preview no longer matches the saved layout and its review. Open the review again.");
+      }
+    }
     const resolved = resolveAgainstHead(app, view, input.baseRevisionId, input.ops);
     const { result, after } = resolved;
     const draft = editorDraft(input.summary, input.reason);
@@ -350,11 +358,6 @@ function goBackTarget(app: App, view: LayoutView, to: string): { row: RevisionRo
  * that happens to start with "Undo: " is left alone.
  */
 function undoSummary(head: { origin: string; summary: string }): string {
-  if (head.origin === "undo") {
-    if (head.summary.startsWith("Undo: ")) return `Redo: ${head.summary.slice("Undo: ".length)}`;
-    if (head.summary.startsWith("Redo: ")) return `Undo: ${head.summary.slice("Redo: ".length)}`;
-    // Undoing a go-back puts the later work back.
-    if (head.summary.startsWith("Back to: ")) return `Redo: ${head.summary}`;
-  }
-  return `Undo: ${head.summary}`;
+  const step = revisionStep(head);
+  return `${step.direction === "undo" ? "Undo" : "Redo"}: ${step.summary}`;
 }

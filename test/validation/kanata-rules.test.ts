@@ -124,9 +124,18 @@ describe("what kanata can't write is refused before Apply", () => {
     expect(issues(foreign).some((e) => e.code === "firmware_unsupported" && e.message.includes("is for qmk"))).toBe(true);
   });
 
-  test("a home-row modifier that holds without the other hand is warned about, and the opposite-hand variant clears it", () => {
+  test("a home-row modifier that allows early same-hand holds is flagged", () => {
     const rich = (variant: string) => homerowSameHandMods(board, richLayout(variant)).map((w) => w.code);
     expect(rich("tap-hold-release")).toContain("homerow_same_hand_mods");
+    expect(rich("tap-hold-press")).toContain("homerow_same_hand_mods");
     expect(rich("tap-hold-opposite-hand")).not.toContain("homerow_same_hand_mods");
+    expect(rich("tap-hold-opposite-hand-release")).not.toContain("homerow_same_hand_mods");
+  });
+
+  for (const tapKeys of [undefined, "all", "same-hand"]) test(`Kanata tap keys (${tapKeys ?? "default"}) already turn same-hand rolls into taps`, () => {
+    const layout = richLayout("tap-hold-tap-keys");
+    if (tapKeys) layout.holdTapProfiles[0]!.options["tap-keys"] = tapKeys;
+    expect(issues(layout)).toEqual([]);
+    expect(homerowSameHandMods(board, layout)).toEqual([]);
   });
 });

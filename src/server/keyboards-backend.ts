@@ -1,4 +1,4 @@
-import type { AddRequest, AddResponse, DetectResponse, PreviewRequest, PreviewResponse, PutPreviewResponse, PutRequest, PutResponse } from "../api/keyboards.ts";
+import type { AddRequest, AddResponse, DetectResponse, LocalFileAddRequest, LocalFilePreviewRequest, LocalFilePreviewResponse, PreviewRequest, PreviewResponse, PutPreviewResponse, PutRequest, PutResponse } from "../api/keyboards.ts";
 import type { CollectionKeyboard } from "../api/keyboards.ts";
 
 // The server's new-keyboard interface (22, D-336). Like the other backends, the CLI injects the app-backed implementation, so the server
@@ -12,6 +12,8 @@ export interface KeyboardsBackend {
   detect(search: string | null): Promise<DetectResponse>;
   preview(request: PreviewRequest): Promise<PreviewResponse>;
   add(request: AddRequest): Promise<AddResponse>;
+  previewLocalFile?(request: LocalFilePreviewRequest): Promise<LocalFilePreviewResponse>;
+  addLocalFile?(request: LocalFileAddRequest): Promise<AddResponse>;
   previewPut(request: PutRequest): Promise<PutPreviewResponse>;
   put(request: PutRequest): Promise<PutResponse>;
 }

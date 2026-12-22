@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CollectionResponseSchema, CollectionKeyboardSchema, type CollectionKeyboard } from "../../api/keyboards.ts";
 import { SyncStatusResponseSchema, type BoardChoice } from "../../api/http.ts";
 import { isGone, request, failure } from "../api-write.ts";
-import { Silhouette } from "../shell/TopBar.tsx";
+import { Silhouette } from "../keyboard/Silhouette.tsx";
 import { RetryOrRestart } from "../shell/UnexpectedWayOut.tsx";
 import { type PageFailure, pageFailure } from "../shell/unexpected.ts";
 import { ADVANCED_KEY, readStored } from "../shell/storage.ts";

@@ -57,7 +57,7 @@ export function modsWords(mods: readonly Mod[]): string {
 }
 
 // A label that is punctuation ("-", "[") says nothing in words, so the code name stands in.
-function keyWords(code: string): string {
+export function keyWords(code: string): string {
   const label = keyCodeLabel(code);
   if (/^[A-Za-z0-9]/.test(label)) return label;
   const words = code.toLowerCase().replaceAll("_", " ");
@@ -95,23 +95,26 @@ const LAYER_SENTENCE = {
   oneShot: (name: string) => `Tap to use ${name} for the next key press only`,
 } satisfies Record<Extract<Binding, { kind: "layer" }>["action"], (name: string) => string>;
 
-function describeBinding(binding: Binding, layout: Layout): Omit<KeyDescription, "combos" | "legend"> {
+type ModifierName = (binding: Extract<Binding, { kind: "key" | "modifier" }>) => string | undefined;
+
+function describeBinding(binding: Binding, layout: Layout, modifierName?: ModifierName): Omit<KeyDescription, "combos" | "legend"> {
   const base = { kind: binding.kind, fields: [] as Field[], steps: [] as string[], options: [] as string[] };
   switch (binding.kind) {
     case "key": {
-      const output = outputWords(binding.code, binding.mods);
+      const output = modifierName?.(binding) ?? outputWords(binding.code, binding.mods);
       return { ...base, headline: `Sends ${output}` };
     }
     case "modifier": {
-      const words = modsWords(binding.mods);
+      const words = modifierName?.(binding) ?? modsWords(binding.mods);
       return { ...base, headline: `Holds ${words} while pressed` };
     }
     case "holdTap": {
       const tap = binding.tap.macroId
         ? (layout.macros.find((m) => m.id === binding.tap.macroId)?.name ?? binding.tap.macroId)
-        : outputWords(binding.tap.code, binding.tap.mods);
-      const hold =
-        "mods" in binding.hold ? modsWords(binding.hold.mods) : layerName(layout, binding.hold.layerId);
+        : modifierName?.({ kind: "key", code: binding.tap.code, mods: binding.tap.mods }) ?? outputWords(binding.tap.code, binding.tap.mods);
+      const hold = "mods" in binding.hold
+        ? modifierName?.({ kind: "modifier", mods: binding.hold.mods }) ?? modsWords(binding.hold.mods)
+        : layerName(layout, binding.hold.layerId);
       const profile = layout.holdTapProfiles.find((candidate) => candidate.id === binding.profileId);
       return {
         ...base,
@@ -292,14 +295,14 @@ function combosAt(layout: Layout, layerIndex: number, keyIndex: number): ComboUs
     }));
 }
 
-export function describeKey(layout: Layout, layerIndex: number, keyIndex: number): KeyDescription | null {
+export function describeKey(layout: Layout, layerIndex: number, keyIndex: number, modifierName?: ModifierName): KeyDescription | null {
   const layer = layout.layers[layerIndex];
   const binding = layer?.bindings[keyIndex];
   if (layer === undefined || binding === undefined) return null;
   const ctx = { layers: layout.layers, macros: layout.macros, tapDances: layout.tapDances, passthrough: layout.passthrough };
   const combos = combosAt(layout, layerIndex, keyIndex);
   if (binding.kind !== "transparent") {
-    return { ...describeBinding(binding, layout), legend: bindingLegend(binding, ctx), combos };
+    return { ...describeBinding(binding, layout, modifierName), legend: bindingLegend(binding, ctx), combos };
   }
   const below = throughBinding(layout, layerIndex, keyIndex);
   const baseName = layout.layers[0]?.name ?? "the base layer";
@@ -314,7 +317,7 @@ export function describeKey(layout: Layout, layerIndex: number, keyIndex: number
       combos,
     };
   }
-  const through = describeBinding(below, layout);
+  const through = describeBinding(below, layout, modifierName);
   return {
     ...through,
     kind: "transparent",

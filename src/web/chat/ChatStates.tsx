@@ -1,36 +1,41 @@
-import { ArrowRightLeft, KeyRound, MessageSquareText, RefreshCw, Send, Square, TriangleAlert, X } from "lucide-react";
+import { ArrowRightLeft, Layers, ScanSearch, Keyboard, KeyRound, ArrowUpLeft, RefreshCw, Send, Square, TriangleAlert, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { ChatProviderStatus } from "../../api/http.ts";
 import { ModelSetup } from "./ModelSetup.tsx";
 import { retryOffer } from "./provider-ready.ts";
 import { PROVIDER_NAMES, setupLead } from "./setup-words.ts";
+import type { SelectedKeys } from "./Composer.tsx";
 import type { Problem } from "./useChat.ts";
 import { RetryOrRestart, UnexpectedWayOut } from "../shell/UnexpectedWayOut.tsx";
 import { type PageFailure, wayOutFor } from "../shell/unexpected.ts";
 
-export const EXAMPLE_PROMPTS = [
-  "I can't press Option–Option because Option is on my S key",
-  "Backspace is a long reach for my right thumb",
-  "I want Escape somewhere I can hit without moving my hand",
-] as const;
-
-export function EmptyChat({ onPick }: { onPick: (prompt: string) => void }) {
+export function EmptyChat({ selection, onPick, promptsOnly }: { selection: SelectedKeys | null; promptsOnly?: boolean; onPick: (prompt: string) => void }) {
+  const count = selection?.keys.length ?? 0;
+  const target = count === 1 ? "this key" : "these keys";
+  const prompts = count > 0 ? [
+    [count === 1 ? "Explain this key" : "Explain these keys", `How do I use ${target}? Explain taps, holds and any layer changes.`],
+    ["Improve reach", `Suggest an easier way to reach ${target} without losing any shortcuts.`],
+    ["Check for conflicts", `Check for conflicts between ${target} and combos or other bindings. Explain any trade-offs.`],
+  ] as const : [
+    ["Find a shortcut", "How do I press Command–Shift on this layout? Show me which keys to use."],
+    ["Bring Escape closer", "Suggest a way to press Escape from the home row. Keep my existing shortcuts."],
+    ["Check my layers", "Can I reach every layer and get back to the base layer? Show me any gaps."],
+  ] as const;
   return (
-    <div className="chat-empty">
-      <span className="state-icon" aria-hidden="true">
-        <MessageSquareText size={22} />
-      </span>
-      <h3>Tell keyloom what's getting in your way</h3>
-      <p>
-        Describe the problem in your own words. keyloom may ask a question or two, then offer a few options you can see on the keyboard
-        before anything changes. Click keys on the board to point at them.
-      </p>
+    <div className="chat-empty" data-selection={count > 0}>
+      {promptsOnly ? null : <>
+      <h3>{count > 0 ? `${count === 1 ? selection?.keys[0]?.label : `${count} keys`} on ${selection?.layerName}` : "What gets in your way?"}</h3>
+      <p>{count ? "Your selection goes with your next message." : "Select keys on the board or describe a problem. You can preview changes before you apply them."}</p>
+      </>}
       <ul className="prompt-list" aria-label="Example messages">
-        {EXAMPLE_PROMPTS.map((prompt) => (
-          <li key={prompt}>
-            <button type="button" className="prompt" onClick={() => onPick(prompt)}>{prompt}</button>
-          </li>
-        ))}
+        {prompts.map(([label, prompt], index) => {
+          const Icon = [ScanSearch, Keyboard, Layers][index] ?? Keyboard;
+          return (
+            <li key={label}>
+              <button type="button" className="prompt" onClick={() => onPick(prompt)}><Icon size={16} aria-hidden="true" /><span>{label}</span><ArrowUpLeft size={15} aria-hidden="true" /></button>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

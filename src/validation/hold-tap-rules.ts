@@ -5,6 +5,7 @@
 import type { BoardDefinition } from "../boards/schema.ts";
 import type { Slot } from "../layout/change.ts";
 import { deepEqual } from "../layout/equal.ts";
+import { QMK_TAP_HOLD_SETTINGS, ZMK_HOLD_TAP_OPTIONS } from "../layout/firmware-names.ts";
 import { isOppositeHand, readKanataProfile } from "../layout/kanata/profiles.ts";
 import type { Binding, HoldTapProfile, Layout } from "../layout/schema.ts";
 import type { Issue } from "./result.ts";
@@ -23,13 +24,6 @@ function* holdTaps(doc: Layout): Generator<HoldTapAt> {
 }
 
 const profileOf = (doc: Layout, id: string): HoldTapProfile | undefined => doc.holdTapProfiles.find((p) => p.id === id);
-
-/** QMK's tap-hold settings; a change to one retunes every hold-tap (05). */
-const QMK_TAP_HOLD_SETTINGS = new Set([
-  "TAPPING_TERM", "TAPPING_TERM_PER_KEY", "PERMISSIVE_HOLD", "PERMISSIVE_HOLD_PER_KEY", "CHORDAL_HOLD", "FLOW_TAP_TERM",
-  "QUICK_TAP_TERM", "QUICK_TAP_TERM_PER_KEY", "HOLD_ON_OTHER_KEY_PRESS", "HOLD_ON_OTHER_KEY_PRESS_PER_KEY", "RETRO_TAPPING",
-  "RETRO_TAPPING_PER_KEY", "TAPPING_FORCE_HOLD", "IGNORE_MOD_TAP_INTERRUPT",
-]);
 
 /**
  * Hold-tap keys whose binding is unchanged but whose feel is not: their profile's options differ
@@ -153,12 +147,12 @@ const isLetter = (code: string) => /^[A-Z]$/.test(code);
 const handOf = (board: BoardDefinition, position: number): "left" | "right" | undefined =>
   board.hands.left.includes(position) ? "left" : board.hands.right.includes(position) ? "right" : undefined;
 
-/**
- * Whether a home-row hold-tap only holds when the other hand is involved (07). On QMK that is
- * Chordal Hold, a layout-wide setting a profile may repeat. On ZMK it is `hold-trigger-key-positions`
- * naming positions that are not on the key's own hand, apart from thumb keys, which may trigger it.
- */
-function constrained(board: BoardDefinition, doc: Layout, at: HoldTapAt): boolean {
+export function zmkPressDecides(profile: HoldTapProfile): boolean {
+  const flavor = profile.options.flavor ?? ZMK_HOLD_TAP_OPTIONS.get(profile.id)?.flavor ?? "hold-preferred";
+  return flavor === "hold-preferred" || flavor === "tap-unless-interrupted";
+}
+
+function protectsSameHandRolls(board: BoardDefinition, doc: Layout, at: HoldTapAt): boolean {
   const profile = profileOf(doc, at.binding.profileId);
   if (doc.firmware === "qmk") {
     const setting = doc.settings.find((s) => s.firmware === "qmk" && s.key === "CHORDAL_HOLD")?.value;
@@ -167,10 +161,11 @@ function constrained(board: BoardDefinition, doc: Layout, at: HoldTapAt): boolea
   }
   if (doc.firmware === "kanata") {
     const read = profile ? readKanataProfile(profile) : undefined;
-    return read?.ok === true && isOppositeHand(read.spec.variant);
+    return read?.ok === true && (isOppositeHand(read.spec.variant) || read.spec.variant === "tap-hold-tap-keys");
   }
   const positions = profile?.options["hold-trigger-key-positions"];
   if (!Array.isArray(positions) || positions.length === 0) return false;
+  if (profile?.options["hold-trigger-on-release"] === true && zmkPressDecides(profile)) return false;
   const own = handOf(board, at.slot.position);
   const thumbs = new Set(board.rows.thumb ?? []);
   return positions.every((p) => thumbs.has(p) || handOf(board, p) !== own);
@@ -187,7 +182,7 @@ export function homerowSameHandMods(board: BoardDefinition, doc: Layout): Issue[
   const byProfile = new Map<string, Slot[]>();
   for (const at of holdTaps(doc)) {
     if (!home.has(at.slot.position) || !("mods" in at.binding.hold) || !isLetter(at.binding.tap.code)) continue;
-    if (constrained(board, doc, at)) continue;
+    if (protectsSameHandRolls(board, doc, at)) continue;
     byProfile.set(at.binding.profileId, [...(byProfile.get(at.binding.profileId) ?? []), at.slot]);
   }
   const how = doc.firmware === "qmk" ? "turn on CHORDAL_HOLD" : doc.firmware === "kanata" ? "give its profile the opposite-hand variant" : "give its profile hold-trigger-key-positions for the opposite hand";

@@ -22,7 +22,7 @@ describe("recording priorities", () => {
     const { decision, created } = recordPriority(app, ref, BACKSPACE);
     expect(created).toBe(true);
     expect(decision).toMatchObject({
-      kind: "priority", priorityKind: "pinned", goal: "keep Backspace where it is", choice: "Keep it where it is", reason: "stated by BK", status: "hypothesis",
+      kind: "priority", priorityKind: "pinned", goal: "keep Backspace where it is", choice: "Keep it where it is", reason: "stated by the user", status: "hypothesis",
     });
     expect(listDecisions(app, ref, { kind: "priority" }).map((d) => d.id)).toEqual([decision.id]);
   });

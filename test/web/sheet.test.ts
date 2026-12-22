@@ -19,6 +19,34 @@ describe("sheet heights", () => {
   test("full stops at the header, leaving it and the chat bar", () => {
     expect(sheetHeight("full", 844)).toBe(844 - 54 - 44);
   });
+
+  test("the saved key, modifiers and sync action fit under the selected row", () => {
+    for (const height of [568, 640, 667, 690, 844, 932]) {
+      const card = sheetHeight("half", height, "key");
+      expect(card).toBeGreaterThanOrEqual(392);
+      expect(height - card - 88).toBeGreaterThanOrEqual(88);
+      expect(nearestSize(card, height, "key")).toBe("half");
+      expect(card).toBeLessThan(sheetHeight("full", height));
+    }
+    expect(sheetHeight("half", 844, "key")).toBeLessThan(844 / 2);
+    expect(sheetHeight("half", 932, "key")).toBe(sheetHeight("half", 932));
+    expect(nearestSize(390, 568, "key")).toBe("half");
+    expect(nearestSize(390, 568)).toBe("full");
+  });
+
+  test("repeating shows both choices for two letters and still leaves room to pick a destination", () => {
+    expect(sheetHeight("half", 844, "repeat")).toBe(428);
+    expect(sheetHeight("half", 667, "repeat")).toBe(337);
+    expect(sheetHeight("half", 568, "repeat")).toBe(sheetHeight("half", 568));
+    expect(nearestSize(337, 667, "repeat")).toBe("half");
+  });
+
+  test("asking about a pair on a short phone leaves both the thumb keys and the composer visible", () => {
+    expect(sheetHeight("half", 568, "chat")).toBe(292);
+    expect(sheetHeight("half", 667, "chat")).toBe(348);
+    expect(sheetHeight("half", 844, "chat")).toBe(sheetHeight("half", 844));
+    expect(nearestSize(292, 568, "chat")).toBe("half");
+  });
 });
 
 describe("dragging", () => {

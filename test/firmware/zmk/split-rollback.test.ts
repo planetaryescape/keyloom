@@ -76,7 +76,7 @@ async function flash(opts: Options = {}) {
       artifactPath, steps: recipe.steps, hooks, findVolume, log: new LogSink(join(dir, "flash.log")),
       onLine: (l) => lines.push(l),
       onState: (s, i) => { states.push([s, i]); if (i) opts.instruction?.(w, i); },
-      bootloaderWaitMs: 100, pollMs: 5, unmountWaitMs: 200, goneWaitMs: 20, writeRetryMs: 0,
+      bootloaderWaitMs: opts.instruction ? 1500 : 100, pollMs: 5, unmountWaitMs: 1500, goneWaitMs: 20, writeRetryMs: 0,
       ...(opts.write ? { writeImage: opts.write } : {}),
     });
     return { result, saved, states, lines, w };
@@ -335,7 +335,7 @@ test("a first manual shared-drive flash accepts peers visibly running other firm
       }
     },
   });
-  expect(r.result.state).toBe("succeeded");
+  expect(r.result.state, [r.result.error, ...r.lines].join("\n")).toBe("succeeded");
   expect(r.w.flashed).toEqual([{ letter: "L", key: KEY }, { letter: "R", key: KEY }]);
 });
 

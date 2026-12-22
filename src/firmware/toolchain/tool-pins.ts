@@ -16,20 +16,38 @@ export type PinnedTool = { name: string; version: string; assets: Partial<Record
  * with GitHub's asset digest (and kanata's own `sha256sums`), and the program inside hashed with `shasum -a 256`. kanata's zips hold two
  * builds; keyloom takes the plain one, built without `cmd`, never `kanata_macos_cmd_allowed_*` (D-498).
  */
+export type PinnedDriver = {
+  name: string;
+  version: string;
+  url: string;
+  size: number;
+  sha256: string;
+  pkgName: string;
+};
+
+export const PINNED_DRIVER: PinnedDriver = {
+  name: "Karabiner VirtualHID driver",
+  version: "8.9.0",
+  url: "https://github.com/pqrs-org/Karabiner-DriverKit-VirtualHIDDevice/releases/download/v8.9.0/Karabiner-DriverKit-VirtualHIDDevice-8.9.0.pkg",
+  size: 2_598_583,
+  sha256: "bf2416f20094346fc5400a9b82a595ca857aa51d683ceed386f1c91b47663df8",
+  pkgName: "Karabiner-DriverKit-VirtualHIDDevice-8.9.0.pkg",
+};
+
 export const PINNED_TOOLS: Record<KeptTool, PinnedTool> = {
   kanata: {
     name: "kanata",
-    version: "1.12.0",
+    version: "1.13.0",
     assets: {
       arm64: {
-        url: "https://github.com/jtroo/kanata/releases/download/v1.12.0/macos-binaries-arm64.zip", size: 2_367_443,
-        sha256: "839769d189911b5881e11550eaa2039705213fb725865d088f5a2e3a6c10de32", archive: "zip",
-        member: "kanata_macos_arm64", binarySha256: "ca1f6c52c66f1486e21eb31eb0aa4e0d5248239ff3eea887ecb7ebb80caa133b",
+        url: "https://github.com/jtroo/kanata/releases/download/v1.13.0/macos-binaries-arm64.zip", size: 2_581_067,
+        sha256: "8bbf344c05708d2df5d3eb06d9a03758b92e56b97afeb24c3622da8870039407", archive: "zip",
+        member: "kanata_macos_arm64", binarySha256: "b4c1ee6cd5144861819a10612d044f9d0c6c0d95d0d0f9a8c72c98632a66f9a3",
       },
       x64: {
-        url: "https://github.com/jtroo/kanata/releases/download/v1.12.0/macos-binaries-x64.zip", size: 2_377_539,
-        sha256: "bdb8b2f7ae2a648336a2561c7c6c00a736cd76e012035df651114b304c5ffb01", archive: "zip",
-        member: "kanata_macos_x64", binarySha256: "c98b4d2e9edccc26a405a55183de880ce15a8d9087803951e80d487bba14a7bf",
+        url: "https://github.com/jtroo/kanata/releases/download/v1.13.0/macos-binaries-x64.zip", size: 2_597_816,
+        sha256: "355d6dc9bf97ef13b0fd14ba0d620549fc6d33ad6dc6aa39a511331901c16114", archive: "zip",
+        member: "kanata_macos_x64", binarySha256: "a45dfe3bd7a859636836e617ad54d3265c5c9b3205554aeaca4322913d5525a6",
       },
     },
   },

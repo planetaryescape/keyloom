@@ -6,7 +6,7 @@ import { ConfirmDialog } from "../configs/ConfigDialogs.tsx";
 import { Menu } from "../shell/Menu.tsx";
 import { RemapperSetup } from "./RemapperSetup.tsx";
 import type { SyncApi } from "./useSync.ts";
-import { autoSyncLine, settingsOpenFailure, syncLine, type SyncAction, type SyncLine, type SyncTone } from "./words.ts";
+import { autoPaused, autoSyncLine, settingsOpenFailure, syncLine, type SyncAction, type SyncLine, type SyncTone } from "./words.ts";
 import "./sync.css";
 
 const ICON = {
@@ -42,6 +42,7 @@ interface PillProps {
 function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRelease, onPutOn, onUndo, onOpenHistory }: PillProps) {
   const Icon = icon(board, line);
   const auto = autoSyncLine(board);
+  const paused = autoPaused(board);
   // Each action acts on the layout on screen when this is its board, and on the layout the keyboard is tracked against otherwise.
   const target = selected && layoutId !== board.layoutId ? { id: layoutId, name: layoutName } : { id: board.layoutId, name: board.layoutName };
   // System Settings that didn't open says so in the popover, which stays open for it (R9-01). The note belongs to the pane: once the pill
@@ -67,6 +68,7 @@ function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRe
     else if (id === "open_history") onOpenHistory();
     else void sync.syncNow(selected ? layoutId : board.layoutId);
   };
+  const requesting = sync.requestingLayout === target.id;
   const remapperDown = board.remapper === true && board.state.kind === "not_connected";
   return (
     <div className="sync-pill-group" data-selected={selected}>
@@ -102,28 +104,28 @@ function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRe
                 </details>
               )}
             </div>
-            {line.action === null ? null : <ActionItem action={line.action} primary onPress={(a) => press(a, close)} />}
-            {line.second === undefined ? null : <ActionItem action={line.second} primary={false} onPress={(a) => press(a, close)} />}
-            {line.third === undefined ? null : <ActionItem action={line.third} primary={false} onPress={(a) => press(a, close)} />}
+            {line.action === null ? null : <ActionItem action={line.action} requesting={requesting} primary onPress={(a) => press(a, close)} />}
+            {line.second === undefined ? null : <ActionItem action={line.second} requesting={requesting} primary={false} onPress={(a) => press(a, close)} />}
+            {line.third === undefined ? null : <ActionItem action={line.third} requesting={requesting} primary={false} onPress={(a) => press(a, close)} />}
             {paneProblem === null ? null : <p className="sync-note sync-note-problem" role="alert">{paneProblem}</p>}
             {board.remapper === true && board.needsMac !== true ? <RemapperSetup sync={sync} boardId={board.boardId} mode={remapperDown ? "setup" : "attention"} /> : null}
             {/* Off a Mac the MacBook can't sync at all, so it has no auto-apply to show or explain (D-673). */}
             {board.needsMac === true ? null : <>
-            {board.auto.proven ? (
-              <button type="button" data-menu-item className="menu-item" onClick={() => { close(); void sync.setPaused(board.boardId, !board.auto.paused); }}>
-                {board.auto.paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
-                <span className="menu-item-label">{board.auto.paused ? `Resume ${auto.name.toLowerCase()}` : `Pause ${auto.name.toLowerCase()}`}</span>
+            {auto.on || paused ? (
+              <button type="button" data-menu-item className="menu-item" onClick={() => { close(); void sync.setPaused(board.boardId, !paused); }}>
+                {paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
+                <span className="menu-item-label">{paused ? `Resume ${auto.name.toLowerCase()}` : `Pause ${auto.name.toLowerCase()}`}</span>
               </button>
             ) : null}
             <button
               type="button"
               data-menu-item
-              aria-label={`${auto.name} ${auto.on ? "is on. Turn it off" : board.auto.paused ? "is paused. Turn it off" : "is off. Turn it on"}`}
+              aria-label={`${auto.name} ${auto.on ? "is on. Turn it off" : paused ? "is paused. Turn it off" : "is off. Turn it on"}`}
               className="menu-item"
               disabled={!auto.canTurnOn && !auto.on}
               onClick={() => { close(); void sync.setAuto(board.boardId, !(board.auto.choice ?? board.auto.proven)); }}
             >
-              <span className="menu-item-label">{auto.name} {auto.on ? "is on" : board.auto.paused ? "is paused" : "is off"}</span>
+              <span className="menu-item-label">{auto.name} {auto.on ? "is on" : paused ? "is paused" : "is off"}</span>
               <span className="sync-switch" data-on={auto.on} aria-hidden="true" />
             </button>
             {auto.note === null ? null : <p className="sync-note">{auto.note}</p>}
@@ -161,12 +163,13 @@ function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRe
   );
 }
 
-function ActionItem({ action, primary, onPress }: { action: SyncAction; primary: boolean; onPress: (action: SyncAction) => void }) {
-  const Icon = action.id === "open_release" ? Hammer : action.id === "open_settings" ? Settings : action.id === "undo_change" ? Undo2 : action.id === "open_history" ? History : RefreshCw;
+function ActionItem({ action, requesting, primary, onPress }: { action: SyncAction; requesting: boolean; primary: boolean; onPress: (action: SyncAction) => void }) {
+  const waiting = requesting && action.id === "sync_now";
+  const Icon = action.id === "open_release" && !action.verify ? Hammer : action.id === "open_settings" ? Settings : action.id === "undo_change" ? Undo2 : action.id === "open_history" ? History : RefreshCw;
   return (
-    <button type="button" data-menu-item className={primary ? "menu-item sync-primary" : "menu-item"} onClick={() => onPress(action)}>
+    <button type="button" disabled={waiting} data-menu-item className={primary ? "menu-item sync-primary" : "menu-item"} onClick={() => onPress(action)}>
       <Icon size={14} aria-hidden="true" />
-      <span className="menu-item-label">{action.label}</span>
+      <span className="menu-item-label">{waiting ? "Requesting…" : action.label}</span>
     </button>
   );
 }
@@ -177,6 +180,7 @@ interface Props {
   layoutId: string;
   layoutName: string;
   boardId: string;
+  revisionId?: string;
   onOpenRelease: (buildId?: string) => void;
   onPutOn: (target: { id: string; name: string }) => void;
   onUndo: () => void;
@@ -215,33 +219,31 @@ export function openKeyboardStatus(): void {
 
 // One quiet line for the keyboard of the layout on screen (23#chrome-recedes). It opens to say why, what to do, and auto-sync.
 // Other connected keyboards show their light on their silhouette in the board switcher.
-export function SyncStatus({ sync, layoutId, layoutName, boardId, onOpenRelease, onPutOn, onUndo, onOpenHistory }: Props) {
-  const shown = sync.boards.filter((b) => b.boardId === boardId);
-  if (shown.length === 0) return null;
+export function SyncStatus({ sync, layoutId, layoutName, boardId, revisionId, onOpenRelease, onPutOn, onUndo, onOpenHistory }: Props) {
+  const board = sync.boards.find((candidate) => candidate.boardId === boardId);
+  if (board === undefined) return null;
+  const line: SyncLine = sync.live === false
+    ? { tone: "busy", label: "Reconnecting to keyloom", short: "Reconnecting", detail: "Waiting for the keyboard status.", action: null }
+    : syncLine(board, layoutId, revisionId);
   return (
     <div className="sync-status">
       {/* The pill is a button, so the change of state is announced from here. */}
       <p className="sr-only" role="status">
-        {(() => {
-          const mine = shown.find((b) => b.boardId === boardId);
-          return mine === undefined ? "" : `${mine.boardName}: ${syncLine(mine, layoutId).label}`;
-        })()}
+        {board.boardName}: {line.label}
       </p>
-      {shown.map((board) => (
-        <BoardPill
-          key={board.boardId}
-          board={board}
-          line={syncLine(board, board.boardId === boardId ? layoutId : null)}
-          selected={board.boardId === boardId}
-          sync={sync}
-          layoutId={layoutId}
-          layoutName={layoutName}
-          onOpenRelease={onOpenRelease}
-          onPutOn={onPutOn}
-          onUndo={onUndo}
-          onOpenHistory={onOpenHistory}
-        />
-      ))}
+      <BoardPill
+        key={board.boardId}
+        board={board}
+        line={line}
+        selected
+        sync={sync}
+        layoutId={layoutId}
+        layoutName={layoutName}
+        onOpenRelease={onOpenRelease}
+        onPutOn={onPutOn}
+        onUndo={onUndo}
+        onOpenHistory={onOpenHistory}
+      />
       <ReplaceForeignHost sync={sync} boardId={boardId} />
     </div>
   );

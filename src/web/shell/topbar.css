@@ -16,6 +16,21 @@
   gap: var(--space-5);
 }
 
+.topbar-start > .menu {
+  min-width: 0;
+}
+
+.topbar-start .nb-chip {
+  flex-shrink: 0;
+  max-width: 136px;
+}
+
+.topbar-start .nb-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .topbar-word {
   font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
@@ -24,6 +39,7 @@
 
 .topbar-home-btn {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: var(--space-2);
   background: transparent;
@@ -287,6 +303,50 @@
   }
 }
 
+@media (min-width: 901px) {
+  .topbar .sync-label {
+    max-width: clamp(180px, 100vw - 728px, 340px);
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1310px) {
+  .topbar-release {
+    flex: none;
+    padding-inline: var(--space-2);
+    white-space: nowrap;
+  }
+
+  .topbar-end:has(.topbar-release) .topbar-ask {
+    flex: none;
+    width: 34px;
+    justify-content: center;
+    margin-right: 0;
+    padding: 0;
+  }
+
+  .topbar-end:has(.topbar-release) .topbar-ask :is(kbd, .topbar-ask-text) {
+    display: none;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1220px), (min-width: 601px) and (max-width: 730px) {
+  .topbar-start:has(.nb-chip) {
+    gap: var(--space-2);
+  }
+
+  .topbar-start .nb-chip {
+    width: 36px;
+    height: 34px;
+    justify-content: center;
+    margin-left: 0;
+    padding: 0;
+  }
+
+  .topbar-start .nb-chip span {
+    display: none;
+  }
+}
+
 @media (max-width: 900px) {
   .topbar {
     min-height: 52px;
@@ -353,7 +413,7 @@
 .board-menu-trigger {
   background: var(--line);
   color: var(--ink);
-  max-width: min(28vw, 280px);
+  max-width: min(28vw, 280px, 100%);
 }
 
 .board-menu-trigger .board-switch-name {
@@ -394,7 +454,18 @@
 }
 
 @media (max-width: 600px) {
-  .board-menu-trigger { max-width: 48vw; }
+  .board-menu-trigger { max-width: min(48vw, 100%); }
+}
+
+@media (max-width: 380px) {
+  .topbar-start:has(.nb-chip),
+  .topbar-start:has(.nb-chip) .board-menu-trigger {
+    gap: var(--space-1);
+  }
+
+  .topbar-start:has(.nb-chip) .board-menu-trigger .silhouette {
+    display: none;
+  }
 }
 
 .board-menu-trigger .silhouette {

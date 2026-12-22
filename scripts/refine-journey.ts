@@ -86,10 +86,17 @@ async function until(what: string, expression: string, ms = 15_000) {
   throw new Error(`timed out waiting for ${what}. The page said: ${String(await js("document.body.innerText")).slice(0, 1500)}`);
 }
 const clickText = (text: string) => js(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes(${JSON.stringify(text)})); if (!b) return false; b.click(); return true; })()`);
+async function press(key: "Enter" | "Escape" | "Backspace") {
+  const windowsVirtualKeyCode = { Enter: 13, Escape: 27, Backspace: 8 }[key];
+  for (const type of ["keyDown", "keyUp"]) {
+    await send("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode, text: key === "Enter" && type === "keyDown" ? "\r" : undefined });
+  }
+}
+
 async function say(text: string) {
   await js("document.querySelector('textarea[aria-label=\"Message to keyloom\"]').focus()");
   await send("Input.insertText", { text });
-  for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: type === "keyDown" ? "\r" : undefined });
+  await press("Enter");
 }
 const idle = "!document.querySelector('.chat')?.dataset.streaming || document.querySelector('.chat').dataset.streaming === 'false'";
 const chatText = () => js("document.querySelector('.chat')?.innerText ?? ''") as Promise<string>;
@@ -115,14 +122,63 @@ async function journey(theme: string, width: number, height: number, record: boo
     const loaded = once("Page.loadEventFired");
     await send("Page.navigate", { url: `http://127.0.0.1:${APP_PORT}/?t=dev-token` });
     await loaded;
-    await until("the board", "document.body.innerText.includes('Layer 0')");
-    await js("[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Ask keyloom'))?.click()");
+    await until("the board", "!!document.querySelector('.peg-open, .topbar-ask')");
+    await js("document.querySelector('.peg-open')?.click()");
+    await until("the editor", "!!document.querySelector('.topbar-ask')");
+    await js("document.querySelector('.topbar-ask')?.click()");
     await until("the message box", "!!document.querySelector('textarea[aria-label=\"Message to keyloom\"]')");
   };
   try {
     await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
     await open();
+    if (!apply && !skip && !close) {
+      await until("model and prompts", "!!document.querySelector('.chat-model') && !!document.querySelector('.chat-empty .prompt')");
+      await until("empty composer has a disabled send button", "!!document.querySelector('.composer-submit:disabled')");
+      await shoot("empty", theme, width);
+      for (const [command, target] of [["settings", ".settings-agent"], ["history", ".history-panel"], ["library", ".library"], ["combos", ".combo-pane"], ["review", ".br-panel"], ["proposals", ".nb-proposals"]] as const) {
+        if (command === "history") {
+          await js("document.querySelector('.chat textarea').focus()");
+          await send("Input.insertText", { text: command });
+          await until("composer offers local history", "document.querySelector('.composer-submit')?.ariaLabel === 'History'");
+          await js("document.querySelector('.composer-submit').click()");
+        } else await say(command);
+        await until(command, `!!document.querySelector('${target}')`);
+        await shoot(command, theme, width);
+        await press("Escape");
+        await until("Escape closes " + command, `!document.querySelector('${target}')`);
+        await js("document.querySelector('.topbar-ask').click()");
+        await until("return to chat", "!!document.querySelector('.chat-model') && !!document.querySelector('.chat-empty .prompt')");
+      }
+      await js("document.querySelector('.chat textarea').focus()");
+      await send("Input.insertText", { text: "Why is typing slow?" });
+      await until("question stays in chat", "document.querySelector('.bar-commands [aria-selected=true] .bar-command-label')?.textContent === 'Ask keyloom'");
+      await shoot("question", theme, width);
+      await js("document.querySelector('.chat textarea').select()");
+      await press("Backspace");
+      await until("question cleared", "document.querySelector('.chat textarea')?.value === ''");
+      await js("document.querySelector('.chat-model').click()");
+      await until("model picker", "!!document.querySelector('.provider-picker')");
+      await press("Escape");
+      await until("focus returns to model", "document.activeElement?.matches('.chat-model')");
+      await js("document.querySelector('.chat .bar-more').click()");
+      await until("model menu item", "Array.from(document.querySelectorAll('[role=menuitem]')).some(b => b.textContent.includes('Model'))");
+      await js("Array.from(document.querySelectorAll('[role=menuitem]')).find(b => b.textContent.includes('Model')).click()");
+      await until("picker from More", "!!document.querySelector('.provider-picker')");
+      await press("Escape");
+      await until("focus returns to More", "document.activeElement?.matches('.bar-more')");
+      await js("document.querySelector('.stage button.cap')?.click()");
+      await until("selected key suggestions", "document.querySelector('.prompt')?.innerText.includes('Explain this key')");
+      await until("selected prompts fit above the composer", "Array.from(document.querySelectorAll('.chat-empty .prompt')).every(p => p.getBoundingClientRect().bottom <= document.querySelector('.composer').getBoundingClientRect().top && p.getBoundingClientRect().height >= 44)");
+      await shoot("selected", theme, width);
+      await js("document.querySelector('.prompt').click()");
+      await until("editable draft", "document.querySelector('.chat textarea')?.value.includes('this key') && !document.querySelector('.chat-empty .prompt')");
+      await js("document.querySelector('.chip-remove')?.click()");
+      await until("selection removed, draft kept", "!document.querySelector('.chip-remove') && document.querySelector('.chat textarea')?.value.includes('this key')");
+      await js("document.querySelector('.chat textarea').select()");
+      await press("Backspace");
+      await until("empty draft", "document.querySelector('.chat textarea')?.value === ''");
+    }
 
     if (close) {
       // A proposal, then a question that refines none of the proposals. Applying the proposal closes the question.
@@ -134,13 +190,18 @@ async function journey(theme: string, width: number, height: number, record: boo
       await until("the reply to end", idle);
       await clickText("Apply");
       await sleep(1000);
-      await js("[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Ask keyloom'))?.click()");
+      await js("document.querySelector('.topbar-ask')?.click()");
       await until("Closed", "document.body.innerText.includes('Closed, you applied another proposal')", 20_000);
       await shoot("after-closed", theme, width);
       transcript.push(`## Applying a proposal that the open question does not refine\n${await chatText()}`);
       return;
     }
-    await say(REQUEST);
+    if (apply) {
+      await js("document.querySelector('.chat textarea').focus()");
+      await send("Input.insertText", { text: REQUEST });
+      await until("send the request", "document.querySelector('.composer-submit:enabled')?.ariaLabel === 'Send message'");
+      await js("document.querySelector('.composer-submit').click()");
+    } else await say(REQUEST);
     await until("question 1 of 2", "/question 1 of 2/i.test(document.body.innerText)", 30_000);
     await until("the reply to end", idle);
     if (!apply && !skip) await shoot("after-first", theme, width);
@@ -150,7 +211,7 @@ async function journey(theme: string, width: number, height: number, record: boo
       await clickText("Apply");
       // The bar closes after an apply; the thread is there when it is opened again.
       await sleep(1000);
-      await js("[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Ask keyloom'))?.click()");
+      await js("document.querySelector('.topbar-ask')?.click()");
       await until("Skipped", "document.body.innerText.includes('Skipped, you applied the proposal')", 20_000);
       await shoot("after-skipped", theme, width);
       transcript.push(`## Applying while question 1 is open\n${await chatText()}`);
@@ -172,6 +233,8 @@ async function journey(theme: string, width: number, height: number, record: boo
     await clickText("Yes, F16");
     await until("the final proposal", "document.body.innerText.includes('Command–Shift is on the F16 key')", 30_000);
     await until("the reply to end", idle);
+    await until("the proposed key change is visible without opening Details", "document.querySelector('.proposal-compact[data-status=proposed] > .proposal-chips')?.innerText.includes('F16')");
+    await until("completed reply has a copy action", "!!document.querySelector('.msg-assistant:last-of-type .reply-copy')");
     if (!apply) await shoot("after-final", theme, width);
     if (record) transcript.push(`## After answer 2 (${ANSWER_2})\n${await chatText()}`);
 

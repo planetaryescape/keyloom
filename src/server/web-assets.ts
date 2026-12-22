@@ -49,7 +49,10 @@ function fromEmbeddedFiles(files: NonNullable<typeof index.files>): Map<string, 
 }
 
 async function fromInMemoryBuild(entry: string): Promise<Map<string, WebAsset>> {
-  const result = await Bun.build({ entrypoints: [entry], target: "browser", minify: true });
+  const result = await Bun.build({
+    entrypoints: [entry], target: "browser", minify: true,
+    define: { "process.env.NODE_ENV": JSON.stringify("production") },
+  });
   if (!result.success) {
     throw new Error(`web bundle failed:\n${result.logs.map(String).join("\n")}`);
   }

@@ -1,6 +1,6 @@
 # 11: Observability and evals
 
-Status: logs, recovery commands and eval harness built. The audit closeout adds apply logging, doctor credential checks and the two missing D-006 scenarios with offline oracle tests. Paid live evals and hardware checks were not run for this audit.
+Status: logs, recovery commands and eval harness built. The audit closeout adds apply logging, doctor credential checks and the two missing D-006 scenarios with offline oracle tests. Paid live evals and hardware checks were not run for this audit. D-738 later added four live benchmark scenarios with deterministic checks. [The results](../research/agent-benchmark/README.md) name the models and dates.
 
 keyloom calls a model and flashes hardware. Both need evidence when something goes wrong. "The agent suggested something odd" and "the keyboard stopped typing after a flash" are the two failures that matter, and both must be diagnosable from logs, not from memory.
 
@@ -48,7 +48,7 @@ bun test test/evals/vocabulary-oracles.test.ts
 bun run evals
 ```
 
-The second command safely skips live tests by default. `evals/provider.ts` requires **both** `KEYLOOM_LIVE_EVALS=1` and the selected provider's credential. `KEYLOOM_EVAL_PROVIDER=anthropic|openrouter|codex` selects it (default Anthropic); the credential is its environment API key, or a successful `codex login status`. `evals/bunfig.toml` keeps real flashing and real data blocked while permitting this explicit live gate; ordinary `bun test` additionally strips credentials. `bun run evals` runs from `evals/`, because Bun applies the `bunfig.toml` of the directory it runs in even beside `--config`, and the root one's preloads would strip the credential; to run one scenario, `cd evals && bun test ./scenarios/<file>`.
+The second command safely skips live tests by default. `evals/provider.ts` requires **both** `KEYLOOM_LIVE_EVALS=1` and the selected provider’s setup. `KEYLOOM_EVAL_PROVIDER=anthropic|openrouter|codex|openai` selects it (default Anthropic). Anthropic and OpenRouter require their environment key. Codex requires a successful `codex login status`. For `openai`, either `KEYLOOM_OPENAI_BASE_URL` or `KEYLOOM_OPENAI_API_KEY` opens the gate. A URL alone does not prove the server will accept the request. `evals/bunfig.toml` keeps real flashing and real data blocked while permitting this explicit live gate; ordinary `bun test` additionally strips credentials. `bun run evals` runs from `evals/`, because Bun applies the `bunfig.toml` of the directory it runs in even beside `--config`, and the root one's preloads would strip the credential; to run one scenario, `cd evals && bun test ./scenarios/<file>`.
 
 Only with separate permission to spend model credits, run through the shared local resource queue:
 

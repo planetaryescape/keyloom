@@ -102,8 +102,8 @@ describe("the agent remembers why", () => {
         return { blocks: [{ text: "Good to know." }] };
       },
       (seen) => {
-        expect(String(seen.body.system)).toContain("[tried and helped: needs a reason from BK before you undo it]");
-        expect(String(seen.body.system)).toContain('BK said: "I use it every day".');
+        expect(String(seen.body.system)).toContain("[tried and helped: needs a reason from the user before you undo it]");
+        expect(String(seen.body.system)).toContain('They said: "I use it every day".');
         return { blocks: [{ text: "Understood." }] };
       },
     ];

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { BoardChoice, FittingRevisionResponse, ImportResponse, LayoutDetail, LayoutSummary } from "../api/http.ts";
 import { ApiError, TOKEN_REJECTED, fetchLayout, fetchLayouts } from "./api.ts";
@@ -16,6 +16,7 @@ import { buildQuestion } from "./release/build-failure-words.ts";
 import { ReleaseHost, type ReleaseHandle } from "./release/ReleaseHost.tsx";
 import type { ReleaseStatus } from "./release/status.ts";
 import { useSync, type SyncApi } from "./sync/useSync.ts";
+import { autoPaused } from "./sync/words.ts";
 import { Viewer, type Arrival } from "./Viewer.tsx";
 import { KeyboardCollection } from "./keyboards/KeyboardCollection.tsx";
 import { KeyboardWelcome } from "./keyboards/KeyboardWelcome.tsx";
@@ -32,6 +33,8 @@ import { ConfirmDialog } from "./configs/ConfigDialogs.tsx";
 import { type GoBackRefusal, type MismatchAction, goBackRefusal, lookupFailedWords, mismatchActionOff, mismatchUnexpected } from "./shell/mismatch-words.ts";
 import { refusalProblem } from "./sync/useSyncToasts.ts";
 import { PutOnKanataSetup } from "./sync/RemapperSetup.tsx";
+import { FirstEditHint } from "./onboarding/FirstEditHint.tsx";
+import { OnboardingFinish, shouldStartOnboarding } from "./onboarding/OnboardingFinish.tsx";
 import type { FindingRepairDraft } from "../api/review.ts";
 
 // `gone` is a layout that isn't there (404), which no Try again brings back (R1-08); `waiting` is a keyloom that stopped answering,
@@ -84,6 +87,9 @@ export function App({ token }: { token: string }) {
   const [adding, setAdding] = useState(false);
   // A first-run import whose card still has the Karabiner edit or warnings to show (R11-01): the welcome stays up though a layout now exists.
   const [importHold, setImportHold] = useState(false);
+  const startedEmpty = useRef(false);
+  const [onboardingLayoutId, setOnboardingLayoutId] = useState<string | null>(null);
+  const [showFirstHint, setShowFirstHint] = useState(false);
   // Bumping this refetches the list; it backs the "Check again" and "Try again" buttons.
   const [attempt, setAttempt] = useState(0);
   // Where each keyboard stands against its layout's head; the server's engine does the work and this follows it (17).
@@ -140,13 +146,21 @@ export function App({ token }: { token: string }) {
     return () => controller.abort();
   }, [token, attempt, sync.lastLayoutUpdated]);
 
+  const showLayout = useEffectEvent((id: string, detail: LayoutDetail, sequence: number, signal: AbortSignal) => {
+    const commit = () => {
+      if (!signal.aborted && sequence === requestSequence.current) setView({ id, detail });
+    };
+    if (onWall || view?.id === id || view === null) commit();
+    else crossfade(commit);
+  });
+
   useEffect(() => {
     if (selectedId === null) return;
     const controller = new AbortController();
     const sequence = ++requestSequence.current;
     fetchLayout(token, selectedId, controller.signal)
       .then((detail) => {
-        if (!controller.signal.aborted && sequence === requestSequence.current) crossfade(() => setView({ id: selectedId, detail }));
+        if (!controller.signal.aborted && sequence === requestSequence.current) showLayout(selectedId, detail, sequence, controller.signal);
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted && sequence === requestSequence.current) setView((now) => now?.id === selectedId && "detail" in now ? { ...now, error: describe(error) } : { id: selectedId, error: describe(error) });
@@ -225,6 +239,8 @@ export function App({ token }: { token: string }) {
       </Shell>
     );
   }
+  if (layouts.length === 0) startedEmpty.current = true;
+  else if (!adding && !importHold) startedEmpty.current = false;
   if (layouts.length === 0 || adding || importHold) {
     return wrap(
       <Shell menu={{ ...controls, layouts, selectedId: selectedId ?? "", boardChoices, onSelect: (id) => { setSelectedId(id); setAdding(false); setImportHold(false); }, onImport: openImport }}>
@@ -232,7 +248,18 @@ export function App({ token }: { token: string }) {
           setup={setupBoard} onSetupOpened={() => setSetupBoard(null)} sync={sync} sources={layouts.map((layout) => ({ id: layout.id, name: layout.name, boardId: layout.boardId,
           boardName: boardChoices.find((b) => b.id === layout.boardId)?.name ?? layout.boardId, note: null }))}
           onImportHold={setImportHold}
-          onMade={(id, { proposals = false, review = false } = {}) => { setAdding(false); setImportHold(false); setImporting(false); setLayouts(null); setView(null); setCarry({ id, layerName: null, chatOpen: false, thread: null, proposals, review }); reload(id); }}
+          onMade={(id, { proposals = false, review = false } = {}) => {
+            const startGuide = shouldStartOnboarding(startedEmpty.current ? 0 : layouts.length);
+            startedEmpty.current = false;
+            setAdding(false);
+            setImportHold(false);
+            setImporting(false);
+            setLayouts(null);
+            setView(null);
+            setCarry({ id, layerName: null, chatOpen: false, thread: null, proposals, review });
+            if (startGuide) setOnboardingLayoutId(id);
+            reload(id);
+          }}
           onManage={(removed = false) => { setManageRemoved(removed); setManaging(true); }} onBack={layouts.length === 0 ? undefined : () => setAdding(false)} cardMemory={cardMemory} />
       </Shell>
     );
@@ -301,6 +328,27 @@ export function App({ token }: { token: string }) {
     );
   };
 
+  if (onboardingLayoutId !== null && summary.id === onboardingLayoutId) {
+    const board = boardChoices.find((choice) => choice.id === summary.boardId);
+    const boardName = board?.name.replace(/ keyboard \(ANSI\)$/, "") ?? summary.boardId;
+    const firmware = board?.firmware ?? (summary.boardId === "apple/macbook-ansi" ? "kanata" : "qmk");
+    return wrap(
+      <Shell menu={menu}>
+        <OnboardingFinish
+          token={token}
+          boardId={summary.boardId}
+          boardName={boardName}
+          firmware={firmware}
+          sync={sync}
+          onDone={() => {
+            setOnboardingLayoutId(null);
+            setShowFirstHint(true);
+            setOnWall(false);
+          }}
+        />
+      </Shell>
+    );
+  }
   if (onWall) {
     return wrap(
       <Shell fill>
@@ -349,37 +397,40 @@ export function App({ token }: { token: string }) {
   }
 
   return wrap(
-    <LayoutPage
-      key={shown.id}
-      token={token}
-      summary={shown}
-      detail={current.detail}
-      menu={menu}
-      boardChoices={boardChoices}
-      cardMemory={cardMemory}
-      sync={sync}
-      onHome={returnToWall}
-      onChanged={refresh}
-      arrival={carry !== null && carry.id === shown.id ? carry : null}
-      repairDraft={repairDrafts[shown.id] ?? null}
-      onRepairDraft={(id, draft, replace = false) => setRepairDrafts((current) => {
-        if (replace && current[shown.id] !== undefined) return current;
-        if (!replace && current[shown.id]?.id !== id) return current;
-        if (draft === null) {
-          if (current[shown.id] === undefined) return current;
-          const next = { ...current };
-          delete next[shown.id];
-          return next;
-        }
-        return { ...current, [shown.id]: draft };
-      })}
-      onCarry={(id, next) => {
-        setCarry({ id, ...next });
-        setImporting(false);
-        setSelectedId(id);
-        setOnWall(false);
-      }}
-    />
+    <>
+      <LayoutPage
+        key={shown.id}
+        token={token}
+        summary={shown}
+        detail={current.detail}
+        menu={menu}
+        boardChoices={boardChoices}
+        cardMemory={cardMemory}
+        sync={sync}
+        onHome={returnToWall}
+        onChanged={refresh}
+        arrival={carry !== null && carry.id === shown.id ? carry : null}
+        repairDraft={repairDrafts[shown.id] ?? null}
+        onRepairDraft={(id, draft, replace = false) => setRepairDrafts((current) => {
+          if (replace && current[shown.id] !== undefined) return current;
+          if (!replace && current[shown.id]?.id !== id) return current;
+          if (draft === null) {
+            if (current[shown.id] === undefined) return current;
+            const next = { ...current };
+            delete next[shown.id];
+            return next;
+          }
+          return { ...current, [shown.id]: draft };
+        })}
+        onCarry={(id, next) => {
+          setCarry({ id, ...next });
+          setImporting(false);
+          setSelectedId(id);
+          setOnWall(false);
+        }}
+      />
+      <FirstEditHint show={showFirstHint} />
+    </>
   );
 }
 
@@ -423,7 +474,7 @@ function LayoutPage({
   }, [geometry.keys, board.display]);
 
   const boardSync = sync.boards.find((candidate) => candidate.boardId === summary.boardId);
-  const autoSync = boardSync === undefined ? null : { on: boardSync.auto.on, paused: boardSync.auto.paused, onPause: () => void sync.setPaused(boardSync.boardId, true), onResume: () => void sync.setPaused(boardSync.boardId, false) };
+  const autoSync = boardSync === undefined ? null : { on: boardSync.auto.on, paused: autoPaused(boardSync), onPause: () => void sync.setPaused(boardSync.boardId, true), onResume: () => void sync.setPaused(boardSync.boardId, false) };
   // The shape of the board is kept for the next first load's skeleton.
   useEffect(() => {
     if ("keys" in rotated) rememberShape(summary.boardId, rotated.keys, board.hands.left);
@@ -464,6 +515,7 @@ function LayoutPage({
       head={detail.revision}
       boardName={board.name}
       boardRevisions={board.revisions}
+      boardSync={sync.live ? boardSync : undefined}
       autoSync={autoSync}
       onChanged={onChanged}
       onAskAboutBuild={(build) => setBuildQuestion({ id: crypto.randomUUID(), buildId: build.id, request: buildQuestion({ boardName: board.name, error: build.error, logTail: build.logTail }) })}

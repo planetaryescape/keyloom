@@ -1068,7 +1068,7 @@ D-486 asked the `docker` CLI for its context and knew four answers: Docker Deskt
 - **A context on another machine is not started from here.** `ssh://`, `tcp://` (other than loopback), `http(s)://` and `npipe://` come back as `elsewhere`, and the sentence names the address. A local socket from a tool keyloom has never launched comes back as `unknown`, naming the context and socket. Neither is guessed at; an invented command is worse than a sentence.
 - **No Docker at all is an install, not a start.** `dockerInstall(platform)` returns the command that works on this computer (`brew install --cask docker` on a Mac with Homebrew, `winget install --id Docker.DockerDesktop -e` on Windows, the distribution's page on Linux) and a lighter alternative. Build and flash shows the command and the link; `keyloom doctor` says the same sentence.
 - **An engine whose CLI never reached the PATH is a link, not an install.** A GUI launch, or an app that was never told to install its command line tools, leaves `/Applications/Docker.app` in place with no `docker` on the PATH. `dockerStatus` answers `cli-missing` with the `sudo ln -sf … /usr/local/bin/docker` line instead of telling the person to install what they already have.
-- **Verification.** Unit tests cover every signature and every sentence, and BK's Mac still resolves to Colima through `restart`. The `not-installed` callout with the Homebrew command and the remote-engine callout were driven through a real `keyloom serve` with fake `docker` and `brew` on the PATH (screenshots in [../research/docker-engine-start.md](../research/docker-engine-start.md#the-engines-keyloom-does-not-ship)). Docker Desktop, OrbStack, Rancher Desktop, Podman, Lima and the Linux services are matched by their documented sockets and started by their documented commands; none of them was launched on a machine that has them.
+- **Verification.** Unit tests cover every signature and every sentence, and BK's Mac still resolves to Colima through `restart`. The `not-installed` callout with the Homebrew command and the remote-engine callout were driven through a real `keyloom serve` with fake `docker` and `brew` on the PATH (screenshots in [../research/docker-engine-start.md](../research/docker-engine-start.md#the-engines-keyloom-does-not-ship-d-487)). Docker Desktop, OrbStack, Rancher Desktop, Podman, Lima and the Linux services are matched by their documented sockets and started by their documented commands; none of them was launched on a machine that has them.
 
 ## 2026-11-10 follow-up
 
@@ -1612,6 +1612,8 @@ After v0.10.1, BK asked us to "got through every feature of nickcoutsos' configu
 - **Principle (BK's CLAUDE.md):** "Don't ship features just because you can."
 
 ### D-106: The agent runs on one of three providers behind `AgentModel`: Anthropic, OpenRouter or Codex. (BK. Replaces D-031's "on the user's own key" for the provider choice)
+
+D-698 replaces the three-provider limit. The shared `AgentModel` interface remains.
 - **BK:** "use codex cli for AI I think it allow you to use codex sub with it's agent sdk if I'm not mistaken, we can use that. Also make it possible for me to use an openrouter api key".
 - **Context:** the Anthropic account behind keyloom's key ran out of credits ("Your credit balance is too low to access the Anthropic API"), which stopped the chat and the live evals.
 - **Research:** [../research/model-providers.md](../research/model-providers.md).
@@ -2449,6 +2451,9 @@ The brief for this part named D-240 to D-249, which the MacBook rung already hol
 - The screens talk to `/api/lab/...` routes in the `/api/configs` style (`src/api/lab.ts`, `src/server/lab-routes.ts`), one recording at a time (409 on a second). Their tests and demo use a scripted fake Moonlander over the real stream protocol (`test/helpers/lab-world.ts`); nothing touches a real keyboard.
 
 ### D-315: Configs and versions screens: the caption's switcher becomes "Config ▾", green is "on your keyboard", and History is told in versions. (Configs screens, Claude; comps approved by the coordinator for BK)
+
+Status update, 2026-12-12. D-697 moves the model control into the composer. D-695 replaces the default selection for short questions in the ⌘K rule.
+
 - The caption's layout switcher is the config switcher, renamed "Config", and lists only this board's configs, the one on the keyboard first with a green "On your Moonlander". Other boards are reached from the top bar's board switch, which now opens a board on the config its keyboard runs. The menu holds New config, Rename, Archive (refused for the one on the keyboard, and it says why), Archived (n) with Restore, and Import.
 - On a window under 620 px tall the caption keeps the config switcher and drops the line saying how to reach the layer (it used to drop the switcher), since the switcher is now the only way to another config.
 - Green means "on your keyboard"; amber stays "not on your keyboard yet". While the config on screen isn't the keyboard's, the sync pill's place reads "Editing X · Y is on your Moonlander" with "Put X on it", and one confirm puts it on (`/api/configs/:ref/use`). The line sheds words as the top bar narrows: below 1440 px it drops which config the keyboard runs (the confirm says it), and below 1120 px and on a phone it is the "Put on" button alone, the caption naming the config. The old "Put this layout on it" sync line, which asked the engine for a sync it refuses (D-303), no longer shows.
@@ -3664,3 +3669,443 @@ The words follow what each source is. `check` items come from the validator's st
 A finished review's lead read "keyloom checked corne's source when it was imported, …". An imported config takes the name its importer suggests, unless the person passes `--name`: ZMK uses the keymap file's stem (`src/firmware/zmk/source.ts`), QMK uses the source folder's name or the keymap JSON's own name (`src/firmware/qmk/source.ts`), and a Karabiner import is always `macbook-from-karabiner` (`src/firmware/kanata/karabiner.ts`). So the possessive could put a lower-case slug such as `corne` or `macbook-from-karabiner` in front of "'s", which reads as a typo. The lead now says "keyloom checked this config's source …" (`reviewHeadline` in `src/web/review/review-words.ts`). The config's name stays in the caption above it. The other leads use the name without a possessive ("Checking corne; …"), so they stay.
 
 Imported configs keep the suggested name. It comes from the person's own files, or from their `--name`, and a config can be renamed from its menu or with the CLI, so keyloom doesn't rewrite the name to look tidier.
+
+### D-692: Keep the saved key and its sync state together (2026-12-12)
+
+A saved layout can still differ from the keyboard. The key card now uses the same sync guidance as an applied proposal. The current layout and revision must both match before the card shows green. A manual edit marks the keys in the validator's diff. Undo clears the marks after the write succeeds. The saved action belongs to the revision so it cannot follow the user through Undo. This replaces the manual edit's success toast. A toast with an action stayed on screen after Undo in the [first pass](../research/ui-audit/key-light/README.md).
+
+The connector passes behind the other keys. Its mask uses the boxes the card already measures. The existing board geometry supports selection, phone halves, custom key outlines and layer lighting. The cap surfaces use CSS and the case keeps its SVG. A larger frame on Home gives a single board more space without changing the editor's key sizes. Two boards stack on a phone.
+
+### D-693: Start the Keebart Corne in black and keep the second action above each knob (2026-12-12)
+
+The five desk photos show a black rim, a separate graphite plate and low Choc caps. An inset plate uses one path per half. Drawing it as a second case gave it a second sidewall. The encoder's press stays in the centre. Its second action sits on the plate above the knob because the round edge clipped the label.
+
+This changes the first visit in D-319 for boards with a default case. The Keebart starts with that case and its stock caps. A stored colour or an explicit choice to follow the theme still wins. Other boards keep their previous defaults. The photos and personal layouts stay outside the repo.
+
+The [Corne lighting check](../research/ui-audit/key-light/README.md#the-corne-lighting-needed-a-separate-test) compares the plate, recesses, dial and cap faces against a desk photo. The board uses directional highlights and contact shadows. The enlarged key follows the cap colour or laptop deck even when the app theme differs.
+
+### D-694. Show who answers before the first message (2026-12-12)
+
+Status update, 2026-12-12. D-697 moves the model control into the composer. D-695 replaces the short-question default inherited from D-315 and adds Review and Proposals.
+
+The original menu hid the model well enough that someone already using ChatGPT asked if keyloom supported it. The conversation now shows its model and opens the existing picker. Settings offers the same choice for new conversations. D-111 still pins a conversation to its provider. This changes the menu placement in the P3 design and extends D-496.
+
+Codex reports a sign-in method when it knows one. A successful login with an unknown method says only that Codex is ready. Selecting ChatGPT in the picker offers installation when Codex is missing. The general setup screen still offers only the sign-in methods available on that computer.
+
+D-315 also covers exact commands for Settings, History, Library and Combos. They use the editor's existing actions and leave ordinary questions to the agent. A different config with the same name takes priority. The current config leaves the command available.
+
+### D-695. Keep short questions in chat. Replaces D-315’s default command selection and extends D-694’s destinations (2026-12-12)
+
+Enter used to open Typing lab for “Why is typing slow?” and offer to put a config on the keyboard for “Can I use Colemak?”. Both actions cleared the question. A question mark or a common English question opener now selects Ask. The command stays available with the arrow keys. The lab keeps its “how fast are my fingers” shortcut without a question mark.
+
+“Open review” and “open proposals” show existing work locally. Neither starts a review nor applies a proposal. Another config with the same name still takes priority.
+
+### D-696. Keep the Keebart Corne’s homing bars on the index keys (2026-12-12)
+
+The two raised bars in the desk photo mark physical keys 18 and 23, counting from zero. The bars stay on those keys across layers and remaps. Hide them for heat maps, wrapped labels, firmware fallbacks and filled editor corners so the text stays clear. Empty corner actions sit below the key (D-337) and leave room for the bar.
+
+### D-697. Keep the model beside Send and show small remaps before Apply (2026-12-12)
+
+The board and config identify the conversation. Its header opens past conversations and starts a new one. The composer keeps the active model beside the draft. Its button runs the same selected action as Enter and becomes Stop during a reply. This updates D-694’s model placement. Provider pinning and the local command rules stay the same.
+
+A key count alone makes readers open Details to see the actual change. The compact proposal shows up to four changes when the current evaluation supplies a printable pair for every saved slot in order. Longer lists stay in Details. The validator still decides whether Apply is available.
+
+After a manual edit, the key card keeps the previous and new legends together for the saved revision. A hollow marker distinguishes a saved change waiting for sync from a draft. This extends D-692 without changing when keyloom writes to hardware.
+
+### D-698. Keep each conversation on its chosen model server (2026-12-12, replaces the three-provider limit in D-106)
+
+This extends D-111 and D-496. Users can choose an OpenAI-compatible Chat Completions server in Settings, in the composer or through the CLI. Discovery never selects it automatically. The adapter uses the existing tool definitions and validator. It parses streamed events with eventsource-parser and accepts a complete JSON reply.
+
+A model ID can refer to different servers. Migration 24 preserves existing conversations and stores the base URL with each new compatible conversation. The system key store uses a separate account for each normalized URL. An environment key belongs to its paired URL, which defaults to https://api.openai.com/v1. Requests refuse redirects. Only loopback servers can use HTTP.
+
+Some servers omit model discovery or accept requests without a key. Saving checks the URL and model fields. The first message tests the connection.
+
+### D-699. Keep the physical key under the pointer (2026-12-13)
+
+D-265 still applies to layer changes. A remap lifts a copy of the selected cap into the editor. A swap sends the two faces along opposite arcs. A copy leaves the original in place. The buttons keep their positions and focus. The next input stops the lift. With reduced motion the editor skips the lift and the arcs.
+
+Give the pointer preview its own position. The board used to update untouched keys on each move. Inspect still follows the pointer. Hover changes the reflected light. Keep that highlight in place and change its visibility. Creating a new one on each key made the browser lay out the page 28 times on a trip from Q to P and back. Only a press or drag asks the browser to keep each key on its own layer, so it can move a target without repainting its neighbours. The Glove80 draws a different slope on each column of the well. LEDs fade from the old colour to the new one so the browser can reuse the blur. When the colour changes again, both fades start together.
+
+### D-700. Show both ends of a move before it lands (2026-12-13)
+
+This extends D-337. Label Swap, Copy and Paste on the card. Show the copied binding when a user picks another key. Choosing Swap frees the board for the second pick, even on another layer or the other half. Keep Cancel in view. When a plain letter has one plain match, the draft can also offer a swap. If the letter appears twice or carries extra actions, let the user pick the two keys.
+
+During a drag show the source, action and target. Changing Option while the pointer rests changes the preview. Commit the last previewed action on release. Some pointer events lose the modifier on the way up. On touch, hold before dragging so a swipe still changes halves. Escape, cancellation and a changed editing context leave the layout alone.
+
+### D-701. Accept Enter while a draft is waiting for its check (2026-12-13)
+
+A quick typist could press Enter before the 250 ms delay expired and get no save. Start the check immediately or wait for its one outstanding result. Only a check that passes for the same open draft, layout and revision can finish that save. A warning needs a second decision. The server still validates every write under D-014.
+
+If the change would remove the last Q, the footer says “You’d lose Q”. The link focuses the explanation so a second Enter cannot choose Drop. A swap keeps both letters. The review marker can use two lines on a phone so a warning can name the risk.
+
+This extends D-604. Size the key list to the space above the footer and follow the active choice as the user moves with the arrow keys. On short screens a single category menu makes room for more keys.
+
+### D-702. A saved key and a verified keyboard have different lifetimes (2026-12-13)
+
+This extends D-692 and D-697. Keep the saved revision, Undo and the next action together after the editor closes. Only a live report for the matching layout and revision can turn the changed key green. Undo withdraws a success notice even if the next device report has yet to arrive. Name each step during a write. If the connection drops, keep the edit and remove the claim that it reached the keyboard.
+
+Use the existing sync decision for Sync now and Retry sync. Offer them for a proven firmware board when that decision permits it. Keep first setup, recovery instructions and Mac remapping on their existing paths. A pending request cannot send a second write.
+
+### D-703. Resolve clear keyboard requests locally (2026-12-13)
+
+Ask can open Review and Typing lab without a provider. The phrases “swap Q and W” and “copy Q to W” need two unique labels on the current layer. “Swap these” needs two selected positions. Show the direction and ask for confirmation. The same checks apply as for a pointer move. Keep the message if the user backs out.
+
+A current review can open an affected key for editing. After a change, retire the old repair controls. Planning a repair keeps one editable request with the chosen model and a separate decision to send it. This extends D-479 and D-697.
+
+### D-704. A request to watch typing opens the choice of passage (2026-12-13)
+
+Recording starts only when the person chooses Start listening. The prompt follows the server’s passage steps, including holds. Local highlighting and Backspace help the person follow the text. The existing analysis judges the recording. Raw typing stays out of model requests.
+
+If focus leaves before Start returns, discard the late recording. If the answer is lost, keep a visible way to stop and discard it, even outside the lab. Block another start until the outcome is clear.
+
+### D-705. Keep setup out of an active edit (2026-12-13)
+
+This narrows D-336. If another keyboard arrives during an edit, review, conversation or practice session, let that task keep the space. After Not now, the setup button still names the keyboard when the phone hides its label.
+
+### D-706. Bundle the production JSX runtime on both serve paths (2026-12-13)
+
+The installed Mac binary shipped development checks in its editor bundle. Select the production runtime explicitly for the served editor and the standalone build. Test the generated script for development calls. Keep the development fixtures separate.
+
+### D-707. Mark the second press at the measured instant (2026-12-13)
+
+Subtract the overlap from the first key’s hold time. Put a point there for the second key. The readout has no release time for it. When there is no measured overlap, leave out the point. Put the times in words as well.
+
+Show the misfires before and after each proposed change, including any new ones. Let the person read the explanation, try the change or return to the exact suggestion they opened. Keep the result available after a decision.
+
+### D-708. Let the first combo time out in the command line too (2026-12-13)
+
+D-286 gave Typing lab a running QMK clock. The command line still put the first press at zero on that clock. The same saved layout produced Shift on the first S and D pair and letters on the next two. The [original recording check](../research/spikes/S53.md) explains how a combo timer stays unset at zero.
+
+Give the QMK emulator 100 ms before the first press by default. Subtract that time when reporting events so a press still starts at 0 ms. Keep explicit lead times, including zero. The workload check keeps its full second. The change affects the emulator only.
+
+### D-709. Let the person name a key as they see it (2026-12-15)
+
+This extends D-703. Ask accepts a printed symbol, a key name such as Left Arrow and the spelling a board uses. Match each source on the current layer. A second match rules out a direct command, even if the first match is nearer. A person can still point to the exact keys. Questions and requests with several steps keep the conversation path under D-695.
+
+“Change Q to Escape” opens the ordinary key editor with a draft. A tap can change while its hold and timing stay exactly as saved. Leave a modified tap, macro or other action that needs interpretation to the editor or conversation. Never treat a request for a change as permission to save one.
+
+### D-710. Show what a copy would replace (2026-12-15)
+
+This extends D-700 and D-701. In Ask, show the source and destination on the board while the person types. In the preview, put each proposed legend on the cap that would receive it. Check the proposed copy before offering to save it. If it would lose the last way to type a character, name the loss. Offer a swap to keep both functions. An explicit drop and the replacement belong to one checked change, so one Undo restores the original.
+
+Keep the choice on **Not now** through a retry. Holding down Enter must never step through two decisions. If the layout changes, retire the old preview. The server still checks every write against the current revision.
+
+### D-711. Keep unfinished edits on their original keys (2026-12-15)
+
+This extends D-317. Ask lists unfinished edits, including a hold that still needs a modifier. Each link takes the person back to that key and layer. Keep their reason and choice of timing with the draft. Discard clears both. Only complete bindings and their encoder actions can travel with a message.
+
+The same editor and composer stay mounted when a window moves between the side panel and the bottom sheet. Keep the text, cursor, selection and open confirmation. Read an edit from the last render React committed. An interrupted render cannot contribute a new draft.
+
+### D-712. Follow the edge of the lifted key (2026-12-15)
+
+This extends D-699. The connector meets the visible edge of the key after rotation and lift. Use the same outline for the lit area around a dial, an angled thumb key or a trackball button. The enlarged key and the small examples in Ask take their finish, light and markings from the physical position. On a pointed key, put the tap below the peak and move extra actions outside the cap when they need more room.
+
+Reserve space for the card and the selected key as the window changes size. While previewing a swap, keep both actions visible in the card even if a narrow window cannot show both ends of the keyboard. A phone keeps the selected key above the sheet.
+
+### D-713. Removing an earlier session cannot hide a live recording (2026-12-15)
+
+This extends D-704. A reply about a past recording can change the list of sessions. Only a recording action can end the listening screen. A late list keeps new results and omits sessions deleted while the request was running.
+
+Show the three newest sessions first. Let the person reach every older session, including incomplete ones. Before deleting one, name the passage, time and duration. Focus **Not now**. Delete removes the trace, typed text and analysis on this computer. Existing proposals stay. Keep the row and explain the failure if the server refuses.
+
+### D-714. The words on a button work in Ask (2026-12-15)
+
+This extends D-695 and D-703. “Review this config” opens the existing findings. “Review my layout” stays in the conversation so the person can ask for advice. “Sync now” opens Keyboard status. For a different config it opens the same confirmation as **Put on**. Asking for status alone leaves the current config and its drafts open.
+
+Moving focus must never turn one keypress into two decisions. Opening a menu can put focus on **Sync now**. Holding Enter used to activate it. A fresh press is required.
+
+### D-715. Show the swap on its own (2026-12-15)
+
+This extends D-700, D-709 and D-712. One remap can remove a letter that swapping would keep. While the person points at or focuses **Swap**, show both results in place of the remap controls and warning. Keep the draft, its scroll position and the button in place. Each key travels around the other. Reduced motion shows the result immediately.
+
+On a touch screen, hold for the same 380 ms as a key drag to preview. Lifting after a hold, moving away or cancelling leaves the draft alone. A tap saves the swap. Undo returns both keys.
+
+Choosing a physical key identifies the source, even if another key has the same tap. The editor needs a single matching destination and two plain key actions to offer an exchange. A request that names both keys in Ask still needs two unique matches.
+
+### D-716. Let the person point to a match (2026-12-15)
+
+This extends D-267, D-709 and D-710 and replaces the last sentence of D-715. Two matches rule out a direct command. Ask marks the candidates on the current layer and shows each key beside a map. The person can pick a marked key on the board or in the list. Resolve the source first and then the destination. Back restores the first choice. A selection that already identifies the named key settles that question. A key inherited from another layer still rules out a named edit.
+
+With two keys selected, “copy” asks which one to keep. The preview identifies the original and shows what the other key will do. A modifier with two possible sides needs an explicit choice. The cap keeps its symbol, while the title and save button name the chosen side. Holding Enter cannot make another choice. The usual checks still decide whether the edit can be saved.
+
+### D-717. Name a hold once when only the tap changes (2026-12-15)
+
+This extends D-692 and D-711. When the key keeps the same hold, show the original tap and the proposed action together. For example, “Esc → R, or hold for Control”. The button says **Change tap to R**. Show both full actions if the hold or its timing changes. Leave room for the modifier controls and the save label on short screens.
+
+### D-718. Show where both keys are during a swap (2026-12-15)
+
+This extends D-712 and D-715. Each cap in the preview gets a small map with its physical position marked. Swapping changes the action at that position. The map stays still. Even when only one half fits, the person can see which key on the other half would change.
+
+When both keys are visible on the same side of the card, order the two lines by their angle from a common point on the edge. The lines can then spread apart without crossing. A key outside the window has no line.
+
+### D-719. Keep a modifier’s name and side through Undo (2026-12-15)
+
+This extends D-267, D-312, D-715 and D-716. A single modifier can be stored as a key code or as an action. Both forms can participate in a swap. Match the side, require one destination and exchange the original bindings. Leave shortcuts, multiple modifiers and holds to an explicit two-key choice.
+
+Ask, the key card, the key’s accessible name and History call a single right Option key “Right Option”. The keyboard keeps its ⌥. Advanced view and the saved revision retain the firmware spelling.
+
+### D-720. Ask shows the layers where an edit would work (2026-12-15)
+
+This extends D-709, D-710 and D-716. On Corne, “Swap Left and Right” makes sense on Nav. If a named key is missing from the current layer, show the layers where the whole request works. Choosing one keeps the message and returns focus to it. The person can then pick a key, open a draft or preview the move. Switching layers never saves an edit.
+
+Use the current layer first. Respect a selection and leave unfinished work alone. Skip layers with inherited matches or no usable choice. When no layer fits, name the missing key and say how to select a position. Questions and requests with several steps stay in the conversation.
+
+### D-721. A live preview should keep pace with typing (2026-12-15)
+
+While Ask is open the browser can draw each key separately. Finishing “Right Option” can change the preview several times. Repainting a whole curved board each time made the next letter wait. Close Ask and the extra drawing layers go away.
+
+Use the editor’s current mode to place the board and sheet. Searching the whole workbench for the active panel forced the browser to check styles across the keyboard on each input. Let the browser grow the message box to fit. Keep the measured height for browsers that need it.
+
+The [before and after checks](../research/ui-audit/key-workshop/README.md) cover D-699 through D-721.
+
+### D-722. The CLI can control work in the running app (2026-12-15)
+
+A second process cannot cancel an in-memory build or select a key in an open editor by reading SQLite. Keep the standalone commands. Add `keyloom live` for the session that owns the work. It reads the selected directory's server record and uses the existing authenticated loopback routes. It never starts a second sync engine. The [CLI guide](10-cli.md#control-a-running-keyloom-session) covers discovery, input and results.
+
+The server assigns a separate ID to each connected page. A window accepts a fixed set of actions on numbered controls. The CLI cannot send scripts. Each inspection invalidates the old targets. A disconnect or timeout ends the request without replaying it. The caller checks the result before retrying. These controls belong to the local CLI. They add no tools to the chat agent.
+
+### D-723. A saved key keeps its place through Undo and sync (2026-12-15)
+
+A local save can finish while the keyboard is writing an older layout. Track the revision and the affected keys together, including both ends of a swap and the keys in a combo. Share a pending sync request across controls. Only confirm the batch when the keyboard reports that revision. Undo and Redo restore the earlier marks.
+
+### D-724. Show what a key does before replacing it (2026-12-15)
+
+Copying onto the only key for an action can lose it. Offer a checked swap where possible. Show the loss before replacing or removing a combo. Keep independent edits from another window and ask which value to keep when both windows change the same field.
+
+### D-725. Ask and the layout use the same keys (2026-12-15)
+
+Look up the actual gesture, layer, combo or encoder turn before showing how to press a shortcut. Keep the draft local until the person chooses what to do. A request for typing help opens the exercise choices. Only the separate recording control starts listening.
+
+### D-726. Check the saved layout when a full review is missing or old (2026-12-15)
+
+An older review can point at keys that have moved. Run local checks on the saved revision, share hidden findings across views and keep older recommendations out of current results. Leave blank imports alone while they await a copy. Review contract 2 also retires the warning about same-hand rolls for Kanata profiles that already treat them as taps.
+
+See the [editor and Ask checks](../research/ui-audit/revision-feedback/README.md) for D-723 through D-726.
+
+### D-727. Show the whole cost of a home-row fix before saving it (2026-12-20)
+
+A quick F followed by G can send Shift+G. Show what the pair will type and explain the extra wait for a one-handed shortcut. Offer a local change only when the validator clears the selected hint without losing or displacing another action. Check the hint, revision and exact operations again in the save transaction. A second window can hide a hint without changing the revision.
+
+Keep separate [ZMK profiles](https://zmk.dev/docs/keymaps/behaviors/hold-tap#positional-hold-tap) for the two hands. Preserve existing restrictions and allow no new trigger positions on a restricted profile. A hold-preferred profile can decide before the interrupting key is released. [ZMK's implementation](https://github.com/zmkfirmware/zmk/blob/main/app/src/behaviors/behavior_hold_tap.c#L674-L716) explains why waiting for release can make the position check too late. Review contract 3 retires results that missed that case, including profiles with [the default flavour](https://github.com/zmkfirmware/zmk/blob/main/app/dts/bindings/behaviors/zmk,behavior-hold-tap.yaml).
+
+[Tap unless interrupted](https://github.com/zmkfirmware/zmk/blob/main/app/src/behaviors/behavior_hold_tap.c#L293-L311) also decides on press. Warn when the position check comes too late. Leave that profile for manual review because waiting out its timer would send a tap. Reserve names found in the imported source before naming a new profile.
+
+The CLI requires the hint ID even for one hint. Keep the whole checked edit inside `rollPreview` on the wire. Older servers ignore unknown fields in ordinary edits, so a single extra field would let them write without checking the hint.
+
+Keep [Kanata's decision point](https://github.com/jtroo/kanata/blob/main/docs/config.adoc#defhands-and-tap-hold-opposite-hand) when changing the affected letters. [QMK chordal hold](https://docs.qmk.fm/tap_hold#chordal-hold) applies across the layout. List the actual tap-holds by layer and leave custom handedness rules alone. See the [four-board checks](../research/ui-audit/roll-repair/README.md).
+
+### D-728. Keep the other keys readable while editing one (2026-12-20)
+
+You need to see the other key before you can swap. Put the light behind the keyboard and draw the selected outline against the key face. On a Mac, use Command and Option in the card as on the keys. Keep firmware names in Advanced.
+
+Give the card's connecting line its own light state. Setting that state above the keyboard made the browser recalculate styles across the board on every change. A key can reuse its drawing while its labels, position, appearance and state stay the same. Its controls must still respond to the latest selection and visible half.
+
+When a letter would disappear, show the choices directly under the key so the footer leaves both in view. Offer to move it before dropping it. Either choice stays in the draft. After Drop or Keep it, return focus to the card so Enter still works. See the [four-board checks](../research/ui-audit/key-response/README.md).
+
+### D-729. Swap the letters and keep the holds under the same fingers (2026-12-20)
+
+Someone who wants P on the home row may still want Command under their left middle finger. Keep dragging and **Swap** as whole-key exchanges. Offer **Swap taps** for a simple tap edit with one matching partner and no other edits to either key. Ask can preview both choices. Show where each tap goes and keep each hold visible.
+
+Use a distinct `swapTaps` operation. A server that only understands whole-key swaps must reject a request to swap taps. Read both bindings from the checked revision, exchange the two plain key codes and keep each hold and timing profile. Validate both changes together. Save them as one revision with one Undo. See the [before and after layouts](../research/ui-audit/swap-taps/README.md).
+
+The installed CLI and desktop can be on different versions during an update. Store the results as two marked assignments in the same change set. Compute them at the point of the exchange, including earlier operations on those keys. A reader on 0.90.1 can list the change, reopen the conversation, apply it and undo it. The current reader recognises the pair as one tap swap. Reject an incomplete pair.
+
+### D-730. Show what a saved layout can tell us before recording (2026-12-20)
+
+A person asking for help with typing can learn something from a saved layout even when Keyloom cannot measure a key press. Keep explicit watch requests local. For a MacBook, explain the missing timing data and offer **Review saved layout**. For a keyboard that supports recording, open the exercise picker. Only **Start listening** starts a session. Keep earlier sessions and the saved review available on a phone.
+
+Ask shows the same first finding as the board. To illustrate a home-row hint, check the saved bindings again and pick two neighbouring letters from the same hand. Skip combinations and keys that could give a misleading example. A higher-priority problem takes precedence. A dismissed or outdated finding gives no example. Keep the words and keys still for reduced motion. See the [typing review checks](../research/ui-audit/typing-review/README.md).
+
+Keep the keyboard in view while reading results and trying the fix (D-314). Let the person compare the keys that misfired with every binding the change would affect, grouped by layer. The chart follows the two key presses once. Keep the times visible when the replay ends or motion is off. A replay predicts what the settings would have done in that session. Apply saves the change to the layout. Sync is a separate step.
+
+### D-731. Check the completed write before trying another (2026-12-20)
+
+A keyboard can disappear after the last byte while keyloom waits for it to restart. Retrying on reconnect in that case can flash the same build twice. Keep an unfinished transfer eligible for its usual recovery. When a completed write ends with `not_confirmed`, offer **Verify…** for the matching saved revision. The command line gives the same check with `keyloom flash --check <flash>`.
+
+Read the recorded flash and build together. If either ID differs, cancel the read or let the person try again. Only count a successful check of that flash when the connected board reports the expected build. A missing half, a later build, or a different failed attempt still needs its own answer. Keep the original failed sync in history.
+
+The outline in the saved card marks the keys that still need syncing, including shared timing edits and repeated changes. An Undo that stays local restores the earlier marks. [See the simulated reports](../research/ui-audit/key-delivery/README.md).
+
+### D-732. Repeat a change from the selected keys (2026-12-20)
+
+The selection bar offers **Repeat…** after a key edit. The same preview opens from Ask. Show the actual caps and the affected positions before saving. Repeat a hold without changing the tap, or copy the new binding when the original edit replaced the key (D-061).
+
+When a letter would disappear, ask where to move it or whether to drop it. Moving it can displace another letter. Apply the same rule to that letter. Keep the only way into a layer (D-113). Every choice invalidates the previous check. Save the repeated bindings, moves and agreed drops together so one Undo restores the whole selection and leaves the previous edit alone. [See the selection checks](../research/ui-audit/repeat-selection/README.md).
+
+### D-733. Show a way back through a held layer (2026-12-20)
+
+The Glove80 sample has no key on Magic that goes straight to Base. Its left thumb Space still opens Nav, where 3 goes to Base. Calling Magic a dead end sent people to edit a layout they could already use.
+
+Keep the direct return check for changes and transfers. When the [saved ZMK bindings](27-board-review.md#return-to-base-with-two-keys) support a two-key route, show both keys and the order to press and release them. Ask can answer the question locally. A saved warning uses its own revision for the wording and keeps its identity and dismissal. Leave the layout, sync and device alone.
+
+### D-734. Copy the hold and keep the tap (2026-12-20)
+
+D types D when tapped and acts as Control when held. To put Control under W too, choose **Copy** on D then **Paste hold…** on W. The W stays. Both keys now share the same timing profile, so a later edit to that profile affects both. Show that link before saving. Keep **Paste** and the clipboard shortcut for whole keys.
+
+Use a separate `copyHold` operation. The validator reads both slots and checks the result on that board. If the base revision changes, check the timing at each copy and at the end of the proposal. A swap before the copy can change which profile a key uses. On QMK, removing a profile override after the copy can make the hold depend on the board’s tapping term. A change to an inherited setting needs another preview too.
+
+A selection can include a blank key or one with the same hold and timing. Show which keys will stay as they are. Save only the changes and any drops the person agreed to in one revision. An older server rejects an unknown operation. An older reader can still show the saved destination binding (D-729).
+
+An older CLI can apply a pending proposal from the same database as the desktop app. Storing only the destination would let it miss changes to the source and timing. Put the original source, profiles and inherited settings before the assignments. For an absent setting, keep the firmware default. Older versions list those values as operations and compare them with the current layout before writing. On a match they leave the layout unchanged. The current version recognises the marked checks, shows the copy and removes the checks when it applies the proposal. An edit from the key card goes straight to history without them.
+
+[Compare the preview and the saved keys](../research/ui-audit/copy-hold/README.md).
+
+### D-735. Leave room to tap the keys on a short screen (2026-12-20)
+
+On a screen 480 pixels wide and 320 tall, the Glove80 thumb keys fell below the layer buttons. Between 480 and 569 pixels wide, a short screen now gives the keyboard 306 pixels and puts the layers, view controls and save confirmation on the right. The layer list still scrolls when it needs to. The key card has its own width limit. On the MacBook, make room for the hold legend by moving the tap up inside the key. Keep both labels at or above the minimum font size.
+
+On a touch screen a mouse can point straight at a small key. When a finger takes over, the press can land on that key and the click on the larger touch target that just came back. Remember the input and previous focus at the press so the first tap opens the chooser (D-687).
+
+[Compare the same Glove80 on a short screen](../research/ui-audit/copy-hold/README.md#the-layer-buttons-no-longer-cover-the-thumb-keys).
+
+### D-736. Only Start listening can start an exercise (2026-12-20)
+
+After a refused start, **Try again** could send the old passage even if the person had edited it. The button could also appear in a narrow window or after a failed deletion. Keep one way to start recording in the lab. It uses the visible exercise and ignores a held Enter key. A retry for loading sessions only reloads the list and passages.
+
+If the keyboard disconnects, show how to reconnect it and offer **Review saved layout**. That review needs no key presses. If another window ended a recording before Stop arrived, restore the exercise so the person can choose whether to start over. Closing the lab clears the exercise text. See the [recovery checks](../research/ui-audit/typing-review/README.md#losing-usb-leaves-the-saved-review-available).
+
+### D-737. Catch missing essential keys, prioritise findings, remove user assumptions and compare typing sessions (2026-12-20)
+
+Local review previously checked structural errors and empty keys, but stayed quiet when a saved typing layout had no reachable Enter, Space, Backspace, Shift, Escape or missing letters such as Q. For any layout that reaches at least 18 of 26 letters (excluding trackballs, numpads and macro pads), `reviewChecks` now flags missing essential keys as dismissible problems (`missing_enter`, `missing_space`, `missing_backspace`, `missing_shift`, `missing_escape` except where kanata already raises `remapper_lockout`) and missing letters as a dismissible hint (`missing_letters_<letters>`), recognising modelled bindings, macros, combos and understood native one-shot modifiers. Findings are sorted deterministically by user impact so build blockers, layer traps, unreachable layers and missing essential keys appear ahead of lower-stakes hints such as empty keys.
+
+All model-facing prompts, review prompts, tool descriptions and outputs are now user-neutral rather than assuming a single named user ("BK"). Legacy priorities stored with `"stated by BK"` remain recognised on read, while new priorities store `"stated by the user"`.
+
+Ask's local command matcher and default selection now route natural review phrasings ("What's wrong with my config?", "Audit my keymap", "Can you review my config?", "Anything wrong with this keyboard?") and typing-observation phrasings ("Observe my typing and tell me what to fix", "Can you check how I type?") straight to Board review or the Typing lab while keeping negative controls in chat. `open_view` now supports `"review"` alongside `"history"`, `"lab"`, `"decisions"` and `"settings"`.
+
+When two or more analysed typing sessions exist for a layout, `typingFindings`, `labReadout` and `showReview` compute a before-and-after comparison (misfire and total-error counts, whether the layout revision changed, and `improved`, `unchanged` or `regressed` verdict) without exposing raw keystrokes or typed text. System prompts also include compact summaries of recorded apps and habits, local typing counts, and due outcome follow-ups so the agent can quantify improvements or recommend reverting a regression.
+
+### D-738. Add instant static ergonomics, per-layer usage heatmaps and a deterministic live agent benchmark (2026-12-21)
+
+Every typing layout now gets a pure static ergonomic summary (`src/validation/ergonomics.ts`) without requiring a model call or a typing recording. `analyseErgonomics` computes left/right hand balance, per-finger workload, pinky share, same-finger bigram share with the top conflicting letter pairs, awkward common shortcuts where a modifier sits on only one hand and shares a finger with C, V, X, Z, A, S, F, W or T, and a per-layer normalised usage heatmap. Non-typing boards with fewer than 18 reachable letters return `null`, so trackballs and macro pads stay free of false alarms.
+
+`reviewChecks` turns high-signal ergonomic issues into dismissible hints: `awkward_shortcut`, `pinky_overload` (at or above 22% pinky share) and `same_finger_hotspots` (at or above 9% same-finger bigrams). Healthy QWERTY layouts and the Moonlander `synchronized` fixture raise zero ergonomic alarms.
+
+Each layer heatmap defaults to estimated weights from standard English/coding letter frequencies and layer key weights. Once a layout has at least 20 recorded key presses in `typing_sessions`, `observedBaseCounts` (`src/app/lab-read.ts`) switches the base-layer heatmap to observed press counts per physical key without reading raw typed text or sequences. The editor exposes a **Heatmap** toggle beside the layer strip (`⌥U`) and through Ask (`"heatmap"`, `"usage heatmap"`, `"key usage"`), while Board review, `get_review` and `keyloom review` surface the hand balance, pinky load, same-finger rate and per-layer usage share.
+
+`evals/scenarios/agent-quality-benchmark.eval.test.ts` defines four repeatable live scenarios with deterministic output checks (no LLM judge): restoring missing Enter and Q on a broken Corne, clearing a solo pinky Command+Z conflict on an empty thumb key, answering a before-and-after typing regression honestly with revert guidance, and producing zero local or agent false alarms on a Ploopy A+ trackball. Measured results and the tool comparison live in [../research/agent-benchmark/README.md](../research/agent-benchmark/README.md).
+
+### D-739. Cut WebKit, desktop and sidecar memory, add backup AI failover and track native ZMK hold-tap timing (2026-12-21)
+
+Live `footprint` profiling on Apple Silicon macOS showed three avoidable memory costs while idle: `WKWebView` held 115 MB dirty (377 MB total with reclaimable) in GPU compositing layers from unlit `.cap-bleed` blur elements, blanket `will-change: transform` on every keycap and a blurred full-board contact shadow; closing the desktop window hid the window instead of closing it, keeping ~224 MB of WebKit processes alive in the menu bar; and the Bun sidecar held 94 MB dirty (330 MB RSS, 160 MB reclaimable heap, 33 MB WASM) while polling SQLite every 500 ms and 1000 ms.
+
+Keyloom now renders `.cap-bleed` only on lit or fading keys, removes the blanket keycap `will-change: transform`, replaces the blurred contact shadow with a pure radial gradient, and lets closing the main desktop window destroy the `WebviewWindow` while `RunEvent::ExitRequested` keeps the menu-bar shell alive and recreates the window on demand. `SyncEngine` and `ReviewEngine` reuse per-tick facts, short-circuit idle ticks when SQLite `total_changes` and `data_version` are unchanged, back off idle polling to 5 s, bound in-memory caches and run `Bun.gc(false)` after syncs. SQLite caps its page cache at 4 MB (`PRAGMA cache_size = -4000`, `wal_autocheckpoint = 200`), and `web-tree-sitter` C and devicetree parsers dispose after 60 s idle.
+
+When the provider is not explicitly locked by `--provider`, `KEYLOOM_PROVIDER` or a pinned model, `defaultAgentModel` wraps the primary model in `fallbackAgentModel` so `usage_limit`, `rate_limit` or `no_credits` errors fail over automatically to the next configured ready provider and report the answering provider honestly. Typing Lab also resolves kept ZMK `zmk,behavior-hold-tap` terms (`nativeHoldTapInfo`) so custom native hold-taps such as `&layer_on_hold` report hold timings and misfires accurately.
+
+### D-740. The website lives in `site/` and is deployed by hand to Cloudflare Pages (2026-12-22)
+
+D-747 replaces the deployment part: a merge to `main` publishes the site.
+
+keyloom.planetaryescape.xyz has a landing page and a Starlight docs site at `/docs`, both built by Astro from `site/`. It stays in this repository so that a change to the app and its page can land together. It has its own `package.json`, lockfile and TypeScript version, because `astro check` does not support TypeScript 7 yet. Root `tsc`, `bun test` and `depcruise` do not read it.
+
+The boards on the landing page are the app's own `Keyboard` component rendered to static markup from the published fixtures, and the CLI reference comes from the CLI's help. `bun run check:generated` regenerates both and fails when the committed files differ. `.github/workflows/site.yml` runs it with the type check and the build.
+
+`bun run deploy` in `site/` builds and uploads to the `keyloom` Pages project. Set `CLOUDFLARE_ACCOUNT_ID` first, because the login can see more than one account. The upload uses Wrangler: `cf` made the project, the domain and the DNS record, but `cf pages deploy` refuses with "Legacy Pages is not supported" and sends you to Workers. BK's other sites are on Pages, so this one is too. CI does not deploy, because that needs a Cloudflare token in the repository's secrets, and BK has not decided on one. Rejected: a separate repository, where the generated reference would drift from the CLI, and a static copy of the docs in `docs/`, which is written for contributors.
+
+### D-741. The website draws its keyboards in line and shows no product photos (2026-12-22)
+
+BK asked whether the site could legally show pictures of Moonlanders and Glove80s. The photos on the first version were restaged from other people's product shots, and nothing recorded permission to use them. The site now has none. Naming a keyboard that keyloom works with stays, with the note in the footer that keyloom isn't affiliated with its maker. This lowers the risk; it is not legal advice.
+
+Every keyboard on the landing page is a line drawing made from keyloom's own board data: one pen weight, a fainter line for detail, and colour only for amber (not on the keyboard yet) and green (on it). `site/scripts/line-art.ts` turns a board's geometry and the app's `caseParts` into SVG, so a new board gets a drawing without anyone drawing it. The large boards keep the app's real legends and take the same line style from `site/src/styles/lines.css`. The panels, code boxes and paperclip use the same line. The app keeps its own look (D-260), and the docs still show real screenshots of it.
+
+The wall of other keyboards comes from `previewKeyboard`, the path the app uses for a keyboard it hasn't met. `bun run gen:roster` in `site/` reads the pinned firmware trees and saves the geometry in `site/src/roster.json`, so the normal `gen` and CI need no network. The page says that these are drawn and not flashed. Boards whose guessed outline is wrong, such as the one-piece Atreus drawn as two halves, are left out.
+
+The film used the same photos from 0.63 to 11.88 seconds. The site's copy has those shots redrawn in line over the original voice and captions. The film project outside this repository still has the photos.
+
+The page now opens with "The last keyboard configurator you'll ever need", the line the film ends on. Rejected: asking each maker for permission, which needs an answer per board, and generated photos, which would still copy the products' look.
+
+### D-742. The landing page is built around the visitor's own typing (2026-12-22)
+
+BK's note on the first two versions was that the page translated the film into a website instead of being its own thing. A film can't use the visitor's hands, so the page now does. This replaces what D-741 says about the page's layout and `lines.css`. Its rules on line drawings and product photos stand.
+
+- **The drawing.** The visitor types a sentence that makes them use Backspace. Each finger's path is drawn as thread on a line-drawn MacBook keyboard, with the trips to Backspace in coral. They ask for the fix, see it in amber, press Apply, and the same sentence is redrawn. The thumb key then deletes on the page. Scrolling turns that keyboard into a Moonlander, a Corne and a Glove80 with the same sentence on it.
+- **What is real.** `site/scripts/gen-boards.ts` makes each layout with keyloom's own changes, copies and validator, and prints the firmware line from the real generator.
+- **What is an estimate.** The travel figure assumes a touch typist: each finger rests on its home key, goes to a key and comes back, and a key is 1.9 cm wide. The tap-or-hold slider is a simple model of QMK's default, and the page calls it a sketch.
+- **Privacy.** The typing stays in the page's memory. Nothing is sent or stored.
+- **Without the full setup.** Touch screens, which have no key timing, get a played example. Reduced motion gets steps instead of movement. Without JavaScript the words and the first keyboard are there to read.
+- **The film** opens in a dialog from the section that shows the real app.
+
+`site/test/` covers the finger paths and the hold model. Unlike the rest of `site/` (D-740), root `bun test` runs it.
+
+Rejected: a scroll through the film's scenes, and running keyloom's full validator or emulator in the page. The emulator needs Docker.
+
+### D-743. The website draws ten fingers as ten lines, and each keyboard has its own colourway (2026-12-22)
+
+BK asked for the page to be ten times better. The page D-742 built had the right idea in a look that any dark developer tool could have. The thread, the one thing only keyloom has, was the smallest thing on it. This replaces D-741's colour rule and D-742's drawing. The visitor's typing, the real layouts and the privacy rules stand.
+
+- **Ten lines.** Ten parallel lines come in from the edge of the page, one for each finger, and end on the home keys. A finger's line moves with it to each key, and the path stays behind as thread strung from rim to rim. `site/src/keyboard/bundle.ts` draws both. The paperclip and the Copy key use the same ten lines.
+- **Colour means a finger.** Both hands share five colours. The little finger is red and the thumb is green, so moving Backspace changes its colour from red to green. Amber still means a waiting change inside the app, but the page no longer uses it. A waiting key on the page has a dashed outline.
+- **Four colourways.** Pink, sky, butter and mint, each with a dark version. The page changes colour with the keyboard. `site/test/look.test.ts` holds the words at 7:1 and every line at 3:1 against the background.
+- **One pen.** Headings and landing-page text use National Park, an open font drawn from routed park signs. Its single round stroke is close to the engraved lettering on keycaps and matches the drawings. The docs use it for headings and keep Instrument Sans for reading.
+- **The space bar is the text field,** which leaves room for a bigger keyboard. A phone has a line above the keyboard instead.
+- **Tap or hold is a chart.** Each letter hangs a thread as long as the key was held. The visitor drags the limit across the threads.
+
+The app keeps its own look (D-260), so its screenshots stand apart from the page.
+
+Rejected: ten different colours, which hid that both little fingers do the same job; one colour theme for the whole page; and running the ten lines down every section, which made them decoration.
+
+### D-744. The website uses Instrument Sans, like the app (2026-12-22)
+
+BK likes the D-743 page but not National Park, so this replaces D-743's "One pen" point. The landing page, the docs and the app now share Instrument Sans, and the lines carry the character. The site has no font of its own.
+
+The hero headline also ran under the ten lines on screens wider than about 1,900 px. It now breaks after "keyboard" and stops short of the lines, and the page grows with the window up to 2,048 px.
+
+Tried on the real page and rejected: Archivo, Bricolage Grotesque, Familjen Grotesk, Funnel Display, Host Grotesk, Mona Sans, Radio Canada Big, Schibsted Grotesk and Special Gothic. None did enough better to be worth a second font.
+
+### D-745. The landing page runs the app's own key editor (2026-12-22)
+
+BK asked for a slimmed-down app a visitor can use, in place of the app screenshot. The page now holds the real keyboard, key card, layer tabs, undo and redo from `src/web`, with a sample Moonlander layout. The real validator runs in the browser, because `src/layout` and `src/validation` are pure. `site/src/try/library.ts` answers the few `/api/` requests these parts make, so nothing is sent anywhere.
+
+It is a page of its own, `/try/`, shown in a frame. The app's styles are global, and a frame keeps them off the site. The frame loads only when a visitor scrolls near it, and reloads itself once so its animations keep time (`docs/issues/website-editor-card-invisible.md`).
+
+It leaves out Ask, building, flashing, macros by firmware code, combos and history. The page says that the app does the building and flashing.
+
+A change to `src/web` can now break the site, so the site's type check and tests cover this editor, and CI runs them on every change under `src/`.
+
+Rejected: the whole app over a fake server, at 2 MB of script against 840 KB; and a second editor drawn for the website, which would drift from the app.
+
+### D-746. The website's colours go quiet (2026-12-22)
+
+BK found D-743's colours too bright and happy. This replaces its pink, sky, butter and mint with stone, slate, sand and sage: four greys with a slight tint, near black in the dark theme. The page still changes colour with the keyboard, but the change is small. The ten finger lines keep their five hues at lower saturation and are the same in every section. `site/test/look.test.ts` still holds words at 7:1 and lines at 3:1.
+
+### D-747. A merge to `main` publishes the website (2026-12-22)
+
+BK asked for this. It replaces the part of D-740 that left publishing to someone running a command. When a change to the site, `src/` or `boards/` lands on `main`, `.github/workflows/site.yml` runs its checks, builds the site and uploads that build to the `keyloom` Pages project. A failed check publishes nothing. A newer push cancels an older run, so an old build can't replace a new one.
+
+The upload uses a Cloudflare token stored as the repository secret `CLOUDFLARE_PAGES_TOKEN`. It can edit Pages in the one account and nothing else. Pages permissions cover the whole account, so it can also change BK's other Pages sites there. `bun run deploy` in `site/` still publishes by hand.
+
+### D-748. Update MacBook target to kanata 1.13.0 and VirtualHIDDevice 8.9.0 with one-click updates (2026-12-21)
+
+Homebrew now installs `kanata 1.13.0`, which drops VirtualHIDDevice protocol 5 (driver 6.x) in favour of protocol 7 (driver 8.x/9.x, PR #2123) and restricts TCP `ReloadFile` to files passed with `--cfg` (PR #2273).
+
+`boards/apple/macbook-ansi/board.json` now pins `kanata 1.13.0` (`a8f541695c405f49488d5cb0f7694b1da3ebcb7f`) and driver `8.0.0`/`8.9.0`. `src/firmware/toolchain/tool-pins.ts` pins the `v1.13.0` macOS plain kanata zips and the `v8.9.0` Karabiner VirtualHIDDevice `.pkg`. `launchDaemonPlist` registers both `keyloom.kbd` and `safe.kbd` with `-c`, and `runRemapperDoctor` marks an older plist missing `safe.kbd` as `daemon_outdated` and warns on Karabiner-Elements `< 16` instead of `>= 16`. `POST /api/system/remapper/install-driver` downloads the SHA-256-verified driver package, re-verifies it as root, installs it with `/usr/sbin/installer`, and activates the DriverKit extension. The permissions checklist now includes a button to open **Login Items & Extensions** alongside Input Monitoring and Accessibility. Real Mac hardware verification remains open until tested on macOS.
+
+kanata 1.13.0 and driver 8.9.0 speak the same protocol by their source: kanata's `Cargo.lock` at `v1.13.0` has `karabiner-driverkit` 0.4.0, whose client protocol is 7, and the driver's embedded client protocol is 7 at both `v8.0.0` and `v8.9.0`. The kanata 1.13.0 release page still names driver 6.2.0.
+
+This replaces D-560's rule that a kanata keyloom downloaded comes after every other one. `findKanata` now takes `KEYLOOM_KANATA_BIN`, then keyloom's own download, then `PATH`, then Homebrew. Otherwise an older kanata on `PATH` hid the one the person had just asked keyloom to get, and the checklist offered the same download again. The download still counts only while its hash matches the pin. When it differs from the root copy, the doctor reports `kanata_updated` and offers setup again.
+
+The driver install is one job on the server. A second press joins it, and a failed one keeps its reason until the next start, so a page that was reloaded still shows both.
+
+### D-749. Run administrator setup directly in `keyloom remap setup` after confirmation, and add `keyloom setup` (2026-12-21)
+
+Replaces D-231's rule that the CLI never invokes administrator elevation on its own. Printing the full base64-encoded `sudo sh -c` command (D-497, D-498) produced an unreadable 30-line terminal wall during first install.
+
+`keyloom remap setup` now checks kanata, the VirtualHID driver, and the LaunchDaemon, offers to install or update outdated versions, prints a short 3-step plain summary of the administrator actions, and runs the same checksum-verified `startKanataDaemon` macOS password prompt after confirmation (or with `--yes`). `--print-command` preserves the raw `sudo sh -c` output for audit and scripting, and `--format json` remains non-interactive. `keyloom setup` (alias `keyloom init`) provides a guided first-time CLI onboarding command covering keyboard creation, tool and driver readiness, and optional AI model setup.
+
+### D-750. Streamline desktop and web first install and guided onboarding (2026-12-21)
+
+The Apple Silicon desktop release now publishes a drag-to-Applications `.dmg` (`desktop/tauri/scripts/make-dmg.sh`) alongside `.app.zip`, and `install.sh --desktop` installs the checksum-verified desktop app and links its bundled CLI into `~/.local/bin/keyloom`. The desktop shell adds **Install command-line tool** in the menu bar (`cli_link.rs`) to link the bundled CLI to `~/.local/bin/keyloom`, and defers macOS notification permission until after the first window opens.
+
+`release.yml` attaches the zip and the updater files before it makes the `.dmg`, so a failed disk image never holds back the app. `scripts/sign-device-helper.sh --dmg` signs the image with its own temporary keychain, notarises it and staples the ticket, the way the CLI and the helper are signed. Tauri's keychain is gone by then, and the login keychain on the build Mac holds the same certificate (D-484).
+
+`install.sh --desktop` unpacks the new app beside the installed one and puts the old one back if the swap fails. The menu's **Install command-line tool** never overwrites a CLI that was installed on its own: it keeps it as `keyloom.old`, and stops if that name is taken.
+
+In the web and desktop UI, first-run users see a three-step onboarding flow: (1) choose or import a first keyboard on `KeyboardWelcome`, (2) ready that keyboard inline on `OnboardingFinish` (showing `RemapperSetup` directly for MacBook or Docker readiness for QMK/ZMK, plus the desktop CLI link tip), and (3) optionally connect an AI model before landing on the lit board with a single dismissible `FirstEditHint`. Every step after picking a board is skippable and tracked in `localStorage` so returning users go straight to their keyboards.
+
+### D-751. Sculpt procedural cases for unlisted keyboards, unify instant QMK/ZMK search, and accept local layout files (2026-12-21)
+
+Previously, typing in `KeyboardWelcome` searched only the 6 built-in boards until the user clicked a second button for the 3,756 QMK/ZMK entries, derived boards omitted `display` hints so angled or staggered splits rendered as rough convex hull polygons with flat fills, and boards outside the QMK/ZMK index hit a dead end at `CONTRIBUTING.md`.
+
+`KeyboardWelcome` now searches built-in and indexed QMK/ZMK boards together as soon as two characters are typed. `caseParts` and `inferDerivedDisplay` automatically give staggered, split, and angled firmware layouts key-hugging contours with curved thumb bands (`huggedCase` / `fanBand`), and `KeyboardCase` renders all procedural cases through the sculpted top-lit `CaseShell` (skipping internal overlap strokes on composite paths). Users whose board is missing from the firmware index can now drop a local QMK `info.json`/`keyboard.json` or ZMK physical layout file (`.dtsi`, `.overlay`, `.keymap`) in `LocalBoardImport` or via `keyloom keyboard add-file <file>` to preview and store a local board definition immediately.
+
+A layout file names no firmware target, so these boards carry `layoutOnly: true` on their revision. They can be drawn, edited and written out with `keyloom generate`, and keyloom refuses to build, flash or emulate them. They are never matched to a keyboard on USB either. A file with several layouts gives one of them: the largest, or the one the person names. A board that has saved configs can't be replaced by a file with other keys.

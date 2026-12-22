@@ -53,7 +53,7 @@ describe("classifying what the firmware did with the keys that were pressed", ()
     const first = a.differences.find((d) => d.kind === "misfire-hold");
     expect(first).toMatchObject({ position: S, profileId: "home-row-mods", facts: { heldMs: 260, overlapMs: 110, nextPosition: D } });
     expect(a.findings[0]?.sentence).toContain("Option fired 6 times when you meant to type S");
-    expect(a.findings[0]?.sentence).toContain("6 of them in a roll");
+    expect(a.findings[0]?.sentence).toContain("In all 6, S overlapped the next key by a median of 110 ms.");
   });
 
   test("a recording the firmware handles well has no misfires and nothing to suggest", async () => {

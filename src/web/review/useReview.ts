@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReviewActivity, ReviewEvent, ReviewResponse } from "../../api/review.ts";
 import { isReviewCurrent } from "../../api/review.ts";
-import type { FixedItem } from "../../validation/review-item.ts";
+import type { BoardDefinition } from "../../boards/schema.ts";
+import type { Layout } from "../../layout/schema.ts";
+import type { FixedItem, ReviewItem } from "../../validation/review-item.ts";
+import { rollRepair, type RollRepair } from "../../validation/roll-repair.ts";
 import { ApiError } from "../api.ts";
 import * as api from "./api-review.ts";
 import { type PageFailure, pageFailure } from "../shell/unexpected.ts";
@@ -14,7 +17,7 @@ export const asFailure = (error: unknown): { code: string | undefined; status: n
 // The board review of the config on screen (D-340): read when the page opens, again whenever the head moves, and again on each `review`
 // frame for this config. Results stay non-interactive until the current run finishes. Only explicit UI actions request runs here;
 // the engine handles automatic refresh on connect, apply, import and changed inputs on connected configs.
-export function useReview(token: string, layoutId: string, headRevisionId: string, lastEvent: ReviewEvent | null) {
+export function useReview(token: string, layoutId: string, headRevisionId: string, lastEvent: ReviewEvent | null, live: boolean) {
   const [saved, setSaved] = useState<{ token: string; layoutId: string; headRevisionId: string; response: ReviewResponse } | null>(null);
   const response = saved?.token === token && saved.layoutId === layoutId ? saved.response : null;
   // The request that failed, in words, and the way on: the same request again, or a fresh read when it was refused (R5-10).
@@ -27,12 +30,15 @@ export function useReview(token: string, layoutId: string, headRevisionId: strin
   const [justFixed, setJustFixed] = useState<{ reviewId: string; items: FixedItem[] } | null>(null);
   const seen = useRef<string | null>(null);
   const request = useRef(0);
-  const matchingEvent = lastEvent?.layoutId === layoutId ? lastEvent : null;
+  const incoming = lastEvent?.layoutId === layoutId ? lastEvent : null;
+  const visibility = incoming && "change" in incoming ? incoming : null;
+  const matchingEvent = visibility ? null : incoming;
   // Retain this config's last event when another board emits; foreign traffic cannot settle or release its read lock.
-  const [observed, setObserved] = useState({ token, layoutId, event: matchingEvent });
+  const [observed, setObserved] = useState({ token, layoutId, event: matchingEvent, visibility });
   const sameScope = observed.token === token && observed.layoutId === layoutId;
   const event = matchingEvent ?? (sameScope ? observed.event : null);
-  if (!sameScope || event !== observed.event) setObserved({ token, layoutId, event });
+  const changed = visibility ?? (sameScope ? observed.visibility : null);
+  if (!sameScope || event !== observed.event || changed !== observed.visibility) setObserved({ token, layoutId, event, visibility: changed });
   const [settledEvent, setSettledEvent] = useState<ReviewEvent | null>(null);
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -45,7 +51,7 @@ export function useReview(token: string, layoutId: string, headRevisionId: strin
       setSettledEvent(event);
       setFailure(null);
       const review = r.review;
-      if (review !== null && review.revisionId === r.headRevisionId) {
+      if (review !== null && r.headRevisionId === headRevisionId && isReviewCurrent(review, headRevisionId)) {
         // A review made while the page watched, with findings the change cleared: that's the satisfaction beat.
         if (seen.current !== null && seen.current !== review.id && review.fixed.length > 0) setJustFixed({ reviewId: review.id, items: review.fixed });
         seen.current = review.id;
@@ -63,6 +69,13 @@ export function useReview(token: string, layoutId: string, headRevisionId: strin
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);
+
+  const seenVisibility = useRef(changed);
+  useEffect(() => {
+    if (busy || seenVisibility.current === changed) return;
+    seenVisibility.current = changed;
+    if (changed) void load();
+  }, [busy, changed, load]);
 
   const act = async (kind: Exclude<ReviewAction, "load">, run: () => Promise<ReviewResponse>): Promise<void> => {
     const serial = ++request.current;
@@ -83,11 +96,27 @@ export function useReview(token: string, layoutId: string, headRevisionId: strin
 
   const review = response?.review ?? null;
   const refreshing = response === null || saved?.headRevisionId !== headRevisionId || event !== settledEvent || (busy && action?.kind === "run");
+  useEffect(() => {
+    if (busy || refreshing || failure || (review?.ai.status !== "running" && review?.ai.status !== "pending")) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => void load(controller.signal), live ? 12_000 : 1_500);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [busy, refreshing, failure, review, live, load]);
+  const sameHead = response?.layoutId === layoutId && response.headRevisionId === headRevisionId;
+  const stale = review !== null && (!sameHead || !isReviewCurrent(review, headRevisionId));
+  const local = !refreshing && failure?.action !== "load" && sameHead && (!review || stale)
+    && response.local?.revisionId === headRevisionId ? response.local : undefined;
   return {
     review,
+    ...(local ? { local } : {}),
+    ...(response?.typingEvidence ? { typingEvidence: response.typingEvidence } : {}),
+    ...(response?.ergonomics ? { ergonomics: response.ergonomics } : {}),
     activities: response?.workloadActivities ?? [],
     /** The revision or other inputs changed; old recommendations are withheld. */
-    stale: review !== null && !isReviewCurrent(review, headRevisionId),
+    stale,
     loaded: response !== null,
     /** True when the review itself couldn't be read, so the last results are withheld. */
     readFailed: failure?.action === "load",
@@ -103,7 +132,7 @@ export function useReview(token: string, layoutId: string, headRevisionId: strin
     // A review event disables the old results before the GET can replace them, even when it reuses the same review row.
     busy: busy || refreshing,
     refreshing,
-    justFixed: justFixed !== null && review !== null && justFixed.reviewId === review.id ? justFixed.items : [],
+    justFixed: !stale && justFixed !== null && review !== null && justFixed.reviewId === review.id ? justFixed.items : [],
     clearJustFixed: () => setJustFixed(null),
     run: (force = false, activities?: ReviewActivity[]) => act("run", () => api.runReview(token, layoutId, force, activities)),
     /** Stops the activity tests and the look they belong to (R5-17); the engine removes their container. */
@@ -117,3 +146,18 @@ export function useReview(token: string, layoutId: string, headRevisionId: strin
 }
 
 export type Review = ReturnType<typeof useReview>;
+
+export function useRollRepairs(board: BoardDefinition, layout: Layout, items: readonly ReviewItem[] | undefined, visible: boolean) {
+  const repairs = useMemo(() => {
+    let result: RollRepair[] | undefined;
+    return () => result ??= items?.flatMap((item) => rollRepair(board, layout, item) ?? []) ?? [];
+  }, [items, board, layout]);
+  return visible ? repairs() : [];
+}
+
+export function reviewDisplay(r: Review) {
+  const loading = r.readFailed || !r.loaded || r.refreshing || r.review?.ai.status === "pending" || r.review?.ai.status === "running";
+  if (loading) return { loading, local: undefined, findings: undefined };
+  const local = (r.review === null ? !r.stale : r.stale) ? r.local : undefined;
+  return { loading, local, findings: local ?? (r.stale ? undefined : r.review ?? undefined) };
+}

@@ -1,6 +1,8 @@
 // Per-finger numbers from a recording (D-283), using the board's own idea of which finger presses which key: inter-key time, error rate,
 // same-finger pairs, roll overlap and how long mod-tap keys are held. The numbers are plain; sentences.ts says them in words.
 import type { BoardDefinition } from "../boards/schema.ts";
+import { keptDefinitions } from "../layout/kept-behaviours.ts";
+import { nativeHoldTapInfo } from "../layout/native-tap.ts";
 import type { Layout } from "../layout/schema.ts";
 import type { Aligned } from "./align.ts";
 import type { Difference } from "./classify.ts";
@@ -12,6 +14,8 @@ import { tappingTermOf } from "./terms.ts";
 export const PAUSE_MS = 1000;
 /** Rolls and same-finger pairs need this many examples before they are reported; fewer are noise. */
 export const MIN_SAMPLES = 3;
+
+export const longTapThreshold = (termMs: number) => termMs * 4 / 5;
 
 export type Spread = { n: number; median: number; p90: number };
 
@@ -55,7 +59,6 @@ export type HoldRow = {
   holds: Spread;
   /** The tapping term the key's profile has, when it is a number. */
   termMs: number | undefined;
-  /** Taps held longer than 80% of the term: close to turning into holds. */
   nearTerm: number;
 };
 
@@ -135,12 +138,15 @@ export function fingerStats(input: Input): FingerStats {
       };
     });
 
+  const kept = keptDefinitions(layout.passthrough);
   const matched = new Map<number, "tap" | "hold">();
   for (const a of aligned) if (a.kind === "match") matched.set(a.press.index, a.step.intent);
   const holdRows = new Map<number, { taps: number[]; holds: number[] }>();
   for (const p of presses) {
     const b = bindings[p.position];
-    if (b?.kind !== "holdTap" || holdModsOf(b) === undefined) continue;
+    const isModelled = b?.kind === "holdTap" && holdModsOf(b) !== undefined;
+    const isNative = nativeHoldTapInfo(b, kept) !== undefined;
+    if (!isModelled && !isNative) continue;
     const intent = matched.get(p.index);
     if (intent === undefined) continue;
     const row = holdRows.get(p.position) ?? { taps: [], holds: [] };
@@ -149,8 +155,9 @@ export function fingerStats(input: Input): FingerStats {
   }
   const holds = [...holdRows].map(([position, row]): HoldRow => {
     const b = bindings[position];
-    const termMs = b?.kind === "holdTap" ? tappingTermOf(layout, b.profileId) : undefined;
-    return { position, taps: spread(row.taps), holds: spread(row.holds), termMs, nearTerm: termMs === undefined ? 0 : row.taps.filter((d) => d > 0.8 * termMs).length };
+    const termMs = b?.kind === "holdTap" ? tappingTermOf(layout, b.profileId) : nativeHoldTapInfo(b, kept)?.termMs;
+    const threshold = termMs === undefined ? undefined : longTapThreshold(termMs);
+    return { position, taps: spread(row.taps), holds: spread(row.holds), termMs, nearTerm: threshold === undefined ? 0 : row.taps.filter((d) => d > threshold).length };
   });
 
   return {
@@ -167,4 +174,4 @@ export function fingerStats(input: Input): FingerStats {
 }
 
 /** Whether a position's binding is a tap on this layout; used by sentences to name keys. */
-export const keyCode = (layout: Layout, position: number): string | undefined => tapCodeOf(layout.layers[0]?.bindings[position]);
+export const keyCode = (layout: Layout, position: number): string | undefined => tapCodeOf(layout.layers[0]?.bindings[position], keptDefinitions(layout.passthrough));

@@ -145,7 +145,7 @@ describe("BK's Glove80 setup on the derived Corne", () => {
     const { app, out } = await put();
     expect(out.placements).toHaveLength(1);
     const placement = out.placements[0]!;
-    expect(placement.sourceName).toContain("Space hold Layer");
+    expect(placement.sourceName).toContain("Space hold Magic");
     expect(placement.candidates.map((c) => c.name)).toEqual(["right thumb, inner", "right thumb, middle", "right thumb, outer"]);
     expect(placement.candidates[0]?.replaces).toBeDefined();
     const applied = applyChange(app, out.proposals[1]!.changeSetId);

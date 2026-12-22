@@ -1,7 +1,7 @@
 // What the model setup offers for each provider (D-496), from the status alone.
 import { describe, expect, test } from "bun:test";
 import type { ChatProviderStatus } from "../../src/api/http.ts";
-import { CODEX_INSTALL_PAGE, failureReloads, lockWords, setupLead, setupProviders, setupView, storeFallback } from "../../src/web/chat/setup-words.ts";
+import { CODEX_INSTALL_PAGE, failureReloads, lockWords, providerName, setupLead, setupProviders, setupView, storeFallback } from "../../src/web/chat/setup-words.ts";
 
 type Provider = ChatProviderStatus["providers"][number];
 const base = { label: "x", defaultModel: "m", setup: "s", installed: true, canInstall: false, credential: null, ready: false } as const;
@@ -41,9 +41,21 @@ describe("the setup for a key provider", () => {
 });
 
 describe("the setup for Codex", () => {
+  test("only a confirmed ChatGPT login is called ChatGPT", () => {
+    const ready = { ...codex, ready: true };
+    expect(providerName(codex)).toBe("Codex");
+    expect(providerName({ ...codex, installed: false })).toBe("Codex");
+    expect(providerName({ ...ready, codexAuth: "api_key" })).toBe("Codex · API key");
+    expect(providerName({ ...ready, codexAuth: "chatgpt" })).toBe("ChatGPT via Codex");
+    expect(setupView(ready, idle)).toMatchObject({ text: "Codex is ready." });
+    expect(setupView({ ...ready, codexAuth: "chatgpt" }, idle)).toMatchObject({ text: "Signed in with ChatGPT." });
+    expect(setupView({ ...ready, codexAuth: "api_key" }, idle)).toMatchObject({ text: "Codex is using an API key." });
+  });
+
   test("installed and signed out: the sign-in button; not installed: nothing", () => {
     expect(setupView(codex, idle)).toMatchObject({ kind: "codex-sign-in", failed: null });
     expect(setupView({ ...codex, installed: false }, idle)).toEqual({ kind: "hidden" });
+    expect(setupView({ ...codex, installed: false }, idle, false, false, true)).toMatchObject({ kind: "codex-install", page: CODEX_INSTALL_PAGE });
   });
 
   test("waiting shows the sign-in page; a failure keeps the button with the reason", () => {
@@ -118,11 +130,11 @@ describe("a provider fixed by KEYLOOM_PROVIDER or --provider", () => {
 
   test("the lead never offers a Codex sign-in that isn't there", () => {
     const noCodex = [anthropic, openrouter, { ...codex, installed: false }];
-    expect(setupLead(status())).toBe("Paste an API key, or sign in with Codex. Chat can use it straight away.");
+    expect(setupLead(status())).toBe("Paste an API key, or sign in with ChatGPT. Chat can use it straight away.");
     expect(setupLead(status({ providers: noCodex }))).toBe("Paste an API key. Chat can use it straight away.");
     expect(setupLead(status({ providers: noCodex, keyStore: null }))).toBe("Start keyloom with an API key set.");
     expect(setupLead(lockedTo("codex", { providers: noCodex }))).toBe("Chat answers with Codex, which needs installing first.");
-    expect(setupLead(lockedTo("codex"))).toBe("Sign in with Codex, and chat can use it straight away.");
+    expect(setupLead(lockedTo("codex"))).toBe("Sign in with ChatGPT, and chat can use it straight away.");
     expect(setupLead(lockedTo("anthropic"))).toBe("Paste an Anthropic API key, and chat can use it straight away.");
   });
 });

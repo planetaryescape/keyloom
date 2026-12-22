@@ -22,7 +22,7 @@ import type { ValidationResult } from "../validation/result.ts";
 import { ValidationResultSchema } from "../validation/result.ts";
 import { createAgentPorts } from "./agent-ports.ts";
 import { answerResult } from "./answer-after-move.ts";
-import { SKIPPED_ANSWER, appliedProposalIds, closingResult, isClosedAnswer, openQuestion } from "./question-skip.ts";
+import { appliedProposalIds, closingResult, isClosedAnswer, isSkippedAnswer, openQuestion } from "./question-skip.ts";
 import type { TransferReport } from "./copy-report.ts";
 
 export { openQuestion };
@@ -168,7 +168,7 @@ const cardOf = (q: AskedQuestion, toolUseId: string, answer: string | null, refi
     allowOther: q.allowOther === true,
     answer,
   };
-  if (answer === SKIPPED_ANSWER) card.skipped = true;
+  if (isSkippedAnswer(answer)) card.skipped = true;
   if (isClosedAnswer(answer)) card.closed = true;
   if (refines !== undefined) card.refines = refines;
   if (q.kind) card.kind = q.kind;
@@ -237,7 +237,7 @@ export async function messageModel(app: App, ref: string, input: SendMessageInpu
     }
   }
   // Before anything is stored, so a missing key doesn't leave an empty conversation behind.
-  return input.model ?? await defaultAgentModel(app.dataDir, existing ? { provider: existing.provider, ...(existing.model ? { model: existing.model } : {}) } : input.provider ? { provider: input.provider } : {});
+  return input.model ?? await defaultAgentModel(app.dataDir, existing ? { provider: existing.provider, ...(existing.endpoint ? { endpoint: existing.endpoint } : {}), ...(existing.model ? { model: existing.model } : {}) } : input.provider ? { provider: input.provider } : {});
 }
 
 /** Called inside the acceptance transaction, including question matching and conversation creation. */
@@ -246,7 +246,7 @@ export function storeMessage(app: App, ref: string, input: SendMessageInput, mod
   const selection = resolveSelection(app, ref, input.selection);
   const existing = input.conversationId === undefined ? undefined : findConversation(app.db, input.conversationId);
   if (input.conversationId !== undefined && (!existing || existing.layoutId !== view.layout.id)) throw new UsageError("conversation does not belong to this layout");
-  const conversation = existing ?? insertConversation(app.db, { layoutId: view.layout.id, title: conversationTitle(input.message ?? ""), provider: model.provider, model: model.model });
+  const conversation = existing ?? insertConversation(app.db, { layoutId: view.layout.id, title: conversationTitle(input.message ?? ""), provider: model.provider, model: model.model, ...(model.endpoint ? { endpoint: model.endpoint } : {}) });
   const waiting = conversationRun(app.db, conversation.id);
   if (answering.has(conversation.id) || waiting?.status === "running") throw new BusyError(`conversation ${conversation.id} is still answering the last message`);
   const open = openQuestion(listMessages(app.db, conversation.id));
@@ -258,7 +258,7 @@ export function storeMessage(app: App, ref: string, input: SendMessageInput, mod
   // Typing instead of pressing an option still answers it: the API needs a result for every call before the next message.
   const results: ContentBlock[] = input.answer !== undefined
     ? [answerResult(app, view.layout.id, input.answer.toolUseId, askedAt, view.revision.id, input.answer.text)]
-    : open === undefined ? [] : [{ type: "tool_result", tool_use_id: open.toolUseId, content: "BK did not pick an option; he wrote his own message instead." }];
+    : open === undefined ? [] : [{ type: "tool_result", tool_use_id: open.toolUseId, content: "The user did not pick an option; they wrote their own message instead." }];
   const text = input.message === undefined ? undefined : userMessageText(input.message, selection, view.document, view.board, checkedDrafts(view, input.drafts));
   const userMessage = insertMessage(app.db, {
     conversationId: conversation.id, role: "user", content: [...results, ...(text === undefined ? [] : [{ type: "text" as const, text }])], ...(selection ? { selection } : {}),

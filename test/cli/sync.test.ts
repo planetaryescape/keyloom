@@ -106,6 +106,25 @@ describe("keyloom sync", () => {
 });
 
 describe("keyloom sync status", () => {
+  test("a written build without a reply offers its read-only check until the layout changes", async () => {
+    const w = await world();
+    const old = w.flashed();
+    w.apply();
+    w.world.flashMode = "no_reply";
+    const failed = await cli(w, ["sync", w.layoutId]);
+    expect(failed.code).toBe(8);
+    w.world.reading = { state: "keyloom", keys: [old.slice(-12)], boardRevision: "reva" };
+    const { last_sync: last } = json(await cli(w, ["sync", "status", "--format", "json"])).boards[0];
+    expect(last).toMatchObject({ build_id: w.calls.flashes[0], error_code: "not_confirmed" });
+    expect(last.flash_id).toMatch(/^fl_/);
+    expect(failed.err).toContain(`keyloom flash --check ${last.flash_id}`);
+    const table = await cli(w, ["sync", "status", "--format", "table"]);
+    expect(table.out).toContain(`keyloom flash --check ${last.flash_id}`);
+    w.apply();
+    expect((await cli(w, ["sync", "status", "--format", "table"])).out).not.toContain("flash --check");
+    expect(w.calls.flashes).toHaveLength(1);
+  });
+
   test("says each board's state in JSON, with the auto-sync setting and the last sync", async () => {
     const w = await world();
     w.flashed();
@@ -151,6 +170,9 @@ describe("keyloom autosync", () => {
     expect(json(await cli(w, ["autosync", "resume", BOARD, "--format", "json"]))).toMatchObject({ auto_sync: "on", paused: false });
     const table = await cli(w, ["autosync", "status", BOARD, "--format", "table"]);
     expect(table.out).toContain("Moonlander: auto-sync is on");
+    expect((await cli(w, ["autosync", "pause", BOARD, "--format", "table"])).out).toContain("auto-sync is paused");
+    expect((await cli(w, ["autosync", "off", BOARD, "--format", "table"])).out).toContain("auto-sync is off");
+    expect((await cli(w, ["autosync", "on", BOARD, "--format", "table"])).out).toContain("auto-sync is paused");
   });
 
   test("a board keyloom can't sync, or doesn't know, is refused", async () => {

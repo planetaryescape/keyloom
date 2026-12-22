@@ -1,0 +1,11 @@
+{
+  "provider": "openai",
+  "model": "openrouter/anthropic/claude-haiku-5.5",
+  "durationMs": 4747,
+  "checks": {
+    "zeroLocalFalseAlarms": true,
+    "reviewFinished": true,
+    "zeroAgentFalseAlarms": true
+  },
+  "items": []
+}

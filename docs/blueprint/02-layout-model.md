@@ -1,5 +1,9 @@
 # 02: Layout model
 
+Source update, 2026-12-20. A hold copy stays readable in 0.93.0 (D-734). For each `copyHold`, save the destination’s resulting `setBinding` with the source slot in `holdFrom`. Reconstruct the operation when reading it. Check the source, destination and both timing profiles before applying a saved proposal to a newer revision.
+
+Source update, 2026-12-20. A tap swap stays readable in 0.90.1 (D-729). The editor and Ask save two consecutive `setBinding` operations in one change set. The first carries `tapSwap: "first"` and the second `tapSwap: "second"`. Readers that know the pair show one exchange. Earlier readers see the two assignments. Both check the same positions and undo the whole change.
+
 Status update, 2026-11-01: per-layer ZMK encoder turns are implemented (D-471). `Layer.sensorBindings` optionally stores firmware-ordered rotation pairs (clockwise/counterclockwise key, none or native actions), or whole imported sensor calls. Absence retains board defaults; `setSensorBindings` with null restores them. Presses remain ordinary key bindings. Validation includes reachable encoder functions, and duplicate, stale-check, export, undo and history paths retain the turns.
 
 keyloom's own firmware-neutral layout document is the thing everything edits (D-033). Chat and the editor change it through change sets (D-013, D-014). Importers produce it from QMK or ZMK source. Generators turn it back into firmware source ([05](05-firmware-qmk.md), [06](06-firmware-zmk.md)). The local SQLite database stores revisions of it, plus the conversations and decisions around it (D-032).
@@ -200,8 +204,13 @@ conversations(
   id TEXT PRIMARY KEY,                 -- conv_…
   layout_id TEXT NOT NULL REFERENCES layouts(id),
   title TEXT NOT NULL,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  provider TEXT NOT NULL DEFAULT 'anthropic' CHECK (provider IN ('anthropic','openrouter','codex','openai')),
+  model TEXT NULL,
+  endpoint TEXT NULL,
+  CHECK ((provider = 'openai') = (endpoint IS NOT NULL))
 );
+CREATE INDEX conversations_layout ON conversations(layout_id, created_at);
 
 messages(
   id TEXT PRIMARY KEY,                 -- msg_…
@@ -241,7 +250,7 @@ flashes(
 - **Apply** runs in one transaction. It re-validates the change set against the current head. It writes a new revision with `parent_id = head`, `origin` from the change set's `source` and `change_set_id` set. Then it moves `layouts.head_revision_id`, marks the change set `applied`, marks the other members of its `proposal_group` `superseded`, and writes the decision ([08](08-decision-memory.md)). If any step fails, nothing changes.
 - **Undo** of revision R writes a new revision whose document equals R's parent's document, with `origin = 'undo'` and `undoes_revision_id = R`. A multi-key rearrangement is one revision, so it undoes as one (D-015).
 - **A stale base.** If the head moved after a change set was proposed, apply re-validates the ops against the new head. Ops that touch only positions unchanged since the base apply cleanly. Otherwise apply fails with `stale_base`, and the editor or agent re-proposes.
-- **Messages store the exact Anthropic content blocks**, including thinking blocks, so the conversation can be resumed append-only. Current models reject edited history that carries thinking blocks (claude-api skill, cached 2026-10-06), so keyloom never rewrites stored messages.
+- [Migration 24](../../src/persistence/migrations/0024_openai_conversations.sql) keeps existing conversations and requires an endpoint for `openai`. Older rows can have a null model. Messages store text, tool calls, tool results and optional provider data. The [block reader](../../src/agent/blocks.ts) also accepts older Anthropic blocks.
 
 ### Retention and deletion
 

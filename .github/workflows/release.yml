@@ -92,7 +92,8 @@ jobs:
       - uses: ./.github/actions/self-hosted-rust-home
       - name: Save the dependency installer before checking out the tag
         shell: bash
-        run: cp scripts/ci-bun-install.sh "$RUNNER_TEMP/keyloom-ci-bun-install.sh"
+        run: |
+          cp scripts/ci-bun-install.sh "$RUNNER_TEMP/keyloom-ci-bun-install.sh"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ needs.release-please.outputs.tag_name }}
@@ -256,7 +257,10 @@ jobs:
       - uses: ./.github/actions/self-hosted-rust-home
       - name: Save the dependency installer before checking out the tag
         shell: bash
-        run: cp scripts/ci-bun-install.sh "$RUNNER_TEMP/keyloom-ci-bun-install.sh"
+        run: |
+          cp scripts/ci-bun-install.sh "$RUNNER_TEMP/keyloom-ci-bun-install.sh"
+          cp desktop/tauri/scripts/make-dmg.sh "$RUNNER_TEMP/keyloom-make-dmg.sh"
+          cp scripts/sign-device-helper.sh "$RUNNER_TEMP/keyloom-sign.sh"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ needs.release-please.outputs.tag_name }}
@@ -336,6 +340,16 @@ jobs:
             printf '%s\n\n> The macOS app in this release is not notarised yet, so macOS will refuse to open a downloaded copy until the notarisation credentials are added (see desktop/tauri/README.md).\n' "$body" > "$RUNNER_TEMP/notes.md"
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/notes.md"
           fi
+      - name: Package the disk image and attach it
+        working-directory: desktop/tauri/src-tauri/target/release/bundle/macos
+        run: |
+          set -eu
+          dmg="keyloom-${TAG#v}-darwin-arm64.dmg"
+          sh "$RUNNER_TEMP/keyloom-make-dmg.sh" keyloom.app "$dmg"
+          sh "$RUNNER_TEMP/keyloom-sign.sh" --dmg "$dmg"
+          if [ "$NOTARISED" = yes ]; then spctl --assess --type open --context context:primary-signature --verbose "$dmg"; fi
+          shasum -a 256 "$dmg" > "$dmg.sha256"
+          gh release upload "$TAG" "$dmg" "$dmg.sha256" --repo "$GITHUB_REPOSITORY" --clobber
       # Runs after a failed or cancelled build too, so no keychain from this job stays on BK's Mac or his search list.
       - name: Remove the signing keychain
         if: always()
@@ -373,7 +387,8 @@ jobs:
           persist-credentials: false
       - name: Save the dependency installer before checking out the tag
         shell: bash
-        run: cp scripts/ci-bun-install.sh "$RUNNER_TEMP/keyloom-ci-bun-install.sh"
+        run: |
+          cp scripts/ci-bun-install.sh "$RUNNER_TEMP/keyloom-ci-bun-install.sh"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ needs.release-please.outputs.tag_name }}

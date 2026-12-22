@@ -117,6 +117,15 @@ export type NativeInput = {
 
 export type NativeFiles = { keymap: string; conf: string; warnings: string[]; nkro: boolean };
 
+function stripHardwareNodes(keymap: string): string {
+  return keymap
+    .replace(/^[ \t]*chosen\s*\{\s*zmk,physical-layout\s*=\s*<[^>]*>\s*;\s*\}\s*;\s*\n?/gm, "")
+    .replace(/^[ \t]*zmk,physical-layout\s*=\s*<[^>]*>\s*;\s*\n?/gm, "")
+    .replace(/^[ \t]*sensor-bindings\s*=\s*<[\s\S]*?>\s*;\s*\n?/gm, "")
+    .replace(/^[ \t]*keyloom_encoder_(?:move|scroll)(?:_\d+)?\s*:\s*keyloom_encoder_(?:move|scroll)(?:_\d+)?\s*\{[\s\S]*?^[ \t]*\}\s*;\s*\n?/gm, "")
+    .replace(/^[ \t]*keyloom_encoder_(?:move|scroll)(?:_\d+)?_listener(?:_\d+)?\s*\{[\s\S]*?^[ \t]*\}\s*;\s*\n?/gm, "");
+}
+
 export function nativeFiles(input: NativeInput): NativeFiles {
   if (input.events.length === 0) throw new EmulateKeymapError("there are no key events to run");
   if (input.keyCount >= 255) throw new EmulateKeymapError(`the mock keyboard has at most 254 keys, not ${input.keyCount}`);
@@ -127,7 +136,7 @@ export function nativeFiles(input: NativeInput): NativeFiles {
   }
 
   const warnings: string[] = [];
-  const { keymap: neutral, replaced } = neutralise(input.keymap);
+  const { keymap: neutral, replaced } = neutralise(stripHardwareNodes(input.keymap));
   for (const [name, count] of replaced) {
     warnings.push(`${count} ${plural(count, "binding uses", "bindings use")} &${name} (${UNSUPPORTED.get(name)}), which can't run on a computer; ${plural(count, "it was", "they were")} replaced with &none.`);
   }

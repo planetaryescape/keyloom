@@ -6,11 +6,11 @@ import { keyName } from "../boards/key-names.ts";
 import type { Board } from "../boards/load.ts";
 import { bindingLabel } from "../layout/render-grid.ts";
 import type { Binding, Layout } from "../layout/schema.ts";
-import type { ChoiceFact, PriorityFact } from "./ports.ts";
+import type { ChoiceFact, DueOutcomeFact, PriorityFact, TypingFindings } from "./ports.ts";
 import type { Selection } from "./selection.ts";
 import system from "./prompts/system.md" with { type: "text" };
 
-/** Positions grouped by finger, because "which finger is S on" is how BK talks about it. */
+/** Positions grouped by finger, because "which finger is S on" is how people talk about it. */
 function fingerSummary(board: Board["definition"]): string {
   const byFinger = new Map<string, number[]>();
   for (const [position, finger] of Object.entries(board.fingers)) {
@@ -48,11 +48,11 @@ export function firmwareCapabilities(firmware: Layout["firmware"]): string {
     "QMK: at most 32 layers, 8 when LAYER_STATE_8BIT is set. A tap dance becomes an Oryx-style state machine; one that keyloom could not read stays a native binding, and then keyloom cannot add tap dances beside it.",
   ];
   const zmk = [
-    "ZMK: a tap dance becomes a `zmk,behavior-tap-dance` node, and a hold or tap-then-hold slot a generated tap-preferred hold-tap in that position. ZMK acts on other keys pressed between the taps before the dance resolves, which QMK does not, so tell him the double-tap feel can differ. A tap dance has no global fallback term on ZMK, so leave termMs out only if 200 ms is right.",
+    "ZMK: a tap dance becomes a `zmk,behavior-tap-dance` node, and a hold or tap-then-hold slot a generated tap-preferred hold-tap in that position. ZMK acts on other keys pressed between the taps before the dance resolves, which QMK does not, so tell the user the double-tap feel can differ. A tap dance has no global fallback term on ZMK, so leave termMs out only if 200 ms is right.",
     "ZMK: hold-tap behaviours have flavors and per-key timing set through hold-tap profiles. A profile's options are the behaviour's properties: flavor (hold-preferred, balanced, tap-preferred, tap-unless-interrupted), tapping-term-ms, quick-tap-ms, require-prior-idle-ms (milliseconds), hold-trigger-key-positions (a list of key positions) and a true or false flag such as hold-trigger-on-release. The built-in profiles mt and lt can be tuned like any other.",
   ];
   const kanata = [
-    "kanata: no conditional layers. kanata keeps one active layer at a time, so \"when two layers are held\" can't be written. keyloom keeps the condition in the layout, leaves it out of the config and warns (conditional_layer_unsupported); say so instead of promising it will work. Do not propose one for the MacBook unless BK asks.",
+    "kanata: no conditional layers. kanata keeps one active layer at a time, so \"when two layers are held\" can't be written. keyloom keeps the condition in the layout, leaves it out of the config and warns (conditional_layer_unsupported); say so instead of promising it will work. Do not propose one for the MacBook unless the user asks.",
     "kanata (the MacBook's built-in keyboard): this is a software remapper, not firmware. Apply writes a config file and reloads it in under a second, with no build or flash. Hold-tap profiles take a variant (tap-hold, tap-hold-press, tap-hold-release, tap-hold-press-timeout, tap-hold-tap-keys, tap-hold-opposite-hand, tap-hold-opposite-hand-release), hold-ms, tap-repress-ms and optionally require-prior-idle-ms. The opposite-hand variants make a home-row modifier hold only when the other hand's key follows, which stops same-hand rolls becoming modifiers.",
     "kanata: a tap dance counts taps, so a hold or tap-then-hold slot can't be written. A macro can hold only modifiers across its steps. The fn/globe key stays as it is. Keep Escape and a Control key reachable: the validator refuses a layout without them, because this is the one keyboard that can't be swapped for another.",
   ];
@@ -66,23 +66,25 @@ const PRIORITY_LABEL: Record<PriorityFact["priorityKind"], string> = {
   willing_to_relearn: "willing to relearn: can move",
 };
 
-/** What BK has told keyloom matters (08). Keys are named by legend and place ("⌫ (left pinky, home row, Layer 1)"), so the agent repeats them that way (D-279). */
+const isDefaultPriorityReason = (reason: string) => reason === "stated by the user" || reason === "stated by BK";
+
+/** What the user has told keyloom matters (08). Keys are named by legend and place ("⌫ (left pinky, home row, Layer 1)"), so the agent repeats them that way (D-279). */
 export function prioritiesContext(priorities: readonly PriorityFact[], document: Layout, board: Board): string {
-  const header = "# What BK has told you matters";
-  if (priorities.length === 0) return `${header}\nNothing recorded yet. Ask before you guess what must stay put or what he barely uses.`;
+  const header = "# What the user has told you matters";
+  if (priorities.length === 0) return `${header}\nNothing recorded yet. Ask before you guess what must stay put or what they barely use.`;
   const lines = priorities.map((p) => {
     const about = [
       ...(p.subject.functions ?? []),
       ...(p.subject.slots ?? []).map((s) => keyName(board.definition, document, s, { geometry: board.geometry })),
     ].join(", ");
-    return `- [${PRIORITY_LABEL[p.priorityKind]}] ${about}. He said: "${p.statement}"${p.reason === "stated by BK" ? "" : ` (${p.reason})`}`;
+    return `- [${PRIORITY_LABEL[p.priorityKind]}] ${about}. They said: "${p.statement}"${isDefaultPriorityReason(p.reason) ? "" : ` (${p.reason})`}`;
   });
   return [header, "These are recorded already; do not record them again.", ...lines].join("\n");
 }
 
 const STATUS_LABEL: Record<ChoiceFact["status"], string> = {
   hypothesis: "hypothesis: not tested yet, open to revision",
-  tried_helpful: "tried and helped: needs a reason from BK before you undo it",
+  tried_helpful: "tried and helped: needs a reason from the user before you undo it",
   tried_unhelpful: "tried, did not help: free to replace",
 };
 
@@ -109,26 +111,84 @@ export function choicesContext(choices: readonly ChoiceFact[], document: Layout,
     ];
     const scope = [...c.scope.apps.map((a) => `app ${a}`), ...c.scope.habits];
     if (scope.length > 0) parts.push(`  Applies to: ${scope.join("; ")}.`);
-    if (c.outcomeNote) parts.push(`  BK said: "${c.outcomeNote}".`);
+    if (c.outcomeNote) parts.push(`  They said: "${c.outcomeNote}".`);
     return parts.join("\n");
   });
-  return [header, "Check these before you propose moving or replacing any of those keys. When a change touches one, quote its reason to BK and ask whether it still holds before you propose.", ...lines].join("\n");
+  return [header, "Check these before you propose moving or replacing any of those keys. When a change touches one, quote its reason to the user and ask whether it still holds before you propose.", ...lines].join("\n");
 }
 
-/** The layouts besides this conversation's, by name and board, so the agent knows there is something to look at before it asks BK. */
+export function workflowContext(choices: readonly ChoiceFact[]): string | null {
+  const apps = [...new Set(choices.flatMap((c) => c.scope.apps.map((a) => a.trim())).filter(Boolean))];
+  const habits = [...new Set(choices.flatMap((c) => c.scope.habits.map((h) => h.trim())).filter(Boolean))];
+  if (apps.length === 0 && habits.length === 0) return null;
+  return [
+    "# Known workflow and habits",
+    ...(apps.length ? [`Apps mentioned in earlier decisions: ${apps.join(", ")}.`] : []),
+    ...(habits.length ? [`Typing habits noted in earlier decisions: ${habits.join("; ")}.`] : []),
+  ].join("\n");
+}
+
+export function typingEvidenceContext(findings: TypingFindings | undefined): string | null {
+  if (!findings || findings.sessions === 0) return null;
+  if (!findings.latest) {
+    return `# Recorded typing evidence\n${findings.sessions} typing session${findings.sessions === 1 ? "" : "s"} recorded on this layout, none analysed yet.`;
+  }
+  const c = findings.latest.counts;
+  const misfires = c.misfireHold + c.misfireTap;
+  const lines = [
+    "# Recorded typing evidence",
+    `${findings.analysed} of ${findings.sessions} typing sessions analysed. Latest: ${misfires} misfires (${c.misfireHold} accidental holds, ${c.misfireTap} missed holds), ${c.typo} typos, ${c.missed} missed keys, ${c.double} doubled keys; ${findings.latest.suggestions.length} setting change${findings.latest.suggestions.length === 1 ? "" : "s"} tested on the recording.`,
+  ];
+  if (findings.comparison) {
+    const cmp = findings.comparison;
+    const scope = cmp.revisionChanged ? "after a layout change" : "on the same layout revision";
+    lines.push(`Before-and-after trend (${scope}): misfires ${cmp.misfiresBefore} -> ${cmp.misfiresAfter}, total errors ${cmp.errorsBefore} -> ${cmp.errorsAfter} (${cmp.verdict}).`);
+  }
+  lines.push("Call `get_typing_findings` for full per-finger counts and tested proposals.");
+  return lines.join("\n");
+}
+
+export function dueOutcomesContext(due: readonly DueOutcomeFact[]): string | null {
+  if (due.length === 0) return null;
+  return [
+    "# Changes ready for follow-up",
+    "The user has lived with these untested choices long enough to check whether they helped. When relevant, ask briefly how they turned out and record the answer with `update_decision_outcome`.",
+    ...due.slice(0, 5).map((d) => `- ${d.decisionId}: "${d.goal}" (${d.choice})`),
+  ].join("\n");
+}
+
+/** The layouts besides this conversation's, by name and board, so the agent knows there is something to look at before asking. */
 export function otherLayoutsContext(others: readonly { layoutName: string; layoutId: string; board: Board; document: Layout }[]): string {
-  const header = "# BK's other layouts (read-only)";
+  const header = "# Other layouts (read-only)";
   if (others.length === 0) return `${header}\nNone: this is the only layout keyloom holds, so there is nothing to copy from.`;
   const lines = others.map((o) => `- "${o.layoutName}" (${o.layoutId}): ${o.board.definition.vendor} ${o.board.definition.name}, ${o.document.firmware.toUpperCase()}, ${o.document.layers.length} layers`);
-  return [header, "Look at these with list_layouts and get_layout before asking BK about them.", ...lines].join("\n");
+  return [header, "Look at these with list_layouts and get_layout before asking the user about them.", ...lines].join("\n");
 }
 
+export type PromptExtras = {
+  typing?: TypingFindings;
+  dueOutcomes?: readonly DueOutcomeFact[];
+};
+
 export function assembleSystemPrompt(
-  board: Board, document: Layout, priorities: readonly PriorityFact[] = [], choices: readonly ChoiceFact[] = [], others: Parameters<typeof otherLayoutsContext>[0] = [],
+  board: Board,
+  document: Layout,
+  priorities: readonly PriorityFact[] = [],
+  choices: readonly ChoiceFact[] = [],
+  others: Parameters<typeof otherLayoutsContext>[0] = [],
+  extras: PromptExtras = {},
 ): string {
   return [
-    system.trim(), boardContext(board), firmwareCapabilities(document.firmware), otherLayoutsContext(others), prioritiesContext(priorities, document, board), choicesContext(choices, document, board),
-  ].join("\n\n");
+    system.trim(),
+    boardContext(board),
+    firmwareCapabilities(document.firmware),
+    otherLayoutsContext(others),
+    prioritiesContext(priorities, document, board),
+    choicesContext(choices, document, board),
+    workflowContext(choices),
+    typingEvidenceContext(extras.typing),
+    dueOutcomesContext(extras.dueOutcomes ?? []),
+  ].filter((part): part is string => part !== null && part !== "").join("\n\n");
 }
 
 /**
@@ -143,7 +203,7 @@ export function userMessageText(text: string, selection: Selection | undefined, 
     const keys = selection.positions.map((p) => `${keyName(board.definition, document, { layerId: selection.layerId, position: p }, { geometry: board.geometry, withLayer: false })} at position ${p}`);
     lines.push(`Selected on ${layer?.name ?? selection.layerId} (layer id ${selection.layerId}): ${keys.join("; ")}`);
   }
-  // Changes BK made on a key's card and hasn't applied (D-317): dashed on his board, not in the layout. Proposals are against the
+  // Changes made on a key's card and not applied yet (D-317): dashed on the board, not in the layout. Proposals are against the
   // layout as it is; the agent can build on a draft or say when a proposal would undo one.
   for (const d of drafts) {
     const layer = document.layers.find((l) => l.id === d.layerId);
@@ -155,10 +215,10 @@ export function userMessageText(text: string, selection: Selection | undefined, 
   return lines.length === 0 ? text : `${lines.join("\n")}\n\n${text}`;
 }
 
-/** A key change BK has drafted but not applied (D-317). */
+/** A key change drafted on a key card but not applied (D-317). */
 export type Draft = { layerId: string; position: number; binding: Binding; sensorBindings?: Layout["layers"][number]["sensorBindings"] | null };
 
-/** What BK typed, without the selection and draft header `userMessageText` put in front of it. */
+/** What the user typed, without the selection and draft header `userMessageText` put in front of it. */
 export function typedText(stored: string): string {
   if (!stored.startsWith("Selected") && !stored.startsWith("Unapplied draft on ")) return stored;
   const end = stored.indexOf("\n\n");

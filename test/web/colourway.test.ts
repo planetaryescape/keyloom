@@ -1,7 +1,7 @@
 // The colour pins (D-395, D-319): case and keycaps each pinned or following the theme, only a part out of its room is redrawn, and the
 // boards list the cases and caps their makers sell.
 import { describe, expect, test } from "bun:test";
-import { colourwayAttributes, fromLegacy, tonesOf } from "../../src/web/keyboard/colourway.ts";
+import { colourwayAttributes, fromLegacy, readPinned, tonesOf } from "../../src/web/keyboard/colourway.ts";
 import { loadBoardDir } from "../../src/boards/load.ts";
 import { moonlander } from "../helpers/board.ts";
 
@@ -26,6 +26,12 @@ describe("colourwayAttributes", () => {
 });
 
 describe("the boards' colours", () => {
+  test("a new Keebart view starts with the black case and its stock caps", async () => {
+    const { definition } = await loadBoardDir(`${import.meta.dir}/../../boards/keebart/corne-choc-pro-bt`);
+    expect(readPinned(definition.id, definition.display?.colourways)).toEqual({ case: "black", caps: "black" });
+    expect(readPinned("zsa/moonlander", (await moonlander()).definition.display?.colourways)).toEqual({ case: null, caps: null });
+  });
+
   test("the Moonlander's cases are ZSA's Dark Matter and Moonlit, with black or white caps; the Glove80's cases MoErgo's grey and white, with its white or black caps", async () => {
     const ml = (await moonlander()).definition.display?.colourways;
     expect(ml?.cases.map((c) => [c.id, c.maker, c.tone, c.stockCaps])).toEqual([["black", "Dark Matter", "dark", "black"], ["white", "Moonlit", "light", "white"]]);

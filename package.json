@@ -1,6 +1,6 @@
 {
   "name": "keyloom",
-  "version": "0.83.4",
+  "version": "0.99.0",
   "private": true,
   "description": "Open-source, local-first keyboard configurator for QMK and ZMK boards, with an agent that proposes validated layout changes.",
   "license": "AGPL-3.0-or-later",
@@ -14,12 +14,14 @@
     "typecheck": "tsc --noEmit",
     "depcruise": "depcruise src --config .dependency-cruiser.cjs",
     "gen:keycodes": "bun scripts/gen-keycodes.ts",
+    "gen:keycap-light": "bun scripts/gen-keycap-light.ts",
     "gen:keyboard-index": "bun scripts/gen-keyboard-index.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.132.1",
     "@modelcontextprotocol/sdk": "1.32.1",
     "commander": "15.0.0",
+    "eventsource-parser": "3.1.1",
     "fflate": "0.8.3",
     "hjson": "3.2.2",
     "lucide-react": "1.52.0",

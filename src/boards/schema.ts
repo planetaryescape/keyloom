@@ -52,6 +52,7 @@ export const RevisionSchema = z.strictObject({
     sha: z.string().regex(/^[0-9a-f]{40}$/),
   }),
   qmkTarget: z.string().min(1).optional(),
+  layoutOnly: z.literal(true).optional(),
   build: BuildRecipeSchema,
   flash: FlashRecipeSchema,
   // The running firmware's USB product ID, and the product strings that identify it among hardware sharing those IDs,
@@ -116,7 +117,7 @@ export const BoardDefinitionSchema = z.strictObject({
       keycaps: z.record(z.string().regex(/^\d+$/), z.enum(KEYCAP_COLOURS)).optional(),
       // How the case under the keys is drawn (D-266): "wells" sinks each column into a sculpted well (the Glove80), "deck" is a laptop's
       // aluminium deck with the keys in a recess. Absent is a flat slab.
-      surface: z.enum(["wells", "deck"]).optional(),
+      surface: z.enum(["wells", "deck", "choc"]).optional(),
       // Status LEDs on the case, in key units after rotation and shift (the Moonlander's three per half). They light in the layer's colour.
       statusLeds: z.array(z.strictObject({ x: z.number(), y: z.number() })).optional(),
       // The case hugs the keys instead of wrapping them in one outline, reaching this far past each key, in key units (the Glove80's
@@ -129,7 +130,7 @@ export const BoardDefinitionSchema = z.strictObject({
           z.string().regex(/^\d+$/),
           z.strictObject({
             kind: z.literal("rotary-encoder").optional(),
-            profile: z.literal("flat").optional(),
+            profile: z.enum(["flat", "homing"]).optional(),
             // Safe legend rectangle inside a curved button, in fractions of its drawn box.
             printArea: z.strictObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().positive().max(1), h: z.number().positive().max(1) }).refine((a) => a.x + a.w <= 1 && a.y + a.h <= 1, "print area must fit inside the control").optional(),
             x: z.number().optional(),
@@ -148,7 +149,7 @@ export const BoardDefinitionSchema = z.strictObject({
         .array(
           z.strictObject({
             hand: z.enum(["left", "right"]).nullable(),
-            kind: z.enum(["body", "module", "deck", "recess", "screen", "grille", "sensor", "leg", "knob", "knurl", "hole", "ball"]),
+            kind: z.enum(["body", "module", "inset", "deck", "recess", "screen", "grille", "sensor", "leg", "foot", "hinge", "bolt", "knob", "knurl", "hole", "ball"]),
             d: z.string().min(1),
           }),
         )
@@ -157,6 +158,7 @@ export const BoardDefinitionSchema = z.strictObject({
       // desk (D-395, split by D-319). Absent means the board follows the theme only (D-262).
       colourways: z
         .strictObject({
+          defaultCase: z.string().optional(),
           cases: z
             .array(
               z.strictObject({
@@ -183,6 +185,7 @@ export const BoardDefinitionSchema = z.strictObject({
             )
             .min(2),
         })
+        .refine((c) => c.defaultCase === undefined || c.cases.some((k) => k.id === c.defaultCase), { message: "defaultCase must name a listed case" })
         .refine((c) => c.cases.every((k) => c.caps.some((cap) => cap.id === k.stockCaps)), { message: "a case's stockCaps names caps the board doesn't list" })
         .optional(),
     })

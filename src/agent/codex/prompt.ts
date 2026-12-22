@@ -26,7 +26,7 @@ function render(message: ModelMessage, asked: ReadonlySet<string>): string {
         return [];
     }
   });
-  return `${message.role === "user" ? "BK" : "keyloom"}: ${parts.join("\n")}`;
+  return `${message.role === "user" ? "User" : "keyloom"}: ${parts.join("\n")}`;
 }
 
 const textOf = (message: ModelMessage) => message.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n");
@@ -44,7 +44,7 @@ export function transcriptPrompt(messages: ModelMessage[]): string {
     "",
     ...earlier.map((message) => render(message, asked)),
     "",
-    "BK's new message, which you are answering now:",
+    "The user's new message, which you are answering now:",
     textOf(last),
   ].join("\n");
 }

@@ -5,7 +5,7 @@ import type { ChangeOp, Slot } from "../../layout/change.ts";
 import { deepEqual } from "../../layout/equal.ts";
 import { tapDanceSlots } from "../../layout/functions.ts";
 import type { Binding, Layout } from "../../layout/schema.ts";
-import { type Draft, isDance } from "../editor/draft.ts";
+import { type Draft, isDance, normalise } from "../editor/draft.ts";
 import { type Placement, editorOps } from "../editor/lost-functions.ts";
 import { danceFromDraft, danceUsers, newDanceId } from "./dance.ts";
 
@@ -32,6 +32,18 @@ function danceUsed(layout: Layout, id: string): boolean {
   return layout.layers.some((layer) => layer.bindings.some((b) => b.kind === "tapDance" && b.tapDanceId === id)) || layout.combos.some((c) => c.output.kind === "tapDance" && c.output.tapDanceId === id);
 }
 
+function preserveSlots(original: Binding, next: Binding): Binding {
+  const before = normalise(original);
+  const after = normalise(next);
+  if (deepEqual(before, after)) return original;
+  if (original.kind !== "holdTap" || next.kind !== "holdTap" || before.kind !== "holdTap" || after.kind !== "holdTap") return next;
+  return {
+    ...next,
+    tap: deepEqual(before.tap, after.tap) ? original.tap : next.tap,
+    hold: deepEqual(before.hold, after.hold) ? original.hold : next.hold,
+  };
+}
+
 /**
  * The ops for `draft` on `slot`. A dance used by other keys is changed for this key only (a copy with a
  * new id) unless the draft says every key, so editing one key never rewrites another.
@@ -53,7 +65,7 @@ export function keyChange(input: {
   // Only macros a slot points at are saved: one built and then swapped away is not.
   for (const macro of draft.pendingMacros) if (wanted.has(macro.id)) pre.push({ op: "upsertMacro", macro });
 
-  let binding = input.binding;
+  let binding = preserveSlots(original, input.binding);
   let danceId: string | null = null;
   if (isDance(draft) && draft.danceId !== null) {
     const existing = layout.tapDances.find((t) => t.id === draft.danceId);

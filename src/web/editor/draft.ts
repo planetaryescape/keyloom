@@ -1,8 +1,9 @@
 // The binding editor's working state. One Draft holds the parameters of every kind at once, so
 // switching Key to Hold-tap and back keeps what was typed (keymap-editor issue #225, 09-web-editor).
 // Pure, so the rules are tested without a browser.
-import { macroWords } from "../card/card-words.ts";
+import { macroWords, tapPhrase } from "../card/card-words.ts";
 import type { Binding, Layout, Macro, Mod, SlotAction, TapDance, SensorBinding } from "../../layout/schema.ts";
+import { MOD_ORDER } from "../../layout/functions.ts";
 import { modsWords } from "../../layout/describe.ts";
 import { keyCodeLabel } from "../../layout/keycodes.ts";
 import { keyOn } from "../../validation/words.ts";
@@ -51,8 +52,7 @@ export type Draft = {
 /** Either extra slot filled makes the key a tap dance. */
 export const isDance = (draft: Draft): boolean => draft.doubleTap !== null || draft.tapThenHold !== null;
 
-// Left side first, then right, the order the toggles are drawn in.
-export const MOD_ORDER: readonly Mod[] = ["LCTL", "LSFT", "LALT", "LGUI", "RCTL", "RSFT", "RALT", "RGUI"];
+export { MODIFIER_KEY, MOD_ORDER } from "../../layout/functions.ts";
 
 export function sortMods(mods: readonly Mod[]): Mod[] {
   return MOD_ORDER.filter((mod) => mods.includes(mod));
@@ -319,7 +319,8 @@ export function bindingSummary(binding: Binding, layout: Layout): string {
       return modsWords(sortMods(binding.mods));
     case "holdTap": {
       const hold = "mods" in binding.hold ? modsWords(sortMods(binding.hold.mods)) : layerName(binding.hold.layerId);
-      return `Tap ${keyWords(binding.tap.code, binding.tap.mods)}, hold ${hold}`;
+      const tap = binding.tap.macroId ? tapPhrase(binding.tap, layout) : keyWords(binding.tap.code, binding.tap.mods);
+      return `Tap ${tap}, hold ${hold}`;
     }
     case "layer":
       return `${ACTION_WORD[binding.action]} ${layerName(binding.layerId)}`;

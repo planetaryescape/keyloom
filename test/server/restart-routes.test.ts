@@ -10,7 +10,7 @@ afterAll(() => servers.forEach((s) => s.stop(true)));
 function serve(canRestart: boolean) {
   const asked: number[] = [];
   const backend: RestartBackend = { canRestart, command: "keyloom --data-dir /d serve", restart: () => asked.push(Date.now()) };
-  const server = Bun.serve({ port: 0, fetch: async (r) => (await handleRestartRoute(r, new URL(r.url).pathname, backend, TOKEN)) ?? new Response("other", { status: 404 }) });
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: async (r) => (await handleRestartRoute(r, new URL(r.url).pathname, backend, TOKEN)) ?? new Response("other", { status: 404 }) });
   servers.push(server);
   const call = (init: RequestInit = {}, token: string | null = TOKEN, path = "/api/restart") =>
     fetch(`http://127.0.0.1:${server.port}${path}`, { ...init, headers: { ...(token ? { "x-keyloom-token": token } : {}), ...init.headers } });

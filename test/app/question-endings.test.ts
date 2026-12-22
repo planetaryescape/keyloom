@@ -21,7 +21,7 @@ import { fromConversation, questionClosed, questionOpen, questionSkipped, type A
 const ops = (code: string) => [{ op: "dropFunction", function: "key:F16", reason: "you said so" }, { op: "setBinding", at: { layerId: "layer-0", position: 6 }, binding: { kind: "key", code } }];
 const proposal = (title: string, code: string) => ({ title, ops: ops(code), explanation: `${title}.`, tradeoffs: { gains: [], costs: [] }, decisionDraft: draft() });
 const ask = (text = "Backspace was placed on purpose. Does that still hold?") => ({ tool: "ask_user", input: { question: text, considerations: ["It matters."], step: { n: 1, of: 1 }, options: [{ label: "Yes" }, { label: "No" }] } });
-const CLOSED = (title: string) => `BK applied another proposal ("${title}") without answering.`;
+const CLOSED = (title: string) => `The user applied another proposal ("${title}") without answering.`;
 
 let sequence = 0;
 /** One turn through the durable API, finished: a message, or an answer to the open question. */
@@ -372,7 +372,7 @@ describe("the other ways a question ends", () => {
       expect(typed.status).toBe("completed");
       expect(inspectAgentRun(world.app, first.id).status).toBe("completed");
       const [ended] = questionsOf(world.app, first.conversationId);
-      expect(ended?.answer).toBe("BK did not pick an option; he wrote his own message instead.");
+      expect(ended?.answer).toBe("The user did not pick an option; they wrote their own message instead.");
       expect(ended?.skipped).toBeUndefined();
       expect(ended?.closed).toBeUndefined();
       expect(resultsIn(requests.at(-1))).toHaveLength(1);
@@ -639,7 +639,7 @@ describe("a question answered after the layout head moved", () => {
       // BK types a message instead: it answers the question in his own words, with no note, and the paused run is over.
       await turn(world, model, { conversationId: paused.conversationId, message: "never mind, something else" });
       expect(inspectAgentRun(world.app, paused.id).status).toBe("completed");
-      expect(requests.at(-1)?.toolResults).toEqual(["BK did not pick an option; he wrote his own message instead."]);
+      expect(requests.at(-1)?.toolResults).toEqual(["The user did not pick an option; they wrote their own message instead."]);
       // A run that no longer waits refuses an answer, as the head moves again.
       edit(world, "Put F18 on F16", "F18");
       await expect(answerAgentRun(world.app, paused.id, "late", { toolUseId, text: "Left" }, { model })).rejects.toThrow("that question is no longer current");

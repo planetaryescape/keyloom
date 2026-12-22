@@ -19,12 +19,29 @@ describe("a board's case (D-266)", () => {
     expect(caseParts(keys, { left: [0], right: [1] }, display, "left").map((part) => part.kind)).toEqual(["body"]);
   });
 
+  test("each Keebart half has an inset plate, a homing key and an encoder", async () => {
+    const { board, keys } = await load("keebart/corne-choc-pro-bt");
+    expect(board.display.surface).toBe("choc");
+    for (const hand of ["left", "right"] as const) {
+      expect(caseParts(keys, board.hands, board.display, hand).map((p) => p.kind)).toEqual(["body", "inset"]);
+      const homing = board.hands[hand].filter((i: number) => board.display.keyShapes[i]?.profile === "homing");
+      expect(homing).toEqual([hand === "left" ? 18 : 23]);
+      const encoders = board.hands[hand].filter((i: number) => board.display.keyShapes[i]?.kind === "rotary-encoder");
+      expect(encoders).toEqual([hand === "left" ? 6 : 7]);
+      const knob = keys[encoders[0]]!;
+      expect(knob.w).toBe(knob.h);
+      expect(knob.y + knob.h).toBeLessThanOrEqual(keys[hand === "left" ? 20 : 21]!.y);
+    }
+  });
+
   test("the Moonlander is drawn from the real object: a body and a hinged thumb module per half, with its tenting leg (D-277)", async () => {
     const { board, keys } = await load("zsa/moonlander");
     const parts = caseParts(keys, board.hands, board.display);
     expect(parts.filter((part) => part.kind === "body").map((part) => part.hand)).toEqual(["left", "right"]);
     expect(parts.filter((part) => part.kind === "module").map((part) => part.hand)).toEqual(["left", "right"]);
-    expect(parts.filter((part) => part.kind === "leg")).toHaveLength(2);
+    for (const kind of ["leg", "hinge", "foot", "knob", "bolt"]) {
+      expect(parts.filter((part) => part.kind === kind).map((part) => part.hand)).toEqual(["left", "right"]);
+    }
     // Every key sits on its half's body or module, so the case is under the keys it belongs to.
     const bounds = caseBounds(parts.filter((part) => part.kind === "body" || part.kind === "module"));
     for (const key of keys) {
@@ -148,6 +165,44 @@ describe("a board's case (D-266)", () => {
 });
 
 describe("outline helpers", () => {
+  test("keys turned about their own middle keep a hull enclosure, not a fan drawn through the pivot", () => {
+    const pad = 0.24;
+    const keys = [0, 1, 2, 3].map((x) => ({ x, y: 0, w: 1, h: 1, r: 45, rx: 1.5, ry: 0.5 }));
+    const [part] = caseParts(keys, { left: [0, 1, 2, 3], right: [] }, { caseHug: pad });
+    const expected = roundedPath(convexHull(keys.flatMap((key) => rotatedCorners({ ...key, x: key.x - pad, y: key.y - pad, w: key.w + 2 * pad, h: key.h + 2 * pad }))), pad * 1.2);
+    expect(part?.d).toBe(expected);
+    expect((part?.d.match(/Q/g) ?? []).length).toBeLessThan(10);
+    expect(part?.d).toEndWith("Z");
+  });
+
+  test("a tilted grid whose padded fan arc would wrap falls back to a convex hull", () => {
+    const pad = 0.24;
+    const keys: GeometryKey[] = Array.from({ length: 9 }, (_, i) => ({ x: i % 3, y: Math.floor(i / 3), w: 1, h: 1, r: 15, rx: -0.3, ry: 0 }));
+    const [part] = caseParts(keys, { left: [0, 1, 2, 3, 4, 5, 6, 7, 8], right: [] }, { caseHug: pad });
+    const expected = roundedPath(convexHull(keys.flatMap((key) => rotatedCorners({ ...key, x: key.x - pad, y: key.y - pad, w: key.w + 2 * pad, h: key.h + 2 * pad }))), pad * 1.2);
+    expect(part?.d).toBe(expected);
+    expect(part?.d.match(/Q/g)).toHaveLength(4);
+  });
+
+  test("wide rotated keys whose edge midpoint dips near the pivot fall back to a convex hull", () => {
+    const pad = 0.24;
+    const keys: GeometryKey[] = [
+      { x: 0, y: 0, w: 2, h: 1, r: 15, rx: 1, ry: -0.5 },
+      { x: 0, y: 1, w: 2, h: 1, r: 15, rx: 1, ry: -0.5 },
+    ];
+    const [part] = caseParts(keys, { left: [0, 1], right: [] }, { caseHug: pad });
+    const expected = roundedPath(convexHull(keys.flatMap((key) => rotatedCorners({ ...key, x: key.x - pad, y: key.y - pad, w: key.w + 2 * pad, h: key.h + 2 * pad }))), pad * 1.2);
+    expect(part?.d).toBe(expected);
+  });
+
+  test("a genuine thumb fan keeps its curved band", async () => {
+    const { board, keys } = await load("moergo/glove80");
+    const thumbs = board.hands.left.filter((i: number) => keys[i]?.r !== 0);
+    const thumbKeys = thumbs.map((i: number) => keys[i]!);
+    const [part] = caseParts(thumbKeys, { left: thumbKeys.map((_: GeometryKey, i: number) => i), right: [] }, { caseHug: 0.24 });
+    expect((part?.d.match(/Q/g) ?? []).length).toBeGreaterThan(10);
+  });
+
   test("the hull keeps the outside corners only", () => {
     const hull = convexHull([{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 2 }, { x: 0, y: 2 }]);
     expect(hull).toHaveLength(4);

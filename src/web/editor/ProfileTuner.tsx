@@ -1,6 +1,7 @@
 import { keyIn } from "../../validation/words.ts";
 import { Gauge, LoaderCircle } from "lucide-react";
 import { useId, useMemo, useState } from "react";
+import type { ApplyResponse } from "../../api/http.ts";
 import type { Slot } from "../../layout/change.ts";
 import type { HoldTapProfile, Layout } from "../../layout/schema.ts";
 import { ApiError } from "../api.ts";
@@ -23,7 +24,7 @@ interface Props {
   slot: Slot;
   binding: HoldTap;
   /** Shows the new layout. Never rejects for a failed read: the change is written, so the Viewer says so with Show the new layout (R6-03). */
-  onApplied: (summary: string) => Promise<void>;
+  onApplied: (result: ApplyResponse) => Promise<void>;
   /** The layout moved on under this panel; the parent reloads. */
   onStale: () => void;
 }
@@ -64,8 +65,8 @@ function Tuner({ token, layoutRef, layout, revisionId, slot, binding, profile, o
     setApplying(true);
     setProblem(null);
     try {
-      await applyChange(token, layoutRef, { baseRevisionId: revisionId, ops, summary, ...(reason.trim() === "" ? {} : { reason: reason.trim() }) });
-      await onApplied(summary);
+      const result = await applyChange(token, layoutRef, { baseRevisionId: revisionId, ops, summary, ...(reason.trim() === "" ? {} : { reason: reason.trim() }) });
+      await onApplied(result);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409 && error.code?.startsWith("stale")) onStale();
       else {

@@ -15,6 +15,7 @@ const gated = ["1", "qmk"].includes(process.env.KEYLOOM_DOCKER_TESTS ?? "") ? de
 // Base-layer positions in BK's Moonlander import.
 const A = 29;
 const S = 30; // MT(MOD_LALT, KC_S): left hand, so the right hand's keys are the opposite hand
+const D = 31;
 const E = 17; // left hand
 const U = 23; // right hand
 const C = 45;
@@ -63,6 +64,13 @@ gated("a Moonlander layout on QMK's real core", () => {
     const result = await emulate([{ at: 0, position: S, action: "press" }, ...tap(E, 100), { at: 300, position: S, action: "release" }]);
     expect(keyboardReports(result.reports).some((r) => r.kind === "keyboard" && r.mods.length > 0)).toBe(false);
     expect(result.text).toBe("se");
+  }, TIMEOUT);
+
+  test("the first S and D roll times out of the Shift combo just like the next one", async () => {
+    const rolls = [0, 450].flatMap((at) => [...tap(S, at, 190), ...tap(D, at + 120)]);
+    const result = await emulate(rolls);
+    expect(result.text).toBe("sdsd");
+    expect(keyboardReports(result.reports).every((report) => report.kind === "keyboard" && report.mods.length === 0)).toBe(true);
   }, TIMEOUT);
 
   test("after a Command-Shift key replaces F16, pressing it sends Command and Shift together", async () => {

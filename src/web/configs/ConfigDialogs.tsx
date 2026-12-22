@@ -1,5 +1,5 @@
 import { LoaderCircle, X } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from "react";
 import type { ApiConfig, NewConfigRequest, VersionHistoryResponse } from "../../api/configs.ts";
 import { versionTitle, versionWhen } from "../history/version-words.ts";
 import { fetchVersions } from "./api-configs.ts";
@@ -36,7 +36,9 @@ function ConfigDialog({ title, label, onClose, children, foot, onSubmit }: {
   };
   return (
     <dialog ref={dialog} className="config-dialog" aria-label={label} onClose={onClose} onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <form onSubmit={submit}>
+      <form onSubmit={submit} onKeyDown={(event) => {
+        if (event.key === "Enter" && event.repeat && !event.nativeEvent.isComposing) event.preventDefault();
+      }}>
         <header className="config-dialog-head">
           <h2>{title}</h2>
           <button type="button" className="sheet-close" aria-label="Close" onClick={onClose}><X size={16} aria-hidden="true" /></button>
@@ -70,7 +72,7 @@ export const shownDetail = (problem: ConfirmProblem, extraShown: boolean): strin
  * `onConfirm`; the dialog stays open with the reason if it fails. `problemFor` turns a failure into words and a way on; the button
  * closes the dialog and does it. Without one, or when it returns null, the error's own message is shown.
  */
-export function ConfirmDialog({ token, title, lines, confirmLabel, onConfirm, onClose, problemFor, extra, blocked = false }: {
+export function ConfirmDialog({ token, title, lines, confirmLabel, onConfirm, onClose, cancelRef, problemFor, extra, blocked = false, danger = false }: {
   /** For Restart keyloom beside a failure no refusal mapping knew (R9-05). Without it the sentence shows alone. */
   token?: string | undefined;
   title: string;
@@ -78,11 +80,13 @@ export function ConfirmDialog({ token, title, lines, confirmLabel, onConfirm, on
   confirmLabel: string;
   onConfirm: () => Promise<void>;
   onClose: () => void;
+  cancelRef?: Ref<HTMLButtonElement>;
   problemFor?: (error: unknown) => ConfirmProblem | null;
   /** Shown under the lines, such as kanata's setup checklist while the confirm can't work yet (R4 residual 1). */
   extra?: ReactNode;
   /** The confirm would be refused now, so it is hidden; `extra` says why and how to get past it. A change clears an earlier refusal. */
   blocked?: boolean;
+  danger?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<ConfirmProblem | null>(null);
@@ -90,7 +94,7 @@ export function ConfirmDialog({ token, title, lines, confirmLabel, onConfirm, on
   useEffect(() => setProblem(null), [blocked]);
   const go = async () => {
     // Enter in the dialog submits it too; a hidden confirm must not run that way.
-    if (blocked) return;
+    if (blocked || busy) return;
     setBusy(true);
     setProblem(null);
     try {
@@ -114,9 +118,9 @@ export function ConfirmDialog({ token, title, lines, confirmLabel, onConfirm, on
       onSubmit={() => void go()}
       foot={
         <>
-          <button type="button" className="sheet-action" onClick={onClose}>Not now</button>
+          <button ref={cancelRef} type="button" className="sheet-action" data-autofocus={danger || blocked || undefined} onClick={onClose}>Not now</button>
           {blocked || stuck ? null : action === undefined ? (
-            <button type="submit" className="bar-apply" disabled={busy} data-autofocus>
+            <button type="submit" className={danger ? "bar-apply config-danger" : "bar-apply"} disabled={busy} data-autofocus={danger ? undefined : true}>
               {busy ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : null}
               {confirmLabel}
             </button>

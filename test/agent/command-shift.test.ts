@@ -29,7 +29,7 @@ const script: ScriptStep[] = [
   // Turn 1: look, then ask.
   { blocks: [{ tool: "get_layout", input: { layers: ["layer-0"] } }, { tool: "find_function", input: { function: "mod:LGUI+LSFT" } }] },
   (seen) => {
-    expect(seen.toolResults[1]).toContain("mod:LGUI+LSFT is produced by no key");
+    expect(seen.toolResults[1]).toContain("mod:LSFT+LGUI is produced by no key");
     expect(seen.body.system).toContain("Nothing recorded yet");
     return { blocks: [{ text: "Which shortcuts, which hand stays free, and what do you barely use or need to keep?" }] };
   },
@@ -66,8 +66,8 @@ const script: ScriptStep[] = [
   },
   // Turn 3: BK applies one and comes back; the prompt now carries what he said.
   (seen) => {
-    expect(seen.body.system).toContain("# What BK has told you matters");
-    expect(seen.body.system).toContain('He said: "keep Backspace where it is"');
+    expect(seen.body.system).toContain("# What the user has told you matters");
+    expect(seen.body.system).toContain('They said: "keep Backspace where it is"');
     expect(seen.body.system).toContain("[pinned: must not move] key:BACKSPACE");
     expect(seen.body.system).toContain("[rarely used: can give up its place] key:F16");
     return { blocks: [{ text: "Applied options stay applied until you undo them." }] };
@@ -95,7 +95,7 @@ describe("the Command-Shift conversation with a scripted model", () => {
     expect(kinds.filter((k) => k === "priority")).toHaveLength(2);
     expect(kinds.indexOf("priority")).toBeLessThan(kinds.indexOf("proposal"));
     expect(second.priorities.map((p) => p.priorityKind)).toEqual(["pinned", "rarely_used"]);
-    expect(second.priorities[0]).toMatchObject({ statement: "keep Backspace where it is", subject: { functions: ["key:BACKSPACE"] }, reason: "stated by BK" });
+    expect(second.priorities[0]).toMatchObject({ statement: "keep Backspace where it is", subject: { functions: ["key:BACKSPACE"] }, reason: "stated by the user" });
     expect(second.priorities[1]).toMatchObject({ reason: "never touched it" });
     // The link back: each priority names BK's message it came from.
     const user = showConversation(app, first.conversationId).messages.filter((m) => m.role === "user")[1];

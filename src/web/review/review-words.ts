@@ -1,7 +1,8 @@
 // How the board review's words are drawn (D-340): a title or body carries `{key:<layerId>:<position>}` and `{layer:<layerId>}` markers,
 // which the screen draws as caps and chips; the marker, the counts and the line under the config name in words. Pure.
 import type { ChatProviderStatus } from "../../api/http.ts";
-import type { BoardReview } from "../../api/review.ts";
+import type { BoardReview, ReviewTypingEvidence } from "../../api/review.ts";
+import { sortReviewItems } from "../../validation/review-checks.ts";
 import type { ReviewItem } from "../../validation/review-item.ts";
 import { CONFIG_GONE } from "../history/useVersions.ts";
 import { formatWhen } from "../history/words.ts";
@@ -33,12 +34,17 @@ export function segments(text: string): Segment[] {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+export function reviewCoverage({ layers, keys, combos }: BoardReview["checks"]["summary"]): string {
+  return `${plural(layers, "layer", "layers")}, ${plural(keys, "key", "keys")}, ${plural(combos, "combo", "combos")} checked`;
+}
+
 /** The items that show: not hidden. */
-export const shownItems = (review: BoardReview): ReviewItem[] => review.items.filter((i) => i.dismissedAt === null);
+export const shownItems = (review: Pick<BoardReview, "items">): ReviewItem[] => review.items.filter((i) => i.dismissedAt === null);
 
 /** Counts every visible item, including suggestions nested under findings. */
-export function markerWords(review: BoardReview): string | null {
+export function markerWords(review: Pick<BoardReview, "items">): string | null {
   const shown = shownItems(review);
+  if (!shown.length && review.items.length) return plural(review.items.length, "hidden finding", "hidden findings");
   const problems = shown.filter((i) => i.kind === "problem").length;
   const hints = shown.filter((i) => i.kind === "hint").length;
   const suggestions = shown.filter((i) => i.kind === "suggestion").length;
@@ -50,9 +56,9 @@ export function markerWords(review: BoardReview): string | null {
   return parts.length === 0 ? null : parts.join(" · ");
 }
 
-/** Problems, then suggestions (each right under what it fixes when that is shown), then hints. */
-export function grouped(review: BoardReview): { problems: ReviewItem[]; suggestions: ReviewItem[]; hints: ReviewItem[] } {
-  const shown = shownItems(review);
+/** Problems, then suggestions (each right under what it fixes when that is shown), then hints, ranked by impact. */
+export function grouped(review: Pick<BoardReview, "items">): { problems: ReviewItem[]; suggestions: ReviewItem[]; hints: ReviewItem[] } {
+  const shown = sortReviewItems(shownItems(review));
   return {
     problems: shown.filter((i) => i.kind === "problem"),
     suggestions: shown.filter((i) => i.kind === "suggestion"),
@@ -60,7 +66,17 @@ export function grouped(review: BoardReview): { problems: ReviewItem[]; suggesti
   };
 }
 
-export const foundBy = (source: ReviewItem["source"]): string => (source === "check" ? "Found by a check" : "Found by the model");
+export function typingEvidenceSummary(evidence: ReviewTypingEvidence): string {
+  const base = `Observed in your latest typing session: ${plural(evidence.misfires, "misfire", "misfires")} (${plural(evidence.errors, "total error", "total errors")}).`;
+  const cmp = evidence.comparison;
+  if (!cmp) return evidence.testedProposals > 0 ? `${base} ${plural(evidence.testedProposals, "timing fix", "timing fixes")} tested on your recording.` : base;
+  const scope = cmp.revisionChanged ? "after your last change" : "on the same layout";
+  if (cmp.verdict === "improved") return `${base} Misfires fell from ${cmp.misfiresBefore} to ${cmp.misfiresAfter} ${scope}.`;
+  if (cmp.verdict === "regressed") return `${base} Misfires rose from ${cmp.misfiresBefore} to ${cmp.misfiresAfter} ${scope}. Consider reverting or adjusting the change.`;
+  return `${base} Unchanged from the previous session (${cmp.misfiresBefore} ${plural(cmp.misfiresBefore, "misfire", "misfires")}).`;
+}
+
+export const foundBy = (source: ReviewItem["source"]): string => (source === "check" ? "Local check" : "Full review");
 
 /** The suggestions that fix an item, so they sit under it. */
 export const fixesFor = (review: BoardReview, id: string): ReviewItem[] => shownItems(review).filter((i) => i.kind === "suggestion" && i.fixes.includes(id));
@@ -228,12 +244,12 @@ export function reviewHeadline(state: ReviewHeadlineState, configName: string, n
     case "unavailable":
       return { title: "Review unavailable", lead: "The last results are withheld until this config's review can be read." };
     case "looking":
-      return { title: "Looking over…", lead: `Checking ${configName}; nothing is applied to your layout or sent to the keyboard.` };
+      return { title: "Looking over…", lead: `Checking ${configName} without changing your layout or keyboard.` };
     case "none":
-      return { title: "Not looked over yet", lead: `keyloom checks ${configName} for problems and suggestions; nothing changes until you apply one.` };
+      return { title: "Not looked over yet", lead: `Check ${configName} for problems and choose which suggestions to apply.` };
     case "stale":
-      return { title: "Review out of date", lead: state.reason ?? "These checks cover an earlier version; run a fresh review before using its suggestions." };
+      return { title: "Review out of date", lead: state.reason ?? "Run a fresh review to check the current version." };
     case "done":
-      return { title: `Looked over ${reviewWhen(state.checkedAt, now)}`, lead: `keyloom checked this config's source ${TRIGGER[state.trigger]}, not the firmware on the keyboard, and looks again after each change.` };
+      return { title: `Looked over ${reviewWhen(state.checkedAt, now)}`, lead: `keyloom checked this config's source ${TRIGGER[state.trigger]} and checks again after each change.` };
   }
 }

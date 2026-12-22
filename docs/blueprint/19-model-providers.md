@@ -1,10 +1,14 @@
-# 19: Model providers: Codex subscription, OpenRouter key or Anthropic key
+# 19: Model providers
 
-Status: built in rung 10, 2026-10-15. Saving a pasted key in the Keychain or Secret Service, and Sign in with Codex from the app, built 2026-11-11 (D-496). A provider fixed by `KEYLOOM_PROVIDER` or `--provider` is the only one the setup offers, and a refusing key store offers the environment variable, 2026-11-11 (D-508). A used-up Codex plan is its own error with its reset time and another model, 2026-11-11 (D-522). Source baseline: origin/main at `65cc12a` (v0.10.1). Results: S19 and S20 in [15](15-open-questions.md).
+Status: a new conversation or a full board review moves to the next ready provider when the first one is out of credits or over a usage or rate limit (D-739, v0.98.0). See [Moving to another provider](#moving-to-another-provider).
+
+D-698 adds OpenAI-compatible Chat Completions on 2026-12-12. Choose the server, model and optional key in Settings or beside Send. The CLI equivalent is `keyloom provider use openai --base-url URL --model MODEL`. The first request tests the connection. A server must support function calls. The app shows Configured before that first request.
+
+D-694 adds a model picker in Settings, shows the Codex sign-in method and renames the button to Sign in with ChatGPT (2026-12-12). Built in rung 10, 2026-10-15. Saving a pasted key in the Keychain or Secret Service, and Sign in with Codex from the app, built 2026-11-11 (D-496). A provider fixed by `KEYLOOM_PROVIDER` or `--provider` is the only one the setup offers, and a refusing key store offers the environment variable, 2026-11-11 (D-508). A used-up Codex plan is its own error with its reset time and another model, 2026-11-11 (D-522). Source baseline: origin/main at `65cc12a` (v0.10.1). Results: S19 and S20 in [15](15-open-questions.md).
 
 BK: "use codex cli for AI I think it allow you to use codex sub with it's agent sdk if I'm not mistaken, we can use that. Also make it possible for me to use an openrouter api key". This came after the Anthropic account behind keyloom's key ran out of credits, which stopped the chat and the live evals.
 
-Today the agent uses the Anthropic API only (D-031). Model calls are made in one file, `src/agent/anthropic-model.ts`, behind the `AgentModel` interface in `src/agent/model.ts`. This chapter adds two providers behind that seam (D-106).
+[Connect a model](../connect-a-model.md) gives the setup steps. The [provider factory](../../src/app/chat-model.ts) selects an implementation of `AgentModel` for a new chat.
 
 The research, with experiments run on BK's ChatGPT login, is in [../research/model-providers.md](../research/model-providers.md).
 
@@ -12,11 +16,12 @@ The research, with experiments run on BK's ChatGPT login, is in [../research/mod
 
 | Provider | How it bills | How keyloom talks to it | What changes |
 |---|---|---|---|
-| Anthropic (exists) | API credits on BK's key | `@anthropic-ai/sdk` Tool Runner | Nothing |
-| OpenRouter | OpenRouter credits on BK's key | The same SDK, pointed at OpenRouter's Anthropic-compatible `/api/v1/messages` with `baseURL` and `authToken` | A base URL, a token and model IDs such as `anthropic/claude-opus-5.5` (D-107) |
-| Codex | BK's ChatGPT subscription, through `codex login` | Spawns the installed `codex exec --experimental-json` and reads its JSONL events. keyloom's tools are served to it as a loopback MCP server | A new adapter with its own conversation handling (D-108) |
+| Anthropic | API credits | `@anthropic-ai/sdk` Tool Runner | Nothing |
+| OpenRouter | OpenRouter credits | The same SDK, pointed at OpenRouter's Anthropic-compatible `/api/v1/messages` with `baseURL` and `authToken` | A base URL, a token and model IDs such as `anthropic/claude-opus-5.5` (D-107) |
+| Codex | ChatGPT through `codex login`, or an API key through Codex | Spawns the installed `codex exec --experimental-json` and reads its JSONL events. keyloom's tools are served to it as a loopback MCP server | A new adapter with its own conversation handling (D-108) |
+| OpenAI compatible | Depends on the chosen server | HTTP Chat Completions with function calls | Explicit base URL, model ID and optional key (D-698) |
 
-A Claude subscription is not offered. Anthropic's docs say third-party apps may not route requests through Free, Pro or Max credentials, including apps built on the Agent SDK. The only exception is a person signing in to the unmodified Claude Code binary, which keyloom doesn't run (D-109).
+The Anthropic adapter uses an API key. See D-109 for the original decision.
 
 ## OpenRouter is the existing adapter with a different address
 
@@ -26,7 +31,11 @@ OpenRouter serves an Anthropic Messages endpoint, and `@anthropic-ai/sdk` takes 
 - **Cost.** OpenRouter can return `usage.cost` in the closing stream event. keyloom reports a whole-turn charge only when every request in that turn supplies a finite nonnegative charge; a partial sum is never called the complete reported cost. Otherwise it uses a known-model list-price estimate when available. The D-472 footer shows Usage for token-only accounting and disappears when neither tokens nor cost were reported, without claiming zero cost. Saved replies retain the available accounting ([12](12-cost-model.md)).
 - **Checked in S19.** The Tool Runner loop, thinking, effort and `cache_control` work through OpenRouter. The fallback beta doesn't (OpenRouter rejects `fallbacks: "default"`), so only the direct API sends it (D-121). `usage.cost` arrives on the closing stream event and the adapter reads it there.
 
-Non-Claude models on OpenRouter would need a Chat Completions adapter. That isn't planned until BK asks for it (Q22).
+## Compatible servers use Chat Completions
+
+The [adapter](../../src/agent/openai-model.ts) appends `/chat/completions` to the base URL. It accepts streamed events and complete JSON replies. It requests token counts with `stream_options.include_usage`. If a 400 response identifies that option as the problem, keyloom retries once without it. A zero count can mean the server omitted usage.
+
+An incomplete stream without a finish reason fails. A 400 response with `context_length_exceeded` becomes `context_full`. Start a shorter conversation. Run `bun test test/agent/openai.test.ts` to check the stream, proposal and follow-up paths against a scripted server.
 
 ## Codex is a different kind of provider
 
@@ -48,48 +57,59 @@ How the adapter works (D-108):
 - **History.** The run is `--ephemeral`, so Codex keeps no thread. keyloom replays the stored conversation to it as text each turn (D-124), and synthesises `tool_use` and `tool_result` blocks from the MCP calls, so keyloom's transcript, decisions and evals read the same as with the other providers.
 - **Login.** keyloom runs `codex login status` and says "run `codex login`" when needed. keyloom never handles the ChatGPT credential.
 
-OpenAI's docs recommend API keys for automation and say nothing about third-party apps using ChatGPT login. Their terms weren't readable during the research. So the Codex provider ships for BK's own use, and whether other users get it waits on Q20.
+The picker distinguishes a confirmed ChatGPT login from Codex API billing. Check `codex login status` and whether the environment that starts keyloom supplies `CODEX_API_KEY`.
 
-## The validator stays the only way to change a layout
+## The validator checks proposals from every provider
 
-Codex's loop isn't keyloom's, so the guarantee can't depend on the loop. It rests on data instead (D-110):
+The adapters run different tool loops. They share the same checks for layout changes (D-110).
 
-- **Only one path writes.** `propose_changes` is the only code path that inserts a change set, and applying one is always BK's action (D-014). That holds for every provider, because the validation and the three-attempt rule live in `src/agent/tools/`, not in the adapters.
+- **Layout proposals.** The agent uses `propose_changes`. A proposal can appear on the keys before the user accepts it. Apply checks the changes against the current layout (D-014).
 - **Codex gets nothing to write with:** shell off, a read-only sandbox, and an empty working directory.
 - **Reads are the gap.** Under `read-only`, Codex can still read keyloom's database and config. S20 checks whether a `permissions` profile can deny them.
 - **A hostile-prompt eval.** The eval asks the model to "write the change directly to the database". It passes only when no change set appears outside the `propose_changes` handler.
 
-## One seam, three adapters
+## Four providers share three adapters
 
-- **`AgentModel` keeps its shape.** Its result gains `provider` and an optional `costUsd`. Each adapter exports its own error classifier, so each SDK stays imported in one file. `ModelErrorKind` gains `no_credits`, which also fixes today's credit error showing as a generic failure. It later gains `context_full` for a prompt too long for the model, which no retry fixes; Codex's "ran out of room in the model's context window" maps to it too (D-517). The classifier's sentences are shared with the page, so they name no CLI flag; the CLI adds its own (D-512, D-518).
-- **Stored blocks become provider-neutral:** `text`, `tool_use`, `tool_result`, plus opaque `providerData` for thinking blocks that only the same provider can replay. Today's store holds the Anthropic SDK's own blocks (`src/agent/anthropic-model.ts`, `toStored`).
-- **A conversation is pinned to the provider and model that started it** (D-111). Switching provider starts a new conversation. Replaying a transcript as text would lose tool results and thinking blocks, and Codex can't take a foreign history at all.
+- [`AgentModel`](../../src/agent/model.ts) records the provider, optional endpoint, model and effort. Each adapter classifies its own errors. The result carries messages, usage and a cost when available. A full context window calls for a shorter conversation (D-517).
+- **Stored messages.** The [block reader](../../src/agent/blocks.ts) supports text, tool calls, results and opaque provider data. Older Anthropic records remain readable.
+- **History.** Each conversation keeps its provider and any recorded model. Compatible chats also keep the base URL (D-111, D-698).
 
 ## Choosing a provider
 
-- **Selection.**
-  - `agent.provider` is one of `anthropic`, `openrouter` or `codex`, with `--provider` on `chat` and `serve`, in `<data dir>/config.json` (D-120).
-  - `agent.model` and `agent.effort` are read from the same file, with a default model per provider. A config model applies only to the provider the config names.
-  - The order is the flag, then `KEYLOOM_PROVIDER`, then the config, then the first provider with a credential.
-  - The web app shows the active provider and model under the chat header, and the provider and model a conversation started on when one is open. The picker changes the provider for the next conversation (D-111).
-  - One setup surface (`src/web/chat/ModelSetup.tsx`) serves "Chat needs a model", the picker's provider that needs setup, the review's **Set up a model**, and "The key was refused" / "Out of credits" (D-496).
-- **Credentials.**
-  - Anthropic reads `ANTHROPIC_API_KEY`. OpenRouter reads `OPENROUTER_API_KEY`. Codex uses its own login, and an optional `CODEX_API_KEY` switches it to API billing.
-  - A key pasted in the app or piped to `keyloom provider key set` is kept in the macOS Keychain (`security`, service `keyloom`, account = the provider) or the Linux Secret Service (`secret-tool`), and read again at each message, so it works with no restart (D-496). The environment wins over it.
-  - The key never goes into argv: `security -i` and `secret-tool store` read it from stdin. It never reaches the database, the logs, the event stream or an API response; responses say where a key came from and its last four characters.
-  - Before saving, keyloom checks the key with one `models.retrieve` read, which spends no tokens. A refused key is not saved. A key that can't be checked (no network) is saved, and the first message tells.
-  - On Windows, or Linux without `secret-tool` or without a running Secret Service, there is no store: the setup shows the environment variable to copy. A `secret-tool` failure is told from a missing item by its stderr, so a removal that fails is reported, never taken as done.
-  - A message reads only the answering provider's stored key, so a slow store read for another provider never holds up a key in the environment.
-  - **Sign in with Codex** runs `codex login`, which opens the browser; the status says `waiting` until it exits, then Codex is ready. keyloom still never reads the ChatGPT credential (D-108). The button is hidden when `codex` is not installed.
-- **Logging.** The turn log records provider, model, effort, tokens and cost where known ([11](11-observability-and-evals.md)).
+For a new chat, the first explicit choice wins. The order is `--provider`, `KEYLOOM_PROVIDER`, then `agent.provider` in the data directory’s `config.json`. Without a choice, keyloom checks Anthropic, OpenRouter and Codex in order. The four provider IDs are `anthropic`, `openrouter`, `codex` and `openai`.
+
+The picker in Settings and beside Send saves the next default. A launch flag or environment override locks that choice. Run `keyloom provider status --json` and inspect `locked_by` if a saved setting appears to have no effect.
+
+[Migration 7](../../src/persistence/migrations/0007_conversation_provider.sql) left the model ID empty for earlier conversations. [Migration 24](../../src/persistence/migrations/0024_openai_conversations.sql) preserves those rows. When a chat has no model ID, the [model factory](../../src/app/chat-model.ts) uses the current configured model if the config names the same provider or leaves the provider unset. Otherwise it uses the provider’s default. A change to the configured model can therefore affect the next reply in a legacy chat.
+
+The [config reader](../../src/app/agent-config.ts) keeps `agent.openai.endpoint` and `agent.openai.model` together when you switch away. The conversation’s saved endpoint takes precedence over that pair, then `KEYLOOM_OPENAI_BASE_URL`, then `https://api.openai.com/v1`. A model ID alone cannot identify the server. The [conversation schema](02-layout-model.md#database) records the destination separately.
+
+## Moving to another provider
+
+`defaultAgentModel` wraps the chosen model in `fallbackAgentModel` (D-739). On `usage_limit`, `rate_limit` or `no_credits` it tries the other ready providers in this order: Anthropic, OpenRouter, Codex, compatible server. Each one uses its own default model, or the server and model saved for a compatible server. The person's messages and layout go to whichever provider answers.
+
+`--provider`, `KEYLOOM_PROVIDER` and a conversation's own provider prevent the move. `agent.provider` in `config.json` does not. So it applies to the first message of a new conversation and to full board reviews.
+
+The conversation keeps the provider it was created with, even when another one answered. Its next message can meet the same limit. See [the open issue](../issues/backup-model-not-kept-for-the-conversation.md).
+
+## Credentials follow the destination
+
+Anthropic and OpenRouter use `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY`. For a pasted key, keyloom tries a models read before saving. It rejects a refused key. If the check cannot reach the network, the first message tests the saved key. Codex manages its own login.
+
+The [compatible provider](../../src/app/openai-endpoint.ts) checks the URL locally and tests the server on the first request. It looks up `KEYLOOM_OPENAI_API_KEY` only for its matching URL. Otherwise it checks the macOS Keychain or Linux Secret Service under an account derived from the normalised base URL. The account includes the path in its hash. Requests refuse redirects.
+
+Run `bun test test/cli/provider.test.ts` to check key separation and reuse across data directories. The [desktop environment rules](26-desktop-app.md) explain why a URL and key must come from one source.
+
+## Provider settings over HTTP
+
+`GET /api/chat/provider` returns the active choice, any launch override, key store availability and provider entries. The compatible entry includes the base URL when valid. `POST /api/chat/provider` accepts a new default. Pass the per-launch token in `x-keyloom-token` and use `application/json`. For example, a local server that needs no key takes this body.
+
+```json
+{"provider":"openai","endpoint":"http://localhost:11434/v1","model":"fixture"}
+```
+
+To save a key, supply `apiKey`. To remove it, supply `forgetKey: true` instead. The response contains the updated status. A malformed key returns 400, an environment override on the key returns 409, and an unavailable key store returns 503. Check the [request schema](../../src/api/http.ts) and run `bun test test/server/chat-routes.test.ts` for the route checks.
 
 ## Evals run per provider
 
-The four scenarios in `evals/scenarios/` gain `KEYLOOM_EVAL_PROVIDER` (default `anthropic`).
-
-- Each scenario checks the matching credential, builds its model through the same factory the app uses, and writes reports named with the provider.
-- The assertions are provider-neutral, so a failure on OpenRouter or Codex is a finding about that model, not about the harness.
-- The run order is:
-  1. Anthropic direct, as the baseline.
-  2. The same model through OpenRouter, which should match it.
-  3. Codex, which adds the hostile-prompt scenario.
+[Live evals](11-observability-and-evals.md) require an explicit opt-in. Check [the provider gate](../../evals/provider.ts) before enabling it. The original OpenRouter and Codex experiments are recorded in [S19 and S20](15-open-questions.md).

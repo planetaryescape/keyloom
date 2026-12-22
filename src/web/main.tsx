@@ -1,3 +1,4 @@
+import { connectWindow } from "./window-control.ts";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import { BoardDevApp } from "./boarddev/BoardDevApp.tsx";
@@ -33,3 +34,4 @@ createRoot(root).render(
     new URLSearchParams(window.location.search).get("mode") === "board-dev" ? <BoardDevApp token={token} /> : <App token={token} />
   ),
 );
+if (token) connectWindow(token);

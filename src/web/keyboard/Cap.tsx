@@ -1,13 +1,13 @@
 import { Bookmark, Check } from "lucide-react";
-import { animate } from "motion";
-import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode, type Ref } from "react";
+import { useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode, type Ref } from "react";
 import type { Legend } from "../../layout/legend.ts";
 import type { KeycapColour } from "../../boards/schema.ts";
 import { defaultShortLabel } from "../../layout/legend.ts";
 import { CAP_INSET, fitLegend, HOLD_SIZE, isCondensed, planPrint, tapRange, type MeasureLegend, type PrintSurface } from "./fit.ts";
-import { FRONT_INSET, frontWords, type FrontMode } from "./front-words.ts";
+import { FRONT_INSET, frontWords, measureFront, type FrontMode } from "./front-words.ts";
 import { measureText } from "./measure.ts";
 import { roundedPath } from "./case-shape.ts";
+import { KeySignal, type KeyStep } from "./KeySignal.tsx";
 
 export type Tone = Legend["kind"];
 type CapLegend = Pick<Legend, "tap" | "hold" | "double" | "tapHold" | "short"> & { kind?: Legend["kind"] };
@@ -25,6 +25,14 @@ interface CapProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style"
   width: number;
   /** Which kind of element to draw: a real button on the board, a plain swatch elsewhere. */
   as?: "button" | "span";
+  sample?: {
+    "data-caps-room": "light" | "dark" | undefined;
+    "data-surface": "slab" | "wells" | "deck" | "choc";
+    "data-profile": "flat" | "homing" | undefined;
+    "data-relief": true | undefined;
+    "data-rotary": true | undefined;
+    "data-hand": "left" | "right" | undefined;
+  };
   /** Degrees to turn the legend back by, so a steeply rotated key still reads upright. */
   legendTurn?: number;
   /** With legendTurn: the upright box, in key units, the print is centred in, where the cap's own box would poke out of the cap. */
@@ -38,9 +46,10 @@ interface CapProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style"
   /** Physical contours already include their gaps. */
   gap?: number;
   /** The key's LED colour on this layer as a hex: it bleeds onto the plate under the cap and tints the skirt (D-263). */
-  led?: string;
+  led?: string | undefined;
+  previousLed?: string | undefined;
   /** The physical keycap's colour (the Moonlander's red thumb keys). */
-  keycap?: KeycapColour;
+  keycap?: KeycapColour | undefined;
   /** For a key that reaches a layer: that layer's light, drawn as a dot on the front print. Null is a layer with no light. */
   reach?: string | null;
   /** The legend this key showed on the layer before, cross-faded out over `rippleMs` (D-265). */
@@ -49,10 +58,8 @@ interface CapProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style"
   rippleMs?: number;
   /** How a held modifier is printed on the front ("⌥ option", "option" or "⌥"): one choice for the whole board. */
   frontMode?: FrontMode;
-  /** Change counter for the press: each new value presses the key down once (D-268). */
-  pressed?: number;
-  /** The draft mark: this key's change is not applied yet. */
   pending?: boolean;
+  signal?: KeyStep | undefined;
   /** The remembered mark: keyloom keeps a reason for this key. */
   remembered?: boolean;
   /** Firmware names can be long (KC_BSPC), so Advanced view may break them at underscores. */
@@ -77,8 +84,7 @@ const withSpaceMark = (text: string): ReactNode[] =>
 // Whether a front word fits the cap at the smallest size it would be drawn: measured in the loaded font where there is a canvas, since
 // fit.ts's estimate runs wide for condensed text and would shorten words that fit (D-274 measures the same way).
 function frontFits(text: string, width: number, px: { unit: number; floor?: number }): boolean {
-  const sizePx = Math.max(HOLD_SIZE.min * px.unit, px.floor ?? 0);
-  const measured = measureText(text, `560 condensed ${sizePx}px "Instrument Sans"`);
+  const measured = measureFront(text, px.unit, px.floor);
   if (measured === null) return fitLegend(text, width, HOLD_SIZE, px, true).fits;
   return measured <= (width - FRONT_INSET) * px.unit;
 }
@@ -110,7 +116,11 @@ function Print({ legend, compactTap, unit, width, height, surface, short, floorP
     const face = print.querySelector<HTMLElement>(".cap-face");
     const front = print.querySelector<HTMLElement>(".cap-front");
     const compact = print.querySelector<HTMLElement>(".cap-compact-probe");
+    const homing = print.closest('[data-profile="homing"]') !== null;
     const check = () => {
+      if (homing && tap !== null) {
+        tap.toggleAttribute("data-firmware-line", tap.offsetHeight <= Math.ceil(Number.parseFloat(getComputedStyle(tap).lineHeight)));
+      }
       setCompactFits(compact !== null && face !== null && compact.scrollWidth <= face.clientWidth + 1 && compact.offsetHeight <= face.clientHeight + 1);
       setDetail(
         (tap !== null && face !== null && (tap.scrollWidth > face.clientWidth + 1 || tap.offsetHeight > face.clientHeight + 1)) ||
@@ -121,7 +131,10 @@ function Print({ legend, compactTap, unit, width, height, surface, short, floorP
     check();
     const observer = new ResizeObserver(check);
     for (const element of [print, face, tap, front, compact]) if (element !== null) observer.observe(element);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (homing) tap?.removeAttribute("data-firmware-line");
+    };
   }, [breakable, legend.tap, legend.hold, legend.double, compactTap, unit, width, floorPx]);
   const floor = floorPx === undefined ? {} : { floor: floorPx };
   const tap = fitLegend(legend.tap, width, tapRange(legend.tap), { unit, ...floor }, isCondensed(legend.tap));
@@ -160,7 +173,8 @@ function Print({ legend, compactTap, unit, width, height, surface, short, floorP
         {breakable && compactTap !== undefined ? <span className="cap-tap cap-compact-probe" data-stretch={isCondensed(compactTap) ? "condensed" : undefined} style={{ fontSize: compactFit.size * unit }} aria-hidden="true">{withSpaceMark(compactTap)}</span> : null}
         {detail ? <span className="cap-detail" style={compactFits ? { fontSize: compactFit.size * unit } : undefined} data-stretch={isCondensed(compactTap ?? "") ? "condensed" : undefined} aria-hidden="true">{compactFits && compactTap !== undefined ? withSpaceMark(compactTap) : "…"}</span> : null}
         {legend.tap === "" ? null : (
-          <span className="cap-tap" data-stretch={stretch} data-one-line={plan?.fit.fits === true || undefined} style={{ fontSize: tapSize * unit }}>
+          <span className="cap-tap" data-stretch={stretch} data-one-line={plan?.fit.fits === true || undefined}
+            style={{ fontSize: tapSize * unit, translate: plan?.tapLift ? `0 ${-plan.tapLift * unit}px` : undefined }}>
             {breakable ? breakAtSeams(legend.tap) : withSpaceMark(tapText)}
           </span>
         )}
@@ -183,23 +197,11 @@ function Print({ legend, compactTap, unit, width, height, surface, short, floorP
 // draft and remembered marks are each their own element so they can show together.
 export function Cap({
   tone, legend, compactTap, unit, floorPx, width, height = 1, surface = "sculpted", as = "button", legendTurn, printBox, printArea, gap = 0.09, keycap, led, reach, outgoing = null,
-  rippleMs = 0, frontMode = "both", pressed, pending = false, remembered = false, breakable = false, shape, style, ...rest
+  previousLed, rippleMs = 0, frontMode = "both", pending = false, signal, remembered = false, breakable = false, shape, style, sample, ...rest
 }: CapProps) {
-  const body = useRef<HTMLSpanElement>(null);
-  const last = useRef(pressed);
-  // Applying presses the key down past rest and lets it spring back, the way a switch moves (D-268).
-  useEffect(() => {
-    if (pressed === undefined || pressed === last.current) return;
-    last.current = pressed;
-    const element = body.current;
-    if (element === null || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const controls = animate(element, { y: [0, unit * 0.08, 0], scale: [1, 0.96, 1] }, { duration: 0.42, ease: [0.3, 1.4, 0.4, 1] });
-    return () => controls.stop();
-  }, [pressed, unit]);
-
   const turn = legendTurn === undefined ? undefined : ({ "--turn": `${legendTurn}deg`, ...(printBox === undefined ? {} : { "--print-w": `${printBox.w * unit}px`, "--print-h": `${printBox.h * unit}px` }) } as CSSProperties);
   const print = (value: CapLegend, className: string) => (
-    <Print legend={value} compactTap={value === legend ? compactTap : undefined} unit={unit} width={printArea === undefined ? (printBox?.w ?? width) : (width - gap) * printArea.w + CAP_INSET} height={printArea === undefined ? (printBox?.h ?? height - gap) : null} surface={surface} short={value.kind === "layer" ? value.short : (value.kind ?? tone) === "layer" ? defaultShortLabel(value.tap) : undefined} floorPx={floorPx} reach={reach} breakable={breakable} symbols={frontMode} className={className} />
+    <Print legend={value} compactTap={value === legend ? compactTap : undefined} unit={unit} width={printArea === undefined ? (printBox?.w ?? width) : (width - gap) * printArea.w + CAP_INSET} height={printArea === undefined ? (printBox?.h ?? height - gap) : null} surface={surface} short={value.kind === undefined && tone === "layer" ? defaultShortLabel(value.tap) : value.short} floorPx={floorPx} reach={reach} breakable={breakable} symbols={frontMode} className={className} />
   );
   const selected = rest["aria-pressed"] === true;
   const source = breakable ? [legend.tap, legend.hold, legend.double].filter((text) => text !== undefined).join(" / ") : null;
@@ -209,13 +211,16 @@ export function Cap({
   const clip = (x: number, y: number, w: number, h: number, r: number) => (shape === undefined ? undefined : `path("${shapePath(shape.outline, x, y, w, h, r)}")`);
   const ring = shape === undefined ? null : shapePath(shape.outline, 0, 0, shape.w, shape.h, unit * 0.13);
   const bleedPad = unit * 0.03;
+  const oldLight = previousLed && previousLed !== led ? previousLed : null;
+  const bleedShape = shape === undefined ? null : <span className="cap-bleed-shape" style={{ clipPath: clip(0, 0, shape.w + 2 * bleedPad, shape.h + 2 * bleedPad, unit * 0.16) }} />;
   const children = (
     <>
       <span className="cap-seat" aria-hidden="true" />
-      <span className="cap-bleed" aria-hidden="true">
-        {shape === undefined ? null : <span className="cap-bleed-shape" style={{ clipPath: clip(0, 0, shape.w + 2 * bleedPad, shape.h + 2 * bleedPad, unit * 0.16) }} />}
-      </span>
-      <span ref={body} className="cap-body" style={shape === undefined ? turn : { ...turn, clipPath: clip(0, 0, shape.w, shape.h, unit * 0.13) }}>
+      {oldLight === null ? null : <span key={oldLight} className="cap-bleed light-out" aria-hidden="true" style={{ "--led": oldLight } as CSSProperties}>{bleedShape}</span>}
+      {led === undefined && oldLight === null ? null : (
+        <span key={oldLight && led ? `incoming-${led}` : undefined} className="cap-bleed" data-fade={oldLight !== null && led !== undefined || undefined} aria-hidden="true">{bleedShape}</span>
+      )}
+      <span className="cap-body" style={shape === undefined ? turn : { ...turn, clipPath: clip(0, 0, shape.w, shape.h, unit * 0.13) }}>
         <span
           className="cap-top"
           aria-hidden="true"
@@ -223,6 +228,7 @@ export function Cap({
         />
         {outgoing === null ? null : print(outgoing, "cap-print cap-out")}
         {print(legend, outgoing === null ? "cap-print" : "cap-print cap-in")}
+        {signal && <KeySignal step={signal} outline={ring} />}
         {tone === "macro" ? <span className="cap-kind-mark" aria-hidden="true">▸</span> : null}
       </span>
       {ring === null || shape === undefined ? null : (
@@ -247,7 +253,7 @@ export function Cap({
   if (as === "span") {
     return (
       // A swatch only illustrates; whatever it sits beside carries the words.
-      <span className="cap" data-tone={tone} data-led={led !== undefined} data-keycap={keycap} data-shaped={shape !== undefined} style={capStyle} aria-hidden="true">
+      <span className="cap" data-tone={tone} data-led={led !== undefined} data-keycap={keycap} data-shaped={shape !== undefined} style={capStyle} aria-hidden="true" {...sample}>
         {children}
       </span>
     );

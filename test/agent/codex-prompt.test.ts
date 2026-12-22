@@ -22,6 +22,6 @@ describe("the transcript replayed to Codex", () => {
   test("an answer that is not the last message is kept whole too", () => {
     const prompt = transcriptPrompt([text("user", "go"), call("ask-1", "ask_user"), result("ask-1", answer), text("assistant", "Left it is."), text("user", "thanks")]);
     expect(prompt).toContain(`[result: ${answer}]`);
-    expect(prompt).toEndWith("BK's new message, which you are answering now:\nthanks");
+    expect(prompt).toEndWith("The user's new message, which you are answering now:\nthanks");
   });
 });

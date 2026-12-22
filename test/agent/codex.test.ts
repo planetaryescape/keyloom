@@ -255,7 +255,7 @@ describe("a conversation on Codex", () => {
       message: "Raycast", conversationId: one.conversationId, model: codexModel({ env: { ...process.env, KEYLOOM_CODEX_BIN: second.bin } }),
     });
     const prompt = second.record()!.prompt;
-    expect(prompt).toContain("BK: Option is on S");
+    expect(prompt).toContain("User: Option is on S");
     expect(prompt).toContain("[called get_layout");
     expect(prompt).toContain("keyloom: Which app?");
     expect(prompt.trimEnd().endsWith("Raycast")).toBe(true);

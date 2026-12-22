@@ -1,6 +1,3 @@
-// Codex is the only provider that answers (it is locked) and its CLI isn't on this computer (R3-24). Where keyloom can, it installs
-// the CLI with Homebrew through the same install job as Docker and the flashing tools, shows the output while it runs, and re-reads
-// the status when it ends, so the setup moves on to Sign in with Codex. Elsewhere it links the install page and checks again.
 import { CircleAlert, Download, ExternalLink, LoaderCircle, RefreshCw } from "lucide-react";
 import { InstallCancel, InstallLost, InstallStopped } from "../release/InstallCancel.tsx";
 import { UnexpectedActions } from "../release/UnexpectedActions.tsx";

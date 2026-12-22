@@ -87,7 +87,7 @@
   --mac-layer: #2f4280;
   --mac-macro: #613679;
   --bleed: 0.55;
-  --glow: 0.42;
+  --glow: 0.36;
   --spot-dim: rgb(214 215 219 / 0.62);
 
   /* Older names, holding the new values. */
@@ -212,7 +212,7 @@
     --mac-layer: #2f4280;
     --mac-macro: #613679;
     --bleed: 0.62;
-    --glow: 0.45;
+    --glow: 0.54;
     --spot-dim: rgb(6 7 9 / 0.58);
 
     --color-page: #0e0f12;
@@ -333,7 +333,7 @@
   --mac-layer: #2f4280;
   --mac-macro: #613679;
   --bleed: 0.62;
-  --glow: 0.45;
+  --glow: 0.54;
   --spot-dim: rgb(6 7 9 / 0.58);
 
   --color-page: #0e0f12;

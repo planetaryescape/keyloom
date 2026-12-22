@@ -2,6 +2,8 @@
 
 keyloom is a local-first configurator for QMK and ZMK keyboards, and for the MacBook's built-in keyboard, with an AI agent that proposes layout changes you can preview on the keys.
 
+[Website](https://keyloom.planetaryescape.xyz) · [Documentation](https://keyloom.planetaryescape.xyz/docs/)
+
 ![keyloom showing a Moonlander layout in the dark theme](docs/screenshots/board-dark.png)
 
 ## What you can do
@@ -33,7 +35,9 @@ The same board in the light theme.
 
 ![The Moonlander in the light theme](docs/screenshots/board-light.png)
 
-Press ⌘K to open the conversation column. Describe what's wrong, or pick a suggestion.
+If the conversation is closed, press `⌘K` to open it. Describe what's wrong, or pick a suggestion.
+
+Type `proposals` in the conversation. To see pending changes, press Enter only when the Proposals row is highlighted. [Local commands](docs/agent-views.md#open-a-panel-without-sending-a-message) run without sending a message.
 
 You can also ask it to open History, the typing lab, Decisions or settings. These requests only open the existing view; they do not record, change settings or apply anything. See [ask the agent to open a view](docs/agent-views.md).
 
@@ -65,9 +69,22 @@ The screenshots use keyloom's test fixtures and fake keyboards; nothing in them 
 curl -fsSL https://raw.githubusercontent.com/planetaryescape/keyloom/main/install.sh | sh
 ```
 
-The script downloads the standalone CLI for your machine from the latest GitHub release, checks it against `SHA256SUMS`, and puts it in `~/.local/bin`. It does not install the desktop app. Releases exist for macOS (Apple silicon and Intel) and Linux (x64). Add `--version vX.Y.Z` to pin a release.
+The script downloads the standalone CLI for your machine from the latest GitHub release, checks it against `SHA256SUMS`, and puts it in `~/.local/bin`. Releases exist for macOS (Apple silicon and Intel) and Linux (x64). Add `--version vX.Y.Z` to pin a release.
 
-For the Apple Silicon desktop app, download the versioned `.app.zip` and its `.sha256` from the [release page](https://github.com/planetaryescape/keyloom/releases). Verify the archive before extracting it; quit any existing app normally before moving `keyloom.app` into Applications. [Verify the desktop installation](docs/verify-desktop-install.md) covers checksum, signature and running-version checks. Desktop updates and the CLI on PATH are separate. When keyloom offers an update, choosing to install it restarts the app (D-481); an app replaced on disk by hand needs Quit and reopen.
+On Apple Silicon macOS, you can install the desktop app and link its bundled CLI in one step:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/planetaryescape/keyloom/main/install.sh | sh -s -- --desktop
+```
+
+You can also download the versioned `.dmg` (or `.app.zip`) and its `.sha256` from the [release page](https://github.com/planetaryescape/keyloom/releases), drag `keyloom.app` into Applications, and choose **Install command-line tool** from the menu bar to link `keyloom` onto your `PATH`. Verify the checksum before you install, and quit any existing app normally before you replace `keyloom.app`. [Verify the desktop installation](docs/verify-desktop-install.md) covers checksum, signature and running-version checks. When keyloom offers an update, choosing to install it restarts the app (D-481); an app replaced on disk by hand needs Quit and reopen.
+
+Run guided first-time setup in the terminal, or open the app directly:
+
+```sh
+keyloom setup
+keyloom web
+```
 
 Windows x64 (PowerShell): `irm https://raw.githubusercontent.com/planetaryescape/keyloom/main/install.ps1 -OutFile install.ps1; .\install.ps1 -AddToPath` installs a checksum-verified unsigned executable under `%LOCALAPPDATA%\Programs\keyloom`; omit `-AddToPath` to leave PATH unchanged, use `-Version vX.Y.Z` to pin a release, or set `KEYLOOM_INSTALL_DIR` / `KEYLOOM_DOWNLOAD_BASE` for another directory / mirror. Windows currently supports diagnostics, import, layout, boards and change; build, flash, sync, lab, kanata and serve are [not available yet](docs/blueprint/13-roadmap.md#rung-24f-i-can-use-the-device-helper-on-native-windows). The installed journey is checked on a native Windows runner in CI; the executable is unsigned, so keep SmartScreen and antivirus enabled.
 
@@ -78,6 +95,13 @@ keyloom web
 ```
 
 This opens the web app at `http://127.0.0.1:4477`. `keyloom serve` is the same command. Use `--port` to change the port and `--no-open` to skip opening the browser. Once you have a config, the app opens on a pegboard wall that holds up to four of your most recently used keyboards. Pick one to open it in the editor; the home button in the top bar takes you back to the wall.
+
+If the browser shows different keyboards from the desktop app, check which server you opened. A server started with `--data-dir` reads the library in that directory. The desktop app normally uses `$XDG_DATA_HOME/keyloom`, or `~/.local/share/keyloom` when the variable is unset. To compare the saved layouts with the four most recent boards, use the same directory as the server. For example, if it started with `--data-dir /tmp/other`, run the following commands. For the default library, omit `--data-dir /tmp/other` and use the same environment as the server.
+
+```sh
+keyloom --data-dir /tmp/other layout list
+keyloom --data-dir /tmp/other layout recent
+```
 
 Building firmware needs Docker: Docker Desktop, OrbStack, Colima or the Linux `docker` service all work. If it isn't running, keyloom starts it itself (Docker Desktop and OrbStack here, Colima through `colima start` or `colima restart`, the service through `systemctl`; `KEYLOOM_DOCKER_AUTOSTART=0` turns that off). If you have no Docker yet, Build and flash installs it: on a Mac with Homebrew, **Install Docker** runs `brew install colima docker` and starts Colima. Elsewhere it links the install page, and `keyloom doctor` prints the command. Flashing a Moonlander needs [Zapp](https://github.com/zsa/zapp), which Build and flash also installs with Homebrew. On a Mac without Homebrew, **Get Zapp** downloads Zapp's release from GitHub, checks it against a checksum keyloom carries and keeps it in `~/Library/Application Support/keyloom/bin`; the MacBook's **Get kanata** does the same for kanata, and `keyloom doctor --download zapp` or `--download kanata` does it from the terminal. `keyloom doctor` checks both, along with the bundled device helper. `keyloom doctor --start-docker` starts the engine before it checks, and `keyloom doctor --install-docker` installs it first.
 
@@ -113,7 +137,7 @@ For a keyboard that isn't in the table, `keyloom keyboard detect` reads USB and 
 
 If a board in the table is connected and keyloom knows it but has no config yet, the app opens a setup card: put one of your configs on it, import the layout you already use, or start blank.
 
-The typing lab has been exercised on fake keyboards. The new-keyboard flow and the Keebart Corne have been used on physical boards.
+The typing lab has [recorded a Moonlander and a Glove80](docs/research/spikes/S59.md) on an Apple Silicon Mac. Recording on Intel Macs and Linux has been tested with simulated keyboards only. The new-keyboard flow and the Keebart Corne have been used on physical boards.
 
 ### Manage your keyboards
 
@@ -125,32 +149,44 @@ The CLI equivalents are `keyloom keyboard list`, `keyloom keyboard remove <board
 
 ## AI providers
 
-The agent runs on one of three providers.
+Open **Settings → Agent for new conversations** or select the model beside Send. Each conversation keeps its provider and any recorded model. [Older chats without a model ID](docs/blueprint/19-model-providers.md#choosing-a-provider) use the current choice for that provider.
 
 | Provider | What it needs |
 |---|---|
 | Anthropic | A key pasted in the app, `keyloom provider key set anthropic`, or `ANTHROPIC_API_KEY` in the environment |
 | OpenRouter | A key pasted in the app, `keyloom provider key set openrouter`, or `OPENROUTER_API_KEY` in the environment |
-| Codex CLI | The `codex` CLI installed and signed in: **Sign in with Codex** in the app, or `codex login` |
+| Codex CLI | Install `codex` and choose **Sign in with ChatGPT**, run `codex login`, or set `CODEX_API_KEY` for API billing |
+| OpenAI compatible | A Chat Completions base URL, a model that supports function calls and an API key if the server requires one |
 
-keyloom uses the first provider it finds a credential for. Pick one with `--provider` on `chat` or `serve`, or set `agent.provider` in `config.json` in the data directory. A conversation stays on the provider that started it.
+For a local server, replace `MODEL` with a model ID that supports function calls. [Check the connection and switch servers](docs/connect-a-model.md) before you share a real layout.
 
-A key you paste is checked with the provider (a models read that spends no tokens), then kept in the macOS Keychain, or the system keyring through `secret-tool` on Linux. Chat uses it from the next message, with no restart. A key in the environment wins over a saved one. keyloom never writes a key to its database, its logs or its answers to the app; `keyloom provider` shows where each key comes from and its last four characters. On a computer with no keyring, set the environment variable instead.
+```sh
+keyloom provider use openai --base-url http://localhost:11434/v1 --model MODEL
+```
+
+The first message tests the connection. The server receives your messages and any layout information the agent requests. Changing the default leaves existing chats on their original server.
+
+For new chats, `--provider` on `chat` or `serve` takes precedence over `KEYLOOM_PROVIDER`, then the saved choice. Without a choice, keyloom checks Anthropic, OpenRouter and Codex in that order. Choose OpenAI compatible explicitly.
+
+Since v0.98.0, the first message of a new chat, or a full board review, moves to your next ready provider when the first one is out of credits or over a usage or rate limit. The next one can be Anthropic, OpenRouter, Codex or your compatible server, in that order. To keep every message on one provider, start keyloom with `--provider` or `KEYLOOM_PROVIDER`. A choice saved in Settings doesn't stop the move.
+
+keyloom checks pasted Anthropic and OpenRouter keys with a models read that spends no tokens. Saved keys live in the macOS Keychain or Linux Secret Service. Run `keyloom provider status --json` to see the source of each credential. The [provider guide](docs/connect-a-model.md) covers setup without a key store.
 
 The agent only proposes. A validator checks every change set against the board and the layout, and nothing is applied until you accept it.
 
 ## The CLI
 
-Everything the web app does has a CLI command. Output is a table in a terminal and JSON when piped.
+Run `keyloom live --help` to [control the running app](docs/blueprint/10-cli.md#control-a-running-keyloom-session). Use `keyloom live layouts` to list layouts or `keyloom live windows` to find an open editor. Live commands return server JSON, files or event streams. Other commands default to a table in a terminal and JSON when piped.
 
 | Command | What it does |
 |---|---|
 | `keyloom import` | Import a layout |
 | `keyloom layout`, `boards`, `config`, `version` | List layouts and boards, read a layout's firmware settings, manage configs, and move between versions |
+| `keyloom provider` | Inspect model settings, choose a default for new conversations, and save or forget a key |
 | `keyloom chat` | Talk to the agent from the terminal |
-| `keyloom review` | Show, run, fix, hide and restore board review findings |
-| `keyloom provider` | Show active provider and model, switch defaults, and save or forget API keys |
 | `keyloom agent show` | Inspect saved agent work without executing it again |
+| `keyloom review` | Show the board review, preview a fix, and hide or restore a finding |
+| `keyloom decisions` | Read and correct what keyloom remembers about your choices |
 | `keyloom change` | Check, propose and apply changes |
 | `keyloom undo` | Take back the last revision |
 | `keyloom build`, `flash`, `sync` | Build firmware, flash it, and show where each keyboard stands |
@@ -171,13 +207,14 @@ keyloom runs on your machine. There is no account and no hosted backend. Layouts
 
 Network traffic happens only in these cases:
 
-- Chat sends your messages, the layouts and board descriptions the agent reads, and your recorded decisions to the provider you picked.
+- Chat and full board reviews send your messages, the layouts and board descriptions the agent reads, and your recorded decisions to the provider you picked. If that provider reaches a limit, a new chat or a review can [move to another provider you set up](#ai-providers).
 - Typing lab recordings never go to a model. The agent sees aggregated findings and key names, never the passage, the typed text or the raw recording.
 - Building firmware fetches pinned firmware sources and Docker images.
-- Board geometry/default-keymap lookups can fetch pinned source files. `doctor` reads provider model metadata to check configured API keys, without generating text.
+- Board geometry/default-keymap lookups can fetch pinned source files. `doctor` reads model metadata to check configured Anthropic and OpenRouter keys, without generating text.
 
 ## Learn more
 
+- [The documentation](https://keyloom.planetaryescape.xyz/docs/) covers each task: editing, syncing, flashing, the typing lab and the CLI.
 - [docs/blueprint](docs/blueprint/README.md) is the design: the architecture, the layout model, the agent, each board and firmware, and the decisions behind them.
 - [Pair a ZMK keyboard with another computer](docs/pair-bluetooth.md) covers Bluetooth profiles, pairing and the Unpair key.
 - [CONTRIBUTING.md](CONTRIBUTING.md) explains how to add a keyboard. In Claude Code, the `/add-keyboard` skill in `.claude/skills/add-keyboard/SKILL.md` walks you through it.
