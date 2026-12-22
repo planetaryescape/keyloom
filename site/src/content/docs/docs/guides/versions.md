@@ -65,7 +65,7 @@ Layer 1  29   BSPC    F12
 Layer 1  71   F12/L3  BSPC/L3
 ```
 
-`restore` changes the saved config. The keyboard changes when it next syncs. With auto-sync on and the app running, that is straight away.
+`restore` changes the saved config. The keyboard changes when it next syncs. With auto-sync on and the app running, that is straight away, if this is the config on your keyboard. For any other config, choose **Put on**.
 
 ## Back up a config to a file
 

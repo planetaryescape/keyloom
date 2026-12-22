@@ -19,7 +19,11 @@ From the terminal:
 keyloom keyboard put "My Moonlander" --on foostan/corne --name "Moonlander on Corne"
 ```
 
-This makes a new config on the Corne and proposes the keys for it. It builds and flashes nothing.
+This makes a new config on the Corne and proposes the keys for it. It builds and flashes nothing. To save the keys, run the `keyloom change apply` command it prints.
+
+:::caution
+Copying to a MacBook has a [known bug](https://github.com/planetaryescape/keyloom/blob/main/docs/issues/macbook-copy-scrambles-number-row.md). A Moonlander layout arrives with M and N swapped, and the number row out of order. Check every row before you choose **Apply**.
+:::
 
 ## Read the report
 

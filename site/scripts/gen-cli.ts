@@ -11,8 +11,9 @@ const program = buildProgram(
   { exitCode: 0, dataDir: "" },
 );
 
-const cell = (text: string) => text.replace(/\s+/g, " ").replace(/\|/g, "\\|").replace(/</g, "&lt;").replace(/\{/g, "&#123;").trim();
-const prose = (text: string) => text.replace(/</g, "&lt;").trim();
+const outsideCode = (text: string, change: (part: string) => string) => text.split(/(`[^`]*`)/).map((part, index) => (index % 2 === 1 ? part : change(part))).join("");
+const prose = (text: string) => outsideCode(text, (part) => part.replace(/</g, "&lt;").replace(/\{/g, "&#123;")).trim();
+const cell = (text: string) => prose(text.replace(/\s+/g, " ").replace(/\|/g, "\\|"));
 const sentence = (text: string) => {
   const trimmed = prose(text);
   if (trimmed === "") return "";
@@ -84,7 +85,7 @@ for (const command of commands) {
       frontmatter({ title: `keyloom ${command.name()}`, description: plain(command.description()) }, `sidebar:\n  label: ${JSON.stringify(command.name())}\n`),
       body(command),
       ...(command.name() === "live"
-        ? ["Commands that take `--schema` print the JSON fields they accept. `--input <file>` reads that JSON from a file, or from standard input with `-`.", "## Every live command", table(command)]
+        ? ["Commands that take `--schema` print the JSON fields they accept. `--input <file>` reads that JSON from a file, or from standard input with `-`. For `import`, `--input` is the layout file itself.", "## Every live command", table(command)]
         : sections(command, 2)),
     ].join("\n\n")}\n`,
   );
@@ -96,7 +97,7 @@ writeSite(
   `${[
     frontmatter({ title: "All commands", description: "Every keyloom command, generated from the CLI itself." }, "sidebar:\n  label: All commands\n  order: 0\n"),
     "Run `keyloom <command> --help` to see the same text in your terminal. For output formats, exit codes and scratch libraries, read [Use the CLI](/docs/reference/use-the-cli/).",
-    ["| Command | What it does |", "|---|---|", ...commands.map((command) => `| [\`${command.name()}\`](/docs/reference/cli/${command.name()}/) | ${cell(sentence(command.description()))} |`)].join("\n"),
+    ["| Command | What it does |", "|---|---|", ...commands.map((command) => `| [\`${command.name()}\`](/docs/reference/cli/${command.name()}/) | ${sentence(command.description()).replace(/\s+/g, " ").replace(/\|/g, "\\|")} |`)].join("\n"),
     "## Global options",
     "Put these before the command: `keyloom --format json layout list`.",
     ["| Option | Description |", "|---|---|", ...globals.map((option) => `| \`${option.flags}\` | ${choices(option)} |`)].join("\n"),

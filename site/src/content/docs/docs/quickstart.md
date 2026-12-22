@@ -29,6 +29,8 @@ Plug in your keyboard. If keyloom knows it, a setup card offers to put one of yo
 
 No layout yet? Choose **Start blank**. keyloom starts from your keyboard's default keymap when it can get one.
 
+If your ZMK config has a `.conf` file with settings in it, import from the terminal. `keyloom import` reads the `.conf` with the same name in the same folder. The browser takes only the `.keymap`.
+
 The same import from the terminal:
 
 ```sh

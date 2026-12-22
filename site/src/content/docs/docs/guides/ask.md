@@ -35,7 +35,7 @@ Then choose:
 - **Not this** to set it aside. It stays in History.
 - Or reply. "Use the right thumb instead" gives you a new proposal.
 
-Every proposal passes the same checks as an edit you make by hand. keyloom refuses one that would leave a layer with no way in, or take away the only key for something you use.
+Every proposal passes the same checks as an edit you make by hand. keyloom refuses one that would leave a layer with no way in. A proposal that takes away the only key for something has to say so and give a reason, so you can see what you would lose.
 
 ## Tell it what to remember
 

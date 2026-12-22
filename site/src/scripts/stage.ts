@@ -119,6 +119,7 @@ function reset(focus = true) {
   if (demo) {
     mark(DEMOS[demo].keys, false);
     signal(DEMOS[demo].keys, null);
+    for (const key of DEMOS[demo].keys) delete caps.get(key)?.dataset.verified;
   }
   restore([...originals.keys()]);
   delete stage.dataset.demo;
@@ -189,7 +190,8 @@ function move(direction: Direction) {
   const text = field.value;
   const at = field.selectionEnd;
   if (direction === "left" || direction === "right") {
-    const next = Math.min(text.length, Math.max(0, at + (direction === "left" ? -1 : 1)));
+    const selected = field.selectionStart !== field.selectionEnd;
+    const next = selected ? (direction === "left" ? field.selectionStart : at) : Math.min(text.length, Math.max(0, at + (direction === "left" ? -1 : 1)));
     field.setSelectionRange(next, next);
     return;
   }

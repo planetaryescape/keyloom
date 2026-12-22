@@ -54,7 +54,7 @@ keyloom remap apply [options] <layout>
 
 ## keyloom remap disable
 
-Disable remapping: load the identity map so the built-in keyboard types plainly. No sudo; `keyloom sync &lt;layout>` turns it back on.
+Disable remapping: load the identity map so the built-in keyboard types plainly. No sudo; `keyloom sync <layout>` turns it back on.
 
 ```sh
 keyloom remap disable [options]

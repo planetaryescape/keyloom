@@ -39,6 +39,8 @@ keyloom build "My Moonlander" --board-rev reva
 keyloom flash --layout "My Moonlander" --wait 5
 ```
 
+Use `--board-rev revb` for a Rev B.
+
 ## Flash it after that
 
 Choose **Sync now**. keyloom asks the keyboard to restart, writes the firmware, and checks what came back. When that has worked once, you can [turn on auto-sync](/docs/guides/sync/#turn-on-auto-sync).

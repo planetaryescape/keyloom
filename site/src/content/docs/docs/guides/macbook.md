@@ -37,8 +37,9 @@ If a layout ever stops you from typing, hold **Left Control + Space + Escape**. 
 
 Try it now, before you need it:
 
-1. With kanata running, hold the three keys until your remapped keys go back to normal.
+1. With kanata running, hold the three keys. kanata has stopped when a key you remapped types what is printed on it.
 2. Choose **I held it and kanata stopped**. From the terminal, run `keyloom remap confirm-exit-chord` once before the chord and once after.
+3. Start kanata again. Open the keyboard's status in the header and choose **Restart kanata's service**. Your remapped keys come back.
 
 keyloom turns on auto-apply only after you do this.
 

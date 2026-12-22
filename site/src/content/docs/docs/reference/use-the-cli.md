@@ -58,7 +58,7 @@ An invalid change exits with 4 and says which key and why.
 | Code | Meaning |
 |---|---|
 | 0 | It worked |
-| 1 | A bug in keyloom |
+| 1 | A check in `doctor` failed. From any other command, a bug in keyloom. |
 | 2 | Wrong usage |
 | 3 | Not found |
 | 4 | The change isn't valid |

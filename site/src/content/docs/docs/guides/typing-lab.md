@@ -41,7 +41,7 @@ Choose **Apply** to keep it. After a few days, record again to see whether it he
 
 ## Check a timing without recording
 
-`emulate` runs your layout's firmware logic on keys you describe. This holds key 33 (`F`, or Command when held) for 300 ms and then taps key 34 (`G`):
+`emulate` runs your layout's firmware logic on keys you describe. This presses key 33 (`F`, or Command when held), waits 300 ms and taps key 34 (`G`) while 33 is still down. Then it lets go of 33:
 
 ```sh
 keyloom emulate "My Moonlander" --keys "hold 33 300 then tap 34"

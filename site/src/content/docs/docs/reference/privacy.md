@@ -31,7 +31,9 @@ keyloom --data-dir ~/keyloom-test layout list
 
 ## What never goes to a model
 
-Typing recordings. If you ask about your typing, the model gets the findings and key names. It doesn't get the passage, what you typed or the key timings.
+Typing recordings, the passage and the text you typed.
+
+If you ask about your typing, the model gets a summary instead: counts, findings, key names and the median time between keys for each finger. For a suggested setting it also gets a few examples, such as `F then J`, with how long the key was down.
 
 ## Read the code
 

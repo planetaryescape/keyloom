@@ -49,6 +49,8 @@ keyloom keyboard add --candidate qmk:ferris/sweep --home-row 3
 keyloom keyboard put "My Moonlander" --on local/ferris-sweep
 ```
 
+`keyboard put` proposes the keys and changes nothing. Read its report, then run the `keyloom change apply` command it prints.
+
 A ZMK shield also needs `--controller`, such as `--controller nice_nano//zmk`.
 
 ## Know what works on a new board

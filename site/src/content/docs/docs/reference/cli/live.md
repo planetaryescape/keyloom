@@ -12,7 +12,7 @@ Control the desktop app or keyloom serve in this data directory (JSON or event s
 keyloom live [options] <command>
 ```
 
-Commands that take `--schema` print the JSON fields they accept. `--input <file>` reads that JSON from a file, or from standard input with `-`.
+Commands that take `--schema` print the JSON fields they accept. `--input <file>` reads that JSON from a file, or from standard input with `-`. For `import`, `--input` is the layout file itself.
 
 ## Every live command
 

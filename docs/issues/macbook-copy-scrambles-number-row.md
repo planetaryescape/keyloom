@@ -6,12 +6,12 @@ Found 2026-12-22 on 0.98.0 while making the website's boards. The site shows the
 
 ## Steps
 
-With the synchronized Oryx fixture imported as `My Moonlander` in a scratch data directory:
+With the synchronized Oryx fixture imported as `My Moonlander` in a scratch data directory, `$SCRATCH`:
 
 ```sh
-keyloom keyboard put "My Moonlander" --on apple/macbook-ansi --name "ML on Mac"
-keyloom change apply <the proposal "with its layer keys placed">
-keyloom layout show "ML on Mac"
+keyloom --data-dir "$SCRATCH" keyboard put "My Moonlander" --on apple/macbook-ansi --name "ML on Mac"
+keyloom --data-dir "$SCRATCH" change apply <the proposal "with its layer keys placed">
+keyloom --data-dir "$SCRATCH" layout show "ML on Mac"
 ```
 
 ## What happened
