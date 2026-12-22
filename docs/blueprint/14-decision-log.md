@@ -2508,7 +2508,7 @@ Status update, 2026-12-12. D-697 moves the model control into the composer. D-69
   - **States.** A stale review fades its items under "Checking the new version". While the agent's part is pending, a quiet line says it is on its way. When unavailable or failed, a dashed box says so in plain words ("Suggestions need a model, and none is set up.") with one button: "Set up a model" opens the chat's provider picker in place, and the review looks again once a ready model is chosen; "Try again" reruns a failed look. The engine's technical reason sits behind "Details". The checks show either way.
   - **Fixed.** A review that arrives while the page is open with `fixed` items shows them ticked green at the top of their group and says so once in a toast.
   - **Not counted twice.** The caption's "proposals waiting" no longer counts the review's own suggestions.
-- **Source clause replaced by D-690** (2026-12-03): a row names who found it in plain words, "Found by a check" or "Found by the model", not a chip.
+- **Source clause replaced by D-690** (2026-12-03): a row names who found it in plain words, "Found by a check" or "Found by the model", not a chip. D-752 (2026-12-15) changed the words to "Local check" and "Full review".
 
 ### D-343: Triggers are level-triggered from the database and the sync engine's last reading, and a revision with a review is never asked about again. (Engine, Claude, from D-160)
 
@@ -3660,6 +3660,8 @@ Not chosen: scrolling the sheet by itself when the reason first appears, which w
 
 ### D-690: A review row names who found it in plain words, not a chip. Replaces D-340's source clause. (2026-12-03, design loop round 4, R4-01; called by the orchestrator for BK)
 
+Status update, 2026-12-22: D-752 replaces this entry's words. The plain-text style stays.
+
 A finding's meta line showed its source as a filled chip, "Check" or "keyloom", one line above the row's text buttons ("Show the keys", "Hide", "Plan a repair"). "Check" is a verb, so the chip read as a fourth action. The source is now plain text with no background, no border and no padding, in the meta line's secondary ink (`--ink-2`), before the line's other words (`foundBy` in `src/web/review/review-words.ts`, `.br-src` in `review.css`). A finding row and a fixed row say "Found by a check" when `source` is `check`, and "Found by the model" when it is `agent`. A suggestion row says "Suggested by the model".
 
 The words follow what each source is. `check` items come from the validator's standing checks and `keys_do_nothing` (`src/validation/review-checks.ts`), with no model. `agent` items come from the agent's look (`src/agent/review.ts`) and its proposals (`src/app/review.ts`), which need a model: the panel already says "Suggestions need a model" when none is set up. The chip said "keyloom" for these, but the lead above the list says "keyloom checked …" for the whole review, checks included, so "keyloom" named two things on one panel. "The model" says which part found it.
@@ -4109,3 +4111,7 @@ Previously, typing in `KeyboardWelcome` searched only the 6 built-in boards unti
 `KeyboardWelcome` now searches built-in and indexed QMK/ZMK boards together as soon as two characters are typed. `caseParts` and `inferDerivedDisplay` automatically give staggered, split, and angled firmware layouts key-hugging contours with curved thumb bands (`huggedCase` / `fanBand`), and `KeyboardCase` renders all procedural cases through the sculpted top-lit `CaseShell` (skipping internal overlap strokes on composite paths). Users whose board is missing from the firmware index can now drop a local QMK `info.json`/`keyboard.json` or ZMK physical layout file (`.dtsi`, `.overlay`, `.keymap`) in `LocalBoardImport` or via `keyloom keyboard add-file <file>` to preview and store a local board definition immediately.
 
 A layout file names no firmware target, so these boards carry `layoutOnly: true` on their revision. They can be drawn, edited and written out with `keyloom generate`, and keyloom refuses to build, flash or emulate them. They are never matched to a keyboard on USB either. A file with several layouts gives one of them: the largest, or the one the person names. A board that has saved configs can't be replaced by a file with other keys.
+
+### D-752. A review row's source reads "Local check" or "Full review". Replaces D-690's words. (2026-12-15, `b9dc97a7`; recorded 2026-12-22)
+
+Since 15 December, local checks cover the saved layout when the full review is missing or stale (see [27](27-board-review.md)). A row's source now names which of the two found it: "Local check" when `source` is `check`, and "Full review" when it is `agent`, for findings and suggestions alike (`foundBy` in `src/web/review/review-words.ts`). D-690's plain-text style stays. This entry records a change that shipped in `b9dc97a7` without a decision.
