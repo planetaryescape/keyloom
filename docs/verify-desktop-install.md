@@ -115,11 +115,12 @@ Choosing the app's own install-and-restart action restarts keyloom after the upd
 installs (D-481). If the bundle was replaced some other way while the app was running,
 finish pending work, use **Quit keyloom** or Cmd-Q, then reopen it and check the
 startup identity again. Closing the window
-only hides it. Normal Quit asks an owned server to stop gracefully and waits up
+leaves the server and the menu-bar item running. Normal Quit asks an owned server to stop gracefully and waits up
 to 30 seconds; avoid force-quitting during a keyboard write. A server started
 elsewhere can be reused and is not stopped by quitting the shell. Inspect the
 app's compatibility/replacement message rather than assuming a restart replaced
 that server. Do not run `sync` or `flash` to verify an app update.
 
-See [desktop packaging and updater setup](../desktop/tauri/README.md) and
+The [short version for users](https://keyloom.planetaryescape.xyz/docs/guides/verify-the-desktop-app/)
+covers the version, trust and archive checks. See [desktop packaging and updater setup](../desktop/tauri/README.md) and
 [the desktop architecture](blueprint/26-desktop-app.md) for the source contracts.

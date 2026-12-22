@@ -15,7 +15,7 @@ You need a QMK or ZMK keyboard that runs a keyloom build. The lab can't record t
 2. Open **… → Typing lab**.
 3. Choose a passage, or choose **Your own text** and paste something you write.
 4. Choose **Start listening** and type the way you normally do. Leave your mistakes in.
-5. Choose **Stop** when you are done. Press `Esc` to discard.
+5. The recording stops when you finish the passage. Choose **Stop** to end it sooner, or press `Esc` to discard it.
 
 :::caution
 keyloom records every key on that keyboard while it listens. Don't type a password.
@@ -37,7 +37,13 @@ Choose **Try the fix**. keyloom plays your recording through the real firmware l
 
 **Before**, **After**, **Removed** and **New** count the misfires. **New** matters as much as **Removed**: a longer limit can turn a hold you meant into a letter.
 
-Choose **Apply** to keep it. After a few days, record again to see whether it helped.
+Choose **Apply** to keep it.
+
+## See whether it helped
+
+After a few days, record again. When a layout has two recordings that keyloom has read, the results start with a comparison. It shows the misfires and total errors before and now, and whether the layout changed between them.
+
+`keyloom lab analyse <session>` prints the same comparison.
 
 ## Check a timing without recording
 

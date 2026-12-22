@@ -75,17 +75,21 @@ Encoder turns use `setSensorBindings` through `change check`, `change propose` a
 
 ```
 keyloom
+  live <command>                           control the running server or an open window; see Control a running Keyloom session
   serve [--port 4477] [--no-open]          start the local web app and open it in the browser (also: web)
                                            [--reuse | --replace] [--client-protocol N]   see Serving beside another keyloom
   boards list                              boards keyloom has definitions for
   boards show <board>                      physical keys, hands, firmware, build and flash recipe
   boards check <dir>                       validate a board definition (for contributors, 04)
   boards geometry <board-or-dir>           regenerate geometry.json from the pinned firmware tree
+  keyboard list                            your keyboards, including removed ones you can restore
+  keyboard remove|restore <board>          stop managing a keyboard, or bring it back with sync paused; never flashes
+  keyboard contribute <board> --out <dir> [--as <maker/keyboard>]   package a board-only contribution; publishes nothing
   keyboard detect [--search T]             the QMK and ZMK keyboards on USB: the board keyloom has, or ranked candidates with the reasons (22)
-  keyboard add --candidate C [--home-row N] [--layout L] [--controller B]   derive a board from the firmware tree, check it, store it in the data directory
-  keyboard put <layout> --on <board> [--name N]   map a layout onto that board as proposals on a new config; nothing is applied or flashed
+  keyboard add --candidate C [--home-row N] [--layout L] [--controller B] [--force]   derive a board from the firmware tree, check it, store it in the data directory
+  keyboard put <layout> --on <board> [--name N] [--placements <pairs...>] [--layers <layers...>] [--activities <ids>]   map a layout onto that board as proposals on a new config; nothing is applied or flashed
 
-  import --board <board> <file> [--name N] import an existing layout; prints the new layout ID and an import report
+  import --board <board> <file> [--name N] [--activities <ids>]   import an existing layout; prints the new layout ID and an import report
   layout list
   layout recent                            the boards on the home wall: up to four, most recently opened (or edited) first
   layout show <layout> [--layer L] [--rev R]   grid per layer, or the IR with --format json; L is the layer's number from 1, its ID or its name (D-683)
@@ -93,7 +97,7 @@ keyloom
   layout export <layout> [--rev R] --out <file.json>
   layout upgrade <layout>                 read recognised kept Oryx colours and tap dances into the model
 
-  change check <layout> --ops <file|->     validate ops against head; prints the ValidationResult (07)
+  change check <layout> --ops <file|-> [--base <revision>]   validate ops against head; prints the ValidationResult (07)
   change propose <layout> --ops <file|-> --explain <text> [--reason <text>]   save an editor-style change set; --reason is remembered when it is applied
   change list <layout> [--status proposed]
   change show <cs>                         ops, explanation, trade-offs, validation, reminders
@@ -115,6 +119,7 @@ keyloom
   provider use openai --base-url URL --model M [--key-stdin | --forget-key] [--json]
   provider status [--json]                 active provider/model and credential availability; no generation
   provider use <provider> [--model M]       save the default for new conversations in config.json
+  provider key set|forget <provider>       save a checked key from stdin in the system key store, or remove it (D-496)
   review [layout] [--run] [--force] [--provider P] [--activities prose,shortcuts|none]
                                              show saved review; selected tests need Docker; --run can call a model
   review rolls [layout] [--finding <id>] [--json]   preview a local fix for accidental home-row modifiers
@@ -148,11 +153,12 @@ keyloom
                                            test an existing config without recording or changing it
   workload compare <layout> --ops <file|-> [--builtin S | --suite <file>] [--rev R] [--board-rev B]
                                            compare a supplied patch in memory
+  flash ... --volumes-root <dir>            where UF2 boot drives appear, for boards that flash to a drive
   flash ... --wait <minutes>                how long to wait for a bootloader key press (1 to 60, default 2)
   flash --reboot-only [--board B]          only restart the attached keyboard into its bootloader (keyloom firmware only)
   flash --reboot-only --board B --half H  ZMK: ask one half (left|right) to restart; the bootloader is not verified
   flash --check <flash>                    read which build the keyboard runs now, for a flash that wasn't verified; flashes nothing (D-501)
-  sync <layout> [--wait]                   build the head, flash it hands-free and check the keyboard came back running it
+  sync run <layout> [--wait]               build the head, flash it hands-free and check the keyboard came back running it
   sync status                              each board's state, and the config on its keyboard
   config list [--board B] [--archived]     a board's configs, marking the one on the keyboard
   config new <name> --from <config> [--rev R | --from-version V] | --from import <file> --board B | --blank --board B
@@ -168,6 +174,7 @@ keyloom
   doctor [--device-helper-only]            installed helper; normally also Docker, checkouts, keyboards, API key and database
   doctor --start-docker                    the same, starting Docker Desktop, Colima or the service first when it isn't running
   doctor --install-docker                  the same, installing Docker first (Colima, with Homebrew on a Mac) and starting it, only where there is no Docker (D-500)
+  doctor --download kanata|zapp            on a Mac without Homebrew: download the pinned release and check its SHA-256 first
   doctor --restart-docker                  the same, quitting and reopening the Mac app that refuses this account Docker's socket; a working Docker is left alone (D-499)
 ```
 
@@ -379,7 +386,7 @@ keyloom --data-dir /tmp/keyloom-doctor-scratch doctor --device-helper-only --for
 
 The flag skips database, provider, Docker, USB/serial discovery and remapper probes. Without it, doctor keeps those checks and adds the helper row. A successful helper check verifies the embedded manifest/hash, exact release/protocol/target handshake, ping, shutdown acknowledgement and observed child exit. It does not check device permissions or enumerate keyboards.
 
-JSON retains `{ schema_version, ok, checks }`. The `device helper` row adds `deviceHelper: { available, hostVersion, protocol, target, capabilities, helperVersion?, helperSha256?, code? }`. Successful diagnostics advertise `capabilities: []`. A source/dev invocation has no helper asset: it reports `not_bundled` as a warning, without starting a process.
+JSON retains `{ schema_version, ok, checks }`. The `device helper` row adds `deviceHelper: { available, hostVersion, protocol, target, capabilities, helperVersion?, helperSha256?, code? }`. On Apple Silicon the paired helper advertises `hid.list`, `hid.open`, `hid.write`, `serial.list`, `serial.open`, `serial.touch.1200` and `serial.touch.1201` (D-433). On Intel Macs, Linux and Windows it advertises `capabilities: []`. A source/dev invocation has no helper asset: it reports `not_bundled` as a warning, without starting a process.
 
 An invalid installed pair sets `ok: false` and exits 1, matching doctor's existing failed-check convention. Stable helper codes are `version_mismatch`, `integrity_error`, `unsafe_cache`, `protocol_error`, `timeout`, `helper_exited` and `helper_unavailable`. The helper exchange has a two-second deadline; cleanup has separate bounded waits and terminates a stalled child. Error output contains no helper payload or stderr text.
 

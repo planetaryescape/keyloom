@@ -45,12 +45,13 @@ Check `package.json` for the checkout version and `gh release view` for publishe
 | `src/cli/` | The `keyloom` command and its subcommands |
 | `src/web/` | The React app, by screen (`card/`, `chat/`, `sync/`, `lab/`, `review/` and so on) |
 
-Elsewhere: `boards/` holds one data folder per board (no code), `firmware/zmk/` the ZMK module, `infra/glove80/` the Glove80 build image, `evals/` the live agent scenarios, `test/` mirrors `src/` with fakes in `test/helpers/`, and `scripts/` the generators and dev servers. `site/` is the website and user docs at keyloom.planetaryescape.xyz (D-740), with its own `package.json`: `bun run gen` there after a change to the CLI's help or the board renderer, and a merge to `main` publishes it (D-747). `docs/blueprint/` is the design, `docs/research/` the evidence, `docs/issues/` the issue tracker.
+Elsewhere: `boards/` holds one data folder per board (no code), `desktop/tauri/` the Mac app's shell, `native/device-helper/` the Rust device helper, `packaging/homebrew/` the Homebrew files, `skills/keyloom/` the skill for agents that use the CLI, `firmware/zmk/` the ZMK module, `infra/glove80/` the Glove80 build image, `evals/` the live agent scenarios, `test/` mirrors `src/` with fakes in `test/helpers/`, and `scripts/` the generators and dev servers. `site/` is the website and user docs at keyloom.planetaryescape.xyz (D-740), with its own `package.json`: `bun run gen` there after a change to the CLI's help or the board renderer, and a merge to `main` publishes it (D-747). `docs/blueprint/` is the design, `docs/research/` the evidence, `docs/issues/` the issue tracker.
 
 ## Run, test, build
 
 - `bun install`, then `bun src/cli/main.ts <command>` runs the CLI from the clone. `bun src/cli/main.ts serve` starts the app. `bun scripts/dev-editor.ts` runs the editor over a fake backend, with no Docker or keyboard, on the synchronized Oryx layout (`test/fixtures/oryx/synchronized`) and the live Moonlander board.
-- `bun test` runs the suite. The preload in `bunfig.toml` blocks real flashing, real credentials and paid models. `bunx tsc --noEmit` type-checks. `bun run depcruise` checks the module table. CI runs all three.
+- `bun test` runs the suite. The preload in `bunfig.toml` blocks real flashing, real credentials and paid models. `bunx tsc --noEmit` type-checks. `bun run depcruise` checks the module table. CI runs all three, plus the board, desktop and device-helper jobs in `.github/workflows/ci.yml`.
+- In `site/`, run `bun install`, then `bun run check:generated`, `bun run typecheck`, `bun run test` and `bun run build`. `.github/workflows/site.yml` runs the same four. A new page also needs a line in the sidebar in `site/astro.config.ts`.
 - Live scenarios require `KEYLOOM_LIVE_EVALS=1` and the selected provider’s setup. `KEYLOOM_EVAL_PROVIDER=anthropic|openrouter|codex|openai` selects the provider. See `evals/provider.ts` for the gate. Requests can cost money.
 - Docker tests are gated by `KEYLOOM_DOCKER_TESTS`.
 - `bun run gen:keycodes` and `bun run gen:keyboard-index` regenerate checked-in tables.

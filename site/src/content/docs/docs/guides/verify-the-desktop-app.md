@@ -48,4 +48,4 @@ Don't compare the CLI inside the app with the one in `SHA256SUMS`. Signing the a
 
 ## If the app still runs the old version
 
-Closing the window only hides keyloom. Choose **Quit keyloom** or press `⌘Q`, then open it again. Let a flash finish first. If you started `keyloom serve` in a terminal, the app may be using that server, so stop that one too.
+keyloom keeps running [in the menu bar](/docs/guides/mac-app/) when you close its window. Choose **Quit keyloom** or press `⌘Q`, then open it again. Let a flash finish first. If you started `keyloom serve` in a terminal, the app may be using that server, so stop that one too.
