@@ -70,11 +70,12 @@ export function RemapperSetup({ sync, boardId, mode = "setup" }: { sync: SyncApi
   // An install runs on the server: the list follows it, with Homebrew's last lines, until it ends. One started earlier (the popover was
   // closed meanwhile) is followed the same way.
   const installing = load.kind === "ready" && load.status.install.state === "running";
+  const following = installing || (load.kind === "ready" && load.status.driverInstall?.running === true);
   useEffect(() => {
-    if (!installing) return;
+    if (!following) return;
     const timer = window.setInterval(() => void check(), INSTALL_POLL_MS);
     return () => window.clearInterval(timer);
-  }, [installing, check]);
+  }, [following, check]);
 
   const act = async (id: SetupActionId): Promise<{ ok: true } | { ok: false; code: string; reason: string }> => {
     switch (id.kind) {
@@ -108,7 +109,7 @@ export function RemapperSetup({ sync, boardId, mode = "setup" }: { sync: SyncApi
     if (onReturn) setAwaitingReturn(true);
     try {
       const r = await act(id);
-      if (!r.ok) setProblem(setupFailure(r.code, r.reason, id.kind));
+      if (!r.ok && id.kind !== "install_driver") setProblem(setupFailure(r.code, r.reason, id.kind));
       if (!r.ok && onReturn) setAwaitingReturn(false);
     } catch (error) {
       const failure = pageFailure(error, "That didn't work.");

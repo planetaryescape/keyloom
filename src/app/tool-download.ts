@@ -184,7 +184,7 @@ async function extract(bytes: Uint8Array, asset: PinnedAsset): Promise<Uint8Arra
   }
 }
 
-/** The copy of a tool keyloom would use now, from every place it looks: a kanata or Zapp the person installed comes before keyloom's own. */
+/** The copy of a tool keyloom would use now, from every place it looks: a Zapp the person installed comes before keyloom's own, and keyloom's pinned kanata before theirs (D-748). */
 export const toolInUse = (tool: KeptTool): string | undefined => (tool === "kanata" ? findKanata() : findTool(tool));
 
 export type DriverDownloadDeps = {

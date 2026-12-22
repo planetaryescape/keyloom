@@ -7,16 +7,14 @@ import type { PinDeps } from "../toolchain/tool-pins.ts";
 const CANDIDATES = ["/opt/homebrew/bin/kanata", "/usr/local/bin/kanata"];
 
 /**
- * The kanata keyloom uses: one named by KEYLOOM_KANATA_BIN, the one on PATH, Homebrew's, then the one keyloom downloaded into its own folder
- * on a Mac without Homebrew (D-560). A kanata the person installed comes first, so keyloom's own copy is only the fallback, and only while it
- * is still the pinned program (keptTool).
+ * The kanata keyloom uses: one named by KEYLOOM_KANATA_BIN, the pinned one keyloom downloaded into its own folder, the one on PATH, then
+ * Homebrew's. The download exists only because the person asked for the version keyloom writes for, so it comes before an older kanata
+ * elsewhere (D-748). It counts only while it is still the pinned program (keptTool).
  */
 export function findKanata(env: Record<string, string | undefined> = process.env, pin: PinDeps = {}): string | undefined {
   const fromEnv = env.KEYLOOM_KANATA_BIN;
   if (fromEnv && existsSync(fromEnv)) return fromEnv;
-  const onPath = Bun.which("kanata");
-  if (onPath) return onPath;
-  return CANDIDATES.find((c) => existsSync(c)) ?? keptTool("kanata", env, pin);
+  return keptTool("kanata", env, pin) ?? Bun.which("kanata") ?? CANDIDATES.find((c) => existsSync(c));
 }
 
 export async function kanataVersion(bin: string): Promise<string | undefined> {

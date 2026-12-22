@@ -3,6 +3,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { SetupDeps } from "../../src/app/index.ts";
+import { runGuidedRemapSetup } from "../../src/cli/commands/remap.ts";
 import { runCli } from "../../src/cli/main.ts";
 import type { Io } from "../../src/cli/output.ts";
 import type { DoctorProbe } from "../../src/firmware/kanata/doctor.ts";
@@ -11,6 +13,7 @@ import { MAC, remapperWorld } from "../helpers/remapper-world.ts";
 import { fileSha256 } from "../../src/firmware/kanata/binary.ts";
 import { writeFakeKanataBinary } from "../helpers/fake-kanata.ts";
 import { tempDir } from "../helpers/tmp.ts";
+import { kanataZip, serving, testPins } from "../helpers/tool-download.ts";
 
 // The real kanata folder, as it is before these tests run. BK's own install may live there, so the check is that nothing changed, not
 // that it is empty: every path with its size and mtime, compared at the end.
@@ -101,6 +104,51 @@ describe("keyloom remap", () => {
     expect(JSON.parse(out)).toMatchObject({ root_command: null, blocked: { code: "kanata_allows_cmd" } });
   });
 
+  const guided = async (over: Partial<SetupDeps>, versions: () => string) => {
+    const world = (w = remapperWorld());
+    let out = "";
+    let err = "";
+    const asked: string[] = [];
+    const io: Io = { out: (t) => void (out += t), err: (t) => void (err += t), isTTY: true, prompt: async (q) => { asked.push(q); return q.includes("driver") ? "n" : "y"; } };
+    const probe: DoctorProbe = { ...machine(), kanataBin: () => world.kanataBin, kanataVersion: async () => versions() };
+    const remapper = { ...world.over, probe };
+    const setupDeps: SetupDeps = {
+      run: async () => ({ code: 0, out: "" }), stream: async () => ({ code: 0, aborted: false }), platform: "darwin",
+      brew: () => "/opt/homebrew/bin/brew", kanata: () => world.kanataBin, remapper, ...over,
+    };
+    const done = runGuidedRemapSetup({ board: MAC, io, yes: false, noRun: false, printCommand: false, over: remapper, setupDeps });
+    await done.catch(() => undefined);
+    return { done, asked, text: () => out + err };
+  };
+
+  test("guided setup never calls kanata ready when Homebrew had nothing newer; it offers keyloom's own download instead", async () => {
+    const dir = tempDir();
+    const pins = testPins();
+    let version = "1.12.0";
+    const fetch = async (url: string) => {
+      const response = await serving(kanataZip).fetch(url, { redirect: "manual" });
+      version = "1.13.0";
+      return response;
+    };
+    const got = await guided({ run: async (cmd) => ({ code: 0, out: cmd.includes("--prefix") ? "/opt/homebrew" : "" }), download: { fetch, dir, arch: "arm64", pins } }, () => version);
+    const words = got.text();
+    expect(got.asked.some((q) => q.startsWith("Download verified kanata 1.13.0"))).toBe(true);
+    expect(words).toContain("kanata 1.13.0 is ready.");
+    const refused = await guided({ download: { fetch: serving(kanataZip).fetch, dir: tempDir(), arch: "arm64", pins } }, () => "1.12.0");
+    expect(refused.text()).not.toContain("kanata 1.13.0 is ready.");
+    expect(refused.text()).toContain("keyloom still finds kanata 1.12.0");
+  });
+
+  test("Ctrl-C while kanata installs stops the guided setup", async () => {
+    const got = await guided({ download: { fetch: async (_url, init) => {
+      process.emit("SIGINT");
+      init.signal?.throwIfAborted();
+      return new Response(null, { status: 500 });
+    }, dir: tempDir(), arch: "arm64", pins: testPins() }, brew: () => undefined }, () => "1.12.0");
+    await expect(got.done).rejects.toThrow("Setup stopped.");
+    expect(got.asked.some((q) => q.includes("driver"))).toBe(false);
+  });
+
   test("the doctor on a machine with nothing installed says what is missing and prints the root command", async () => {
     const world = (w = remapperWorld());
     const r = await cli(world, ["remap", "doctor", "--format", "json"], machine());
@@ -138,7 +186,7 @@ describe("keyloom remap", () => {
     const f16 = JSON.parse(r16.out).findings as Array<{ name: string; status: string; detail: string }>;
     expect(f16.find((x) => x.name === "kanata")?.status).toBe("ok");
     expect(f16.find((x) => x.name === "Karabiner VirtualHID driver")).toMatchObject({ status: "ok" });
-    expect(f16.find((x) => x.name === "Karabiner-Elements")).toBeUndefined();
+    expect(f16.find((x) => x.name === "Karabiner-Elements")).toMatchObject({ status: "ok" });
     expect(f16.find((x) => x.name === "built-in keyboard")?.status).toBe("ok");
 
     const probe15: DoctorProbe = {

@@ -4,8 +4,8 @@ use tauri::AppHandle;
 
 #[derive(Debug, PartialEq)]
 pub enum LinkOutcome {
-    Linked { dest: PathBuf, target: PathBuf, on_path: bool },
-    AlreadyLinked { dest: PathBuf, on_path: bool },
+    Linked { dest: PathBuf, kept: Option<PathBuf> },
+    AlreadyLinked { dest: PathBuf },
     MissingBundledCli,
     Failed(String),
 }
@@ -36,19 +36,29 @@ pub fn is_linked_to(dest: &Path, target: &Path) -> bool {
     }
 }
 
-pub fn install_symlink(dest: &Path, target: &Path, path_env: &str) -> LinkOutcome {
+pub fn install_symlink(dest: &Path, target: &Path) -> LinkOutcome {
     if !target.is_file() {
         return LinkOutcome::MissingBundledCli;
     }
     let Some(parent) = dest.parent() else {
         return LinkOutcome::Failed("invalid destination path".into());
     };
-    let on_path = dir_on_path(parent, path_env);
     if is_linked_to(dest, target) {
-        return LinkOutcome::AlreadyLinked { dest: dest.to_path_buf(), on_path };
+        return LinkOutcome::AlreadyLinked { dest: dest.to_path_buf() };
     }
     if let Err(err) = std::fs::create_dir_all(parent) {
         return LinkOutcome::Failed(format!("could not create {}: {err}", parent.display()));
+    }
+    let kept = match std::fs::symlink_metadata(dest) {
+        Ok(found) if found.is_symlink() => None,
+        Ok(found) if found.is_file() => Some(parent.join("keyloom.old")),
+        Ok(_) => return LinkOutcome::Failed(format!("{} is a folder, not a program.", dest.display())),
+        Err(_) => None,
+    };
+    if let Some(old) = &kept {
+        if std::fs::symlink_metadata(old).is_ok() {
+            return LinkOutcome::Failed(format!("{} is another copy of keyloom, and {} already exists. Remove one of them first.", dest.display(), old.display()));
+        }
     }
     let staging = parent.join(format!(".keyloom.link.{}", std::process::id()));
     let _ = std::fs::remove_file(&staging);
@@ -56,11 +66,28 @@ pub fn install_symlink(dest: &Path, target: &Path, path_env: &str) -> LinkOutcom
     if let Err(err) = std::os::unix::fs::symlink(target, &staging) {
         return LinkOutcome::Failed(format!("could not create symlink: {err}"));
     }
+    if let Some(old) = &kept {
+        if let Err(err) = std::fs::rename(dest, old) {
+            let _ = std::fs::remove_file(&staging);
+            return LinkOutcome::Failed(format!("could not keep {}: {err}", dest.display()));
+        }
+    }
     if let Err(err) = std::fs::rename(&staging, dest) {
         let _ = std::fs::remove_file(&staging);
+        if let Some(old) = &kept {
+            let _ = std::fs::rename(old, dest);
+        }
         return LinkOutcome::Failed(format!("could not replace {}: {err}", dest.display()));
     }
-    LinkOutcome::Linked { dest: dest.to_path_buf(), target: target.to_path_buf(), on_path }
+    LinkOutcome::Linked { dest: dest.to_path_buf(), kept }
+}
+
+pub fn path_advice(dir: &Path, shell_path: Option<&str>) -> String {
+    match shell_path {
+        Some(path) if dir_on_path(dir, path) => "Open a new terminal and run `keyloom`.".into(),
+        Some(_) => format!("Add {} to your PATH to run `keyloom` in a terminal.", dir.display()),
+        None => format!("Open a new terminal and run `keyloom`. If it isn't found, add {} to your PATH.", dir.display()),
+    }
 }
 
 pub fn label_for_current() -> &'static str {
@@ -81,25 +108,20 @@ pub fn install_from_menu(app: &AppHandle) -> bool {
         menu_bar::notify(app, "Could not install command-line tool", "Bundled keyloom binary was not found in this app.");
         return false;
     };
-    let path_env = crate::login_path::resolve().path;
-    match install_symlink(&dest, &target, &path_env) {
-        LinkOutcome::Linked { dest, on_path, .. } => {
+    let shell_path = crate::login_path::shell_path();
+    let advice = path_advice(dest.parent().unwrap_or(&dest), shell_path.as_deref());
+    match install_symlink(&dest, &target) {
+        LinkOutcome::Linked { dest, kept } => {
             log::say(app, &format!("linked CLI at {}", dest.display()));
-            let body = if on_path {
-                format!("Run `keyloom` from your terminal ({}).", dest.display())
-            } else {
-                format!("Linked at {}. Add {} to your PATH to run `keyloom` in a terminal.", dest.display(), dest.parent().map(|p| p.display().to_string()).unwrap_or_default())
+            let body = match kept {
+                Some(old) => format!("{advice} The copy that was there is now {}.", old.display()),
+                None => advice,
             };
             menu_bar::notify(app, "Command-line tool installed", &body);
             true
         }
-        LinkOutcome::AlreadyLinked { dest, on_path } => {
-            let body = if on_path {
-                format!("Already linked at {}.", dest.display())
-            } else {
-                format!("Already linked at {}. Add its folder to your PATH to run `keyloom`.", dest.display())
-            };
-            menu_bar::notify(app, "Command-line tool is ready", &body);
+        LinkOutcome::AlreadyLinked { dest } => {
+            menu_bar::notify(app, "Command-line tool is ready", &format!("Linked at {}. {advice}", dest.display()));
             true
         }
         LinkOutcome::MissingBundledCli => {
@@ -135,13 +157,43 @@ mod tests {
         std::fs::write(&app_bin, b"#!/bin/sh\n").unwrap();
         let dest = root.join("bin/keyloom");
 
-        let first = install_symlink(&dest, &app_bin, &root.join("bin").to_string_lossy());
-        assert_eq!(first, LinkOutcome::Linked { dest: dest.clone(), target: app_bin.clone(), on_path: true });
+        assert_eq!(install_symlink(&dest, &app_bin), LinkOutcome::Linked { dest: dest.clone(), kept: None });
         assert!(is_linked_to(&dest, &app_bin));
-
-        let second = install_symlink(&dest, &app_bin, "/usr/bin");
-        assert_eq!(second, LinkOutcome::AlreadyLinked { dest: dest.clone(), on_path: false });
+        assert_eq!(install_symlink(&dest, &app_bin), LinkOutcome::AlreadyLinked { dest: dest.clone() });
 
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_separately_installed_cli_is_kept_and_never_overwritten() {
+        let root = std::env::temp_dir().join(format!("keyloom-cli-kept-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let app_bin = root.join("app/keyloom");
+        std::fs::create_dir_all(app_bin.parent().unwrap()).unwrap();
+        std::fs::write(&app_bin, b"app").unwrap();
+        let dest = root.join("bin/keyloom");
+        std::fs::create_dir_all(dest.parent().unwrap()).unwrap();
+        std::fs::write(&dest, b"mine").unwrap();
+        let old = root.join("bin/keyloom.old");
+
+        assert_eq!(install_symlink(&dest, &app_bin), LinkOutcome::Linked { dest: dest.clone(), kept: Some(old.clone()) });
+        assert_eq!(std::fs::read(&old).unwrap(), b"mine");
+        assert!(is_linked_to(&dest, &app_bin));
+
+        std::fs::remove_file(&dest).unwrap();
+        std::fs::write(&dest, b"newer").unwrap();
+        assert!(matches!(install_symlink(&dest, &app_bin), LinkOutcome::Failed(_)));
+        assert_eq!(std::fs::read(&dest).unwrap(), b"newer");
+        assert_eq!(std::fs::read(&old).unwrap(), b"mine");
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn path_advice_only_claims_what_the_shell_answered() {
+        let dir = Path::new("/Users/x/.local/bin");
+        assert_eq!(path_advice(dir, Some("/Users/x/.local/bin:/usr/bin")), "Open a new terminal and run `keyloom`.");
+        assert!(path_advice(dir, Some("/usr/bin")).starts_with("Add /Users/x/.local/bin"));
+        assert!(path_advice(dir, None).contains("If it isn't found"));
     }
 }

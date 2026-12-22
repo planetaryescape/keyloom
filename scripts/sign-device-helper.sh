@@ -1,10 +1,13 @@
 #!/bin/sh
-# Sign Rust before embedding, or the final Bun CLI with --bun-cli. Rust never gets Bun's JIT entitlements.
+# Sign Rust before embedding, the final Bun CLI with --bun-cli, or a disk image with --dmg. Rust never gets Bun's JIT entitlements.
 set -eu
 umask 077
 kind=helper
-if [ "${1:-}" = --bun-cli ]; then kind=cli; shift; fi
-[ "$#" -eq 1 ] || { echo 'Usage: sign-device-helper.sh [--bun-cli] executable' >&2; exit 1; }
+case "${1:-}" in
+  --bun-cli) kind=cli; shift ;;
+  --dmg) kind=dmg; shift ;;
+esac
+[ "$#" -eq 1 ] || { echo 'Usage: sign-device-helper.sh [--bun-cli | --dmg] file' >&2; exit 1; }
 helper="$1"
 [ "$(uname -s)" = Darwin ] || exit 0
 if [ "$kind" = cli ]; then
@@ -20,6 +23,7 @@ if [ "$kind" = cli ]; then
   [ -f "$entitlements" ] || { echo '::error::Bun entitlements file is missing.' >&2; exit 1; }
 fi
 if [ -z "${APPLE_CERT_P12_BASE64:-}" ]; then
+  if [ "$kind" = dmg ]; then echo '::warning::No signing certificate: the disk image is unsigned.'; exit 0; fi
   codesign --force --sign - "$helper"
   echo '::warning::Helper is ad-hoc signed, not Developer ID signed or notarised.'
   exit 0
@@ -70,6 +74,8 @@ security list-keychains -d user -s "$keychain" "$@"
 echo 'helper-signing: codesign'
 if [ "$kind" = cli ]; then
   codesign --force --options runtime --timestamp --keychain "$keychain" --sign "$APPLE_SIGNING_IDENTITY_NAME" --entitlements "$entitlements" "$helper"
+elif [ "$kind" = dmg ]; then
+  codesign --force --timestamp --keychain "$keychain" --sign "$APPLE_SIGNING_IDENTITY_NAME" "$helper"
 else
   codesign --force --options runtime --timestamp --keychain "$keychain" --sign "$APPLE_SIGNING_IDENTITY_NAME" "$helper"
 fi
@@ -80,17 +86,23 @@ else
   codesign --verify --strict "$helper"
 fi
 # Each executable needs its own ticket. The app cannot expose helper bytes hidden in Bun's asset blob.
-ditto -c -k --keepParent "$helper" "$archive"
-echo "helper-signing: notarise $kind archive"
+if [ "$kind" = dmg ]; then
+  submission="$helper"
+else
+  submission="$archive"
+  ditto -c -k --keepParent "$helper" "$archive"
+fi
+echo "helper-signing: notarise $kind"
 result="$RUNNER_TEMP/$kind-notary-result.json"
 if [ -n "${APPLE_API_KEY_ID:-}" ] && [ -n "${APPLE_API_ISSUER_ID:-}" ] && [ -n "${APPLE_API_KEY_P8:-}" ]; then
   printf '%s' "$APPLE_API_KEY_P8" > "$key"
-  xcrun notarytool submit "$archive" --key "$key" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER_ID" --wait --timeout 10m --output-format json > "$result"
+  xcrun notarytool submit "$submission" --key "$key" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER_ID" --wait --timeout 10m --output-format json > "$result"
 elif [ -n "${APPLE_ID_NAME:-}" ] && [ -n "${APPLE_APP_PASSWORD:-}" ] && [ -n "${APPLE_TEAM_ID_VALUE:-}" ]; then
-  xcrun notarytool submit "$archive" --apple-id "$APPLE_ID_NAME" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID_VALUE" --wait --timeout 10m --output-format json > "$result"
+  xcrun notarytool submit "$submission" --apple-id "$APPLE_ID_NAME" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID_VALUE" --wait --timeout 10m --output-format json > "$result"
 else
-  echo '::warning::Signed helper is not notarised: no existing notarisation credentials.'
+  echo "::warning::Signed $kind is not notarised: no existing notarisation credentials."
   exit 0
 fi
 jq -e '.status == "Accepted"' "$result"
+if [ "$kind" = dmg ]; then xcrun stapler staple "$helper"; fi
 # Standalone Mach-O tickets are published online by Apple; stapler does not staple a standalone executable.

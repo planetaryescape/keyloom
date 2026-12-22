@@ -94,6 +94,14 @@ describe("OnboardingFinish", () => {
     expect(finished).toBe(true);
   });
 
+  test("a chosen provider with no key is not called ready, and Skip stays", async () => {
+    answerReads({ "/api/providers": { active: { provider: "anthropic", model: "m", effort: "default" }, lockedBy: null, keyStore: "keychain", providers: [{ id: "anthropic", ready: false, credential: null, defaultModel: "m", installed: true, canInstall: false }] } });
+    await mount(<OnboardingFinish token="t" boardId="apple/macbook-ansi" boardName="MacBook" firmware="kanata" sync={fakeSync} onDone={() => undefined} />);
+    await press("Continue to model setup");
+    expect(document.body.textContent ?? "").not.toContain("Model ready");
+    expect(button("Skip for now")).toBeDefined();
+  });
+
   test("FirstEditHint dismisses cleanly on click", async () => {
     window.localStorage.removeItem("keyloom:onboarding:hint-seen");
     await mount(<FirstEditHint show={true} />);

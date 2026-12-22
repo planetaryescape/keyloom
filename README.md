@@ -77,7 +77,7 @@ On Apple Silicon macOS, you can install the desktop app and link its bundled CLI
 curl -fsSL https://raw.githubusercontent.com/planetaryescape/keyloom/main/install.sh | sh -s -- --desktop
 ```
 
-You can also download the versioned `.dmg` (or `.app.zip`) and its `.sha256` from the [release page](https://github.com/planetaryescape/keyloom/releases), drag `keyloom.app` into Applications, and choose **Install command-line tool** from the menu bar to link `keyloom` onto your `PATH`. Verify checksums before extracting or installing; quit any existing app normally before replacing `keyloom.app`. [Verify the desktop installation](docs/verify-desktop-install.md) covers checksum, signature and running-version checks. When keyloom offers an update, choosing to install it restarts the app (D-481); an app replaced on disk by hand needs Quit and reopen.
+You can also download the versioned `.dmg` (or `.app.zip`) and its `.sha256` from the [release page](https://github.com/planetaryescape/keyloom/releases), drag `keyloom.app` into Applications, and choose **Install command-line tool** from the menu bar to link `keyloom` onto your `PATH`. Verify the checksum before you install, and quit any existing app normally before you replace `keyloom.app`. [Verify the desktop installation](docs/verify-desktop-install.md) covers checksum, signature and running-version checks. When keyloom offers an update, choosing to install it restarts the app (D-481); an app replaced on disk by hand needs Quit and reopen.
 
 Run guided first-time setup in the terminal, or open the app directly:
 

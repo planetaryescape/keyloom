@@ -65,6 +65,7 @@ export const RemapperSetupResponseSchema = z.object({
   /** keyloom can download kanata's pinned release for this Mac, so Get kanata can run (D-560). Optional for older servers. */
   canDownload: z.boolean().optional(),
   install: KanataInstallSchema,
+  driverInstall: z.object({ running: z.boolean(), failure: z.object({ code: z.string().min(1), reason: z.string().min(1) }).nullable() }).optional(),
   /**
    * The kanata on PATH and the version keyloom writes for. `update` says how to get that version: `brew` runs Update kanata (a Homebrew
    * kanata older than it), `link` is kanata's release page (also after an update that found nothing newer), and null means nothing to

@@ -240,6 +240,7 @@ export function App({ token }: { token: string }) {
     );
   }
   if (layouts.length === 0) startedEmpty.current = true;
+  else if (!adding && !importHold) startedEmpty.current = false;
   if (layouts.length === 0 || adding || importHold) {
     return wrap(
       <Shell menu={{ ...controls, layouts, selectedId: selectedId ?? "", boardChoices, onSelect: (id) => { setSelectedId(id); setAdding(false); setImportHold(false); }, onImport: openImport }}>

@@ -30,6 +30,14 @@ describe("setupSteps", () => {
     expect(steps[3]?.detail).toContain("After the Start kanata step above, turn kanata on");
   });
 
+  test("the driver step shows an install that is running and one that failed, after the page was reopened too", () => {
+    const step = (driverInstall: RemapperSetupResponse["driverInstall"]) => setupSteps(status(fresh, { driverInstall })).find((s) => s.key === "driver");
+    expect(step({ running: true, failure: null })).toMatchObject({ problem: null, actions: [{ label: "Installing the driver…", off: true }] });
+    expect(step({ running: false, failure: { code: "download_failed", reason: "keyloom couldn't download the driver: offline." } })).toMatchObject({
+      problem: expect.stringContaining("offline"), actions: [{ label: "Install driver 6.2.0" }],
+    });
+  });
+
   test("with kanata running, the permissions step no longer points at Start (R10-03)", () => {
     const steps = setupSteps(status([f("kanata_version", "ok"), f("driver_mismatch", "ok"), f("permissions", "unknown"), f("daemon_missing", "ok"), f("port_closed", "ok")]));
     expect(steps.map((s) => s.key)).toEqual(["kanata", "driver", "start", "permissions"]);

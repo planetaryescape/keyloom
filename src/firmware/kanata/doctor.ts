@@ -6,10 +6,10 @@ import { readFile } from "node:fs/promises";
 import { type KanataEndpoint, hello } from "./client.ts";
 import { type KanataBoardRevision } from "./board-config.ts";
 import { fileSha256, findKanata, kanataVersion } from "./binary.ts";
-import { DAEMON_LABEL, DAEMON_LOG_PATH, DAEMON_PLIST_PATH, ROOT_KANATA_PATH } from "./plist.ts";
+import { DAEMON_LABEL, DAEMON_LOG_PATH, DAEMON_PLIST_PATH, ROOT_KANATA_PATH, plistNames } from "./plist.ts";
 import type { RemapperPaths } from "./paths.ts";
 import { readHeader } from "./header.ts";
-import { keptToolChanged } from "../toolchain/kept-tools.ts";
+import { isKeptPath, keptTool, keptToolChanged } from "../toolchain/kept-tools.ts";
 
 /** What a finding is about, so a screen can offer the one action that fixes it without reading the sentence (D-493). */
 export type FindingCode =
@@ -44,6 +44,7 @@ export type DoctorProbe = {
   realPath?(path: string): string;
   /** Whether keyloom's downloaded kanata changed since the download (D-560). Without it the doctor doesn't say so. */
   keptKanataChanged?(): boolean;
+  isKeptKanata?(path: string): boolean;
 };
 
 export function realProbe(): DoctorProbe {
@@ -64,6 +65,7 @@ export function realProbe(): DoctorProbe {
     hello: (e) => hello(e),
     fileHash: fileSha256,
     keptKanataChanged: () => keptToolChanged("kanata"),
+    isKeptKanata: (path) => isKeptPath("kanata", path) && keptTool("kanata") !== undefined,
     realPath: (p) => {
       try {
         return realpathSync(p);
@@ -91,7 +93,7 @@ export function looksLikeHomebrewUpdate(realPath: string, version: string | unde
 
 /**
  * The driver protocol each Karabiner-DriverKit-VirtualHIDDevice release speaks (software-remappers.md, from the driver's
- * client_protocol_version.hpp): 6.x is protocol 5, 8.x is protocol 7. kanata 1.12 speaks 5 and the unreleased 1.13 speaks 7.
+ * client_protocol_version.hpp): 6.x is protocol 5, 8.x is protocol 7. kanata 1.12 speaks 5 and 1.13 speaks 7.
  */
 export function driverProtocol(version: string): number | undefined {
   const major = Number(version.split(".")[0]);
@@ -180,6 +182,7 @@ export async function runRemapperDoctor(input: DoctorInput, probe: DoctorProbe =
     const targetProtocol = kanataProtocol(version ?? rev.kanataVersion);
     if (targetProtocol === 7) {
       if (major < 16) add({ code: "karabiner_elements", name: "Karabiner-Elements", status: "warn", detail: `${ke} bundles driver 6.x, which kanata ${rev.kanataVersion} can't use`, fix: `update Karabiner-Elements to 16.x or install Karabiner-DriverKit-VirtualHIDDevice ${rev.driverVersions.at(-1)}` });
+      else add({ code: "karabiner_elements", name: "Karabiner-Elements", status: "ok", detail: `${ke} bundles driver 8.x, which kanata ${version ?? rev.kanataVersion} can use` });
     } else if (major >= 16) {
       add({ code: "karabiner_elements", name: "Karabiner-Elements", status: "warn", detail: `${ke} bundles driver 8.x, which kanata ${version ?? rev.kanataVersion} can't use`, fix: `upgrade kanata to ${rev.kanataVersion} so it matches driver 8.x` });
     } else {
@@ -224,7 +227,7 @@ export async function runRemapperDoctor(input: DoctorInput, probe: DoctorProbe =
   if (plistInstalled && bin) {
     const setUpAgain = "run `keyloom remap setup`";
     const installedPlist = await probe.readText(DAEMON_PLIST_PATH);
-    const missingSafeCfg = installedPlist !== undefined && !installedPlist.includes(paths.safe);
+    const missingSafeCfg = installedPlist !== undefined && !plistNames(installedPlist, paths.safe);
     if (!probe.exists(ROOT_KANATA_PATH)) {
       needsRoot = true;
       add({ code: "daemon_outdated", name: "kanata's root copy", status: "warn", detail: `the LaunchDaemon was set up before keyloom kept its own copy of kanata at ${ROOT_KANATA_PATH}, so it runs a kanata your account can replace`, fix: setUpAgain });
@@ -237,9 +240,10 @@ export async function runRemapperDoctor(input: DoctorInput, probe: DoctorProbe =
         else {
           copyVersion = await probe.kanataVersion(ROOT_KANATA_PATH);
           const was = `the LaunchDaemon still runs the copy at ${ROOT_KANATA_PATH} (${copyVersion ?? "an unknown version"})`;
-          if (looksLikeHomebrewUpdate(real ?? bin, version, copyVersion)) {
+          const kept = probe.isKeptKanata?.(real ?? bin) === true;
+          if (kept || looksLikeHomebrewUpdate(real ?? bin, version, copyVersion)) {
             needsRoot = true;
-            add({ code: "kanata_updated", name: "kanata's root copy", status: "warn", detail: `Homebrew updated kanata to ${version} at ${real ?? bin}; ${was}`, fix: setUpAgain });
+            add({ code: "kanata_updated", name: "kanata's root copy", status: "warn", detail: `${kept ? "keyloom downloaded kanata" : "Homebrew updated kanata to"} ${version ?? "an unknown version"} at ${real ?? bin}; ${was}`, fix: setUpAgain });
           } else {
             binaryReplaced = true;
             add({

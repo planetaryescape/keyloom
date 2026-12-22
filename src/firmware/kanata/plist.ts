@@ -32,6 +32,8 @@ export type PlistInput = {
 
 const xml = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+export const plistNames = (plist: string, value: string): boolean => plist.includes(`<string>${xml(value)}</string>`);
+
 export function launchDaemonPlist(i: PlistInput): string {
   const args = [
     i.kanataPath,

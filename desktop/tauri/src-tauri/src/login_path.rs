@@ -37,6 +37,10 @@ pub fn resolve() -> LoginEnvironment {
     }
 }
 
+pub fn shell_path() -> Option<String> {
+    from_login_shell().map(|env| env.path)
+}
+
 fn shell_settings(variables: Vec<(String, String)>, inherited: impl Fn(&str) -> bool) -> Vec<(String, String)> {
     let pair = ["KEYLOOM_OPENAI_BASE_URL", "KEYLOOM_OPENAI_API_KEY"];
     let use_inherited_pair = pair.iter().any(|name| inherited(name));

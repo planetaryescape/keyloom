@@ -24,6 +24,35 @@ function labelledNode(code: string, label: string): string | undefined {
   return undefined;
 }
 
+export type PhysicalLayoutNode = { name: string; displayName: string | undefined; keys: GeometryKey[] };
+
+export function physicalLayouts(text: string): PhysicalLayoutNode[] {
+  const code = withoutComments(text);
+  const found: PhysicalLayoutNode[] = [];
+  const open: Array<{ header: string; own: string }> = [];
+  let own = "";
+  for (const [token] of code.matchAll(/"(?:\\.|[^"\\])*"|[{}]|[^{}"]+|"/g)) {
+    if (token === "{") {
+      const header = /([^;{}]*)$/.exec(own)?.[1]?.trim() ?? "";
+      open.push({ header, own });
+      own = "";
+    } else if (token === "}") {
+      const node = open.pop();
+      if (node === undefined) continue;
+      if (/<\s*&key_physical_attrs\b/.test(own)) {
+        const header = /^(?:([A-Za-z_]\w*)\s*:\s*)?(\S+)$/.exec(node.header);
+        found.push({
+          name: header?.[1] ?? header?.[2] ?? `layout_${found.length + 1}`,
+          displayName: /display-name\s*=\s*"([^"]+)"/.exec(own)?.[1]?.trim(),
+          keys: keysIn(own),
+        });
+      }
+      own = node.own;
+    } else own += token;
+  }
+  return found;
+}
+
 /**
  * Keys of the physical layout in `text`. A file that holds several layouts (a split keyboard's 5- and 6-column variants) is
  * read through the node's label, which a board names as `file#label`; without a label the whole file is the layout.
@@ -31,6 +60,10 @@ function labelledNode(code: string, label: string): string | undefined {
 export function parsePhysicalLayout(text: string, label?: string): GeometryKey[] {
   const code = label === undefined ? withoutComments(text) : labelledNode(withoutComments(text), label);
   if (code === undefined) throw new GeometryError(`no physical layout labelled ${label}`);
+  return keysIn(code);
+}
+
+function keysIn(code: string): GeometryKey[] {
   const keys: GeometryKey[] = [];
   for (const m of code.matchAll(KEY)) {
     const n = (m[1] as string).trim().split(/\s+/).map((t) => Number(t.replace(/[()]/g, "")));

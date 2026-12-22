@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { addLocalBoardFile, closeApp, openApp, previewLocalBoardFile } from "../../src/app/index.ts";
+import { addLocalBoardFile, closeApp, newBlankConfig, openApp, previewLocalBoardFile, startBuild } from "../../src/app/index.ts";
+import type { Candidate } from "../../src/boards/derive/detect.ts";
+import { boardForCandidate } from "../../src/boards/derive/known.ts";
 import { deriveBoardFromLocalFile, parseLocalBoardFile } from "../../src/boards/derive/local-file.ts";
 import { runCli } from "../../src/cli/main.ts";
 import type { Io } from "../../src/cli/output.ts";
@@ -78,6 +80,59 @@ describe("local QMK and ZMK board file derivation", () => {
       const added = await addLocalBoardFile(app, { filename: "pocket.dtsi", content: ZMK_DTSI, homeRow: preview.guessedHomeRow });
       expect(added.boardId).toBe("local/pocket-12");
       expect(added.name).toBe("Pocket 12");
+    } finally {
+      closeApp(app);
+    }
+  });
+
+  test("a named QMK layout is used through its alias, and a name the file doesn't have lists what it has", () => {
+    const row = (n: number) => Array.from({ length: n }, (_, x) => ({ x, y: 0, matrix: [0, x] }));
+    const json = JSON.stringify({ keyboard_name: "Two", layout_aliases: { LAYOUT_old: "LAYOUT_small" }, layouts: { LAYOUT_big: { layout: row(6) }, LAYOUT_small: { layout: row(4) } } });
+    expect(parseLocalBoardFile("info.json", json, { layout: "LAYOUT_old" })).toMatchObject({ layoutName: "LAYOUT_small" });
+    expect(parseLocalBoardFile("info.json", json, { layout: "LAYOUT_small" }).keys).toHaveLength(4);
+    expect(() => parseLocalBoardFile("info.json", json, { layout: "LAYOUT_nope" })).toThrow('This file has no layout "LAYOUT_nope". It has LAYOUT_big (6 keys), LAYOUT_small (4 keys).');
+  });
+
+  test("a ZMK file with several physical layouts gives one of them, never all their keys together", () => {
+    const node = (label: string, name: string, n: number) => `${label}: ${label}_node { compatible = "zmk,physical-layout"; display-name = "${name}"; keys = ${Array.from({ length: n }, (_, x) => `<&key_physical_attrs 100 100 ${x * 100} 0 0 0 0>`).join(", ")}; };`;
+    const text = `/ { ${node("five", "Five columns", 5)} ${node("six", "Six columns", 6)} };`;
+    const largest = parseLocalBoardFile("corne-ish.dtsi", text);
+    expect(largest.keys).toHaveLength(6);
+    expect(largest.layouts).toEqual([{ name: "six", keys: 6 }, { name: "five", keys: 5 }]);
+    expect(largest.name).toBe("corne ish");
+    expect(parseLocalBoardFile("x.dtsi", text, { layout: "five" }).keys).toHaveLength(5);
+    expect(parseLocalBoardFile("x.dtsi", text, { layout: "Five columns" }).keys).toHaveLength(5);
+    expect(() => parseLocalBoardFile("x.dtsi", text, { layout: "seven" })).toThrow('no layout "seven"');
+  });
+
+  test("a board from a file is drawn and edited, but keyloom never builds it or takes it for a keyboard on USB", async () => {
+    const app = openApp({ dataDir: tempDir() });
+    try {
+      const added = await addLocalBoardFile(app, { filename: "info.json", content: QMK_SPLIT_JSON, homeRow: 2 });
+      const config = await newBlankConfig(app, { board: added.boardId, name: "mine" });
+      await expect(startBuild(app, config.config.id)).rejects.toThrow("doesn't name its firmware target, so keyloom can't build its firmware");
+      const derived = deriveBoardFromLocalFile({ filename: "info.json", content: QMK_SPLIT_JSON }).definition;
+      const candidate = { firmware: "qmk", name: derived.name, entry: { kind: "qmk", qmk: { target: "custom/ergo_split" } } } as unknown as Candidate;
+      expect(boardForCandidate([derived], candidate)).toBeUndefined();
+    } finally {
+      closeApp(app);
+    }
+  });
+
+  test("a pad with fewer than three rows says why it can't be added", () => {
+    const layout = Array.from({ length: 6 }, (_, i) => ({ x: i % 3, y: Math.floor(i / 3), matrix: [0, i] }));
+    expect(() => previewLocalBoardFile({ filename: "info.json", content: JSON.stringify({ keyboard_name: "Pad", layouts: { LAYOUT: { layout } } }) })).toThrow("this 6-key layout has none");
+  });
+
+  test("replacing a board that has configs is refused when the new file has other keys", async () => {
+    const app = openApp({ dataDir: tempDir() });
+    try {
+      const first = await addLocalBoardFile(app, { filename: "info.json", content: QMK_SPLIT_JSON, homeRow: 2 });
+      await expect(addLocalBoardFile(app, { filename: "info.json", content: QMK_SPLIT_JSON, homeRow: 2 })).rejects.toMatchObject({ code: "board_known" });
+      const name = first.name;
+      await addLocalBoardFile(app, { filename: "p.dtsi", content: ZMK_DTSI, homeRow: 2, name, force: true });
+      await newBlankConfig(app, { board: first.boardId, name: "mine" });
+      await expect(addLocalBoardFile(app, { filename: "info.json", content: QMK_SPLIT_JSON, homeRow: 2, name, force: true })).rejects.toThrow("has 1 saved config for its 12 ZMK keys");
     } finally {
       closeApp(app);
     }

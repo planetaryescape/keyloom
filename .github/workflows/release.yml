@@ -94,7 +94,6 @@ jobs:
         shell: bash
         run: |
           cp scripts/ci-bun-install.sh "$RUNNER_TEMP/keyloom-ci-bun-install.sh"
-          cp desktop/tauri/scripts/make-dmg.sh "$RUNNER_TEMP/keyloom-make-dmg.sh"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ needs.release-please.outputs.tag_name }}
@@ -261,6 +260,7 @@ jobs:
         run: |
           cp scripts/ci-bun-install.sh "$RUNNER_TEMP/keyloom-ci-bun-install.sh"
           cp desktop/tauri/scripts/make-dmg.sh "$RUNNER_TEMP/keyloom-make-dmg.sh"
+          cp scripts/sign-device-helper.sh "$RUNNER_TEMP/keyloom-sign.sh"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ needs.release-please.outputs.tag_name }}
@@ -326,25 +326,9 @@ jobs:
           set -eu
           version="${TAG#v}"
           zip="keyloom-$version-darwin-arm64.app.zip"
-          dmg="keyloom-$version-darwin-arm64.dmg"
           ditto -c -k --keepParent keyloom.app "$zip"
           shasum -a 256 "$zip" > "$zip.sha256"
-          if [ -n "$APPLE_CERT_P12_BASE64" ]; then
-            export APPLE_SIGNING_IDENTITY="$APPLE_SIGNING_IDENTITY_NAME"
-            export HOME="$RUNNER_TEMP/signing-home"
-          fi
-          sh "$RUNNER_TEMP/keyloom-make-dmg.sh" keyloom.app "$dmg"
-          if [ "$NOTARISED" = yes ]; then
-            if [ -n "$APPLE_API_KEY_ID" ] && [ -n "$APPLE_API_ISSUER_ID" ] && [ -n "$APPLE_API_KEY_P8" ]; then
-              xcrun notarytool submit "$dmg" --key "$RUNNER_TEMP/AuthKey.p8" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER_ID" --wait
-              xcrun stapler staple "$dmg"
-            elif [ -n "$APPLE_ID_NAME" ] && [ -n "$APPLE_APP_PASSWORD" ] && [ -n "$APPLE_TEAM_ID_VALUE" ]; then
-              xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID_NAME" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID_VALUE" --wait
-              xcrun stapler staple "$dmg"
-            fi
-          fi
-          shasum -a 256 "$dmg" > "$dmg.sha256"
-          gh release upload "$TAG" "$zip" "$zip.sha256" "$dmg" "$dmg.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$TAG" "$zip" "$zip.sha256" --repo "$GITHUB_REPOSITORY" --clobber
           if [ "$UPDATER" = yes ]; then
             sig="$(cat keyloom.app.tar.gz.sig)"
             jq -n --arg v "$version" --arg sig "$sig" --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/keyloom.app.tar.gz" \
@@ -356,6 +340,16 @@ jobs:
             printf '%s\n\n> The macOS app in this release is not notarised yet, so macOS will refuse to open a downloaded copy until the notarisation credentials are added (see desktop/tauri/README.md).\n' "$body" > "$RUNNER_TEMP/notes.md"
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/notes.md"
           fi
+      - name: Package the disk image and attach it
+        working-directory: desktop/tauri/src-tauri/target/release/bundle/macos
+        run: |
+          set -eu
+          dmg="keyloom-${TAG#v}-darwin-arm64.dmg"
+          sh "$RUNNER_TEMP/keyloom-make-dmg.sh" keyloom.app "$dmg"
+          sh "$RUNNER_TEMP/keyloom-sign.sh" --dmg "$dmg"
+          if [ "$NOTARISED" = yes ]; then spctl --assess --type open --context context:primary-signature --verbose "$dmg"; fi
+          shasum -a 256 "$dmg" > "$dmg.sha256"
+          gh release upload "$TAG" "$dmg" "$dmg.sha256" --repo "$GITHUB_REPOSITORY" --clobber
       # Runs after a failed or cancelled build too, so no keychain from this job stays on BK's Mac or his search list.
       - name: Remove the signing keychain
         if: always()
@@ -395,7 +389,6 @@ jobs:
         shell: bash
         run: |
           cp scripts/ci-bun-install.sh "$RUNNER_TEMP/keyloom-ci-bun-install.sh"
-          cp desktop/tauri/scripts/make-dmg.sh "$RUNNER_TEMP/keyloom-make-dmg.sh"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ needs.release-please.outputs.tag_name }}

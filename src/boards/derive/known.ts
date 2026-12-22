@@ -22,6 +22,7 @@ export function boardByUsbId(boards: readonly BoardDefinition[], device: Pick<Us
 /** The board that is the same keyboard as this candidate: same QMK folder, same ZMK shield, or the same name. */
 export function boardForCandidate(boards: readonly BoardDefinition[], c: Candidate): BoardDefinition | undefined {
   return boards.find((b) => {
+    if (b.revisions.every((r) => r.layoutOnly === true)) return false;
     if (c.entry.kind === "qmk") {
       const target = c.entry.qmk.target;
       // A folder that is the parent of a revision's (`zsa/moonlander` for `zsa/moonlander/reva`) is the same keyboard.

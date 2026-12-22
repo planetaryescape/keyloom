@@ -73,6 +73,25 @@ keyloom keyboard detect [options]
 |---|---|
 | `--search <text>` | instead of USB, list keyboards whose name contains this (for one USB could not name) |
 
+## keyloom keyboard add-file
+
+Derive and store a custom board from a local QMK info.json/keyboard.json or ZMK physical layout (.dtsi/.overlay/.keymap) file.
+
+```sh
+keyloom keyboard add-file [options] <file>
+```
+
+| Argument | Description |
+|---|---|
+| `file` | path to the local QMK JSON or ZMK devicetree file |
+
+| Option | Description |
+|---|---|
+| `--name <name>` | custom display name for the board |
+| `--home-row <n>` | which row is the home row, counting from the top row of the main block (1 is the top) |
+| `--layout <name>` | the layout to use when the file defines several: a QMK layout macro or a ZMK layout's label |
+| `--force` | replace an existing local board of the same ID |
+
 ## keyloom keyboard add
 
 Derive a board for a keyboard you have confirmed, check it as `boards check` does, and store it in your data directory.

@@ -165,6 +165,14 @@ describe("a board's case (D-266)", () => {
 });
 
 describe("outline helpers", () => {
+  test("keys turned about their own middle keep a closed case around them, not a fan drawn through the pivot", () => {
+    const keys = [0, 1, 2, 3].map((x) => ({ x, y: 0, w: 1, h: 1, r: 45, rx: 1.5, ry: 0.5 }));
+    const [part] = caseParts(keys, { left: [0, 1, 2, 3], right: [] }, { caseHug: 0.24 });
+    expect(part?.d.match(/M/g)).toHaveLength(1);
+    expect(part?.d).toEndWith("Z");
+    expect(part?.d).not.toContain("A");
+  });
+
   test("the hull keeps the outside corners only", () => {
     const hull = convexHull([{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 2 }, { x: 0, y: 2 }]);
     expect(hull).toHaveLength(4);

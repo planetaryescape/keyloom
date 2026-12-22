@@ -1,5 +1,5 @@
 import type { BoardDefinition, BoardRevision, Geometry, GeometryKey } from "../schema.ts";
-import { parsePhysicalLayout } from "../zmk-geometry.ts";
+import { type PhysicalLayoutNode, parsePhysicalLayout, physicalLayouts } from "../zmk-geometry.ts";
 import { DeriveError, type DerivedBoard, inferDerivedDisplay, resolveHands } from "./build-board.ts";
 import { deriveFingers, deriveMirror, deriveRowGroups, guessHomeRow, rowNames } from "./heuristics.ts";
 import { PINNED_SOURCES, QMK_IMAGE, ZMK_IMAGE } from "./pins.ts";
@@ -29,6 +29,9 @@ const stemOf = (filename: string): string => {
 const largestLayout = (layouts: Readonly<Record<string, unknown[]>>): string | undefined =>
   Object.entries(layouts).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))[0]?.[0];
 
+const noSuchLayout = (name: string, layouts: ReadonlyArray<{ name: string; keys: number }>): DeriveError =>
+  new DeriveError("layout_macro_missing", `This file has no layout "${name}". It has ${layouts.map((l) => `${l.name} (${l.keys} keys)`).join(", ")}.`);
+
 export function parseLocalBoardFile(filename: string, text: string, opts: { name?: string; layout?: string } = {}): ParsedLocalBoardFile {
   const trimmed = text.trim();
   if (trimmed === "") {
@@ -53,12 +56,10 @@ export function parseLocalBoardFile(filename: string, text: string, opts: { name
     if (layouts.length === 0) {
       throw new DeriveError("layout_macro_missing", "No QMK layouts with key coordinates were found in this JSON file.");
     }
-    const chosen = opts.layout !== undefined && resolved.layouts[opts.layout] !== undefined
-      ? opts.layout
-      : (defaultLayout(counts, resolved.aliases) ?? largestLayout(resolved.layouts));
-    if (chosen === undefined || !resolved.layouts[chosen]) {
-      throw new DeriveError("layout_macro_missing", `Layout "${opts.layout ?? ""}" was not found in this QMK file.`);
-    }
+    const chosen = opts.layout === undefined
+      ? (defaultLayout(counts, resolved.aliases) ?? largestLayout(resolved.layouts))
+      : (resolved.aliases[opts.layout] ?? opts.layout);
+    if (chosen === undefined || !resolved.layouts[chosen]) throw noSuchLayout(opts.layout ?? "", layouts);
     const keys = toGeometryKeys(resolved.layouts[chosen]);
     if (keys.length === 0) {
       throw new DeriveError("layout_macro_missing", `Layout "${chosen}" has no keys.`);
@@ -75,20 +76,26 @@ export function parseLocalBoardFile(filename: string, text: string, opts: { name
     };
   }
 
-  let keys: GeometryKey[];
+  let nodes: PhysicalLayoutNode[];
   try {
-    keys = parsePhysicalLayout(trimmed);
+    nodes = physicalLayouts(trimmed);
+    if (nodes.length === 0) nodes = [{ name: "layout", displayName: undefined, keys: parsePhysicalLayout(trimmed) }];
   } catch (err) {
     throw new DeriveError("layout_macro_missing", `Could not read ZMK physical layout keys (<&key_physical_attrs ...>): ${err instanceof Error ? err.message : String(err)}`);
   }
-  const labelMatch = /display-name\s*=\s*"([^"]+)"/.exec(trimmed);
+  const layouts = nodes
+    .map((node) => ({ name: node.name, keys: node.keys.length }))
+    .sort((a, b) => b.keys - a.keys || a.name.localeCompare(b.name));
+  const wanted = opts.layout ?? layouts[0]?.name;
+  const chosen = nodes.find((node) => node.name === wanted) ?? nodes.find((node) => node.displayName === wanted);
+  if (chosen === undefined) throw noSuchLayout(wanted ?? "", layouts);
   return {
     firmware: "zmk",
-    name: (opts.name?.trim() || labelMatch?.[1]?.trim() || stemOf(filename)),
+    name: (opts.name?.trim() || (nodes.length === 1 ? chosen.displayName : undefined) || stemOf(filename)),
     vendor: "Custom",
-    keys,
-    layoutName: null,
-    layouts: [],
+    keys: chosen.keys,
+    layoutName: nodes.length === 1 ? null : chosen.name,
+    layouts,
   };
 }
 
@@ -115,6 +122,9 @@ export function deriveBoardFromLocalFile(input: LocalBoardFileInput): DerivedLoc
   const hands = resolveHands(keys);
   const found = deriveFingers(keys, hands);
   const groups = deriveRowGroups(keys, found);
+  if (groups.length === 0) {
+    throw new DeriveError("home_row_out_of_range", `keyloom needs a column of at least three keys to work out which finger presses what, and this ${keys.length}-key layout has none, so it can't add this board yet.`);
+  }
   const guessedHomeRow = guessHomeRow(groups.length);
   const homeRow = input.homeRow ?? guessedHomeRow;
   if (homeRow < 1 || homeRow > groups.length) {
@@ -133,12 +143,13 @@ export function deriveBoardFromLocalFile(input: LocalBoardFileInput): DerivedLoc
     ? {
         id: "default",
         source: { repo: PINNED_SOURCES.qmk.repo, ref: "master", sha: PINNED_SOURCES.qmk.sha },
-        qmkTarget: boardSlug,
+        qmkTarget: boardId,
+        layoutOnly: true,
         build: {
           kind: "qmk-docker",
           image: QMK_IMAGE,
           layoutMacro: parsed.layoutName ?? "LAYOUT",
-          keymapsDir: `keyboards/${boardSlug}/keymaps`,
+          keymapsDir: `keyboards/${boardId}/keymaps`,
           submodules: ["lib/chibios", "lib/lufa"],
           artifact: "uf2",
         },
@@ -151,6 +162,7 @@ export function deriveBoardFromLocalFile(input: LocalBoardFileInput): DerivedLoc
     : {
         id: "default",
         source: { repo: PINNED_SOURCES.zmk.repo, ref: "main", sha: PINNED_SOURCES.zmk.sha },
+        layoutOnly: true,
         build: {
           kind: "zmk-west-docker",
           image: ZMK_IMAGE,
@@ -208,7 +220,7 @@ export function deriveBoardFromLocalFile(input: LocalBoardFileInput): DerivedLoc
       thumbs: found.thumbs,
       homeRow,
       guessedHomeRow,
-      manualFlashReason: "This custom keyboard was imported from a local layout file, so flashing stays manual until it is added to QMK or ZMK.",
+      manualFlashReason: "It was added from a layout file, which doesn't name its firmware target. You can edit it here, then build the keymap in your own QMK or ZMK repository.",
     },
   };
 }

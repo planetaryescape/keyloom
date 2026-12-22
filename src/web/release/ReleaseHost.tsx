@@ -68,6 +68,7 @@ export function ReleaseHost({ token, layoutId, head, boardName, boardRevisions, 
       autoSync={autoSync}
       boardName={boardName}
       boardRevisions={boardRevisions}
+      layoutId={layoutId}
       status={status}
       now={now}
       // The undo with `to` (D-170, D-502): a new revision checked against the rules, so the one that failed stays in History.

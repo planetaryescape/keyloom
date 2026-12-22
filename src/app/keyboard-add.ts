@@ -19,6 +19,7 @@ import { listBoards, setUserBoards } from "../boards/registry.ts";
 import type { GeometryKey } from "../boards/schema.ts";
 import { readUserBoards, userBoardDir, writeUserBoard } from "../boards/user-boards.ts";
 import { parsePhysicalLayout } from "../boards/zmk-geometry.ts";
+import { listLayoutRows } from "../persistence/layouts.ts";
 import { cacheDir } from "../persistence/paths.ts";
 import type { App } from "./context.ts";
 import { UsageError } from "./errors.ts";
@@ -391,6 +392,11 @@ export async function addLocalBoardFile(app: App, input: LocalBoardFileInput & {
     const existing = userBoardDir(app.dataDir, derived.definition.id);
     if (input.force !== true && (await Bun.file(join(existing, "board.json")).exists())) {
       throw new KeyboardAddError("board_known", `${derived.definition.name} is already stored as ${derived.definition.id}. Pass --force to replace it.`, derived.definition.id, derived.definition.name);
+    }
+    const known = listBoards().find((board) => board.definition.id === derived.definition.id)?.definition;
+    const configs = listLayoutRows(app.db).filter((row) => row.boardId === derived.definition.id).length;
+    if (known !== undefined && configs > 0 && (known.keyCount !== derived.definition.keyCount || known.firmware !== derived.definition.firmware)) {
+      throw new KeyboardAddError("board_check_failed", `${known.name} has ${configs} saved config${configs === 1 ? "" : "s"} for its ${known.keyCount} ${known.firmware.toUpperCase()} keys, and this file has ${derived.definition.keyCount} ${derived.definition.firmware.toUpperCase()} keys. Give this keyboard another name, so those configs keep working.`);
     }
     const stored = writeUserBoard(app.dataDir, derived);
     setUserBoards(readUserBoards(app.dataDir).boards);

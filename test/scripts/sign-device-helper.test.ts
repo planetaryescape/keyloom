@@ -53,6 +53,7 @@ esac
 
 function runSigning(options: {
   bunCli?: boolean;
+  dmg?: boolean;
   failCodesign?: boolean;
   failVerify?: boolean;
   notaryStatus?: string;
@@ -70,7 +71,7 @@ function runSigning(options: {
   const original = '    "/ci/login.keychain-db"\n    "/ci/Extra "Keychain" π.keychain-db"\n';
   writeFileSync(state, original);
   const log = join(root, "commands");
-  const result = Bun.spawnSync(["/bin/sh", resolve(import.meta.dir, "../../scripts/sign-device-helper.sh"), ...(options.bunCli ? ["--bun-cli"] : []), join(root, "helper")], {
+  const result = Bun.spawnSync(["/bin/sh", resolve(import.meta.dir, "../../scripts/sign-device-helper.sh"), ...(options.bunCli ? ["--bun-cli"] : options.dmg ? ["--dmg"] : []), join(root, "helper")], {
     env: {
       PATH: bin,
       RUNNER_TEMP: runner,
@@ -94,7 +95,7 @@ function runSigning(options: {
     original,
     current: readFileSync(state, "utf8"),
     commands: readFileSync(log, "utf8").trimEnd().split("\n").map((line) => line.split("\t")),
-    keychain: join(runner, `${options.bunCli ? "cli" : "helper"}-TEST-UUID.keychain-db`),
+    keychain: join(runner, `${options.bunCli ? "cli" : options.dmg ? "dmg" : "helper"}-TEST-UUID.keychain-db`),
   };
 }
 
@@ -164,6 +165,26 @@ describe.skipIf(process.platform === "win32")("CI helper signing search-list lif
     expect(current).toBe(original);
     expect(commands).toContainEqual(["security", "delete-keychain", keychain]);
     if (failure === "signature") expect(commands.some((args) => args[0] === "xcrun")).toBe(false);
+  });
+
+  test("signs, notarises and staples a disk image with its own keychain, and restores the search list", () => {
+    const { result, current, original, commands, keychain } = runSigning({ dmg: true });
+    expect({ exit: result.exitCode, stderr: result.stderr.toString() }).toEqual({ exit: 0, stderr: "" });
+    expect(current).toBe(original);
+    const signing = commands.find((args) => args[0] === "codesign" && args.includes("--force"));
+    expect(signing).toContain(keychain);
+    expect(signing).not.toContain("runtime");
+    const apple = commands.filter((args) => args[0] === "xcrun");
+    expect(apple.map((args) => args[1])).toEqual(["notarytool", "stapler"]);
+    expect(apple[0]?.[3]).toEndWith("/helper");
+    expect(apple[1]?.at(-1)).toEndWith("/helper");
+  });
+
+  test("a disk image Apple refuses is an error, and one without a certificate is left unsigned", () => {
+    expect(runSigning({ dmg: true, notaryStatus: "Invalid" }).result.exitCode).not.toBe(0);
+    const { result, commands } = runSigning({ dmg: true, credentials: { APPLE_CERT_P12_BASE64: "" } });
+    expect(result.exitCode).toBe(0);
+    expect(commands.map((args) => args[0])).toEqual(["uname"]);
   });
 
   test("preserves the helper's local ad hoc fallback without Bun entitlements", () => {

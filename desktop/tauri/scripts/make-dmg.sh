@@ -1,5 +1,5 @@
 #!/bin/sh
-# Packages a signed keyloom.app into a compressed macOS drag-to-Applications .dmg.
+# Packages a signed keyloom.app into a compressed macOS drag-to-Applications .dmg. scripts/sign-device-helper.sh --dmg signs it.
 #   scripts/make-dmg.sh <path/to/keyloom.app> <output.dmg>
 set -eu
 
@@ -22,7 +22,3 @@ hdiutil create \
   -ov \
   -format UDZO \
   "$out"
-
-if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
-  codesign --force --sign "$APPLE_SIGNING_IDENTITY" --timestamp "$out"
-fi

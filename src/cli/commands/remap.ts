@@ -1,4 +1,7 @@
 import type { HandsFreeOverrides, SetupDeps } from "../../app/index.ts";
+import type { KanataInstallAction } from "../../app/remapper-setup.ts";
+import { SetupStoppedError } from "../errors.ts";
+import { untilInterrupted } from "./firmware.ts";
 import {
   EXIT_CHORD_WINDOW_MS,
   ROOT_KANATA_PATH,
@@ -67,13 +70,24 @@ export async function runGuidedRemapSetup(opts: {
           : action === "install" ? `Install kanata ${status.kanata.wanted} with Homebrew`
             : `Download verified kanata ${status.kanata.wanted} into keyloom's folder`;
         if (yes || await askYesNo(io, `${verb}?`, true)) {
-          const controller = new AbortController();
-          const res = await installKanata(deps, action, { signal: controller.signal, onLine: (l) => io.err(`${l}\n`) });
-          if (!res.ok) io.err(`warning: ${res.reason}\n`);
-          else {
-            io.out(`kanata ${status.kanata.wanted} is ready.\n`);
-            status = await remapperSetupStatus(board, deps);
+          const wanted = status.kanata.wanted;
+          const install = async (chosen: KanataInstallAction) => {
+            const got = await untilInterrupted((signal) => installKanata(deps, chosen, { signal, onLine: (l) => io.err(`${l}\n`) }));
+            if (!got.ok && got.code === "cancelled") throw new SetupStoppedError("remap setup");
+            return got;
+          };
+          let res = await install(action);
+          status = await remapperSetupStatus(board, deps);
+          if (action !== "download" && status.kanata.version !== wanted && status.canDownload) {
+            io.out(res.ok ? `Homebrew has nothing newer than kanata ${status.kanata.version ?? "unknown"}.\n` : `warning: ${res.reason}\n`);
+            if (yes || await askYesNo(io, `Download verified kanata ${wanted} into keyloom's folder?`, true)) {
+              res = await install("download");
+              status = await remapperSetupStatus(board, deps);
+            }
           }
+          if (!res.ok) io.err(`warning: ${res.reason}\n`);
+          else if (status.kanata.version === wanted) io.out(`kanata ${wanted} is ready.\n`);
+          else io.err(`warning: keyloom still finds kanata ${status.kanata.version ?? "unknown"}${status.kanata.path === null ? "" : ` at ${status.kanata.path}`}, not ${wanted}.\n`);
         }
       }
     }

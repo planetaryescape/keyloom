@@ -18,6 +18,8 @@ INSTALL_DIR="${KEYLOOM_INSTALL_DIR:-$HOME/.local/bin}"
 APP_DIR="${KEYLOOM_APP_DIR:-/Applications}"
 VERSION=""
 DESKTOP=0
+case "$INSTALL_DIR" in /*) ;; *) INSTALL_DIR="$PWD/$INSTALL_DIR" ;; esac
+case "$APP_DIR" in /*) ;; *) APP_DIR="$PWD/$APP_DIR" ;; esac
 
 die() {
   printf 'install.sh: %s\n' "$*" >&2
@@ -107,10 +109,29 @@ else
 fi
 
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT INT TERM
+staged=""
+kept=""
+cleanup() {
+  rm -rf "$tmp"
+  if [ -n "$kept" ] && [ -d "$kept" ] && [ ! -e "$APP_DIR/keyloom.app" ]; then
+    mv "$kept" "$APP_DIR/keyloom.app" || { printf 'install.sh: the previous app is at %s\n' "$kept" >&2; return; }
+  fi
+  [ -z "$staged" ] || rm -rf "$staged"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 fetch() {
   curl -fsSL -o "$2" "$1" || die "download failed: $1"
+}
+
+sh_quote() {
+  printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+}
+
+fish_quote() {
+  printf "'%s'" "$(printf '%s' "$1" | sed "s/[\\\\']/\\\\&/g")"
 }
 
 print_path_hint() {
@@ -118,10 +139,14 @@ print_path_hint() {
     *":$INSTALL_DIR:"*) ;;
     *)
       printf 'add %s to your PATH to run keyloom\n' "$INSTALL_DIR"
+      case "$INSTALL_DIR" in
+        *[!A-Za-z0-9_./@%+=,-]*) line="export PATH=$(sh_quote "$INSTALL_DIR"):\"\$PATH\"" ;;
+        *) line="export PATH=\"$INSTALL_DIR:\$PATH\"" ;;
+      esac
       case "${SHELL:-}" in
-        */zsh) printf '  echo '\''export PATH="%s:$PATH"'\'' >> ~/.zshrc && source ~/.zshrc\n' "$INSTALL_DIR" ;;
-        */fish) printf '  fish_add_path %s\n' "$INSTALL_DIR" ;;
-        *) printf '  echo '\''export PATH="%s:$PATH"'\'' >> ~/.bashrc && source ~/.bashrc\n' "$INSTALL_DIR" ;;
+        */zsh) printf '  printf "%%s\\n" %s >> ~/.zshrc && . ~/.zshrc\n' "$(sh_quote "$line")" ;;
+        */fish) printf '  fish_add_path %s\n' "$(fish_quote "$INSTALL_DIR")" ;;
+        *) printf '  printf "%%s\\n" %s >> ~/.bashrc && . ~/.bashrc\n' "$(sh_quote "$line")" ;;
       esac
       ;;
   esac
@@ -138,15 +163,15 @@ if [ "$DESKTOP" -eq 1 ]; then
   if [ "$actual" != "$expected" ]; then
     die "checksum mismatch for ${zip}: expected ${expected}, got ${actual}. Nothing was installed."
   fi
-  mkdir -p "$tmp/app" "$APP_DIR" "$INSTALL_DIR"
-  ditto -x -k "$tmp/$zip" "$tmp/app"
-  [ -d "$tmp/app/keyloom.app" ] || die "archive did not contain keyloom.app"
+  mkdir -p "$APP_DIR" "$INSTALL_DIR"
+  staged="$(mktemp -d "$APP_DIR/.keyloom-install.XXXXXX")" || die "cannot write to $APP_DIR"
+  ditto -x -k "$tmp/$zip" "$staged"
+  [ -d "$staged/keyloom.app" ] || die "archive did not contain keyloom.app"
   if [ -d "$APP_DIR/keyloom.app" ]; then
-    rm -rf "$APP_DIR/keyloom.app.old"
-    mv "$APP_DIR/keyloom.app" "$APP_DIR/keyloom.app.old"
+    kept="$staged/previous.app"
+    mv "$APP_DIR/keyloom.app" "$kept" || die "could not move the installed keyloom.app aside. It is unchanged."
   fi
-  mv "$tmp/app/keyloom.app" "$APP_DIR/keyloom.app"
-  rm -rf "$APP_DIR/keyloom.app.old"
+  mv "$staged/keyloom.app" "$APP_DIR/keyloom.app" || die "could not install keyloom.app. The previous copy is back in place."
   ln -sf "$APP_DIR/keyloom.app/Contents/MacOS/keyloom" "$INSTALL_DIR/keyloom"
   printf 'installed keyloom %s to %s/keyloom.app and linked %s/keyloom\n' "$VERSION" "$APP_DIR" "$INSTALL_DIR"
   print_path_hint

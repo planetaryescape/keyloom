@@ -47,6 +47,12 @@ export function OnboardingFinish({ token, boardId, boardName, firmware, sync, on
   const [dockerMessage, setDockerMessage] = useState<string | null>(null);
   const provider = useProviderStatus(token);
   const desktop = inDesktopApp();
+  const active = provider.status?.active;
+  const modelReady = active != null && provider.status?.providers.some((p) => p.id === active.provider && p.ready) === true;
+  const [choosing, setChoosing] = useState(false);
+  useEffect(() => {
+    if (provider.status !== null && !modelReady) setChoosing(true);
+  }, [provider.status, modelReady]);
 
   useEffect(() => {
     if (firmware === "kanata") return;
@@ -168,17 +174,20 @@ export function OnboardingFinish({ token, boardId, boardName, firmware, sync, on
 
             <div className="onboarding-finish-section">
               {provider.status && !provider.failed ? (
-                provider.status.active && provider.status.providers.some((p) => p.id === provider.status?.active?.provider && p.ready) ? (
-                  <div className="onboarding-status-row">
-                    <CircleCheck size={16} className="onboarding-status-ok" aria-hidden="true" />
-                    <div className="onboarding-status-body">
-                      <p>Model ready: {provider.status.active.provider} ({provider.status.active.model}).</p>
-                      <p>Press ⌘K anywhere in the editor to ask for layout changes, or switch models in Settings.</p>
+                <>
+                  {active != null && modelReady ? (
+                    <div className="onboarding-status-row">
+                      <CircleCheck size={16} className="onboarding-status-ok" aria-hidden="true" />
+                      <div className="onboarding-status-body">
+                        <p>Model ready: {active.provider} ({active.model}).</p>
+                        <p>Press ⌘K anywhere in the editor to ask for layout changes, or switch models in Settings.</p>
+                      </div>
                     </div>
-                  </div>
-                ) : (
-                  <ProviderPicker token={token} status={provider.status} pinned={null} onChanged={provider.replace} onReload={provider.reload} />
-                )
+                  ) : null}
+                  {choosing || !modelReady ? (
+                    <ProviderPicker token={token} status={provider.status} pinned={null} onChanged={provider.replace} onReload={provider.reload} />
+                  ) : null}
+                </>
               ) : provider.failed ? (
                 <button type="button" className="link-button" onClick={() => provider.reload()}>Could not check available models. Try again</button>
               ) : (
@@ -195,7 +204,7 @@ export function OnboardingFinish({ token, boardId, boardName, firmware, sync, on
                 Back
               </button>
               <div className="onboarding-finish-foot-actions">
-                {provider.status?.active ? null : (
+                {modelReady ? null : (
                   <button type="button" className="sheet-action" onClick={finish}>Skip for now</button>
                 )}
                 <button type="button" className="bar-apply" onClick={finish}>

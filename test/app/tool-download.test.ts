@@ -201,7 +201,7 @@ describe("where keyloom keeps them", () => {
     expect(keptToolsDir({})).toEndWith(join("Library", "Application Support", "keyloom", "bin"));
   });
 
-  test("a kept kanata is found after every place the person installs one, and a folder of the same name is not a tool", async () => {
+  test("a kept kanata is found before the ones on PATH and in Homebrew (D-748), and a folder of the same name is not a tool", async () => {
     const dir = scratch();
     const env = { KEYLOOM_TOOLS_DIR: dir };
     expect(keptTool("kanata", env)).toBeUndefined();
@@ -209,11 +209,10 @@ describe("where keyloom keeps them", () => {
     expect(keptTool("zapp", env)).toBeUndefined();
     await downloadTool("kanata", () => undefined, { ...mac, fetch: serving(kanataZip).fetch, dir, pins: pins() });
     expect(keptTool("kanata", env, { ...mac, pins: pins() })).toBe(join(dir, "kanata"));
-    // findKanata reads the same folder. PATH and Homebrew come first, so this holds only where neither has kanata.
-    if (Bun.which("kanata") === null && !existsSync("/opt/homebrew/bin/kanata") && !existsSync("/usr/local/bin/kanata")) {
-      expect(findKanata(env, { ...mac, pins: pins() })).toBe(join(dir, "kanata"));
-    }
-    expect(findKanata({ ...env, KEYLOOM_KANATA_BIN: join(dir, "kanata") })).toBe(join(dir, "kanata"));
+    expect(findKanata(env, { ...mac, pins: pins() })).toBe(join(dir, "kanata"));
+    const named = join(scratch(), "my-kanata");
+    writeFileSync(named, CMD_ALLOWED);
+    expect(findKanata({ ...env, KEYLOOM_KANATA_BIN: named }, { ...mac, pins: pins() })).toBe(named);
   });
 
   test("a kept copy changed since the download is never found, so nothing runs it, and Get kanata or Get Zapp replaces it (D-560, D-561)", async () => {

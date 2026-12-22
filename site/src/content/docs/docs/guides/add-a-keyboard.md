@@ -55,6 +55,24 @@ keyloom keyboard put "My Moonlander" --on local/ferris-sweep
 
 A ZMK shield also needs `--controller`, such as `--controller nice_nano//zmk`.
 
+## Add it from a layout file
+
+Use this when the index doesn't have your keyboard, or has it without its keys. keyloom reads the key positions from a QMK `info.json` or `keyboard.json`, or from a ZMK physical layout (`.dtsi`, `.overlay` or `.keymap`).
+
+In the app, choose **Use a QMK info.json or ZMK layout file** below the keyboard list and drop the file. From the terminal:
+
+```sh
+keyloom keyboard add-file ./info.json
+```
+
+The file doesn't say how to build your firmware. You can edit a layout for this board, but keyloom can't build, test or flash it. Write the keymap source, then build it in your own QMK or ZMK repository:
+
+```sh
+keyloom generate "My layout" --out ./keymap
+```
+
+A keyboard with fewer than three rows of keys can't be added this way yet.
+
 ## Know what works on a new board
 
 | | New QMK board | New ZMK board |

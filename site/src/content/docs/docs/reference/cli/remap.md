@@ -14,7 +14,7 @@ keyloom remap [options] <command>
 
 ## keyloom remap setup
 
-Write the LaunchDaemon file into keyloom's folder and print the one command to run as root, which copies kanata to a root-owned place; keyloom never runs sudo.
+Prepare kanata's LaunchDaemon, update kanata/driver if needed, and run administrator setup after confirmation.
 
 ```sh
 keyloom remap setup [options]
@@ -23,10 +23,13 @@ keyloom remap setup [options]
 | Option | Description |
 |---|---|
 | `--board <board>` | board ID Default: `apple/macbook-ansi`. |
+| `-y, --yes` | run recommended updates and administrator setup without prompting |
+| `--no-run` | write files only without running updates or administrator setup |
+| `--print-command` | print the raw sudo sh -c command instead of running administrator setup |
 
 ## keyloom remap doctor
 
-Read-only check of kanata, the driver, the daemon and the port; prints the root command when one is needed.
+Read-only check of kanata, the driver, the daemon and the port.
 
 ```sh
 keyloom remap doctor [options]
@@ -35,6 +38,7 @@ keyloom remap doctor [options]
 | Option | Description |
 |---|---|
 | `--board <board>` | board ID Default: `apple/macbook-ansi`. |
+| `--print-command` | include the raw sudo sh -c command when root setup is needed |
 
 ## keyloom remap apply
 

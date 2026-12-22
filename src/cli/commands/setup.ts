@@ -14,6 +14,8 @@ import {
 import type { CliContext } from "./context.ts";
 import { type Io, print } from "../output.ts";
 import { installDockerWithProgress } from "../install-docker.ts";
+import { SetupStoppedError } from "../errors.ts";
+import { untilInterrupted } from "./firmware.ts";
 import { runGuidedRemapSetup } from "./remap.ts";
 
 export type SetupCommandDeps = CliContext & {
@@ -50,6 +52,7 @@ export function registerSetupCommand(program: Command, deps: SetupCommandDeps): 
 
       let layouts = await withApp((app) => listLayouts(app));
       let providers = await withApp((app) => providerStatus(app.dataDir));
+      const readyModel = providers.active !== null && providers.providers.some((p) => p.id === providers.active?.provider && p.ready) ? providers.active : null;
       const docker = await dockerReadiness();
       const boards = listBoardDefinitions();
       const macbookStatus = setupDeps.platform === "darwin"
@@ -112,7 +115,8 @@ export function registerSetupCommand(program: Command, deps: SetupCommandDeps): 
             }
           } else if (docker.problem === "not-installed" && docker.install?.canInstall) {
             if (yes || await askYesNo(io, "Docker is not installed (needed to build QMK/ZMK firmware). Install Colima + Docker with Homebrew now?", false)) {
-              const installed = await installDockerWithProgress((l) => io.err(`${l}\n`));
+              const installed = await untilInterrupted((signal) => installDockerWithProgress((l) => io.err(`${l}\n`), {}, signal));
+              if (!installed.ok && installed.code === "cancelled") throw new SetupStoppedError("setup");
               io.out(installed.ok ? "   Docker is installed and running.\n" : "   Skipped Docker install; run `keyloom doctor --install-docker` later.\n");
             }
           } else {
@@ -122,13 +126,14 @@ export function registerSetupCommand(program: Command, deps: SetupCommandDeps): 
         io.out("\n");
 
         io.out("3. AI model (optional):\n");
-        if (providers.active) {
-          io.out(`   Ready: ${providers.active.provider} (${providers.active.model}).\n\n`);
+        if (readyModel !== null) {
+          io.out(`   Ready: ${readyModel.provider} (${readyModel.model}).\n\n`);
         } else {
           io.out("   No AI model is connected yet. You can edit keys by hand without one.\n");
           io.out("   To connect one without echoing your key to the terminal:\n");
-          io.out("     Anthropic:   pbpaste | keyloom provider key set anthropic\n");
-          io.out("     OpenRouter:  pbpaste | keyloom provider key set openrouter\n");
+          const paste = setupDeps.platform === "darwin" ? "pbpaste" : process.env.WAYLAND_DISPLAY ? "wl-paste" : "xclip -o -selection clipboard";
+          io.out(`     Anthropic:   ${paste} | keyloom provider key set anthropic\n`);
+          io.out(`     OpenRouter:  ${paste} | keyloom provider key set openrouter\n`);
           io.out("     ChatGPT:     codex login\n");
           io.out("   Or configure any provider in the app under Settings.\n\n");
         }
@@ -149,7 +154,7 @@ export function registerSetupCommand(program: Command, deps: SetupCommandDeps): 
       } else if (!docker.ok && docker.canStart) {
         nextSteps.push({ id: "start_docker", title: "Start Docker for QMK/ZMK firmware builds", command: "keyloom doctor --start-docker" });
       }
-      if (!providers.active) {
+      if (readyModel === null) {
         nextSteps.push({ id: "connect_provider", title: "Connect an AI model (optional)", command: "keyloom provider status" });
       }
       nextSteps.push({ id: "open_app", title: "Open the keyloom editor", command: "keyloom web" });
@@ -162,7 +167,7 @@ export function registerSetupCommand(program: Command, deps: SetupCommandDeps): 
         json: {
           layouts_count: layouts.length,
           boards: [...new Set(layouts.map((l) => l.boardId))],
-          provider: providers.active ? { provider: providers.active.provider, model: providers.active.model } : null,
+          provider: readyModel === null ? null : { provider: readyModel.provider, model: readyModel.model },
           docker: docker.ok
             ? { state: "running", engine: docker.engine, detail: `Docker ${docker.version}` }
             : { state: docker.problem, engine: docker.engine, detail: docker.reason },
@@ -178,7 +183,7 @@ export function registerSetupCommand(program: Command, deps: SetupCommandDeps): 
           "keyloom setup status",
           "",
           `Keyboards:  ${layouts.length === 0 ? "none yet" : `${layouts.length} layout${layouts.length === 1 ? "" : "s"} (${[...new Set(layouts.map((l) => l.boardId))].join(", ")})`}`,
-          `AI model:   ${providers.active ? `${providers.active.provider} (${providers.active.model})` : "not configured (optional)"}`,
+          `AI model:   ${readyModel === null ? "not configured (optional)" : `${readyModel.provider} (${readyModel.model})`}`,
           `Docker:     ${docker.ok ? `running (${docker.engine})` : `${docker.problem} (${docker.reason})`}`,
           ...(macbookStatus === null ? [] : [
             `MacBook:    kanata ${macbookStatus.kanata.version ?? "missing"} (target ${macbookStatus.kanata.wanted}), driver target ${macbookStatus.driverVersion ?? "8.9.0"}`,

@@ -319,6 +319,7 @@ Paths ending in `[]` are lists. The "For" column says which recipe uses the fiel
 | `revisions[].build.config` | `zmk-west-docker`, optional | `CONFIG_…=…` defaults, emitted before layout settings. |
 | `revisions[].build.sensorBindings` | `zmk-west-docker`, optional | Devicetree sensor bindings in hardware order, emitted on every layer. |
 | `revisions[].build.kanataVersion` | `kanata-config` | The kanata release the generated config targets, such as `1.12.0`. Software-remapper boards only; `source.ref` must be `v<version>`. |
+| `revisions[].layoutOnly` | boards added from a local file | `true` when the file gave only the keys, so keyloom draws and edits the board and never builds it. Leave it out of a board folder. |
 | `revisions[].flash` | all | The flash recipe. |
 | `revisions[].flash.kind` | all | `zapp`, `uf2-drives`, `dfu-tool`, `manual` or, for a software remapper, `kanata-reload`. |
 | `revisions[].flash.bootloader` | `zapp`, `dfu-tool` | The bootloader's USB `VID:PID`, such as `0483:df11`. A `dfu-tool` with `tool: "avrdude"` has none: Caterina is found as a new serial port. |

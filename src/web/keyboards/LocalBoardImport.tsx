@@ -9,6 +9,8 @@ import { NewBoardKeyboard, newBoardHalf } from "./NewBoardKeyboard.tsx";
 
 const NONE: ReadonlySet<number> = new Set();
 
+type AddLocalInput = Omit<Parameters<typeof addLocalBoardFile>[1], "force">;
+
 export function LocalBoardImport({ token, onBack, onAdded }: {
   token: string;
   onBack: () => void;
@@ -16,6 +18,7 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
 }) {
   const fileId = useId();
   const nameId = useId();
+  const layoutId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const requestSeq = useRef(0);
   const [file, setFile] = useState<{ filename: string; content: string } | null>(null);
@@ -24,14 +27,14 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
   const [homeRow, setHomeRow] = useState<number | null>(null);
   const [layout, setLayout] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [collision, setCollision] = useState<string | null>(null);
+  const [collision, setCollision] = useState<{ message: string; input: AddLocalInput } | null>(null);
   const [half, setHalf] = useState<"left" | "right">("left");
   const [dragging, setDragging] = useState(false);
   const phone = useMediaQuery(PHONE);
 
-  const loadPreview = async (nextFile: { filename: string; content: string }, opts: { name?: string; homeRow?: number; layout?: string } = {}) => {
-    const seq = ++requestSeq.current;
+  const loadPreview = async (nextFile: { filename: string; content: string }, opts: { name?: string; homeRow?: number; layout?: string } = {}, seq = ++requestSeq.current) => {
     setBusy(true);
     setProblem(null);
     setCollision(null);
@@ -46,7 +49,7 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
       if (seq !== requestSeq.current) return;
       setFile(nextFile);
       setPreview(res);
-      setName(opts.name ?? res.name);
+      if (opts.name === undefined) setName(res.name);
       setHomeRow(opts.homeRow ?? res.guessedHomeRow);
       setLayout(res.layout);
     } catch (err) {
@@ -60,12 +63,23 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
 
   const readSelected = async (picked: File | undefined) => {
     if (!picked) return;
-    const content = await picked.text();
-    await loadPreview({ filename: picked.name, content });
+    const seq = ++requestSeq.current;
+    setBusy(true);
+    let content: string;
+    try {
+      content = await picked.text();
+    } catch {
+      if (seq !== requestSeq.current) return;
+      setBusy(false);
+      setProblem(`Your browser couldn't read ${picked.name}. Choose it again.`);
+      return;
+    }
+    if (seq === requestSeq.current) await loadPreview({ filename: picked.name, content }, {}, seq);
   };
 
   const onFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     void readSelected(event.target.files?.[0]);
+    event.target.value = "";
   };
 
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
@@ -74,30 +88,32 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
     void readSelected(event.dataTransfer.files[0]);
   };
 
-  const saveBoard = async (force: boolean) => {
-    if (!file || !preview) return;
-    setBusy(true);
+  const saveBoard = async (input: AddLocalInput, force: boolean) => {
+    setSaving(true);
     setProblem(null);
     setCollision(null);
     try {
-      const added = await addLocalBoardFile(token, {
-        filename: file.filename,
-        content: file.content,
-        homeRow: homeRow ?? preview.guessedHomeRow,
-        ...(name.trim() ? { name: name.trim() } : {}),
-        ...(layout ? { layout } : {}),
-        ...(force ? { force: true } : {}),
-      });
+      const added = await addLocalBoardFile(token, { ...input, ...(force ? { force: true } : {}) });
       onAdded({ id: added.boardId, name: added.name });
     } catch (err) {
       if (err instanceof ApiError && err.code === "board_known") {
-        setCollision(err.message);
+        setCollision({ message: `You already have a keyboard called ${input.name ?? preview?.name ?? "this"}. Replace it with this file, or give this one another name.`, input });
       } else {
         setProblem(err instanceof ApiError ? err.message : err instanceof Error ? err.message : "Could not save this keyboard.");
       }
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
+  };
+  const addShown = () => {
+    if (!file || !preview) return;
+    void saveBoard({
+      filename: file.filename,
+      content: file.content,
+      homeRow: homeRow ?? preview.guessedHomeRow,
+      ...(name.trim() ? { name: name.trim() } : {}),
+      ...(layout ? { layout } : {}),
+    }, false);
   };
 
   const drawn = preview?.board ?? null;
@@ -107,7 +123,7 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
   return (
     <div className="local-board-import">
       <div className="local-board-head">
-        <button type="button" className="sheet-action" onClick={onBack}>
+        <button type="button" className="sheet-action" disabled={saving} onClick={onBack}>
           <ArrowLeft size={14} aria-hidden="true" />
           Back to keyboard list
         </button>
@@ -151,6 +167,7 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
               mapped={null}
               placed={NONE}
               onPickRow={(row) => {
+                if (saving) return;
                 setHomeRow(row);
                 if (file) void loadPreview(file, { name, homeRow: row, ...(layout ? { layout } : {}) });
               }}
@@ -170,12 +187,14 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
               <p className="nb-lead">{preview.keyCount} keys · {preview.firmware.toUpperCase()} · Click any key on the preview to pick its row as the home row.</p>
               <div className="local-board-fields">
                 <label htmlFor={nameId}>Keyboard name</label>
-                <input id={nameId} className="nb-blank-input" value={name} onChange={(e) => { setName(e.target.value); setCollision(null); }} />
+                <input id={nameId} className="nb-blank-input" value={name} disabled={saving} onChange={(e) => { setName(e.target.value); setCollision(null); }} />
                 {preview.layouts.length > 1 ? (
                   <>
-                    <label>Layout variant</label>
+                    <label htmlFor={layoutId}>Layout variant</label>
                     <select
+                      id={layoutId}
                       className="nb-blank-input"
+                      disabled={saving}
                       value={layout ?? ""}
                       onChange={(e) => {
                         const nextLayout = e.target.value;
@@ -190,22 +209,23 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
                   </>
                 ) : null}
                 <p className="nb-note">Home row: row {homeRow ?? preview.guessedHomeRow} of {preview.rows.length}.</p>
+                {drawn.flash.manualReason === null ? null : <p className="nb-note"><b>keyloom can't build this board's firmware.</b> {drawn.flash.manualReason}</p>}
               </div>
               {problem ? <p className="sync-setup-problem" role="alert">{problem}</p> : null}
               {collision ? (
                 <div className="sync-setup-problem" role="alert">
-                  <p>{collision}</p>
-                  <button type="button" className="sheet-action" disabled={busy} onClick={() => void saveBoard(true)}>
+                  <p>{collision.message}</p>
+                  <button type="button" className="sheet-action" disabled={busy || saving} onClick={() => void saveBoard(collision.input, true)}>
                     Replace existing board
                   </button>
                 </div>
               ) : null}
               <div className="local-board-actions">
-                <button type="button" className="sheet-action" disabled={busy} onClick={() => { setPreview(null); setFile(null); setProblem(null); setCollision(null); }}>
+                <button type="button" className="sheet-action" disabled={busy || saving} onClick={() => { setPreview(null); setFile(null); setProblem(null); setCollision(null); }}>
                   Choose another file
                 </button>
-                <button type="button" className="bar-apply" disabled={busy} onClick={() => void saveBoard(false)}>
-                  {busy ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : null}
+                <button type="button" className="bar-apply" disabled={busy || saving} onClick={addShown}>
+                  {busy || saving ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : null}
                   Add keyboard
                 </button>
               </div>

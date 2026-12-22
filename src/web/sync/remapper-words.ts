@@ -162,8 +162,11 @@ export function setupSteps(status: RemapperSetupResponse, extras: SetupExtras = 
     const ok = driver.status === "ok";
     const missing = driver.code === "driver_missing";
     const ver = status.driverVersion;
+    const installing = status.driverInstall?.running === true;
+    const failure = installing ? null : status.driverInstall?.failure ?? null;
     steps.push(step({
       key: "driver",
+      problem: ok || failure === null ? null : setupFailure(failure.code, failure.reason, "install_driver").text,
       state: ok ? "done" : "todo",
       whileRunning: !ok,
       title: ok
@@ -178,7 +181,7 @@ export function setupSteps(status: RemapperSetupResponse, extras: SetupExtras = 
           : "The driver on this Mac does not match this kanata version. Update it so kanata can type your layout.",
       actions: ok || !mac
         ? []
-        : [{ id: { kind: "install_driver" }, label: missing ? `Install driver${ver ? ` ${ver}` : ""}` : `Update driver${ver ? ` to ${ver}` : ""}` }],
+        : [{ id: { kind: "install_driver" }, ...(installing ? { off: true } : {}), label: installing ? "Installing the driver…" : missing ? `Install driver${ver ? ` ${ver}` : ""}` : `Update driver${ver ? ` to ${ver}` : ""}` }],
       link: ok ? null : { href: driverPage(ver), label: "Download the driver" },
     }));
   }
@@ -259,7 +262,7 @@ export function setupSteps(status: RemapperSetupResponse, extras: SetupExtras = 
       const { path, version } = status.kanata;
       steps.push(step({
         key: "copy", state: "todo", title: "kanata was updated. Set it up again", whileRunning: true, actions: again,
-        detail: `Homebrew updated kanata${version === null ? "" : ` to ${version}`}${path === null ? "" : `, at ${path}`}. kanata's background service still runs the kanata from before. Setting up again copies the new one, and macOS asks for your password.${needsDriver}`,
+        detail: `${path !== null && !path.includes("/Cellar/kanata/") ? `keyloom got kanata${version === null ? "" : ` ${version}`}` : `Homebrew updated kanata${version === null ? "" : ` to ${version}`}`}${path === null ? "" : `, at ${path}`}. kanata's background service still runs the kanata from before. Setting up again copies the new one, and macOS asks for your password.${needsDriver}`,
       }));
     } else if (outdated?.status === "warn") {
       steps.push(step({

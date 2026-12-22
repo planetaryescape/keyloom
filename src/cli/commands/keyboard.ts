@@ -1,6 +1,7 @@
 // `keyloom keyboard` (22, 10#commands): see what is plugged in, build a board for a keyboard keyloom has never met, and put a config on it.
 // Thin: each calls one use case in src/app. Nothing here flashes, and nothing writes to a device.
 import { readFileSync } from "node:fs";
+import { basename } from "node:path";
 import type { Command } from "commander";
 import { z } from "zod";
 import {
@@ -133,7 +134,7 @@ export function registerKeyboardCommands(program: Command, deps: KeyboardCommand
     .argument("<file>", "path to the local QMK JSON or ZMK devicetree file")
     .option("--name <name>", "custom display name for the board")
     .option("--home-row <n>", "which row is the home row, counting from the top row of the main block (1 is the top)")
-    .option("--layout <name>", "QMK: the layout macro when the file defines several")
+    .option("--layout <name>", "the layout to use when the file defines several: a QMK layout macro or a ZMK layout's label")
     .option("--force", "replace an existing local board of the same ID")
     .action(async (file: string, opts: { name?: string; homeRow?: string; layout?: string; force?: boolean }) => {
       let content: string;
@@ -145,7 +146,7 @@ export function registerKeyboardCommands(program: Command, deps: KeyboardCommand
       const homeRow = opts.homeRow === undefined ? undefined : Number(opts.homeRow);
       if (homeRow !== undefined && !Number.isInteger(homeRow)) throw new UsageError(`--home-row must be a row number, got "${opts.homeRow}"`);
       const baseInput = {
-        filename: file,
+        filename: basename(file),
         content,
         ...(opts.name === undefined ? {} : { name: opts.name }),
         ...(homeRow === undefined ? {} : { homeRow }),
@@ -156,7 +157,7 @@ export function registerKeyboardCommands(program: Command, deps: KeyboardCommand
       print(io, format(), {
         json: { added: true, board_id: out.boardId, name: out.name, firmware: preview.firmware, key_count: preview.keyCount, home_row: out.derived.homeRow, warnings: out.warnings },
         ids: [out.boardId],
-        table: quiet() ? out.boardId : `added ${out.boardId} (${out.name}, ${preview.keyCount} keys, ${preview.firmware.toUpperCase()})\nnext: open keyloom web or run \`keyloom config new --board ${out.boardId} --blank "${out.name} blank"\``,
+        table: quiet() ? out.boardId : `added ${out.boardId} (${out.name}, ${preview.keyCount} keys, ${preview.firmware.toUpperCase()}${preview.layout === null ? "" : `, ${preview.layout}`})\nkeyloom can edit this board but can't build its firmware: the file doesn't name a firmware target. \`keyloom generate\` writes the keymap source.\nnext: open keyloom web or run \`keyloom config new --board ${out.boardId} --blank "${out.name} blank"\``,
       });
     });
 
