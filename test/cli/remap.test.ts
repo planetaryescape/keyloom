@@ -137,6 +137,8 @@ describe("keyloom remap", () => {
     const refused = await guided({ download: { fetch: serving(kanataZip).fetch, dir: tempDir(), arch: "arm64", pins } }, () => "1.12.0");
     expect(refused.text()).not.toContain("kanata 1.13.0 is ready.");
     expect(refused.text()).toContain("keyloom still finds kanata 1.12.0");
+    expect(refused.asked.some((q) => q.includes("driver"))).toBe(false);
+    expect(refused.text()).toContain("Update kanata to 1.13.0 first before installing Karabiner VirtualHID driver");
   });
 
   test("Ctrl-C while kanata installs stops the guided setup", async () => {

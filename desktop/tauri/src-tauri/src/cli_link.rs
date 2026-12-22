@@ -29,6 +29,50 @@ pub fn dir_on_path(dir: &Path, path_env: &str) -> bool {
     path_env.split(':').any(|entry| entry.trim_end_matches('/') == trimmed)
 }
 
+fn is_executable_file(path: &Path) -> bool {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return false;
+    };
+    if !meta.is_file() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        meta.permissions().mode() & 0o111 != 0
+    }
+    #[cfg(not(unix))]
+    {
+        true
+    }
+}
+
+fn same_cli(a: &Path, b: &Path) -> bool {
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(left), Ok(right)) => left == right,
+        _ => false,
+    }
+}
+
+pub fn earlier_cli_on_path(dest: &Path, target: &Path, path_env: &str) -> Option<PathBuf> {
+    let dir = dest.parent()?;
+    let want = dir.to_string_lossy();
+    let trimmed = want.trim_end_matches('/');
+    for entry in path_env.split(':') {
+        if entry.is_empty() {
+            continue;
+        }
+        if entry.trim_end_matches('/') == trimmed {
+            return None;
+        }
+        let candidate = Path::new(entry).join("keyloom");
+        if is_executable_file(&candidate) && !same_cli(&candidate, dest) && !same_cli(&candidate, target) {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
 pub fn is_linked_to(dest: &Path, target: &Path) -> bool {
     match std::fs::read_link(dest) {
         Ok(existing) => existing == target,
@@ -82,10 +126,33 @@ pub fn install_symlink(dest: &Path, target: &Path) -> LinkOutcome {
     LinkOutcome::Linked { dest: dest.to_path_buf(), kept }
 }
 
-pub fn path_advice(dir: &Path, shell_path: Option<&str>) -> String {
+pub fn path_advice(dest: &Path, target: &Path, shell_path: Option<&str>) -> String {
+    let dir = dest.parent().unwrap_or(dest);
     match shell_path {
-        Some(path) if dir_on_path(dir, path) => "Open a new terminal and run `keyloom`.".into(),
-        Some(_) => format!("Add {} to your PATH to run `keyloom` in a terminal.", dir.display()),
+        Some(path) if dir_on_path(dir, path) => {
+            if let Some(other) = earlier_cli_on_path(dest, target, path) {
+                format!(
+                    "Another `keyloom` comes first at {}. Put {} earlier in your PATH, or run {}.",
+                    other.display(),
+                    dir.display(),
+                    dest.display()
+                )
+            } else {
+                "Open a new terminal and run `keyloom`.".into()
+            }
+        }
+        Some(path) => {
+            if let Some(other) = earlier_cli_on_path(dest, target, path) {
+                format!(
+                    "Another `keyloom` is on your PATH at {}. Put {} before it in your PATH, or run {}.",
+                    other.display(),
+                    dir.display(),
+                    dest.display()
+                )
+            } else {
+                format!("Add {} to your PATH to run `keyloom` in a terminal.", dir.display())
+            }
+        }
         None => format!("Open a new terminal and run `keyloom`. If it isn't found, add {} to your PATH.", dir.display()),
     }
 }
@@ -109,9 +176,9 @@ pub fn install_from_menu(app: &AppHandle) -> bool {
         return false;
     };
     let shell_path = crate::login_path::shell_path();
-    let advice = path_advice(dest.parent().unwrap_or(&dest), shell_path.as_deref());
     match install_symlink(&dest, &target) {
         LinkOutcome::Linked { dest, kept } => {
+            let advice = path_advice(&dest, &target, shell_path.as_deref());
             log::say(app, &format!("linked CLI at {}", dest.display()));
             let body = match kept {
                 Some(old) => format!("{advice} The copy that was there is now {}.", old.display()),
@@ -121,6 +188,7 @@ pub fn install_from_menu(app: &AppHandle) -> bool {
             true
         }
         LinkOutcome::AlreadyLinked { dest } => {
+            let advice = path_advice(&dest, &target, shell_path.as_deref());
             menu_bar::notify(app, "Command-line tool is ready", &format!("Linked at {}. {advice}", dest.display()));
             true
         }
@@ -191,9 +259,44 @@ mod tests {
 
     #[test]
     fn path_advice_only_claims_what_the_shell_answered() {
-        let dir = Path::new("/Users/x/.local/bin");
-        assert_eq!(path_advice(dir, Some("/Users/x/.local/bin:/usr/bin")), "Open a new terminal and run `keyloom`.");
-        assert!(path_advice(dir, Some("/usr/bin")).starts_with("Add /Users/x/.local/bin"));
-        assert!(path_advice(dir, None).contains("If it isn't found"));
+        let root = std::env::temp_dir().join(format!("keyloom-cli-advice-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let first = root.join("first");
+        let second = root.join("second");
+        let app_bin = root.join("app/keyloom");
+        std::fs::create_dir_all(&first).unwrap();
+        std::fs::create_dir_all(&second).unwrap();
+        std::fs::create_dir_all(app_bin.parent().unwrap()).unwrap();
+        std::fs::write(&app_bin, b"#!/bin/sh\n").unwrap();
+        let dest = second.join("keyloom");
+        assert_eq!(install_symlink(&dest, &app_bin), LinkOutcome::Linked { dest: dest.clone(), kept: None });
+
+        let path_with_second = format!("{}:{}", first.display(), second.display());
+        assert_eq!(path_advice(&dest, &app_bin, Some(&path_with_second)), "Open a new terminal and run `keyloom`.");
+        assert!(path_advice(&dest, &app_bin, Some(&first.display().to_string())).starts_with(&format!("Add {}", second.display())));
+        assert!(path_advice(&dest, &app_bin, None).contains("If it isn't found"));
+
+        let shadow = first.join("keyloom");
+        std::fs::write(&shadow, b"#!/bin/sh\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&shadow, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let shadowed = path_advice(&dest, &app_bin, Some(&path_with_second));
+        assert!(shadowed.contains(&shadow.display().to_string()));
+        assert!(shadowed.contains(&dest.display().to_string()));
+
+        std::fs::remove_file(&shadow).unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&app_bin, &shadow).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&app_bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        assert_eq!(path_advice(&dest, &app_bin, Some(&path_with_second)), "Open a new terminal and run `keyloom`.");
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

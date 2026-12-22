@@ -190,6 +190,7 @@ export const toolInUse = (tool: KeptTool): string | undefined => (tool === "kana
 export type DriverDownloadDeps = {
   fetch?: Fetcher;
   dir?: string;
+  mkdtemp?: (prefix: string) => Promise<string>;
   platform?: NodeJS.Platform | undefined;
   driver?: PinnedDriver;
 };
@@ -238,12 +239,14 @@ export async function downloadDriverPackage(
     return mismatch;
   }
   onLine("keyloom: the driver package SHA-256 matches the release");
-  const dir = deps.dir ?? (await mkdtemp(join(tmpdir(), "keyloom-driver-")));
-  const path = join(dir, pin.pkgName);
+  let dir = deps.dir;
   try {
+    dir ??= await (deps.mkdtemp ?? mkdtemp)(join(tmpdir(), "keyloom-driver-"));
+    const path = join(dir, pin.pkgName);
     await writeFresh(path, bytes, { mode: 0o644 });
+    return { ok: true, path, sha256: pin.sha256, version: pin.version, dir };
   } catch (err) {
-    return { ok: false, code: "write_failed", reason: `keyloom checked ${pin.name} but couldn't save it in ${dir}: ${err instanceof Error ? err.message : String(err)}` };
+    const where = dir ?? tmpdir();
+    return { ok: false, code: "write_failed", reason: `keyloom checked ${pin.name} but couldn't save it in ${where}: ${err instanceof Error ? err.message : String(err)}` };
   }
-  return { ok: true, path, sha256: pin.sha256, version: pin.version, dir };
 }

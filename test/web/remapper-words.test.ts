@@ -30,6 +30,17 @@ describe("setupSteps", () => {
     expect(steps[3]?.detail).toContain("After the Start kanata step above, turn kanata on");
   });
 
+  test("the driver step hides its action while kanata is on an older protocol than the driver", () => {
+    const steps = setupSteps(status(
+      [f("kanata_version", "warn"), f("driver_mismatch", "fail"), f("permissions", "unknown"), f("daemon_missing", "ok"), f("port_closed", "warn")],
+      { kanata: k({ version: "1.12.0", wanted: "1.13.0", update: "brew" }), driverVersion: "8.9.0" },
+    ));
+    const driver = steps.find((s) => s.key === "driver");
+    expect(driver?.actions).toEqual([]);
+    expect(driver?.link).toBeNull();
+    expect(driver?.detail).toContain("Update kanata to 1.13.0 above first");
+  });
+
   test("the driver step shows an install that is running and one that failed, after the page was reopened too", () => {
     const step = (driverInstall: RemapperSetupResponse["driverInstall"]) => setupSteps(status(fresh, { driverInstall })).find((s) => s.key === "driver");
     expect(step({ running: true, failure: null })).toMatchObject({ problem: null, actions: [{ label: "Installing the driver…", off: true }] });

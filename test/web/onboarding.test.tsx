@@ -38,10 +38,10 @@ describe("OnboardingFinish", () => {
     canInstall: true,
     canDownload: true,
     install: { state: "idle", action: null, log: [], failure: null },
-    kanata: { version: "1.12.0", wanted: "1.13.0", update: "brew", path: "/opt/homebrew/bin/kanata", copyVersion: null },
+    kanata: { version: "1.13.0", wanted: "1.13.0", update: null, path: "/opt/homebrew/bin/kanata", copyVersion: null },
     driverVersion: "8.9.0",
     findings: [
-      { code: "kanata_version", name: "kanata", status: "warn", detail: "1.12.0" },
+      { code: "kanata_version", name: "kanata", status: "ok", detail: "1.13.0" },
       { code: "driver_mismatch", name: "driver", status: "fail", detail: "6.5.0" },
       { code: "permissions", name: "permissions", status: "unknown", detail: "unknown" },
       { code: "daemon_missing", name: "daemon", status: "fail", detail: "missing" },
@@ -64,14 +64,26 @@ describe("OnboardingFinish", () => {
     },
   } as unknown as SyncApi;
 
-  test("shows MacBook kanata and driver update steps inline and advances to model step", async () => {
+  const providerResponse = (ready: boolean) => ({
+    active: { provider: "anthropic" as const, model: "claude-sonnet-4-6", effort: "default" as const },
+    lockedBy: null,
+    keyStore: "keychain" as const,
+    providers: [{
+      id: "anthropic" as const,
+      label: "Anthropic",
+      ready,
+      credential: ready ? { source: "keychain" as const, last4: "1234" } : null,
+      defaultModel: "claude-sonnet-4-6",
+      installed: true,
+      canInstall: false,
+      setup: "Paste an Anthropic API key.",
+      command: "keyloom provider key set anthropic",
+    }],
+  });
+
+  test("shows MacBook driver update step inline and advances to model step", async () => {
     answerReads({
-      "/api/providers": {
-        active: null,
-        lockedBy: null,
-        providers: [],
-        keyStore: "keychain",
-      },
+      "/api/chat/provider": providerResponse(true),
     });
     let finished = false;
     await mount(
@@ -86,19 +98,25 @@ describe("OnboardingFinish", () => {
     );
     const text = document.body.textContent ?? "";
     expect(text).toContain("Ready your MacBook");
-    expect(text).toContain("Update kanata");
     expect(text).toContain("Update driver to 8.9.0");
     await press("Continue to model setup");
     expect(document.body.textContent ?? "").toContain("Connect an AI model");
+    expect(document.body.textContent ?? "").toContain("Model ready: anthropic");
+    expect(document.body.textContent ?? "").not.toContain("Could not check available models");
     await press("Open your keyboard");
     expect(finished).toBe(true);
   });
 
-  test("a chosen provider with no key is not called ready, and Skip stays", async () => {
-    answerReads({ "/api/providers": { active: { provider: "anthropic", model: "m", effort: "default" }, lockedBy: null, keyStore: "keychain", providers: [{ id: "anthropic", ready: false, credential: null, defaultModel: "m", installed: true, canInstall: false }] } });
+  test("a chosen provider with no key is not called ready, renders the picker, and Skip stays", async () => {
+    answerReads({ "/api/chat/provider": providerResponse(false) });
     await mount(<OnboardingFinish token="t" boardId="apple/macbook-ansi" boardName="MacBook" firmware="kanata" sync={fakeSync} onDone={() => undefined} />);
     await press("Continue to model setup");
-    expect(document.body.textContent ?? "").not.toContain("Model ready");
+    const text = document.body.textContent ?? "";
+    expect(text).not.toContain("Could not check available models");
+    expect(text).not.toContain("Model ready");
+    expect(text).toContain("Anthropic");
+    expect(text).toContain("claude-sonnet-4-6");
+    expect(button("Change")).toBeDefined();
     expect(button("Skip for now")).toBeDefined();
   });
 

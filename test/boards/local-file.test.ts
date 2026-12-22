@@ -5,7 +5,7 @@ import { addLocalBoardFile, closeApp, newBlankConfig, openApp, previewLocalBoard
 import { flashPlanFor } from "../../src/app/firmware-flash-plan.ts";
 import type { Board } from "../../src/boards/load.ts";
 import type { Candidate } from "../../src/boards/derive/detect.ts";
-import { boardForCandidate } from "../../src/boards/derive/known.ts";
+import { boardByUsbId, boardForCandidate } from "../../src/boards/derive/known.ts";
 import { deriveBoardFromLocalFile, parseLocalBoardFile } from "../../src/boards/derive/local-file.ts";
 import { runCli } from "../../src/cli/main.ts";
 import type { Io } from "../../src/cli/output.ts";
@@ -116,6 +116,7 @@ describe("local QMK and ZMK board file derivation", () => {
       const derived = deriveBoardFromLocalFile({ filename: "info.json", content: QMK_SPLIT_JSON }).definition;
       const candidate = { firmware: "qmk", name: derived.name, entry: { kind: "qmk", qmk: { target: "custom/ergo_split" } } } as unknown as Candidate;
       expect(boardForCandidate([derived], candidate)).toBeUndefined();
+      expect(boardByUsbId([derived], { vendorId: "0x1234", productId: "0x5678" })).toBeUndefined();
     } finally {
       closeApp(app);
     }

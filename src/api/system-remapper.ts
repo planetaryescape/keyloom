@@ -95,3 +95,24 @@ export const KanataLogResponseSchema = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(false), code: z.string().min(1), reason: z.string().min(1) }),
 ]);
 export type KanataLogResponse = z.infer<typeof KanataLogResponseSchema>;
+
+const driverProtocolOf = (version: string): number | undefined => {
+  const major = Number(version.split(".")[0]);
+  if (major === 6) return 5;
+  if (major >= 8) return 7;
+  return undefined;
+};
+
+const kanataProtocolOf = (version: string): number | undefined => {
+  const [major, minor] = version.split(".").map(Number);
+  if (major === 1 && (minor ?? 0) <= 12) return 5;
+  if (major === 1 && (minor ?? 0) >= 13) return 7;
+  return undefined;
+};
+
+export function driverNeedsKanataUpgrade(kanataVersion: string | null, driverVersion: string | null): boolean {
+  if (kanataVersion === null || driverVersion === null) return false;
+  const kp = kanataProtocolOf(kanataVersion);
+  const dp = driverProtocolOf(driverVersion);
+  return kp !== undefined && dp !== undefined && kp !== dp;
+}

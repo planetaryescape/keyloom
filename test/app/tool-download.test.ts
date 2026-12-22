@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { zipSync } from "fflate";
 import { CMD_ALLOWED, KANATA, ZAPP, kanataZip, redirecting, serving, testPins, zappTar } from "../helpers/tool-download.ts";
 import { showBoard } from "../../src/app/boards.ts";
-import { type Fetcher, PINNED_TOOLS, type PinnedTool, canDownload, downloadTool, pinnedAsset } from "../../src/app/tool-download.ts";
+import { type Fetcher, PINNED_TOOLS, type PinnedTool, canDownload, downloadDriverPackage, downloadTool, pinnedAsset } from "../../src/app/tool-download.ts";
 import { kanataRevision } from "../../src/firmware/kanata/board-config.ts";
 import { findKanata } from "../../src/firmware/kanata/binary.ts";
 import { findTool, keptTool, keptToolChanged, keptToolsDir } from "../../src/firmware/toolchain/kept-tools.ts";
@@ -139,6 +139,18 @@ describe("downloadTool", () => {
     const out = await downloadTool("kanata", () => undefined, { ...mac, fetch: serving(kanataZip).fetch, dir: join(parent, "bin"), pins: pins() });
     expect(out).toMatchObject({ ok: false, code: "write_failed" });
     expect(readdirSync(parent)).toEqual(["bin"]);
+  });
+
+  test("downloadDriverPackage returns write_failed when temporary directory creation fails", async () => {
+    const pkgBytes = new Uint8Array([1, 2, 3, 4]);
+    const sha = new Bun.CryptoHasher("sha256").update(pkgBytes).digest("hex");
+    const out = await downloadDriverPackage(() => undefined, {
+      platform: "darwin",
+      fetch: serving(pkgBytes).fetch,
+      driver: { name: "Karabiner VirtualHID driver", version: "8.9.0", pkgName: "driver.pkg", url: "https://github.com/pqrs-org/Karabiner-DriverKit-VirtualHIDDevice/releases/download/v8.9.0/driver.pkg", sha256: sha, size: pkgBytes.byteLength },
+      mkdtemp: async () => { throw new Error("ENOSPC: no space left on device"); },
+    });
+    expect(out).toMatchObject({ ok: false, code: "write_failed", reason: expect.stringContaining("ENOSPC") });
   });
 
   test("a processor with no release file, and a computer that isn't a Mac, download nothing", async () => {

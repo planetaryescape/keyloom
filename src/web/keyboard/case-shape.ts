@@ -93,12 +93,18 @@ function hasColumnStagger(keys: readonly GeometryKey[]): boolean {
   return span >= 0.18 && span <= 1.25;
 }
 
-function isFan(keys: readonly GeometryKey[]): boolean {
+function isFan(keys: readonly GeometryKey[], pad: number): boolean {
   const pivot = { x: keys[0]?.rx ?? 0, y: keys[0]?.ry ?? 0 };
-  const corners = keys.flatMap(rotatedCorners);
-  if (corners.some((p) => Math.hypot(p.x - pivot.x, p.y - pivot.y) < 0.25)) return false;
-  const angles = corners.map((p) => Math.atan2(p.y - pivot.y, p.x - pivot.x));
-  return Math.max(...angles) - Math.min(...angles) < Math.PI - 0.01;
+  const polar = keys.flatMap(rotatedCorners).map((p) => ({
+    r: Math.hypot(p.x - pivot.x, p.y - pivot.y),
+    a: Math.atan2(p.y - pivot.y, p.x - pivot.x),
+  }));
+  const minR = Math.min(...polar.map((p) => p.r));
+  if (minR < 0.25) return false;
+  const inner = Math.max(0.1, minR - pad);
+  const from = Math.min(...polar.map((p) => p.a)) - pad / inner;
+  const to = Math.max(...polar.map((p) => p.a)) + pad / inner;
+  return to - from < Math.PI - 0.01;
 }
 
 function huggedGroupPath(own: readonly GeometryKey[], pad: number): string {
@@ -108,7 +114,7 @@ function huggedGroupPath(own: readonly GeometryKey[], pad: number): string {
   const shapes = upright.map((key) => roundedPath(rect(key.x - pad, key.y - pad, key.w + 2 * pad, key.h + 2 * pad), pad * 1.2));
   for (const fan of fans.values()) {
     if (fan.length === 1) shapes.push(roundedPath(grown(fan[0]!, pad), pad * 1.1));
-    else if (isFan(fan)) shapes.push(fanBand(fan, pad));
+    else if (isFan(fan, pad)) shapes.push(fanBand(fan, pad));
     else shapes.push(roundedPath(convexHull(fan.flatMap((key) => grown(key, pad))), pad * 1.2));
   }
   return shapes.join(" ");

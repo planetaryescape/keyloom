@@ -1,3 +1,4 @@
+import { driverNeedsKanataUpgrade } from "../../api/system-remapper.ts";
 import type { HandsFreeOverrides, SetupDeps } from "../../app/index.ts";
 import type { KanataInstallAction } from "../../app/remapper-setup.ts";
 import { SetupStoppedError } from "../errors.ts";
@@ -95,15 +96,19 @@ export async function runGuidedRemapSetup(opts: {
     const driver = find("driver_missing") ?? find("driver_mismatch");
     if (driver !== undefined && driver.status !== "ok") {
       const targetDriver = status.driverVersion ?? "8.9.0";
-      const missing = driver.code === "driver_missing";
-      io.out(missing ? `Karabiner VirtualHID driver ${targetDriver} is not installed.\n` : `Karabiner VirtualHID driver does not match kanata ${status.kanata.wanted} (${driver.detail}).\n`);
-      const prompt = missing
-        ? `Download and install verified Karabiner VirtualHID driver ${targetDriver} now?`
-        : `Update Karabiner VirtualHID driver to verified ${targetDriver} now?`;
-      if (yes || await askYesNo(io, prompt, true)) {
-        const res = await installKarabinerDriver(deps, (l) => io.err(`${l}\n`));
-        if (!res.ok) io.err(`warning: ${res.reason}\n`);
-        else io.out(`Installed Karabiner VirtualHID driver ${targetDriver}.\n`);
+      if (driverNeedsKanataUpgrade(status.kanata.version, targetDriver)) {
+        io.out(`Update kanata to ${status.kanata.wanted} first before installing Karabiner VirtualHID driver ${targetDriver} (kanata ${status.kanata.version} cannot use driver ${targetDriver}).\n`);
+      } else {
+        const missing = driver.code === "driver_missing";
+        io.out(missing ? `Karabiner VirtualHID driver ${targetDriver} is not installed.\n` : `Karabiner VirtualHID driver does not match kanata ${status.kanata.wanted} (${driver.detail}).\n`);
+        const prompt = missing
+          ? `Download and install verified Karabiner VirtualHID driver ${targetDriver} now?`
+          : `Update Karabiner VirtualHID driver to verified ${targetDriver} now?`;
+        if (yes || await askYesNo(io, prompt, true)) {
+          const res = await installKarabinerDriver(deps, (l) => io.err(`${l}\n`));
+          if (!res.ok) io.err(`warning: ${res.reason}\n`);
+          else io.out(`Installed Karabiner VirtualHID driver ${targetDriver}.\n`);
+        }
       }
     }
   }

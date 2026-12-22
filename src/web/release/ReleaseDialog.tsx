@@ -284,7 +284,7 @@ export function ReleaseDialog({ token, open, onClose, release, head, earlierRevi
             {layoutOnly ? (
               <>
                 <p>You added {boardName} from a layout file, which doesn't name its firmware target, so keyloom can't build its firmware. Write the keymap source, then build it in your own QMK or ZMK repository.</p>
-                <CopyCommand command={`keyloom generate ${layoutId} --out keymap`} />
+                <CopyCommand command={`keyloom generate ${layoutId} --rev ${head.id} --out keymap`} />
               </>
             ) : build === null ? (
               <>

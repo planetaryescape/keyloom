@@ -1,7 +1,7 @@
 // The checklist the sync popover shows while kanata isn't running (D-493), and the steps it still shows while kanata runs (an update,
 // setting up again after one): the doctor's findings, by code, as steps with the button that does each one. Plain words in one place, tested without a browser. The doctor's own sentences name CLI commands, so they are
 // never shown here.
-import type { KanataInstallAction, RemapperSetupResponse, SettingsPaneName } from "../../api/system-remapper.ts";
+import { driverNeedsKanataUpgrade, type KanataInstallAction, type RemapperSetupResponse, type SettingsPaneName } from "../../api/system-remapper.ts";
 
 /**
  * When a step's button has ended, the checklist reads the machine again: at once for anything keyloom ran, and when the window is back in
@@ -162,11 +162,12 @@ export function setupSteps(status: RemapperSetupResponse, extras: SetupExtras = 
     const ok = driver.status === "ok";
     const missing = driver.code === "driver_missing";
     const ver = status.driverVersion;
+    const waitsForKanata = !ok && driverNeedsKanataUpgrade(status.kanata.version, ver);
     const installing = status.driverInstall?.running === true;
     const failure = installing ? null : status.driverInstall?.failure ?? null;
     steps.push(step({
       key: "driver",
-      problem: ok || failure === null ? null : setupFailure(failure.code, failure.reason, "install_driver").text,
+      problem: ok || waitsForKanata || failure === null ? null : setupFailure(failure.code, failure.reason, "install_driver").text,
       state: ok ? "done" : "todo",
       whileRunning: !ok,
       title: ok
@@ -176,13 +177,15 @@ export function setupSteps(status: RemapperSetupResponse, extras: SetupExtras = 
           : `Update the Karabiner VirtualHID driver${ver ? ` to ${ver}` : ""}`,
       detail: ok
         ? null
-        : missing
-          ? "kanata types through it. keyloom downloads the verified installer and asks for your password, then macOS asks you to approve the extension in Login Items & Extensions."
-          : "The driver on this Mac does not match this kanata version. Update it so kanata can type your layout.",
-      actions: ok || !mac
+        : waitsForKanata
+          ? `Update kanata to ${status.kanata.wanted} above first. Driver ${ver} works with kanata ${status.kanata.wanted}, not ${status.kanata.version}.`
+          : missing
+            ? "kanata types through it. keyloom downloads the verified installer and asks for your password, then macOS asks you to approve the extension in Login Items & Extensions."
+            : "The driver on this Mac does not match this kanata version. Update it so kanata can type your layout.",
+      actions: ok || !mac || waitsForKanata
         ? []
         : [{ id: { kind: "install_driver" }, ...(installing ? { off: true } : {}), label: installing ? "Installing the driver…" : missing ? `Install driver${ver ? ` ${ver}` : ""}` : `Update driver${ver ? ` to ${ver}` : ""}` }],
-      link: ok ? null : { href: driverPage(ver), label: "Download the driver" },
+      link: ok || waitsForKanata ? null : { href: driverPage(ver), label: "Download the driver" },
     }));
   }
 
