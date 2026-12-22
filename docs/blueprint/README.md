@@ -8,6 +8,8 @@ For the local editor changes, [compare the same tasks on the release and the new
 
 ## Reading order
 
+For how to use keyloom, read [the documentation](https://keyloom.planetaryescape.xyz/docs/). Its source is in [`site/`](../../site/src/content/docs/docs), and a merge to `main` publishes it (D-747).
+
 To review firmware input isolation and distribution claims, read [build trust boundaries](../build-security.md). It maps each boundary to source and regression checks.
 
 To distinguish a published CLI from an installed or running desktop app, use [Verify the desktop installation](../verify-desktop-install.md). The checks do not launch the app, apply a config or access a keyboard.
@@ -16,7 +18,7 @@ To try per-layer ZMK encoder editing, follow [mouse turns on Base, media on Numb
 
 For the QMK Ploopy A+, follow [volume turns without changing the presses](../ploopy-aplus-turns.md). It uses two sensor entries and distinguishes generated firmware from a JSON backup.
 
-To navigate from a conversation, follow [ask the agent to open a view](../agent-views.md). It covers the four released destinations and what an acknowledgement does and does not prove.
+To navigate from a conversation, follow [ask the agent to open a view](../agent-views.md). It covers the five released destinations and what an acknowledgement does and does not prove.
 
 | # | Document | What it covers |
 |---|---|---|

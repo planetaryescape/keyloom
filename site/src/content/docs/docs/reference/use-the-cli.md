@@ -40,6 +40,8 @@ The formats are `table`, `json`, `jsonl` and `ids`. Progress and errors go to st
 
 ## Change a layout from a script
 
+Write the change as a [list of operations](/docs/reference/change-ops/), then:
+
 ```sh
 keyloom change check "My Moonlander" --ops ops.json
 keyloom change propose "My Moonlander" --ops ops.json --explain "Why"
@@ -72,4 +74,4 @@ An invalid change exits with 4 and says which key and why.
 
 ## Let a coding agent use it
 
-The repository has a [skill for agents](https://github.com/planetaryescape/keyloom/blob/main/skills/keyloom/SKILL.md) that teaches the check, propose and apply loop and the rules for touching hardware. `keyloom live` controls a running app. Its replies are JSON.
+The repository has a [skill for agents](https://github.com/planetaryescape/keyloom/blob/main/skills/keyloom/SKILL.md) that teaches the check, propose and apply loop and the rules for touching hardware. `keyloom live` [controls a running app](/docs/guides/control-the-app/). Its replies are JSON.

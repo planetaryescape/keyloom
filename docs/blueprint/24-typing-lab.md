@@ -1,5 +1,7 @@
 # 24: Typing lab: keyloom watches you type and tunes the board to your hands
 
+Source update, 2026-12-21. A recording stops by itself when the passage is finished (v0.97.2). When a layout has two or more analysed sessions, the results compare the newest with an earlier one: misfires, total errors and whether the layout changed (D-737). [S59](../research/spikes/S59.md) recorded a real Moonlander and Glove80 on Apple Silicon on 2026-10-22. Intel Macs and Linux have simulated evidence only.
+
 Source update, 2026-12-20. If the keyboard disconnects, [review the saved layout](../research/ui-audit/typing-review/README.md#losing-usb-leaves-the-saved-review-available) or reconnect it and choose **Start listening**. That button uses the exercise you can see. Retrying a failed load never starts a recording (D-736).
 
 Source update, 2026-12-20. Ask can illustrate a home-row timing risk with two adjacent keys. You can review a saved layout on the MacBook and in the lab when recording is unavailable. **Try the fix** shows when each key went down, how many misfires the change would have prevented or added and which bindings it would affect on each layer. See [the typing examples and phone checks](../research/ui-audit/typing-review/README.md) (D-730).

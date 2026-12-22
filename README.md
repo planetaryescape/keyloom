@@ -137,7 +137,7 @@ For a keyboard that isn't in the table, `keyloom keyboard detect` reads USB and 
 
 If a board in the table is connected and keyloom knows it but has no config yet, the app opens a setup card: put one of your configs on it, import the layout you already use, or start blank.
 
-The typing lab has been exercised on fake keyboards. The new-keyboard flow and the Keebart Corne have been used on physical boards.
+The typing lab has [recorded a Moonlander and a Glove80](docs/research/spikes/S59.md) on an Apple Silicon Mac. Recording on Intel Macs and Linux has been tested with simulated keyboards only. The new-keyboard flow and the Keebart Corne have been used on physical boards.
 
 ### Manage your keyboards
 
@@ -168,6 +168,8 @@ The first message tests the connection. The server receives your messages and an
 
 For new chats, `--provider` on `chat` or `serve` takes precedence over `KEYLOOM_PROVIDER`, then the saved choice. Without a choice, keyloom checks Anthropic, OpenRouter and Codex in that order. Choose OpenAI compatible explicitly.
 
+Since v0.98.0, the first message of a new chat, or a full board review, moves to your next ready provider when the first one is out of credits or over a usage or rate limit. The next one can be Anthropic, OpenRouter, Codex or your compatible server, in that order. To keep every message on one provider, start keyloom with `--provider` or `KEYLOOM_PROVIDER`. A choice saved in Settings doesn't stop the move.
+
 keyloom checks pasted Anthropic and OpenRouter keys with a models read that spends no tokens. Saved keys live in the macOS Keychain or Linux Secret Service. Run `keyloom provider status --json` to see the source of each credential. The [provider guide](docs/connect-a-model.md) covers setup without a key store.
 
 The agent only proposes. A validator checks every change set against the board and the layout, and nothing is applied until you accept it.
@@ -180,9 +182,11 @@ Run `keyloom live --help` to [control the running app](docs/blueprint/10-cli.md#
 |---|---|
 | `keyloom import` | Import a layout |
 | `keyloom layout`, `boards`, `config`, `version` | List layouts and boards, read a layout's firmware settings, manage configs, and move between versions |
-| `keyloom provider status`, `keyloom provider use` | Inspect model settings and choose a default for new conversations |
+| `keyloom provider` | Inspect model settings, choose a default for new conversations, and save or forget a key |
 | `keyloom chat` | Talk to the agent from the terminal |
 | `keyloom agent show` | Inspect saved agent work without executing it again |
+| `keyloom review` | Show the board review, preview a fix, and hide or restore a finding |
+| `keyloom decisions` | Read and correct what keyloom remembers about your choices |
 | `keyloom change` | Check, propose and apply changes |
 | `keyloom undo` | Take back the last revision |
 | `keyloom build`, `flash`, `sync` | Build firmware, flash it, and show where each keyboard stands |
@@ -203,13 +207,14 @@ keyloom runs on your machine. There is no account and no hosted backend. Layouts
 
 Network traffic happens only in these cases:
 
-- Chat sends your messages, the layouts and board descriptions the agent reads, and your recorded decisions to the provider you picked.
+- Chat and full board reviews send your messages, the layouts and board descriptions the agent reads, and your recorded decisions to the provider you picked. If that provider reaches a limit, a new chat or a review can [move to another provider you set up](#ai-providers).
 - Typing lab recordings never go to a model. The agent sees aggregated findings and key names, never the passage, the typed text or the raw recording.
 - Building firmware fetches pinned firmware sources and Docker images.
 - Board geometry/default-keymap lookups can fetch pinned source files. `doctor` reads model metadata to check configured Anthropic and OpenRouter keys, without generating text.
 
 ## Learn more
 
+- [The documentation](https://keyloom.planetaryescape.xyz/docs/) covers each task: editing, syncing, flashing, the typing lab and the CLI.
 - [docs/blueprint](docs/blueprint/README.md) is the design: the architecture, the layout model, the agent, each board and firmware, and the decisions behind them.
 - [Pair a ZMK keyboard with another computer](docs/pair-bluetooth.md) covers Bluetooth profiles, pairing and the Unpair key.
 - [CONTRIBUTING.md](CONTRIBUTING.md) explains how to add a keyboard. In Claude Code, the `/add-keyboard` skill in `.claude/skills/add-keyboard/SKILL.md` walks you through it.

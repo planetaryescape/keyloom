@@ -1,5 +1,7 @@
 # 29: The agent operates the same app as the user
 
+Implementation update, 2026-12-20: `open_view` also accepts `review`, since v0.96.0 (D-737).
+
 Implementation update, 2026-11-01: D-469 adds only `open_view` for `history|lab|decisions|settings`, with a per-send owner and bounded render acknowledgement. It adds no registry, router, migration, arbitrary command or setting mutation. BK approved release with independent review and Computer Use/visual checks waived, not passed; [stage D evidence](../research/ui-audit/d-open-view/README.md).
 
 Status: 26a observation and 26b durable execution are released in v0.42.0 and v0.43.0. Finite view opening shipped in v0.66.0; broader app-wide capabilities remain proposals. The [26b contract](../research/spikes/26b-contract.md) specifies the released versioned routes, CLI commands and receipt boundaries; [public-client evidence](../screenshots/agent-experience/26b-published-0.43.0/README.md) records their tested scope. Original source baseline: `71934e13f8c0c8b702b6dc1beb57ca25993f7cf3`. Product requirement: D-396 and D-400; execution/presentation direction: D-399, D-403 to D-406 and D-411.

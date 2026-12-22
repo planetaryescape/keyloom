@@ -1,6 +1,6 @@
 # 11: Observability and evals
 
-Status: logs, recovery commands and eval harness built. The audit closeout adds apply logging, doctor credential checks and the two missing D-006 scenarios with offline oracle tests. Paid live evals and hardware checks were not run for this audit.
+Status: logs, recovery commands and eval harness built. The audit closeout adds apply logging, doctor credential checks and the two missing D-006 scenarios with offline oracle tests. Paid live evals and hardware checks were not run for this audit. D-738 later added four live benchmark scenarios with deterministic checks. [The results](../research/agent-benchmark/README.md) name the models and dates.
 
 keyloom calls a model and flashes hardware. Both need evidence when something goes wrong. "The agent suggested something odd" and "the keyboard stopped typing after a flash" are the two failures that matter, and both must be diagnosable from logs, not from memory.
 

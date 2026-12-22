@@ -15,9 +15,11 @@ keyloom runs these checks on your computer when a keyboard connects and after ea
 - Letters, Enter, Space, Backspace, Shift or Escape with no key.
 - Keys that do nothing.
 - Hold timings that a fast roll can trigger.
-- An estimate of the work each hand and finger does.
+- Common shortcuts, such as `⌘C`, that need one finger to press both keys.
+- Little fingers that carry 22% of the typing or more.
+- Letter pairs that use the same finger twice in a row, when they reach 9% of the typing.
 
-The estimate comes from the layout, not from you. The [typing lab](/docs/guides/typing-lab/) measures you.
+The last three are estimates from how often letters appear in English and code. To see them on the keys, [turn on the heatmap](/docs/guides/edit-keys/#see-which-keys-do-the-work). To measure your own typing, use the [typing lab](/docs/guides/typing-lab/).
 
 ## Act on a finding
 
@@ -28,13 +30,13 @@ The estimate comes from the layout, not from you. The [typing lab](/docs/guides/
 
 ## Run a full review
 
-A full review also asks your [connected model](/docs/guides/connect-a-model/) for suggestions, and can cost money. Choose **Run full review**.
+A full review also asks your [connected model](/docs/guides/connect-a-model/) for suggestions, and can cost money. Choose **Run full review**. If that model's provider reaches a limit, the review can [move to another one you set up](/docs/guides/connect-a-model/#keep-every-message-on-one-provider).
 
 If you connected a model, plugging in a keyboard can start a full review by itself when the config changed since the last one.
 
 ## Test real tasks
 
-Choose **Also test typing tasks** to see how your layout handles prose, code, JSON, shell commands or shortcuts. keyloom runs your real firmware in Docker and presses the keys in it. Your keyboard isn't involved.
+Choose **Also test typing tasks** to see how your layout handles prose, code, JSON, shell commands or shortcuts. keyloom runs your real firmware in Docker and presses the keys in it. Your keyboard isn't involved. You can [run the same tests without a model](/docs/guides/test-typing-tasks/).
 
 ## Review from the terminal
 
@@ -46,7 +48,11 @@ keyloom review show "My Moonlander"
 Local checks of My Moonlander covered 72 keys across 6 layers.
 No layout issues found.
 
-Static ergonomics (estimated): left 57.2% / right 42.8%, pinkies 14.2%, same-finger bigrams 6.1%.
+Static ergonomics (estimated): left 57.2% / right 42.8%, pinkies 14.2%, same-finger bigrams 6.1%. Top same-finger pairs: ED (left middle), DE (left middle), CE (left middle).
+Layer usage share: Layer 1 22.4%, Layer 2 20.2%, Layer 3 15.7%, Layer 4 8.3%, Layer 5 21.2%, Layer 6 12.2%.
+
+No full review yet.
+Run a full review with keyloom review <layout-id> --run
 ```
 
 To look for home-row holds that fire by accident, and preview the fix:

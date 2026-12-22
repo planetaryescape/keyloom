@@ -1,6 +1,8 @@
 # 19: Model providers
 
-Status: D-698 adds OpenAI-compatible Chat Completions on 2026-12-12. Choose the server, model and optional key in Settings or beside Send. The CLI equivalent is `keyloom provider use openai --base-url URL --model MODEL`. The first request tests the connection. A server must support function calls. The app shows Configured before that first request.
+Status: a new conversation or a full board review moves to the next ready provider when the first one is out of credits or over a usage or rate limit (D-739, v0.98.0). See [Moving to another provider](#moving-to-another-provider).
+
+D-698 adds OpenAI-compatible Chat Completions on 2026-12-12. Choose the server, model and optional key in Settings or beside Send. The CLI equivalent is `keyloom provider use openai --base-url URL --model MODEL`. The first request tests the connection. A server must support function calls. The app shows Configured before that first request.
 
 D-694 adds a model picker in Settings, shows the Codex sign-in method and renames the button to Sign in with ChatGPT (2026-12-12). Built in rung 10, 2026-10-15. Saving a pasted key in the Keychain or Secret Service, and Sign in with Codex from the app, built 2026-11-11 (D-496). A provider fixed by `KEYLOOM_PROVIDER` or `--provider` is the only one the setup offers, and a refusing key store offers the environment variable, 2026-11-11 (D-508). A used-up Codex plan is its own error with its reset time and another model, 2026-11-11 (D-522). Source baseline: origin/main at `65cc12a` (v0.10.1). Results: S19 and S20 in [15](15-open-questions.md).
 
@@ -81,6 +83,14 @@ The picker in Settings and beside Send saves the next default. A launch flag or 
 [Migration 7](../../src/persistence/migrations/0007_conversation_provider.sql) left the model ID empty for earlier conversations. [Migration 24](../../src/persistence/migrations/0024_openai_conversations.sql) preserves those rows. When a chat has no model ID, the [model factory](../../src/app/chat-model.ts) uses the current configured model if the config names the same provider or leaves the provider unset. Otherwise it uses the provider’s default. A change to the configured model can therefore affect the next reply in a legacy chat.
 
 The [config reader](../../src/app/agent-config.ts) keeps `agent.openai.endpoint` and `agent.openai.model` together when you switch away. The conversation’s saved endpoint takes precedence over that pair, then `KEYLOOM_OPENAI_BASE_URL`, then `https://api.openai.com/v1`. A model ID alone cannot identify the server. The [conversation schema](02-layout-model.md#database) records the destination separately.
+
+## Moving to another provider
+
+`defaultAgentModel` wraps the chosen model in `fallbackAgentModel` (D-739). On `usage_limit`, `rate_limit` or `no_credits` it tries the other ready providers in this order: Anthropic, OpenRouter, Codex, compatible server. Each one uses its own default model, or the server and model saved for a compatible server. The person's messages and layout go to whichever provider answers.
+
+`--provider`, `KEYLOOM_PROVIDER` and a conversation's own provider prevent the move. `agent.provider` in `config.json` does not. So it applies to the first message of a new conversation and to full board reviews.
+
+The conversation keeps the provider it was created with, even when another one answered. Its next message can meet the same limit. See [the open issue](../issues/backup-model-not-kept-for-the-conversation.md).
 
 ## Credentials follow the destination
 
