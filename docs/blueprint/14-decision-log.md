@@ -4026,3 +4026,18 @@ BK's note on the first two versions was that the page translated the film into a
 `site/test/` covers the finger paths and the hold model. Unlike the rest of `site/` (D-740), root `bun test` runs it.
 
 Rejected: a scroll through the film's scenes, and running keyloom's full validator or emulator in the page. The emulator needs Docker.
+
+### D-743. The website draws ten fingers as ten lines, and each keyboard has its own colourway (2026-12-22)
+
+BK asked for the page to be ten times better. The page D-742 built had the right idea in a look that any dark developer tool could have. The thread, the one thing only keyloom has, was the smallest thing on it. This replaces D-741's colour rule and D-742's drawing. The visitor's typing, the real layouts and the privacy rules stand.
+
+- **Ten lines.** Ten parallel lines come in from the edge of the page, one for each finger, and end on the home keys. A finger's line moves with it to each key, and the path stays behind as thread strung from rim to rim. `site/src/keyboard/bundle.ts` draws both. The paperclip and the Copy key use the same ten lines.
+- **Colour means a finger.** Both hands share five colours. The little finger is red and the thumb is green, so moving Backspace changes its colour from red to green. Amber still means a waiting change inside the app, but the page no longer uses it. A waiting key on the page has a dashed outline.
+- **Four colourways.** Pink, sky, butter and mint, each with a dark version. The page changes colour with the keyboard. `site/test/look.test.ts` holds the words at 7:1 and every line at 3:1 against the background.
+- **One pen.** Headings and landing-page text use National Park, an open font drawn from routed park signs. Its single round stroke is close to the engraved lettering on keycaps and matches the drawings. The docs use it for headings and keep Instrument Sans for reading.
+- **The space bar is the text field,** which leaves room for a bigger keyboard. A phone has a line above the keyboard instead.
+- **Tap or hold is a chart.** Each letter hangs a thread as long as the key was held. The visitor drags the limit across the threads.
+
+The app keeps its own look (D-260), so its screenshots stand apart from the page.
+
+Rejected: ten different colours, which hid that both little fingers do the same job; one colour theme for the whole page; and running the ten lines down every section, which made them decoration.

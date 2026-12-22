@@ -1,13 +1,13 @@
 ---
-import "../../../src/web/fonts/fonts.css";
 import "../../../src/web/tokens.css";
+import "../fonts/fonts.css";
 import "../styles/site.css";
-import latin from "../../../src/web/fonts/instrument-sans-latin.woff2?url";
+import latin from "../fonts/national-park-latin.woff2?url";
 import ThemeToggle from "../components/ThemeToggle.astro";
 import { REPO } from "../site.ts";
 
-type Props = { title: string; description: string };
-const { title, description } = Astro.props;
+type Props = { title: string; description: string; ends?: "pink" | "butter" };
+const { title, description, ends = "pink" } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const image = new URL("/og.png", Astro.site);
 ---
@@ -23,8 +23,8 @@ const image = new URL("/og.png", Astro.site);
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="preload" as="font" type="font/woff2" href={latin} crossorigin />
     <link rel="sitemap" href="/sitemap-index.xml" />
-    <meta name="theme-color" content="#0e0f12" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#e4e5e8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#2c0f2f" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f6c3cf" media="(prefers-color-scheme: light)" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="keyloom" />
     <meta property="og:title" content={title} />
@@ -43,9 +43,9 @@ const image = new URL("/og.png", Astro.site);
     </script>
     <slot name="head" />
   </head>
-  <body>
+  <body data-way={ends}>
     <a class="skip" href="#main">Skip to content</a>
-    <header class="top">
+    <header class="top" data-way="pink">
       <a class="wordmark" href="/">keyloom</a>
       <nav aria-label="Main">
         <a href="/docs/">Docs</a>
@@ -55,7 +55,7 @@ const image = new URL("/og.png", Astro.site);
       </nav>
     </header>
     <main id="main"><slot /></main>
-    <footer class="foot">
+    <footer class="foot" data-way={ends}>
       <nav aria-label="Footer">
         <a href="/docs/">Docs</a>
         <a href="/docs/guides/add-a-keyboard/">Add a keyboard</a>

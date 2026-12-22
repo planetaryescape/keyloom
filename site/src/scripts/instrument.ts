@@ -1,10 +1,11 @@
 import { BOARDS, FIXED, SCRIPT, STOCK } from "../keyboard/boards.ts";
 import { Drawing } from "../keyboard/draw.ts";
-import { centimetres, fingersOf, finder, inWords, stitch } from "../keyboard/thread.ts";
+import type { Rig } from "../keyboard/bundle.ts";
+import { centimetres, fingersOf, finder, inWords, out, stitch } from "../keyboard/thread.ts";
 import { type Press, codeFor, example, survivors } from "../keyboard/typing.ts";
 import { need, still } from "./page.ts";
 
-const PROMPTS = ["Type this. It stays on this page.", "Is it? Change that to “fine”.", "Be honest. Make it “the problem”.", "There it is."];
+const PROMPTS = ["Type what's on the space bar. It stays on this page.", "Is it? Change that to “fine”.", "Be honest. Make it “the problem”.", "There it is."];
 const EXAMPLE = example(SCRIPT);
 const LAST_STEP = BOARDS.length - 1;
 const FIRST_SPLIT = 2;
@@ -23,7 +24,39 @@ const steps = [...section.querySelectorAll<HTMLElement>(".step")];
 const fix = need("#fix");
 const fingers = fingersOf(BOARDS[FIXED] ?? (() => { throw new Error("no laptop"); })());
 const finders = BOARDS.map((board, index) => finder(board, index !== STOCK));
-const drawing = new Drawing(need<SVGSVGElement & HTMLElement>("svg.keys"), BOARDS, finders);
+const lanes = need(".lanes");
+const field = need(".field");
+const WAYS = ["pink", "pink", "sky", "butter", "mint"] as const;
+const LANES = 10;
+const EDGE = 12;
+const SWEEP = 860;
+
+function rigFor(svg: SVGSVGElement): Rig {
+  const frame = svg.getBoundingClientRect();
+  const room = document.documentElement.clientWidth;
+  const gap = lanes.offsetHeight / LANES;
+  const margin = pin.getBoundingClientRect();
+  return {
+    edge: room - frame.left + EDGE,
+    column: room < SWEEP ? null : margin.right - frame.left - gap * (LANES - 1),
+    top: need(".words").getBoundingClientRect().top - frame.top + gap * 0.6,
+    lane: lanes.getBoundingClientRect().top - frame.top + gap / 2,
+    gap,
+    bend: gap * 1.6,
+  };
+}
+
+function seat() {
+  const bar = drawing.boxOf("Space");
+  if (bar === null) return;
+  const stage = drawing.svg.getBoundingClientRect();
+  const from = pin.getBoundingClientRect();
+  field.style.setProperty("--x", `${(stage.left - from.left + bar.left).toFixed(1)}px`);
+  field.style.setProperty("--y", `${(stage.top - from.top + bar.top).toFixed(1)}px`);
+  field.style.setProperty("--w", `${bar.width.toFixed(1)}px`);
+  field.style.setProperty("--h", `${bar.height.toFixed(1)}px`);
+}
+const drawing: Drawing = new Drawing(need<SVGSVGElement & HTMLElement>("svg.keys"), BOARDS, (index) => index !== STOCK, rigFor, () => queueMicrotask(seat));
 
 let presses: Press[] = [];
 let ours = false;
@@ -55,7 +88,9 @@ const backspaceOnly = (thumb: boolean) => {
 };
 
 function sew(animate: boolean) {
-  drawing.sew(stitch(presses, fingers, viaThumb(), settled), animate && !still.matches);
+  const moves = animate && !still.matches;
+  drawing.sew(stitch(presses, fingers, viaThumb(), settled), moves);
+  drawing.reach(settled ? null : out(presses, fingers, viaThumb()), moves);
   const at = board >= FIRST_SPLIT ? board : fixed ? FIXED : STOCK;
   travel.textContent = inWords(sentence(viaThumb(), at));
   where.textContent = at === STOCK || at === FIXED ? "of finger travel" : `on a ${BOARDS[at]?.name ?? ""}`;
@@ -75,7 +110,7 @@ function tone() {
   const state = fix.dataset.state;
   drawing.mark("Backspace", "tone", board >= FIRST_SPLIT || fixed ? "live" : state === "proposed" ? "pending" : null);
   drawing.mark("FarBackspace", "tone", board < FIRST_SPLIT && !fixed && step === 1 ? "found" : null);
-  section.dataset.thumb = String(viaThumb());
+  section.dataset.watch = step !== 1 ? "" : viaThumb() ? "right-thumb" : "right-pinky";
 }
 
 function caption(text = note) {
@@ -117,7 +152,7 @@ function follow() {
   const words = PROMPTS[target] ?? "";
   if (!teased || target > 0 || (SCRIPT[0] ?? "").startsWith(line.value.toLowerCase())) caption(words);
   ghostText();
-  if (target === SCRIPT.length && step === 0) setTimeout(() => step === 0 && goTo(1), 900);
+  if (target === SCRIPT.length && step === 0) setTimeout(() => step === 0 && goTo(1), 1100);
 }
 
 function settle() {
@@ -306,6 +341,7 @@ function look() {
   const laptop = fixed ? FIXED : STOCK;
   const from = base < FIRST_SPLIT ? laptop : base;
   const to = base + 1 < FIRST_SPLIT ? laptop : Math.min(LAST_STEP, base + 1);
+  section.dataset.moving = String(from !== to && part > 0 && part < 1);
   drawing.stand(from === to ? { from, to, along: 0 } : { from, to, along: still.matches ? Math.round(part) : ease(part) });
   const nearest = part < 0.5 ? from : to;
   if (along > 0.4 && survivors(presses).trips === 0) useExample();
@@ -313,6 +349,8 @@ function look() {
   step = now;
   board = nearest;
   section.dataset.step = String(step);
+  section.dataset.way = WAYS[board];
+  document.dispatchEvent(new Event("recolour"));
   steps.forEach((each, index) => { each.dataset.on = String(index === step); });
   sew(false);
   tone();
@@ -342,6 +380,10 @@ if (HANDS.matches) {
 ghostText();
 look();
 refresh();
+if (!still.matches && step === 0) {
+  section.dataset.arrive = "true";
+  setTimeout(() => { delete section.dataset.arrive; }, 1200);
+}
 if (HANDS.matches && step === 0) play();
 else if (!still.matches) {
   setTimeout(() => { if (step === 0 && presses.length === 0 && line.value === "" && playing === 0) play(); }, IDLE);

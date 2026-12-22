@@ -1,4 +1,13 @@
+:root[data-theme="light"] {
+  --room: #fbeef1; --ink: #2b0f22; --ink-2: #4f3346; --ink-3: #6d5063;
+  --surface: #ffffff; --surface-2: #f5dfe5; --surface-3: #f1d5dc; --line: rgb(43 15 34 / 0.12); --line-2: rgb(43 15 34 / 0.24); --primary: #2b0f22; --primary-ink: #fbeef1;
+}
+:root[data-theme="dark"] {
+  --room: #1e0a20; --ink: #f9eaf5; --ink-2: #dcc6d9; --ink-3: #b397b0;
+  --surface: #2c0f2f; --surface-2: #2c0f2f; --surface-3: #3b1a3e; --line: rgb(249 234 245 / 0.13); --line-2: rgb(249 234 245 / 0.26); --primary: #f9eaf5; --primary-ink: #1e0a20;
+}
 :root, :root[data-theme="light"], :root[data-theme="dark"] {
+  --sl-font-heading: "National Park", "Instrument Sans", sans-serif;
   --sl-font: "Instrument Sans";
   --sl-font-mono: var(--font-code);
   --sl-color-white: var(--ink);
@@ -29,9 +38,9 @@
   --sl-color-blue-high: var(--ink);
   --sl-color-blue-low: var(--surface-2);
   --sl-text-body: 1.0625rem;
-  --sl-text-h1: clamp(2.2rem, 4vw, 2.9rem);
-  --sl-text-h2: 1.7rem;
-  --sl-text-h3: 1.25rem;
+  --sl-text-h1: clamp(2.6rem, 5vw, 3.7rem);
+  --sl-text-h2: 1.95rem;
+  --sl-text-h3: 1.4rem;
   --sl-text-h4: 1.1rem;
   --sl-line-height: 1.65;
   --sl-content-width: 46rem;
@@ -40,6 +49,7 @@
 }
 
 .sl-markdown-content, .content-panel h1 { text-wrap: pretty; }
+.content-panel h1, .sl-markdown-content :is(h2, h3, h4), .site-title { font-family: var(--sl-font-heading); }
 .content-panel h1, .sl-markdown-content :is(h2, h3) { font-weight: 600; letter-spacing: -0.028em; line-height: 1.12; }
 .sl-markdown-content :is(h2) { margin-top: 2.6rem; }
 .sl-markdown-content :is(strong, td:first-child strong) { color: var(--ink); font-weight: 600; }
