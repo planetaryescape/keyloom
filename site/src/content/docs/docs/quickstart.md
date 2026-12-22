@@ -1,0 +1,98 @@
+---
+title: Change your first key
+description: Import the layout you already use, change one key, and put it on your keyboard.
+sidebar:
+  label: Change your first key
+---
+
+You will import your layout, change one key, and flash it. [Install keyloom](/docs/install/) first.
+
+Nothing reaches your keyboard until the last step.
+
+## 1. Import your layout
+
+Open keyloom:
+
+```sh
+keyloom web
+```
+
+Plug in your keyboard. If keyloom knows it, a setup card offers to put one of your configs on it, import a layout, or start blank. Choose **Import a layout**, then drop your file on your board's card.
+
+| Keyboard | File to bring |
+|---|---|
+| Moonlander | In [Oryx](https://configure.zsa.io), **Download source**. Use the `.zip`. |
+| Glove80 | In the [MoErgo Layout Editor](https://my.glove80.com), **Export**. Use the `.keymap`. |
+| Corne and other ZMK boards | The `.keymap` from the `config` folder of your `zmk-config` repository |
+| Ploopy A+ and other QMK boards | `keymap.json`, or a `.zip` of the keymap folder with `keymap.c` in it |
+| MacBook | **Read it from this Mac** reads `~/.config/karabiner/karabiner.json`. keyloom doesn't change that file. |
+
+No layout yet? Choose **Start blank**. keyloom starts from your keyboard's default keymap when it can get one.
+
+The same import from the terminal:
+
+```sh
+keyloom import --board zsa/moonlander ~/Downloads/oryx-source.zip --name "My Moonlander" --activities none
+```
+
+```text
+imported "My Moonlander" for zsa/moonlander: 6 layers x 72 keys
+bindings: key 194, modifier 19, holdTap 17, layer 12, macro 1, tapDance 2, transparent 164, none 0, native 23
+```
+
+`native` counts the bindings keyloom kept as firmware code because it has no editor for them. They still work on the keyboard.
+
+## 2. Look at your keyboard
+
+![The keyloom editor showing a Moonlander, with six layers along the bottom](../../../assets/screens/editor.webp)
+
+Your layers are along the bottom. Press `1` to `9` to switch between them. Press a letter on your keyboard and keyloom shows you where it is.
+
+## 3. Change one key
+
+1. Click a key you don't use much. Its card opens beside it.
+2. Press the key you want there. You can also choose the big keycap on the card and search by name.
+3. Look at the board. The key turns amber, because the change isn't on your keyboard yet.
+4. Press `Enter`, or choose **Apply**.
+
+If the change would leave you with no way to type something, keyloom says so first, and offers to move or drop the old key.
+
+Changed your mind? Press `⌘Z`.
+
+## 4. Put it on the keyboard
+
+**QMK and ZMK boards.** Open the **…** menu and choose **Build and flash…**. keyloom builds the firmware in Docker, then tells you how to put your keyboard in its bootloader.
+
+You do that by hand once, because the firmware on your keyboard isn't keyloom's yet. After that, keyloom restarts the keyboard itself. Follow the steps for your board:
+
+- [Flash a Moonlander](/docs/guides/flash-moonlander/)
+- [Flash a Glove80 or a Corne](/docs/guides/flash-zmk/)
+
+**MacBook.** There is nothing to flash. [Set up kanata](/docs/guides/macbook/) once, then **Apply** changes the keys.
+
+:::caution[Keep a copy of your current firmware]
+The first flash replaces the firmware on your keyboard. Save the export you made in step 1, so that you can go back to your old editor.
+:::
+
+## 5. Check it worked
+
+The header turns green and says **On your Moonlander**, with your own board's name. Press the key you changed.
+
+From the terminal:
+
+```sh
+keyloom sync status
+```
+
+```text
+BOARD           CONFIG ON KEYBOARD  STATE
+zsa/moonlander  My Moonlander       in sync
+```
+
+If the header says something else, find it in [Keep a keyboard in sync](/docs/guides/sync/#read-the-status).
+
+## Next
+
+- [Ask for a change in plain words](/docs/guides/ask/).
+- [Turn on auto-sync](/docs/guides/sync/#turn-on-auto-sync), so that **Apply** also flashes.
+- [Record two minutes of typing](/docs/guides/typing-lab/), if you use home-row mods.

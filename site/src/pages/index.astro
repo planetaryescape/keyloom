@@ -1,0 +1,302 @@
+---
+import { ArrowRight, Download, Play, RotateCcw } from "@lucide/astro";
+import { Image, getImage } from "astro:assets";
+import Board from "../components/Board.astro";
+import Copy from "../components/Copy.astro";
+import data from "../generated/boards.json";
+import Site from "../layouts/Site.astro";
+import glove80 from "../assets/photos/glove80.webp";
+import macbook from "../assets/photos/macbook.webp";
+import moonlander from "../assets/photos/moonlander.webp";
+import posterSource from "../assets/poster.webp";
+import review from "../assets/screens/review-panel.webp";
+import { INSTALL, RELEASES, REPO } from "../site.ts";
+
+const poster = await getImage({ src: posterSource, width: 1600, format: "webp" });
+const keyboards = [
+  {
+    name: "Moonlander", photo: moonlander, alt: "A black ZSA Moonlander on a dark desk",
+    how: "Oryx, in the browser. Oryx is great.", file: "QMK", code: data.sources.moonlander.text,
+  },
+  {
+    name: "Glove80", photo: glove80, alt: "A MoErgo Glove80 with white keycaps on a dark desk",
+    how: "Different editor. Different firmware.", file: "ZMK", code: data.sources.glove80.text,
+  },
+  {
+    name: "MacBook", photo: macbook, alt: "The left half of a MacBook Pro keyboard",
+    how: "A config file, and opinions about Karabiner.", file: "kanata", code: data.sources.macbook.text,
+  },
+];
+const moved = (["corne", "glove80"] as const).map((id) => {
+  const copy = data.copies[id];
+  return {
+    id,
+    carried: copy.layers.reduce((sum, layer) => sum + layer.carried, 0),
+    guessed: copy.layers.reduce((sum, layer) => sum + layer.guessed, 0),
+    left: copy.notCarried,
+    layers: copy.layers.length,
+  };
+});
+const targets = {
+  corne: { name: "Corne", label: "The same layout on a 42-key Corne, drawn by keyloom", note: "Forty-two keys. Something has to give, and keyloom tells you what." },
+  glove80: { name: "Glove80", label: "The same layout on a Glove80, drawn by keyloom", note: "Eighty keys, so nearly all of it fits." },
+} as const;
+---
+
+<Site
+  title="keyloom: tell your keyboard what's bugging you"
+  description="Say what's wrong with your layout. keyloom shows the fix on the keys, builds it and puts it on the keyboard. QMK, ZMK and the MacBook's own keyboard, in one place."
+>
+  <section class="hero">
+    <div class="hero-words">
+      <h1>Tell your keyboard what's bugging&nbsp;you.</h1>
+      <div>
+        <p>
+          keyloom shows you the fix on the keys, then builds it and puts it on the keyboard.
+          QMK, ZMK and your MacBook's own keyboard, in one place.
+        </p>
+        <p class="actions">
+          <a class="button" href="#install"><Download size={18} aria-hidden="true" />Install keyloom</a>
+          <a class="text-link" href="#film"><Play size={16} aria-hidden="true" />Watch it work</a>
+        </p>
+      </div>
+    </div>
+
+    <div class="stage" id="stage" data-state="idle">
+      <div class="dock">
+        <p class="status" role="status"><i aria-hidden="true"></i><span id="status-words">Press any key. It lights up here.</span></p>
+
+        <div class="dock-body" id="dock-ask">
+          <button type="button" class="ask" data-demo="arrows">Put arrows on H J K L when I hold Space<ArrowRight size={16} aria-hidden="true" /></button>
+          <button type="button" class="ask" data-demo="backspace">Move Backspace off my pinky<ArrowRight size={16} aria-hidden="true" /></button>
+        </div>
+
+        <div class="dock-body" id="dock-proposal" hidden>
+          <p class="proposal" id="proposal-words"></p>
+          <div class="dock-buttons">
+            <button type="button" class="quiet" id="not-this">Not this</button>
+            <button type="button" class="button" id="apply">Apply</button>
+          </div>
+        </div>
+
+        <div class="dock-body" id="dock-try" hidden>
+          <div class="try-words">
+            <label for="try">Try it. Hold Space and press H, J, K or L. Tap Space and it's still a space.</label>
+            <button type="button" class="quiet again"><RotateCcw size={15} aria-hidden="true" />Put it back</button>
+          </div>
+          <textarea id="try" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off">This line is home.
+You're not on it yet. Hold Space, then K, K.
+Your cursor starts here.</textarea>
+          <div class="touch-keys" aria-label="Try it without a keyboard">
+            <button type="button" id="touch-space" aria-pressed="false">Hold Space</button>
+            <button type="button" data-touch="KeyH">H</button>
+            <button type="button" data-touch="KeyJ">J</button>
+            <button type="button" data-touch="KeyK">K</button>
+            <button type="button" data-touch="KeyL">L</button>
+          </div>
+        </div>
+
+        <div class="dock-body" id="dock-done" hidden>
+          <p class="proposal">Your thumb has it now. F12 lives out by the pinky, where you'll hit it on purpose or not at all.</p>
+          <button type="button" class="quiet again"><RotateCcw size={15} aria-hidden="true" />Put it back</button>
+        </div>
+      </div>
+      <div class="stage-board">
+        <Board name="moonlander" label="A Moonlander layout drawn by keyloom. Every key shows what it types and what it does when held." />
+      </div>
+      <p class="fine">This demo skips the wait. A real build takes anywhere from about 20 seconds to a couple of minutes, and the first one longer.</p>
+    </div>
+    <template id="cap-arrows-61" set:html={data.demos.arrows["61"]} />
+    <template id="cap-backspace-28" set:html={data.demos.backspace["28"]} />
+    <template id="cap-backspace-70" set:html={data.demos.backspace["70"]} />
+    {Object.entries(data.demos.held).map(([key, html]) => <template id={`cap-held-${key}`} set:html={html} />)}
+  </section>
+
+  <section class="pain">
+    <div class="lead">
+      <h2>One key, three ways to say it.</h2>
+      <p>
+        You want S to type an S, and to be Option when you hold it. That's the whole job.
+        Then you buy a second keyboard, and it's a whole new job.
+      </p>
+    </div>
+    <ul class="triptych">
+      {keyboards.map((keyboard) => (
+        <li>
+          <Image src={keyboard.photo} alt={keyboard.alt} widths={[480, 800, 1344]} sizes="(max-width: 800px) 100vw, 33vw" />
+          <h3>{keyboard.name}</h3>
+          <p>{keyboard.how}</p>
+          <figure>
+            <code>{keyboard.code}</code>
+            <figcaption>{keyboard.file}</figcaption>
+          </figure>
+        </li>
+      ))}
+    </ul>
+    <p class="punch">keyloom wrote all three of those lines. You never have to look at them again.</p>
+  </section>
+
+  <section class="film" id="film">
+    <h2>The whole thing, in under two minutes.</h2>
+    <div class="screen">
+      <video id="launch" aria-label="The keyloom film" preload="none" playsinline controls poster={poster.src} width="1920" height="1080">
+        <source src="/video/keyloom.webm" type='video/webm; codecs="av01.0.09M.10, opus"' />
+        <source src="/video/keyloom.mp4" type="video/mp4" />
+        <track kind="captions" src="/video/keyloom.vtt" srclang="en" label="English" />
+      </video>
+      <button type="button" id="play" hidden><Play size={30} aria-hidden="true" /><span class="visually-hidden">Play the film, 1 minute 55 seconds, with sound</span></button>
+    </div>
+  </section>
+
+  <section class="clip">
+    <svg class="paperclip" viewBox="0 0 300 640" aria-hidden="true">
+      <path d="M205 150V480a75 75 0 0 1-150 0V130a55 55 0 0 1 110 0V440a30 30 0 0 1-60 0V190" pathLength="1" />
+    </svg>
+    <div>
+      <h2>No paperclip.</h2>
+      <p class="aside">Okay, one paperclip. The first time.</p>
+      <p>
+        The usual way: export, download, open the flashing tool, straighten a paperclip, find the hole, miss the hole, wait.
+        For one key.
+      </p>
+      <p>
+        With keyloom you click <strong>Apply</strong>. The first flash is by hand, and that's where the paperclip comes in.
+        After that a Moonlander, Glove80 or Corne restarts itself, takes the new firmware and reports back.
+        A changed key is <span class="is-pending">amber</span> until it's on the keyboard and <span class="is-live">green</span> once it is.
+      </p>
+      <p>The MacBook has no hole to find. keyloom writes its config and reloads it.</p>
+      <p><a class="text-link" href="/docs/guides/sync/">How Apply reaches each keyboard<ArrowRight size={16} aria-hidden="true" /></a></p>
+    </div>
+  </section>
+
+  <section class="wednesday" id="wednesday">
+    <h2>So that's what happened to Wednesday.</h2>
+    <p class="word" aria-hidden="true">Wedne<span id="odd" data-bad="true">∂</span>ay</p>
+    <div class="roll">
+      <label for="term">Tap limit <output id="term-out" for="term">200 ms</output></label>
+      <div class="lanes" aria-hidden="true">
+        <span class="lane-key">S</span><span class="lane"><i class="bar" style="--from:0;--to:215"></i></span>
+        <span class="lane-key">D</span><span class="lane"><i class="bar second" style="--from:175;--to:262"></i></span>
+        <span class="limit" id="limit"></span>
+      </div>
+      <input type="range" id="term" min="0" max="320" step="5" value="200" />
+      <p id="verdict" role="status">You held S for 215 ms. Past 200, the keyboard decides you meant Option.</p>
+    </div>
+    <div class="lead">
+      <p>
+        With Option under S, rolling into D a little slowly types a ∂. You blame your fingers. It's a setting.
+        The typing lab times you typing, finds the key that misfired, and replays the fix on that same recording.
+        You see what it would have saved, and what it would have broken, before anything reaches the keyboard.
+      </p>
+      <p class="fine">
+        Example timings, checked against QMK's own tap-hold code. The lab needs a keyboard running a keyloom build, so it can't time the MacBook yet.
+        Recordings stay on your computer. <a href="/docs/guides/typing-lab/">How the lab works</a>
+      </p>
+    </div>
+  </section>
+
+  <section class="review">
+    <div>
+      <h2>It reads your layout before you ask.</h2>
+      <p>
+        Plug a keyboard in and Board Review goes through its layout: timings that will bite, layers you can't get to, a hand doing most of the work.
+        Each suggestion can be shown on the board first. Apply it, or tell it "Not this".
+      </p>
+      <p><a class="text-link" href="/docs/guides/board-review/">What Board Review checks<ArrowRight size={16} aria-hidden="true" /></a></p>
+    </div>
+    <Image
+      src={review} widths={[480, 760, 1140, 1425]} sizes="(max-width: 800px) 92vw, 520px"
+      alt="Board Review for a Moonlander. One suggestion: rolling S into D can fire Option, with a proposed tapping term of 240. One hint: the left hand carries 57.2% of the typing load."
+    />
+  </section>
+
+  <section class="boards">
+    <div class="lead">
+      <h2>Your layout goes with you.</h2>
+      <p>Here's the Moonlander layout from the top of the page after keyloom moved it to a Corne and a Glove80. Nobody tidied it up afterwards.</p>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Your layout on">
+      {moved.map((copy, index) => (
+        <button type="button" role="tab" id={`tab-${copy.id}`} aria-selected={index === 0 ? "true" : "false"} tabindex={index === 0 ? 0 : -1}>{targets[copy.id].name}</button>
+      ))}
+      <button type="button" role="tab" id="tab-macbook" aria-selected="false" tabindex="-1">MacBook</button>
+    </div>
+    <div class="panels">
+      {moved.map((copy, index) => (
+        <div role="tabpanel" aria-labelledby={`tab-${copy.id}`} tabindex="0" hidden={index !== 0}>
+          <div class="panel-in">
+            <div class:list={["panel-board", copy.id]} inert><Board name={copy.id} label={targets[copy.id].label} /></div>
+            <p>
+              {`${targets[copy.id].note} `}
+              <strong>{`${copy.carried} keys came across on ${copy.layers} layers`}</strong>{`, ${copy.guessed} of them as best guesses. ${copy.left} had nowhere to go, and keyloom lists every one.`}
+            </p>
+          </div>
+        </div>
+      ))}
+      <div role="tabpanel" aria-labelledby="tab-macbook" tabindex="0" hidden>
+        <div class="panel-in">
+          <div class="panel-board macbook" inert><Board name="macbook" label="A MacBook keyboard with modifiers under the home row, drawn by keyloom" /></div>
+          <p>
+            A laptop's rows don't line up with a split keyboard's, so this one starts from the stock Mac layout.
+            <strong>Hold a home-row key and it's a modifier</strong>, the same as on the big keyboard. Everything else stays where Apple put it.
+          </p>
+        </div>
+      </div>
+    </div>
+    <div class="yours">
+      <h3>Yours isn't here?</h3>
+      <p>
+        Those are examples. Keebart's Corne Choc Pro and the Ploopy A+ trackball are built in too.
+        For anything else on QMK or ZMK, plug it in: keyloom works out what it is, draws it from its firmware source and offers to put your layout on it.
+        And if it has a bootloader nobody's heard of, keyloom is open source. You can teach it.
+      </p>
+      <p><a class="text-link" href="/docs/guides/add-a-keyboard/">Add your keyboard<ArrowRight size={16} aria-hidden="true" /></a></p>
+    </div>
+  </section>
+
+  <section class="local">
+    <h2>It lives on your computer.</h2>
+    <dl>
+      <div><dt>No account</dt><dd>No sign-up and no keyloom server. Your layouts stay in a database on your disk, with a history you can go back through.</dd></div>
+      <div><dt>Your typing stays put</dt><dd>Lab recordings never leave the machine and are never sent to a model.</dd></div>
+      <div>
+        <dt>You pick what answers</dt>
+        <dd>
+          Asking in plain English runs on a model you connect: your ChatGPT sign-in, Anthropic, OpenRouter, or a server of your own.
+          Your question and layout go there. Without one, you can still edit, build, flash, move layouts and use the lab.
+        </dd>
+      </div>
+      <div><dt>Open source</dt><dd>AGPL-3.0. <a href={REPO}>Read it, change it, send a keyboard back.</a></dd></div>
+    </dl>
+  </section>
+
+  <section class="install" id="install">
+    <h2>Install it.</h2>
+    <div class="ways">
+      <div>
+        <h3>macOS and Linux, from a terminal</h3>
+        <Copy text={INSTALL} />
+        <p>Then run <code>keyloom web</code>. It opens in your browser, on your own machine.</p>
+      </div>
+      <div>
+        <h3>Mac app, Apple silicon</h3>
+        <p><a class="button" href={RELEASES}><Download size={18} aria-hidden="true" />Get the Mac app</a></p>
+        <p>Pick the <code>.app.zip</code> on the release page. <a href="/docs/install/#mac-app">Installing the Mac app</a></p>
+      </div>
+    </div>
+    <p class="fine">
+      Building firmware needs Docker, and keyloom can install it for you on a Mac with Homebrew.
+      On Windows, keyloom can import and edit layouts from the command line, but can't build or flash yet. <a href="/docs/reference/platforms/">What works where</a>
+    </p>
+  </section>
+
+  <section class="close">
+    <p class="last">The last keyboard configurator you'll ever need.</p>
+    <p class="aside">Probably not the last keyboard.</p>
+    <p class="actions"><a class="button" href="#install">Install keyloom</a><a class="text-link" href="/docs/quickstart/">Read the quickstart<ArrowRight size={16} aria-hidden="true" /></a></p>
+  </section>
+</Site>
+<script>
+  import "../scripts/stage.ts";
+  import "../scripts/page.ts";
+</script>

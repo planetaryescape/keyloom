@@ -1,0 +1,17 @@
+---
+import { Check, Copy as CopyIcon } from "@lucide/astro";
+
+interface Props {
+  text: string;
+}
+const { text } = Astro.props;
+---
+
+<div class="copy">
+  <code tabindex="0">{text}</code>
+  <button type="button" class="icon-button" aria-label="Copy the install command" data-copy={text}>
+    <span class="before"><CopyIcon size={17} aria-hidden="true" /></span>
+    <span class="after"><Check size={17} aria-hidden="true" /></span>
+    <span class="visually-hidden" role="status"></span>
+  </button>
+</div>

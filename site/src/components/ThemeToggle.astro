@@ -1,0 +1,23 @@
+---
+import { Moon, Sun } from "@lucide/astro";
+---
+
+<button type="button" class="icon-button" id="theme-toggle">
+  <span class="to-light"><Sun size={18} aria-hidden="true" /><span class="visually-hidden">Switch to light theme</span></span>
+  <span class="to-dark"><Moon size={18} aria-hidden="true" /><span class="visually-hidden">Switch to dark theme</span></span>
+</button>
+<script>
+  const KEY = "starlight-theme";
+  const system = matchMedia("(prefers-color-scheme: light)");
+  const systemTheme = () => (system.matches ? "light" : "dark");
+  const root = document.documentElement;
+
+  document.getElementById("theme-toggle")?.addEventListener("click", () => {
+    const next = root.dataset.theme === "light" ? "dark" : "light";
+    root.dataset.theme = next;
+    localStorage.setItem(KEY, next === systemTheme() ? "" : next);
+  });
+  system.addEventListener("change", () => {
+    if (!localStorage.getItem(KEY)) root.dataset.theme = systemTheme();
+  });
+</script>
