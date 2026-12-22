@@ -35,6 +35,9 @@ export function flashPlanFor(board: Board, boardRevision: string, deps: FlashPla
   const has = deps.has ?? ((command: string) => findTool(command) !== undefined);
   const platform = deps.platform ?? process.platform;
   const canReveal = platform === "darwin";
+  if (board.definition.revisions.find((r) => r.id === boardRevision)?.layoutOnly === true) {
+    return { manual: `${board.definition.name} was added from a layout file. Flash the firmware you build in your own repository with the tool your keyboard uses.`, tool: null, canReveal };
+  }
   // ZMK boards flash by copying to their boot drives, and a kanata board is never flashed: no tool either way.
   if (board.definition.firmware !== "qmk") return { manual: null, tool: null, canReveal };
   const flash = qmkRevision(board.definition, boardRevision).flash;

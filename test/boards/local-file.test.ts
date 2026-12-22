@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { addLocalBoardFile, closeApp, newBlankConfig, openApp, previewLocalBoardFile, startBuild } from "../../src/app/index.ts";
+import { flashPlanFor } from "../../src/app/firmware-flash-plan.ts";
+import type { Board } from "../../src/boards/load.ts";
 import type { Candidate } from "../../src/boards/derive/detect.ts";
 import { boardForCandidate } from "../../src/boards/derive/known.ts";
 import { deriveBoardFromLocalFile, parseLocalBoardFile } from "../../src/boards/derive/local-file.ts";
@@ -116,6 +118,13 @@ describe("local QMK and ZMK board file derivation", () => {
       expect(boardForCandidate([derived], candidate)).toBeUndefined();
     } finally {
       closeApp(app);
+    }
+  });
+
+  test("neither firmware's imported board claims keyloom can flash it", () => {
+    for (const [filename, content] of [["info.json", QMK_SPLIT_JSON], ["pocket.dtsi", ZMK_DTSI]] as const) {
+      const { definition, geometry } = deriveBoardFromLocalFile({ filename, content });
+      expect(flashPlanFor({ definition, geometry } as Board, "default")).toMatchObject({ manual: expect.stringContaining("your own repository"), tool: null });
     }
   });
 
