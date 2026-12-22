@@ -2,7 +2,7 @@
 
 Status: built through 2026-11-11 (rung 24, D-481, D-507's problem window, restarts and log, D-514's update failures, last lines and Sync now notice, D-515's links and downloads, D-516's too-new database, Stop download and busy Sync now, D-521's Restart keyloom and drag and drop, and D-541's log file named to the server in `KEYLOOM_LOG_FILE`, so the page's **Show keyloom's log** opens it); signed and notarised in the current releases and installed on BK's Mac (v0.65.0, 2026-10-31). Source baseline: origin/main at v0.36.1. Research: [../research/desktop-shell.md](../research/desktop-shell.md); the shell is `desktop/tauri/`.
 
-Status update, 2026-12-21: D-742 adds `.dmg` packaging alongside `.app.zip` in `release.yml`, adds a menu-bar **Install command-line tool** action (`cli_link.rs`) that links the bundled sidecar into `~/.local/bin/keyloom`, defers macOS notification permission until after the first window opens, and supports `install.sh --desktop`.
+Status update, 2026-12-21: D-750 adds `.dmg` packaging alongside `.app.zip` in `release.yml`, adds a menu-bar **Install command-line tool** action (`cli_link.rs`) that links the bundled sidecar into `~/.local/bin/keyloom`, defers macOS notification permission until after the first window opens, and supports `install.sh --desktop`.
 
 Status update, 2026-11-13: D-569 merged in commit `3499376af34d1c9348f9f6477df5d6a48a59efe6`, pending release. The fetch script verifies `SHA256SUMS` before replacing the executable. [Evidence and limits](../issues/unchecked-desktop-sidecar.md) remain separate from installed signature verification.
 

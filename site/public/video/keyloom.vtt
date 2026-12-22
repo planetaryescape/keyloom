@@ -1,0 +1,97 @@
+WEBVTT
+
+00:00:00.636 --> 00:00:03.866
+So you get a Moonlander, and Oryx is great.
+
+00:00:04.386 --> 00:00:06.966
+Then you get a Glove80. Different editor.
+
+00:00:07.466 --> 00:00:11.286
+Then you fall for home row mods, and now you want them on your MacBook too.
+
+00:00:11.886 --> 00:00:16.426
+So it's one in the morning, and you have opinions about Karabiner versus kanata.
+
+00:00:16.975 --> 00:00:21.225
+At some point there's a paperclip, because the reset button's down a tiny hole.
+
+00:00:22.064 --> 00:00:24.444
+And you still can't type Wednesday.
+
+00:00:25.854 --> 00:00:27.614
+It's the same job every time, though.
+
+00:00:28.034 --> 00:00:30.614
+There's a key, and you want it to do something else.
+
+00:00:31.214 --> 00:00:32.734
+You'd think that'd be one app.
+
+00:00:33.734 --> 00:00:34.544
+This is keyloom.
+
+00:00:35.188 --> 00:00:37.188
+Press a key, and it lights up on the screen.
+
+00:00:37.598 --> 00:00:40.738
+Or skip the keycodes and just describe what you want different,
+
+00:00:40.768 --> 00:00:45.598
+like arrows on HJKL when you hold Space, or Backspace off your pinky.
+
+00:00:46.036 --> 00:00:50.786
+keyloom works out the change, explains the trade-off, and shows it on the keys, in amber.
+
+00:00:51.259 --> 00:00:54.769
+If you like it, hit Apply, give it a minute, and it goes green.
+
+00:00:55.277 --> 00:00:57.767
+Press that key again, and it does what you said.
+
+00:00:58.489 --> 00:00:59.289
+No paperclip.
+
+00:00:59.909 --> 00:01:02.359
+Okay, one paperclip. The first time.
+
+00:01:03.079 --> 00:01:04.679
+And then you get greedy.
+
+00:01:05.202 --> 00:01:07.362
+You start fixing things you'd stopped noticing.
+
+00:01:08.149 --> 00:01:09.659
+keyloom notices things too.
+
+00:01:10.158 --> 00:01:12.327
+Plug a board in, and it looks your layout over.
+
+00:01:12.970 --> 00:01:15.430
+Rolling S into D can fire Option.
+
+00:01:16.050 --> 00:01:18.040
+So that's what happened to Wednesday.
+
+00:01:18.729 --> 00:01:21.779
+Type for a bit, and it tries the fix on your own typing.
+
+00:01:24.238 --> 00:01:25.198
+Wednesday.
+
+00:01:25.418 --> 00:01:26.948
+And your layout goes with you.
+
+00:01:27.421 --> 00:01:30.661
+Moonlander, Glove80, Corne, even the MacBook.
+
+00:01:36.260 --> 00:01:40.060
+QMK, ZMK and kanata are keyloom's problem now.
+
+00:01:40.680 --> 00:01:45.670
+And if your next board has a bootloader nobody's heard of, it's open source. You can add it yourself.
+
+00:01:46.847 --> 00:01:50.267
+keyloom. The last keyboard configurator you'll ever need.
+
+00:01:51.217 --> 00:01:53.057
+Probably not the last keyboard.

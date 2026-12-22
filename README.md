@@ -2,6 +2,8 @@
 
 keyloom is a local-first configurator for QMK and ZMK keyboards, and for the MacBook's built-in keyboard, with an AI agent that proposes layout changes you can preview on the keys.
 
+[Website](https://keyloom.planetaryescape.xyz) · [Documentation](https://keyloom.planetaryescape.xyz/docs/)
+
 ![keyloom showing a Moonlander layout in the dark theme](docs/screenshots/board-dark.png)
 
 ## What you can do

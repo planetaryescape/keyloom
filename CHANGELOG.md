@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.99.0](https://github.com/planetaryescape/keyloom/compare/v0.98.0...v0.99.0) (2026-12-22)
+
+
+### Features
+
+* add the website and documentation at keyloom.planetaryescape.xyz ([#426](https://github.com/planetaryescape/keyloom/issues/426)) ([1ce939a](https://github.com/planetaryescape/keyloom/commit/1ce939ada30a37a31c09dbdcd3f22f8a4da373d0))
+
 ## [0.98.0](https://github.com/planetaryescape/keyloom/compare/v0.97.3...v0.98.0) (2026-12-21)
 
 

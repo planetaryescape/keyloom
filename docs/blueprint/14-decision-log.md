@@ -3992,25 +3992,105 @@ Keyloom now renders `.cap-bleed` only on lit or fading keys, removes the blanket
 
 When the provider is not explicitly locked by `--provider`, `KEYLOOM_PROVIDER` or a pinned model, `defaultAgentModel` wraps the primary model in `fallbackAgentModel` so `usage_limit`, `rate_limit` or `no_credits` errors fail over automatically to the next configured ready provider and report the answering provider honestly. Typing Lab also resolves kept ZMK `zmk,behavior-hold-tap` terms (`nativeHoldTapInfo`) so custom native hold-taps such as `&layer_on_hold` report hold timings and misfires accurately.
 
-### D-740. Update MacBook target to kanata 1.13.0 and VirtualHIDDevice 8.9.0 with one-click updates (2026-12-21)
+### D-740. The website lives in `site/` and is deployed by hand to Cloudflare Pages (2026-12-22)
+
+keyloom.planetaryescape.xyz has a landing page and a Starlight docs site at `/docs`, both built by Astro from `site/`. It stays in this repository so that a change to the app and its page can land together. It has its own `package.json`, lockfile and TypeScript version, because `astro check` does not support TypeScript 7 yet. Root `tsc`, `bun test` and `depcruise` do not read it.
+
+The boards on the landing page are the app's own `Keyboard` component rendered to static markup from the published fixtures, and the CLI reference comes from the CLI's help. `bun run check:generated` regenerates both and fails when the committed files differ. `.github/workflows/site.yml` runs it with the type check and the build.
+
+`bun run deploy` in `site/` builds and uploads to the `keyloom` Pages project. Set `CLOUDFLARE_ACCOUNT_ID` first, because the login can see more than one account. The upload uses Wrangler: `cf` made the project, the domain and the DNS record, but `cf pages deploy` refuses with "Legacy Pages is not supported" and sends you to Workers. BK's other sites are on Pages, so this one is too. CI does not deploy, because that needs a Cloudflare token in the repository's secrets, and BK has not decided on one. Rejected: a separate repository, where the generated reference would drift from the CLI, and a static copy of the docs in `docs/`, which is written for contributors.
+
+### D-741. The website draws its keyboards in line and shows no product photos (2026-12-22)
+
+BK asked whether the site could legally show pictures of Moonlanders and Glove80s. The photos on the first version were restaged from other people's product shots, and nothing recorded permission to use them. The site now has none. Naming a keyboard that keyloom works with stays, with the note in the footer that keyloom isn't affiliated with its maker. This lowers the risk; it is not legal advice.
+
+Every keyboard on the landing page is a line drawing made from keyloom's own board data: one pen weight, a fainter line for detail, and colour only for amber (not on the keyboard yet) and green (on it). `site/scripts/line-art.ts` turns a board's geometry and the app's `caseParts` into SVG, so a new board gets a drawing without anyone drawing it. The large boards keep the app's real legends and take the same line style from `site/src/styles/lines.css`. The panels, code boxes and paperclip use the same line. The app keeps its own look (D-260), and the docs still show real screenshots of it.
+
+The wall of other keyboards comes from `previewKeyboard`, the path the app uses for a keyboard it hasn't met. `bun run gen:roster` in `site/` reads the pinned firmware trees and saves the geometry in `site/src/roster.json`, so the normal `gen` and CI need no network. The page says that these are drawn and not flashed. Boards whose guessed outline is wrong, such as the one-piece Atreus drawn as two halves, are left out.
+
+The film used the same photos from 0.63 to 11.88 seconds. The site's copy has those shots redrawn in line over the original voice and captions. The film project outside this repository still has the photos.
+
+The page now opens with "The last keyboard configurator you'll ever need", the line the film ends on. Rejected: asking each maker for permission, which needs an answer per board, and generated photos, which would still copy the products' look.
+
+### D-742. The landing page is built around the visitor's own typing (2026-12-22)
+
+BK's note on the first two versions was that the page translated the film into a website instead of being its own thing. A film can't use the visitor's hands, so the page now does. This replaces what D-741 says about the page's layout and `lines.css`. Its rules on line drawings and product photos stand.
+
+- **The drawing.** The visitor types a sentence that makes them use Backspace. Each finger's path is drawn as thread on a line-drawn MacBook keyboard, with the trips to Backspace in coral. They ask for the fix, see it in amber, press Apply, and the same sentence is redrawn. The thumb key then deletes on the page. Scrolling turns that keyboard into a Moonlander, a Corne and a Glove80 with the same sentence on it.
+- **What is real.** `site/scripts/gen-boards.ts` makes each layout with keyloom's own changes, copies and validator, and prints the firmware line from the real generator.
+- **What is an estimate.** The travel figure assumes a touch typist: each finger rests on its home key, goes to a key and comes back, and a key is 1.9 cm wide. The tap-or-hold slider is a simple model of QMK's default, and the page calls it a sketch.
+- **Privacy.** The typing stays in the page's memory. Nothing is sent or stored.
+- **Without the full setup.** Touch screens, which have no key timing, get a played example. Reduced motion gets steps instead of movement. Without JavaScript the words and the first keyboard are there to read.
+- **The film** opens in a dialog from the section that shows the real app.
+
+`site/test/` covers the finger paths and the hold model. Unlike the rest of `site/` (D-740), root `bun test` runs it.
+
+Rejected: a scroll through the film's scenes, and running keyloom's full validator or emulator in the page. The emulator needs Docker.
+
+### D-743. The website draws ten fingers as ten lines, and each keyboard has its own colourway (2026-12-22)
+
+BK asked for the page to be ten times better. The page D-742 built had the right idea in a look that any dark developer tool could have. The thread, the one thing only keyloom has, was the smallest thing on it. This replaces D-741's colour rule and D-742's drawing. The visitor's typing, the real layouts and the privacy rules stand.
+
+- **Ten lines.** Ten parallel lines come in from the edge of the page, one for each finger, and end on the home keys. A finger's line moves with it to each key, and the path stays behind as thread strung from rim to rim. `site/src/keyboard/bundle.ts` draws both. The paperclip and the Copy key use the same ten lines.
+- **Colour means a finger.** Both hands share five colours. The little finger is red and the thumb is green, so moving Backspace changes its colour from red to green. Amber still means a waiting change inside the app, but the page no longer uses it. A waiting key on the page has a dashed outline.
+- **Four colourways.** Pink, sky, butter and mint, each with a dark version. The page changes colour with the keyboard. `site/test/look.test.ts` holds the words at 7:1 and every line at 3:1 against the background.
+- **One pen.** Headings and landing-page text use National Park, an open font drawn from routed park signs. Its single round stroke is close to the engraved lettering on keycaps and matches the drawings. The docs use it for headings and keep Instrument Sans for reading.
+- **The space bar is the text field,** which leaves room for a bigger keyboard. A phone has a line above the keyboard instead.
+- **Tap or hold is a chart.** Each letter hangs a thread as long as the key was held. The visitor drags the limit across the threads.
+
+The app keeps its own look (D-260), so its screenshots stand apart from the page.
+
+Rejected: ten different colours, which hid that both little fingers do the same job; one colour theme for the whole page; and running the ten lines down every section, which made them decoration.
+
+### D-744. The website uses Instrument Sans, like the app (2026-12-22)
+
+BK likes the D-743 page but not National Park, so this replaces D-743's "One pen" point. The landing page, the docs and the app now share Instrument Sans, and the lines carry the character. The site has no font of its own.
+
+The hero headline also ran under the ten lines on screens wider than about 1,900 px. It now breaks after "keyboard" and stops short of the lines, and the page grows with the window up to 2,048 px.
+
+Tried on the real page and rejected: Archivo, Bricolage Grotesque, Familjen Grotesk, Funnel Display, Host Grotesk, Mona Sans, Radio Canada Big, Schibsted Grotesk and Special Gothic. None did enough better to be worth a second font.
+
+### D-745. The landing page runs the app's own key editor (2026-12-22)
+
+BK asked for a slimmed-down app a visitor can use, in place of the app screenshot. The page now holds the real keyboard, key card, layer tabs, undo and redo from `src/web`, with a sample Moonlander layout. The real validator runs in the browser, because `src/layout` and `src/validation` are pure. `site/src/try/library.ts` answers the few `/api/` requests these parts make, so nothing is sent anywhere.
+
+It is a page of its own, `/try/`, shown in a frame. The app's styles are global, and a frame keeps them off the site. The frame loads only when a visitor scrolls near it, and reloads itself once so its animations keep time (`docs/issues/website-editor-card-invisible.md`).
+
+It leaves out Ask, building, flashing, macros by firmware code, combos and history. The page says that the app does the building and flashing.
+
+A change to `src/web` can now break the site, so the site's type check and tests cover this editor, and CI runs them on every change under `src/`.
+
+Rejected: the whole app over a fake server, at 2 MB of script against 840 KB; and a second editor drawn for the website, which would drift from the app.
+
+### D-746. The website's colours go quiet (2026-12-22)
+
+BK found D-743's colours too bright and happy. This replaces its pink, sky, butter and mint with stone, slate, sand and sage: four greys with a slight tint, near black in the dark theme. The page still changes colour with the keyboard, but the change is small. The ten finger lines keep their five hues at lower saturation and are the same in every section. `site/test/look.test.ts` still holds words at 7:1 and lines at 3:1.
+
+### D-747. A merge to `main` publishes the website (2026-12-22)
+
+BK asked for this. It replaces the part of D-740 that left publishing to someone running a command. When a change to the site, `src/` or `boards/` lands on `main`, `.github/workflows/site.yml` runs its checks, builds the site and uploads that build to the `keyloom` Pages project. A failed check publishes nothing. A newer push cancels an older run, so an old build can't replace a new one.
+
+The upload uses a Cloudflare token stored as the repository secret `CLOUDFLARE_PAGES_TOKEN`. It can edit Pages in the one account and nothing else. Pages permissions cover the whole account, so it can also change BK's other Pages sites there. `bun run deploy` in `site/` still publishes by hand.
+
+### D-748. Update MacBook target to kanata 1.13.0 and VirtualHIDDevice 8.9.0 with one-click updates (2026-12-21)
 
 Homebrew now installs `kanata 1.13.0`, which drops VirtualHIDDevice protocol 5 (driver 6.x) in favour of protocol 7 (driver 8.x/9.x, PR #2123) and restricts TCP `ReloadFile` to files passed with `--cfg` (PR #2273).
 
 `boards/apple/macbook-ansi/board.json` now pins `kanata 1.13.0` (`a8f541695c405f49488d5cb0f7694b1da3ebcb7f`) and driver `8.0.0`/`8.9.0`. `src/firmware/toolchain/tool-pins.ts` pins the `v1.13.0` macOS plain kanata zips and the `v8.9.0` Karabiner VirtualHIDDevice `.pkg`. `launchDaemonPlist` registers both `keyloom.kbd` and `safe.kbd` with `-c`, and `runRemapperDoctor` marks an older plist missing `safe.kbd` as `daemon_outdated` and warns on Karabiner-Elements `< 16` instead of `>= 16`. `POST /api/system/remapper/install-driver` downloads the SHA-256-verified driver package, re-verifies it as root, installs it with `/usr/sbin/installer`, and activates the DriverKit extension. The permissions checklist now includes a button to open **Login Items & Extensions** alongside Input Monitoring and Accessibility. Real Mac hardware verification remains open until tested on macOS.
 
-### D-741. Run administrator setup directly in `keyloom remap setup` after confirmation, and add `keyloom setup` (2026-12-21)
+### D-749. Run administrator setup directly in `keyloom remap setup` after confirmation, and add `keyloom setup` (2026-12-21)
 
 Replaces D-231's rule that the CLI never invokes administrator elevation on its own. Printing the full base64-encoded `sudo sh -c` command (D-497, D-498) produced an unreadable 30-line terminal wall during first install.
 
 `keyloom remap setup` now checks kanata, the VirtualHID driver, and the LaunchDaemon, offers to install or update outdated versions, prints a short 3-step plain summary of the administrator actions, and runs the same checksum-verified `startKanataDaemon` macOS password prompt after confirmation (or with `--yes`). `--print-command` preserves the raw `sudo sh -c` output for audit and scripting, and `--format json` remains non-interactive. `keyloom setup` (alias `keyloom init`) provides a guided first-time CLI onboarding command covering keyboard creation, tool and driver readiness, and optional AI model setup.
 
-### D-742. Streamline desktop and web first install and guided onboarding (2026-12-21)
+### D-750. Streamline desktop and web first install and guided onboarding (2026-12-21)
 
 The Apple Silicon desktop release now publishes a drag-to-Applications `.dmg` (`desktop/tauri/scripts/make-dmg.sh`) alongside `.app.zip`, and `install.sh --desktop` installs the checksum-verified desktop app and links its bundled CLI into `~/.local/bin/keyloom`. The desktop shell adds **Install command-line tool** in the menu bar (`cli_link.rs`) to link the bundled CLI to `~/.local/bin/keyloom`, and defers macOS notification permission until after the first window opens.
 
 In the web and desktop UI, first-run users see a three-step onboarding flow: (1) choose or import a first keyboard on `KeyboardWelcome`, (2) ready that keyboard inline on `OnboardingFinish` (showing `RemapperSetup` directly for MacBook or Docker readiness for QMK/ZMK, plus the desktop CLI link tip), and (3) optionally connect an AI model before landing on the lit board with a single dismissible `FirstEditHint`. Every step after picking a board is skippable and tracked in `localStorage` so returning users go straight to their keyboards.
 
-### D-743. Sculpt procedural cases for unlisted keyboards, unify instant QMK/ZMK search, and accept local layout files (2026-12-21)
+### D-751. Sculpt procedural cases for unlisted keyboards, unify instant QMK/ZMK search, and accept local layout files (2026-12-21)
 
 Previously, typing in `KeyboardWelcome` searched only the 6 built-in boards until the user clicked a second button for the 3,756 QMK/ZMK entries, derived boards omitted `display` hints so angled or staggered splits rendered as rough convex hull polygons with flat fills, and boards outside the QMK/ZMK index hit a dead end at `CONTRIBUTING.md`.
 
