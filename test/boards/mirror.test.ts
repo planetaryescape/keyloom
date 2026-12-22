@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { handOfPosition, mirrorPartners, mirrorProblems } from "../../src/boards/mirror.ts";
 import { isOnePiece } from "../../src/boards/one-piece.ts";
-import { listBoards } from "../../src/boards/registry.ts";
+import { isShippedBoard, listBoards } from "../../src/boards/registry.ts";
 import { applyDisplayRotation, rotatedCorners } from "../../src/web/keyboard/geometry.ts";
 import { moonlander } from "../helpers/board.ts";
 
@@ -14,7 +14,7 @@ const centre = (k: Parameters<typeof rotatedCorners>[0]) => {
 const rowOf = (rows: Record<string, number[]>, p: number) => Object.entries(rows).find(([, positions]) => positions.includes(p))?.[0];
 
 describe("mirror maps of the shipped boards", () => {
-  for (const board of listBoards()) {
+  for (const board of listBoards().filter((b) => isShippedBoard(b.definition.id))) {
     const { definition: d, geometry } = board;
     // Two halves of one size, drawn apart, are the boards whose drawing is a mirror image (D-350). An uneven thumb cluster
     // (the Charybdis) or a one-piece board (a 60%, a laptop) pairs what it can and leaves the rest out.
