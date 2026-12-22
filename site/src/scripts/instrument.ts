@@ -26,7 +26,7 @@ const fingers = fingersOf(BOARDS[FIXED] ?? (() => { throw new Error("no laptop")
 const finders = BOARDS.map((board, index) => finder(board, index !== STOCK));
 const lanes = need(".lanes");
 const field = need(".field");
-const WAYS = ["pink", "pink", "sky", "butter", "mint"] as const;
+const WAYS = ["stone", "stone", "slate", "sand", "sage"] as const;
 const LANES = 10;
 const EDGE = 12;
 const SWEEP = 860;

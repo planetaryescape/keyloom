@@ -153,6 +153,8 @@ try {
     ...roster.map(({ name, keys, hands }) => ({ name, ...drawLines(parted({ keys, hands })) })),
   ];
   writeSite("src/generated/boards.json", `${JSON.stringify({ boards, stock: typingRows(board("laptop", "apple/macbook-ansi", stock)).keys.map(({ tap, hold }) => ({ tap, hold })), copies, sources, wall })}\n`);
+  const { definition, geometry } = showBoard("zsa/moonlander");
+  writeSite("src/generated/try.json", `${JSON.stringify({ document: getLayout(app, layoutId).document, board: definition, geometry })}\n`);
   for (const [name, { keys, box }] of Object.entries(boards)) {
     console.log(`${name} ${box.join(" ")} | ${keys.map((key) => `${key.code || "-"}:${key.tap}${key.hold && `/${key.hold}`}:${key.finger}`).join(" ")}`);
   }

@@ -1,4 +1,4 @@
-@property --paper { syntax: "<color>"; inherits: true; initial-value: #f6c3cf; }
+@property --paper { syntax: "<color>"; inherits: true; initial-value: #dad3d1; }
 
 *, ::before, ::after { box-sizing: border-box; }
 
@@ -9,27 +9,24 @@
 }
 
 [data-way] {
+  --pinky: light-dark(#a52e30, #de7a75); --ring: light-dark(#6d446f, #c99fbe); --middle: light-dark(#8d5b24, #d6b67b); --index: light-dark(#325589, #81a9d2); --thumb: light-dark(#265b49, #7ab79c);
   --ink-3: color-mix(in oklab, var(--ink) 74%, var(--paper));
   --rule: color-mix(in oklab, var(--ink) 30%, var(--paper));
   --line: color-mix(in oklab, var(--ink) 12%, var(--paper));
   background: var(--paper);
   color: var(--ink);
 }
-[data-way="pink"] {
-  --paper: light-dark(#f6c3cf, #2c0f2f); --ink: light-dark(#2b0f22, #f9eaf5);
-  --pinky: light-dark(#d3102a, #ff6166); --ring: light-dark(#98209a, #ff9ccb); --middle: light-dark(#bd4e00, #ffc84a); --index: light-dark(#2146d8, #86b6ff); --thumb: light-dark(#006b4b, #3fe0a2);
+[data-way="stone"] {
+  --paper: light-dark(#dad3d1, #1a1615); --ink: light-dark(#271b18, #ede6e4);
 }
-[data-way="sky"] {
-  --paper: light-dark(#b9d7f4, #16257f); --ink: light-dark(#0e1d3d, #eef0ff);
-  --pinky: light-dark(#d3102a, #ff7a78); --ring: light-dark(#86289c, #ffa3d8); --middle: light-dark(#c65200, #ffcb4a); --index: light-dark(#1c49d6, #8fdcff); --thumb: light-dark(#00694b, #55eaa6);
+[data-way="slate"] {
+  --paper: light-dark(#cbd6e2, #0f1821); --ink: light-dark(#171f27, #e4e8ed);
 }
-[data-way="butter"] {
-  --paper: light-dark(#f8dc74, #3b1410); --ink: light-dark(#2a1a12, #fff0e2);
-  --pinky: light-dark(#cf1028, #ff6b5e); --ring: light-dark(#8d1f86, #ff9ec4); --middle: light-dark(#c85200, #ffca52); --index: light-dark(#1f45cc, #8dbcff); --thumb: light-dark(#006446, #4fe0a0);
+[data-way="sand"] {
+  --paper: light-dark(#dcd4c2, #1a1710); --ink: light-dark(#221e13, #eae8e2);
 }
-[data-way="mint"] {
-  --paper: light-dark(#b4e5cc, #07302f); --ink: light-dark(#0a2a25, #e6f5ee);
-  --pinky: light-dark(#cf1029, #ff6a5e); --ring: light-dark(#8c2796, #ff9fce); --middle: light-dark(#cc5600, #ffcf5c); --index: light-dark(#1d47cf, #7fc6ff); --thumb: light-dark(#006646, #47e29a);
+[data-way="sage"] {
+  --paper: light-dark(#cad9d0, #101a14); --ink: light-dark(#16211b, #e4eae6);
 }
 [data-finger="pinky"] { --tone: var(--pinky); }
 [data-finger="ring"] { --tone: var(--ring); }
@@ -67,7 +64,7 @@ img, video { display: block; max-width: 100%; height: auto; }
 .skip { position: absolute; left: 1rem; top: -4rem; z-index: 10; padding: 0.6rem 1rem; border-radius: 8px; background: #000; color: #fff; }
 .skip:focus { top: 1rem; }
 
-.top { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; height: 4rem; padding-inline: max(var(--gutter), (100% - var(--wide)) / 2); }
+.top { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; height: 4rem; padding-inline: max(var(--gutter), (100% - var(--wide)) / 2); }
 .top nav { display: flex; align-items: center; gap: clamp(0.8rem, 2.5vw, 1.8rem); }
 .top nav a:not(.button) { text-decoration: none; }
 .top nav a:not(.button):hover { text-decoration: underline; }
@@ -218,7 +215,7 @@ button.text-link { border: 0; padding: 0.4rem 0; background: none; text-decorati
 .paperclip .between { stroke: var(--paper); }
 
 .real { display: grid; gap: clamp(2.4rem, 5vw, 4.4rem); }
-.screenshot { width: 100%; border-radius: 16px; }
+.bench { display: block; width: 100%; height: clamp(34rem, 80svh, 54rem); border: 0; border-radius: 16px; background: light-dark(#dddce3, #0b0c0f); }
 .also { display: grid; }
 .also li { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 0.6rem clamp(1.6rem, 5vw, 5rem); align-items: baseline; padding-block: 1.6rem; border-top: 3px solid var(--ink); }
 .also h3 { font-size: clamp(1.7rem, 3.4vw, 3rem); letter-spacing: -0.03em; line-height: 1.02; }
@@ -298,6 +295,11 @@ button.text-link { border: 0; padding: 0.4rem 0; background: none; text-decorati
   .local dl { grid-template-columns: minmax(0, 1fr); }
   .top nav a[href*="github"] { display: none; }
   .legend:not([data-tone]) .word { display: none; }
+}
+@media (max-width: 360px) {
+  .top { gap: 0.5rem; }
+  .top nav { gap: 0.2rem; }
+  .top .button { padding-inline: 0.7rem; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

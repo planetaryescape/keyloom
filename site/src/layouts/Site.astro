@@ -6,8 +6,8 @@ import latin from "../../../src/web/fonts/instrument-sans-latin.woff2?url";
 import ThemeToggle from "../components/ThemeToggle.astro";
 import { REPO } from "../site.ts";
 
-type Props = { title: string; description: string; ends?: "pink" | "butter" };
-const { title, description, ends = "pink" } = Astro.props;
+type Props = { title: string; description: string; ends?: "stone" | "sand" };
+const { title, description, ends = "stone" } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const image = new URL("/og.png", Astro.site);
 ---

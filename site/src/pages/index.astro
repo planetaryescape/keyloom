@@ -7,7 +7,6 @@ import { BOARDS, SCRIPT } from "../keyboard/boards.ts";
 import { markup } from "../keyboard/draw.ts";
 import Site from "../layouts/Site.astro";
 import posterSource from "../assets/poster.webp";
-import proposal from "../assets/screens/proposal.webp";
 import { INSTALL, RELEASES, REPO } from "../site.ts";
 
 const poster = await getImage({ src: posterSource, width: 1600, format: "webp" });
@@ -19,9 +18,9 @@ const PLIES = ["pinky", "ring", "middle", "index", "thumb"].map((finger, index) 
 <Site
   title="keyloom: the last keyboard configurator you'll ever need"
   description="Say what's wrong with your layout. keyloom shows the fix on the keys, builds it and puts it on the keyboard. QMK, ZMK and the MacBook's own keyboard, in one place."
-  ends="butter"
+  ends="sand"
 >
-  <section class="instrument" id="instrument" data-step="0" data-way="pink">
+  <section class="instrument" id="instrument" data-step="0" data-way="stone">
     <script is:inline>document.currentScript.parentElement.dataset.live = "true";</script>
     <div class="pin">
       <div class="words">
@@ -119,9 +118,9 @@ const PLIES = ["pinky", "ring", "middle", "index", "thumb"].map((finger, index) 
     </div>
   </section>
 
-  <section class="guess" id="guess" data-way="sky">
+  <section class="guess" id="guess" data-way="slate">
     <div class="lead">
-      <h2>Tap or hold? Your keyboard&nbsp;guesses.</h2>
+      <h2>Tap or hold? Your keyboard guesses.</h2>
       <p>
         Put Shift under F and Command under D, and you'll never reach for them again. But now every F is a question.
         Did you tap it, or are you holding it? All the keyboard can go on is how long you pressed. <span class="drag">Each thread here is one press. Drag the line across them, and see what the keyboard thinks you typed.</span>
@@ -147,7 +146,7 @@ const PLIES = ["pinky", "ring", "middle", "index", "thumb"].map((finger, index) 
     </div>
   </section>
 
-  <section class="clip" data-way="butter">
+  <section class="clip" data-way="sand">
     <svg class="paperclip" viewBox="0 0 300 640" aria-hidden="true">
       <defs><path id="wire" d="M205 150V480a75 75 0 0 1-150 0V130a55 55 0 0 1 110 0V440a30 30 0 0 1-60 0V190" /></defs>
       {PLIES.map(({ finger, width }) => (
@@ -169,24 +168,24 @@ const PLIES = ["pinky", "ring", "middle", "index", "thumb"].map((finger, index) 
     </div>
   </section>
 
-  <section class="real" data-way="mint">
+  <section class="real" data-way="sage">
     <div class="lead">
-      <h2>That was the demo. This&nbsp;is the&nbsp;app.</h2>
-      <p>You ask, it proposes, and the key turns amber. Nothing changes until you press Apply.</p>
-      <p><a class="text-link" href="/video/keyloom.mp4" data-film><Play size={16} aria-hidden="true" />Watch the film, 1 minute 55</a></p>
+      <h2>Go ahead, change a&nbsp;key.</h2>
+      <p>
+        This is keyloom's own editor with a sample Moonlander layout. Click a key and press the one you'd rather have there, or click the big keycap on the card
+        and pick from a list. Your change gets the same checks as in the app, and nothing you do here leaves the page.
+      </p>
+      <p><a class="text-link" href="/video/keyloom.mp4" data-film><Play size={16} aria-hidden="true" />Or watch the film, 1 minute 55</a></p>
     </div>
-    <Image
-      class="screenshot" src={proposal} widths={[640, 1080, 1600, 2160]} sizes="(max-width: 1300px) 94vw, 1240px"
-      alt="keyloom showing a Moonlander layout. A proposal to put arrows on H, J, K and L while Space is held is waiting beside the board, with the changed key in amber and an Apply button."
-    />
+    <iframe class="bench" src="/try/" title="keyloom's editor, with a sample layout to change" loading="lazy"></iframe>
     <ul class="also">
+      <li><h3>Or just ask</h3><div><p>In the app you can say what bothers you instead. keyloom proposes a change, the key turns amber, and nothing happens until you press Apply.</p><a href="/docs/guides/ask/">Ask for a change</a></div></li>
       <li><h3>It reads your layout first</h3><div><p>Plug a keyboard in and Board Review looks for timings that will bite, layers you can't get to, and a hand doing most of the work.</p><a href="/docs/guides/board-review/">Board Review</a></div></li>
       <li><h3>Every change has a way back</h3><div><p>Every version is kept. Compare two, and go back to the one that worked. keyloom remembers why you moved a key, too, and says so next time you touch it.</p><a href="/docs/guides/versions/">Versions</a></div></li>
-      <li><h3>You can do it by hand</h3><div><p>Click a key and change it. Asking is quicker, but nobody's making you.</p><a href="/docs/guides/edit-keys/">Edit keys</a></div></li>
     </ul>
   </section>
 
-  <section class="boards" data-way="pink">
+  <section class="boards" data-way="stone">
     <div class="lead">
       <h2>Got something stranger?</h2>
       <p>
@@ -204,7 +203,7 @@ const PLIES = ["pinky", "ring", "middle", "index", "thumb"].map((finger, index) 
     </div>
   </section>
 
-  <section class="local" data-way="sky">
+  <section class="local" data-way="slate">
     <h2>It lives on your computer.</h2>
     <dl>
       <div><dt>No account</dt><dd>No sign-up and no keyloom server. Your layouts stay in a database on your disk, with a history you can go back through.</dd></div>
@@ -220,7 +219,7 @@ const PLIES = ["pinky", "ring", "middle", "index", "thumb"].map((finger, index) 
     </dl>
   </section>
 
-  <section class="install" id="install" data-way="butter">
+  <section class="install" id="install" data-way="sand">
     <h2>So, what's bugging&nbsp;you?</h2>
     <p class="aside">Go on. Install it, then tell it.</p>
     <Copy text={INSTALL} />

@@ -4049,3 +4049,19 @@ BK likes the D-743 page but not National Park, so this replaces D-743's "One pen
 The hero headline also ran under the ten lines on screens wider than about 1,900 px. It now breaks after "keyboard" and stops short of the lines, and the page grows with the window up to 2,048 px.
 
 Tried on the real page and rejected: Archivo, Bricolage Grotesque, Familjen Grotesk, Funnel Display, Host Grotesk, Mona Sans, Radio Canada Big, Schibsted Grotesk and Special Gothic. None did enough better to be worth a second font.
+
+### D-745. The landing page runs the app's own key editor (2026-12-22)
+
+BK asked for a slimmed-down app a visitor can use, in place of the app screenshot. The page now holds the real keyboard, key card, layer tabs, undo and redo from `src/web`, with a sample Moonlander layout. The real validator runs in the browser, because `src/layout` and `src/validation` are pure. `site/src/try/library.ts` answers the few `/api/` requests these parts make, so nothing is sent anywhere.
+
+It is a page of its own, `/try/`, shown in a frame. The app's styles are global, and a frame keeps them off the site. The frame loads only when a visitor scrolls near it.
+
+It leaves out Ask, building, flashing, macros by firmware code, combos and history. The page says that the app does the building and flashing.
+
+A change to `src/web` can now break the site, so the site's type check and tests cover this editor, and CI runs them on every change under `src/`.
+
+Rejected: the whole app over a fake server, at 2 MB of script against 840 KB; and a second editor drawn for the website, which would drift from the app.
+
+### D-746. The website's colours go quiet (2026-12-22)
+
+BK found D-743's colours too bright and happy. This replaces its pink, sky, butter and mint with stone, slate, sand and sage: four greys with a slight tint, near black in the dark theme. The page still changes colour with the keyboard, but the change is small. The ten finger lines keep their five hues at lower saturation and are the same in every section. `site/test/look.test.ts` still holds words at 7:1 and lines at 3:1.

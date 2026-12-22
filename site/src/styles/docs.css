@@ -1,10 +1,10 @@
 :root[data-theme="light"] {
-  --room: #fbeef1; --ink: #2b0f22; --ink-2: #4f3346; --ink-3: #6d5063;
-  --surface: #ffffff; --surface-2: #f5dfe5; --surface-3: #f1d5dc; --line: rgb(43 15 34 / 0.12); --line-2: rgb(43 15 34 / 0.24); --primary: #2b0f22; --primary-ink: #fbeef1;
+  --room: #f2efef; --ink: #231c1b; --ink-2: #443e3d; --ink-3: #605957;
+  --surface: #ffffff; --surface-2: #e2dfde; --surface-3: #d9d3d2; --line: rgb(35 28 27 / 0.12); --line-2: rgb(35 28 27 / 0.24); --primary: #231c1b; --primary-ink: #f2efef;
 }
 :root[data-theme="dark"] {
-  --room: #1e0a20; --ink: #f9eaf5; --ink-2: #dcc6d9; --ink-3: #b397b0;
-  --surface: #2c0f2f; --surface-2: #2c0f2f; --surface-3: #3b1a3e; --line: rgb(249 234 245 / 0.13); --line-2: rgb(249 234 245 / 0.26); --primary: #f9eaf5; --primary-ink: #1e0a20;
+  --room: #120f0e; --ink: #eae7e6; --ink-2: #cbc6c5; --ink-3: #9c9795;
+  --surface: #1b1615; --surface-2: #1b1615; --surface-3: #292422; --line: rgb(234 231 230 / 0.13); --line-2: rgb(234 231 230 / 0.26); --primary: #eae7e6; --primary-ink: #120f0e;
 }
 :root, :root[data-theme="light"], :root[data-theme="dark"] {
   --sl-font: "Instrument Sans";

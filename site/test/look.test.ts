@@ -5,10 +5,10 @@ import { FINGERS, around, fingerLine, rounded, strung } from "../src/keyboard/bu
 import type { Dot } from "../src/keyboard/types.ts";
 
 const css = readFileSync(join(import.meta.dir, "../src/styles/site.css"), "utf8");
-const ways = [...css.matchAll(/\[data-way="(\w+)"\] \{([^}]*)\}/g)].flatMap(([, way = "", body = ""]) => {
-  const pairs = [...body.matchAll(/--(\w+): light-dark\((#\w{6}), (#\w{6})\)/g)];
-  return [2, 3].map((side) => ({ way: `${way} ${side === 2 ? "light" : "dark"}`, colours: Object.fromEntries(pairs.map((pair) => [pair[1] ?? "", pair[side] ?? ""])) }));
-});
+const pairs = (body: string, side: number) => Object.fromEntries([...body.matchAll(/--(\w+): light-dark\((#\w{6}), (#\w{6})\)/g)].map((pair) => [pair[1] ?? "", pair[side] ?? ""]));
+const lines = /\[data-way\] \{([^}]*)\}/.exec(css)?.[1] ?? "";
+const ways = [...css.matchAll(/\[data-way="(\w+)"\] \{([^}]*)\}/g)].flatMap(([, way = "", body = ""]) => [1, 2].map((theme) => (
+  { way: `${way} ${theme === 1 ? "light" : "dark"}`, colours: pairs(lines + body, theme + 1) })));
 
 const light = (hex: string) => {
   const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255).map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
