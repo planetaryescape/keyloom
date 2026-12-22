@@ -335,7 +335,6 @@ steps.forEach((each, index) => {
 });
 for (const button of section.querySelectorAll<HTMLButtonElement>("[data-go]")) button.addEventListener("click", () => goTo(Number(button.dataset.go)));
 
-section.dataset.live = "true";
 if (HANDS.matches) {
   line.readOnly = true;
   line.tabIndex = -1;
