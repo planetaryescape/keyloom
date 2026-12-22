@@ -4065,3 +4065,9 @@ Rejected: the whole app over a fake server, at 2 MB of script against 840 KB; an
 ### D-746. The website's colours go quiet (2026-12-22)
 
 BK found D-743's colours too bright and happy. This replaces its pink, sky, butter and mint with stone, slate, sand and sage: four greys with a slight tint, near black in the dark theme. The page still changes colour with the keyboard, but the change is small. The ten finger lines keep their five hues at lower saturation and are the same in every section. `site/test/look.test.ts` still holds words at 7:1 and lines at 3:1.
+
+### D-747. A merge to `main` publishes the website (2026-12-22)
+
+BK asked for this. It replaces the part of D-740 that left publishing to someone running a command. When a change to the site, `src/` or `boards/` lands on `main`, `.github/workflows/site.yml` runs its checks, builds the site and uploads that build to the `keyloom` Pages project. A failed check publishes nothing. A newer push cancels an older run, so an old build can't replace a new one.
+
+The upload uses a Cloudflare token stored as the repository secret `CLOUDFLARE_PAGES_TOKEN`. It can edit Pages in the one account and nothing else. Pages permissions cover the whole account, so it can also change BK's other Pages sites there. `bun run deploy` in `site/` still publishes by hand.
