@@ -14,6 +14,8 @@ Six keyboards come with keyloom, and that list is a starting point. keyloom carr
 3. Confirm the keyboard, its home row and, for a ZMK shield, its controller.
 4. Put one of your configs on it, import a keymap, or start blank.
 
+keyloom draws the keys from the firmware and guesses the case. To make it look like the real thing, [give your agent this prompt and some photos](/docs/guides/draw-your-keyboard/).
+
 ## Add it from the terminal
 
 `detect` reads USB. `--search` finds a board that isn't plugged in:
@@ -86,7 +88,7 @@ Then:
 
 If you don't own the keyboard, say so in the pull request. It waits until an owner confirms it.
 
-[CONTRIBUTING.md](https://github.com/planetaryescape/keyloom/blob/main/CONTRIBUTING.md) has every field, and explains how to draw the case from photos. In Claude Code, the repository's `/add-keyboard` skill takes you through it.
+[CONTRIBUTING.md](https://github.com/planetaryescape/keyloom/blob/main/CONTRIBUTING.md) has every field. To have the case drawn from photos, [copy this prompt into your agent](/docs/guides/draw-your-keyboard/).
 
 ## Add a bootloader
 

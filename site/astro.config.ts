@@ -30,7 +30,7 @@ export default defineConfig({
           label: "Get it on the keyboard",
           items: ["docs/guides/sync", "docs/guides/flash-moonlander", "docs/guides/flash-zmk", "docs/guides/macbook", "docs/guides/bluetooth"],
         },
-        { label: "More keyboards", items: ["docs/guides/move-a-layout", "docs/guides/add-a-keyboard"] },
+        { label: "More keyboards", items: ["docs/guides/move-a-layout", "docs/guides/add-a-keyboard", "docs/guides/draw-your-keyboard"] },
         { label: "When something breaks", items: ["docs/guides/recover", "docs/guides/verify-the-desktop-app"] },
         {
           label: "Reference",
