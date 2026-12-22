@@ -184,6 +184,17 @@ describe("outline helpers", () => {
     expect(part?.d.match(/Q/g)).toHaveLength(4);
   });
 
+  test("wide rotated keys whose edge midpoint dips near the pivot fall back to a convex hull", () => {
+    const pad = 0.24;
+    const keys: GeometryKey[] = [
+      { x: 0, y: 0, w: 2, h: 1, r: 15, rx: 1, ry: -0.5 },
+      { x: 0, y: 1, w: 2, h: 1, r: 15, rx: 1, ry: -0.5 },
+    ];
+    const [part] = caseParts(keys, { left: [0, 1], right: [] }, { caseHug: pad });
+    const expected = roundedPath(convexHull(keys.flatMap((key) => rotatedCorners({ ...key, x: key.x - pad, y: key.y - pad, w: key.w + 2 * pad, h: key.h + 2 * pad }))), pad * 1.2);
+    expect(part?.d).toBe(expected);
+  });
+
   test("a genuine thumb fan keeps its curved band", async () => {
     const { board, keys } = await load("moergo/glove80");
     const thumbs = board.hands.left.filter((i: number) => keys[i]?.r !== 0);

@@ -151,6 +151,33 @@ describe("keyloom remap", () => {
     expect(got.asked.some((q) => q.includes("driver"))).toBe(false);
   });
 
+  test("guided setup skips replacing the daemon when an incompatible driver remains installed", async () => {
+    const world = (w = remapperWorld());
+    let out = "";
+    let err = "";
+    const ran: (readonly string[])[] = [];
+    const io: Io = { out: (t) => void (out += t), err: (t) => void (err += t), isTTY: true, prompt: async (q) => (q.includes("driver") ? "n" : "y") };
+    const probe: DoctorProbe = {
+      ...machine({ pkgutil: { code: 0, out: "version: 6.5.0\n" } }),
+      kanataBin: () => world.kanataBin,
+      kanataVersion: async () => "1.13.0",
+    };
+    const remapper = { ...world.over, probe };
+    const setupDeps: SetupDeps = {
+      run: async (cmd) => { ran.push(cmd); return { code: 0, out: "" }; },
+      stream: async () => ({ code: 0, aborted: false }),
+      platform: "darwin",
+      brew: () => "/opt/homebrew/bin/brew",
+      kanata: () => world.kanataBin,
+      remapper,
+    };
+    const res = await runGuidedRemapSetup({ board: MAC, io, yes: false, noRun: false, printCommand: false, over: remapper, setupDeps });
+    expect(res.applied).toBe(false);
+    expect(res.blocked?.code).toBe("driver_mismatch");
+    expect(ran.some((cmd) => cmd[0] === "osascript")).toBe(false);
+    expect(out + err).toContain("Skipped administrator setup");
+  });
+
   test("the doctor on a machine with nothing installed says what is missing and prints the root command", async () => {
     const world = (w = remapperWorld());
     const r = await cli(world, ["remap", "doctor", "--format", "json"], machine());

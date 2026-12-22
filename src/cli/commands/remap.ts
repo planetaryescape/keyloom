@@ -150,6 +150,13 @@ export async function runGuidedRemapSetup(opts: {
 
   let applied = false;
   if (!noRun && deps.platform === "darwin" && interactive) {
+    const latest = await remapperSetupStatus(board, deps);
+    const mismatch = latest.findings.find((f) => f.code === "driver_mismatch");
+    if (mismatch?.status === "fail") {
+      const reason = `Installed Karabiner VirtualHID driver is incompatible with the selected kanata (${mismatch.detail}).`;
+      io.err(`\nSkipped administrator setup: ${reason} Update kanata and the driver so they match, then run \`keyloom remap setup\` again.\n`);
+      return { plistPath: r.plistPath, kanataPath: r.kanataPath ?? null, rootCommand: r.rootCommand, blocked: { code: "driver_mismatch", reason }, applied: false };
+    }
     if (yes || await askYesNo(io, "Run this administrator setup now (opens macOS password prompt)?", true)) {
       const started = await startKanataDaemon(board, deps);
       if (started.ok) {

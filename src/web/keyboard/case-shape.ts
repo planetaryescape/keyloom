@@ -93,17 +93,31 @@ function hasColumnStagger(keys: readonly GeometryKey[]): boolean {
   return span >= 0.18 && span <= 1.25;
 }
 
+function segmentMinDist(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lenSq = dx * dx + dy * dy;
+  const t = lenSq === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+function minEdgeDistance(keys: readonly GeometryKey[], pivot: Point): number {
+  return Math.min(
+    ...keys.flatMap((key) => {
+      const corners = rotatedCorners(key);
+      return corners.map((a, i) => segmentMinDist(pivot, a, corners[(i + 1) % 4]!));
+    }),
+  );
+}
+
 function isFan(keys: readonly GeometryKey[], pad: number): boolean {
   const pivot = { x: keys[0]?.rx ?? 0, y: keys[0]?.ry ?? 0 };
-  const polar = keys.flatMap(rotatedCorners).map((p) => ({
-    r: Math.hypot(p.x - pivot.x, p.y - pivot.y),
-    a: Math.atan2(p.y - pivot.y, p.x - pivot.x),
-  }));
-  const minR = Math.min(...polar.map((p) => p.r));
-  if (minR < 0.25) return false;
-  const inner = Math.max(0.1, minR - pad);
-  const from = Math.min(...polar.map((p) => p.a)) - pad / inner;
-  const to = Math.max(...polar.map((p) => p.a)) + pad / inner;
+  const minR = minEdgeDistance(keys, pivot);
+  if (minR < Math.max(0.25, pad + 0.1)) return false;
+  const angles = keys.flatMap(rotatedCorners).map((p) => Math.atan2(p.y - pivot.y, p.x - pivot.x));
+  const inner = minR - pad;
+  const from = Math.min(...angles) - pad / inner;
+  const to = Math.max(...angles) + pad / inner;
   return to - from < Math.PI - 0.01;
 }
 
@@ -244,7 +258,7 @@ function huggedCase(keys: readonly GeometryKey[], hands: Hands, pad: number, vis
 function fanBand(fan: readonly GeometryKey[], pad: number): string {
   const pivot = { x: fan[0]?.rx ?? 0, y: fan[0]?.ry ?? 0 };
   const polar = fan.flatMap(rotatedCorners).map((p) => ({ r: Math.hypot(p.x - pivot.x, p.y - pivot.y), a: Math.atan2(p.y - pivot.y, p.x - pivot.x) }));
-  const inner = Math.max(0.1, Math.min(...polar.map((p) => p.r)) - pad);
+  const inner = Math.max(0.1, minEdgeDistance(fan, pivot) - pad);
   const outer = Math.max(...polar.map((p) => p.r)) + pad;
   // The pad along the arc is measured on the inner edge, so the band's ends clear the keys there too.
   const from = Math.min(...polar.map((p) => p.a)) - pad / inner;

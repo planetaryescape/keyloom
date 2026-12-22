@@ -66,7 +66,10 @@ pub fn earlier_cli_on_path(dest: &Path, target: &Path, path_env: &str) -> Option
             return None;
         }
         let candidate = Path::new(entry).join("keyloom");
-        if is_executable_file(&candidate) && !same_cli(&candidate, dest) && !same_cli(&candidate, target) {
+        if is_executable_file(&candidate) {
+            if same_cli(&candidate, dest) || same_cli(&candidate, target) {
+                return None;
+            }
             return Some(candidate);
         }
     }
@@ -296,6 +299,18 @@ mod tests {
             std::fs::set_permissions(&app_bin, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
         assert_eq!(path_advice(&dest, &app_bin, Some(&path_with_second)), "Open a new terminal and run `keyloom`.");
+
+        let middle = root.join("middle");
+        std::fs::create_dir_all(&middle).unwrap();
+        let other = middle.join("keyloom");
+        std::fs::write(&other, b"#!/bin/sh\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&other, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let alias_first_path = format!("{}:{}:{}", first.display(), middle.display(), second.display());
+        assert_eq!(path_advice(&dest, &app_bin, Some(&alias_first_path)), "Open a new terminal and run `keyloom`.");
 
         let _ = std::fs::remove_dir_all(&root);
     }
