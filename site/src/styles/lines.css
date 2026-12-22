@@ -1,0 +1,52 @@
+.line-board { display: block; width: 100%; height: auto; overflow: visible; }
+.line-board path, .board .keyboard-case path {
+  fill: var(--room); stroke: var(--stroke); stroke-width: var(--pen); stroke-linejoin: round; vector-effect: non-scaling-stroke;
+}
+.line-board .line-dish, .line-board .line-fine, .board .keyboard-case .line-fine { fill: none; stroke: var(--stroke-2); stroke-width: 1px; }
+.line-board .line-solid, .board .keyboard-case .line-solid { fill: var(--stroke); }
+.line-board .line-lead { fill: none; stroke: var(--ink); }
+.line-board .line-mark { fill: var(--ink); stroke: var(--ink); }
+.line-text { fill: var(--room); font-size: 0.62px; font-weight: 700; text-anchor: middle; }
+.wall .line-board path { stroke-width: 1.1px; }
+
+.board .keyboard-case { filter: none; }
+.board .cap, .board .cap[data-shaped="true"] { filter: none; color: var(--ink); }
+.board .cap .cap-body, .board .keyboard[data-surface="deck"] .cap-body {
+  --key-radius: calc(var(--u) * 0.13);
+  background: var(--room); box-shadow: inset 0 0 0 var(--pen) var(--line-key, var(--stroke)); transition: transform 160ms var(--ease-out), background 200ms;
+}
+.board .cap .cap-top { background: none; box-shadow: inset 0 0 0 1px var(--line-dish, var(--stroke-2)); }
+.board .cap .cap-top::after { display: none; }
+.board .keyboard:not([data-surface="deck"]) .cap:not([data-shaped="true"]) :is(.cap-top, .cap-face) { bottom: calc(var(--u) * 0.27); }
+.board .keyboard:not([data-surface="deck"]) .cap .cap-front { bottom: calc(var(--u) * 0.06); }
+.board .cap-outline { width: 100%; height: 100%; }
+.board .keyboard[data-surface="deck"] .cap-top { box-shadow: none; }
+.board .keyboard[data-surface="deck"] button.cap { --ink: inherit; --ink-2: inherit; --ink-3: inherit; --pending: inherit; --pending-ink: inherit; }
+.board .cap .cap-tap, .board .cap[data-keycap="red"] .cap-tap { color: var(--ink); }
+.board .cap .cap-front, .board .cap .cap-corner, .board .cap[data-keycap="red"] .cap-front { color: var(--ink-2); }
+.board .cap[data-shaped="true"] .cap-body { box-shadow: none; }
+.board .cap[data-shaped="true"] .cap-top { background: none; box-shadow: none; }
+.board .cap[data-shaped="true"] .cap-outline path { stroke: var(--line-key, var(--stroke)); stroke-width: var(--pen); vector-effect: non-scaling-stroke; }
+
+.board button.cap[data-pending="true"] { --line-key: var(--pending); --line-dish: var(--pending); --pen: 2px; }
+.board button.cap[data-pending="true"] .cap-body { box-shadow: inset 0 0 0 var(--pen) var(--pending); }
+.board button.cap[data-pending="true"] .cap-front { color: var(--pending-ink); }
+.board button.cap[data-verified="true"] { --line-key: var(--ok); --line-dish: var(--ok); }
+.board button.cap[data-found="true"] .cap-body { background: var(--ink); box-shadow: none; animation: none; }
+.board button.cap[data-found="true"] .cap-top { box-shadow: none; }
+.board button.cap[data-found="true"] :is(.cap-tap, .cap-front, .cap-corner) { color: var(--room); }
+.board .keyboard[data-surface="deck"] .cap .cap-front { color: var(--ink-2); }
+
+.board .key-signal {
+  --signal: var(--pending); --drawn: 0.07;
+  position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none;
+  fill: none; stroke: var(--signal); stroke-width: 4px; stroke-dasharray: var(--drawn) calc(0.25 - var(--drawn)); stroke-dashoffset: calc(0.028 + var(--drawn) / 2);
+}
+.board .key-signal rect { rx: var(--key-radius); }
+.board .key-signal[data-step="restarting"] { --drawn: 0.13; }
+.board .key-signal[data-step="writing"] { --drawn: 0.195; }
+.board .key-signal[data-step="verifying"] { --drawn: 0.23; }
+.board .key-signal[data-step="confirmed"] { --signal: var(--ok); --drawn: 0.25; }
+@media (prefers-reduced-motion: no-preference) {
+  .board .key-signal { transition: stroke 160ms ease-out, stroke-dasharray 230ms var(--ease-out), stroke-dashoffset 230ms var(--ease-out); }
+}

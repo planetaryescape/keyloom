@@ -3999,3 +3999,15 @@ keyloom.planetaryescape.xyz has a landing page and a Starlight docs site at `/do
 The boards on the landing page are the app's own `Keyboard` component rendered to static markup from the published fixtures, and the CLI reference comes from the CLI's help. `bun run check:generated` regenerates both and fails when the committed files differ. `.github/workflows/site.yml` runs it with the type check and the build.
 
 `bun run deploy` in `site/` builds and uploads to the `keyloom` Pages project. Set `CLOUDFLARE_ACCOUNT_ID` first, because the login can see more than one account. The upload uses Wrangler: `cf` made the project, the domain and the DNS record, but `cf pages deploy` refuses with "Legacy Pages is not supported" and sends you to Workers. BK's other sites are on Pages, so this one is too. CI does not deploy, because that needs a Cloudflare token in the repository's secrets, and BK has not decided on one. Rejected: a separate repository, where the generated reference would drift from the CLI, and a static copy of the docs in `docs/`, which is written for contributors.
+
+### D-741. The website draws its keyboards in line and shows no product photos (2026-12-22)
+
+BK asked whether the site could legally show pictures of Moonlanders and Glove80s. The photos on the first version were restaged from other people's product shots, and nothing recorded permission to use them. The site now has none. Naming a keyboard that keyloom works with stays, with the note in the footer that keyloom isn't affiliated with its maker. This lowers the risk; it is not legal advice.
+
+Every keyboard on the landing page is a line drawing made from keyloom's own board data: one pen weight, a fainter line for detail, and colour only for amber (not on the keyboard yet) and green (on it). `site/scripts/line-art.ts` turns a board's geometry and the app's `caseParts` into SVG, so a new board gets a drawing without anyone drawing it. The large boards keep the app's real legends and take the same line style from `site/src/styles/lines.css`. The panels, code boxes and paperclip use the same line. The app keeps its own look (D-260), and the docs still show real screenshots of it.
+
+The wall of other keyboards comes from `previewKeyboard`, the path the app uses for a keyboard it hasn't met. `bun run gen:roster` in `site/` reads the pinned firmware trees and saves the geometry in `site/src/roster.json`, so the normal `gen` and CI need no network. The page says that these are drawn and not flashed. Boards whose guessed outline is wrong, such as the one-piece Atreus drawn as two halves, are left out.
+
+The film used the same photos from 0.63 to 11.88 seconds. The site's copy has those shots redrawn in line over the original voice and captions. The film project outside this repository still has the photos.
+
+The page now opens with "The last keyboard configurator you'll ever need", the line the film ends on. Rejected: asking each maker for permission, which needs an answer per board, and generated photos, which would still copy the products' look.

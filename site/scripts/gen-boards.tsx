@@ -7,8 +7,11 @@ import { applyOps } from "../../src/layout/apply-ops.ts";
 import { describeKey } from "../../src/layout/describe.ts";
 import type { Layout } from "../../src/layout/schema.ts";
 import { Keyboard } from "../../src/web/keyboard/Keyboard.tsx";
+import { caseParts } from "../../src/web/keyboard/case-shape.ts";
 import { applyDisplayRotation } from "../../src/web/keyboard/geometry.ts";
+import roster from "../src/roster.json";
 import { writeSite } from "./generated.ts";
+import { caseLines, drawLines, parted } from "./line-art.ts";
 
 const UNIT = 58;
 const NONE: ReadonlySet<number> = new Set();
@@ -25,6 +28,8 @@ const ARROWS: ChangeOp[] = [
   { op: "setBinding", at: { layerId: BASE, position: 61 }, binding: { kind: "holdTap", tap: { code: "SPACE" }, hold: { layerId: "arrows" }, profileId: "layer-tap" } },
 ];
 const BACKSPACE: ChangeOp[] = [{ op: "swapTaps", a: { layerId: BASE, position: 28 }, b: { layerId: BASE, position: 70 } }];
+
+const FRAME = { width: 20.4, height: 10.2 };
 
 const HOME_ROW = { A: "LCTL", S: "LALT", D: "LGUI", F: "LSFT", J: "RSFT", K: "RGUI", L: "RALT", SEMICOLON: "RCTL" } as const;
 
@@ -76,7 +81,7 @@ function draw(layout: Layout, boardId: string, layerIndex = 0): Drawn {
   );
   const size = markup.match(/width:([\d.]+)px;height:([\d.]+)px/);
   if (size === null) throw new Error(`could not find the size of ${boardId}`);
-  const html = scalable(markup).replaceAll("_R_", `${boardId.replace(/\W/g, "-")}_`);
+  const html = outlined(scalable(markup), caseLines(caseParts(keys, definition.hands, definition.display)));
   const caps = [...html.matchAll(/<button\b[\s\S]*?<\/button>/g)].map((match) => match[0]);
   if (caps.length !== keys.length) throw new Error(`${boardId}: drew ${caps.length} caps for ${keys.length} keys`);
   return { width: Number(size[1]), height: Number(size[2]), html, caps };
@@ -89,6 +94,24 @@ function scalable(markup: string): string {
     .replace(/style="([^"]*)"/g, (_all, style: string) =>
       `style="${style.replace(/(-?[\d.]+)px/g, (_px, value: string) => `calc(var(--k)*${round(Number(value))})`)}"`)
     .replace(/<button\b[^>]*>/g, (tag) => tag.replace(/ (?:tabindex|aria-label|aria-pressed|aria-describedby|title)="[^"]*"/gi, "").replace("<button", '<button tabindex="-1"'));
+}
+
+function outlined(markup: string, lines: string): string {
+  const bare = markup.replace(/<span class="keyboard-(?:contact|glow)"[^>]*><\/span>/g, "").replaceAll('<span class="cap-seat" aria-hidden="true"></span>', "");
+  const html = bare.replace(/(<svg class="keyboard-case"[^>]*>)[\s\S]*?<\/svg>/, (_all, open: string) => `${open}${lines}</svg>`);
+  if (html === bare) throw new Error("the app's board has no case to draw");
+  return html;
+}
+
+function boardLines(boardId: string, options: Parameters<typeof drawLines>[1]) {
+  const { definition, geometry } = showBoard(boardId);
+  return drawLines({ keys: geometry.keys, hands: definition.hands, display: definition.display }, options);
+}
+
+function keyFor(layout: Layout, code: string): number {
+  const position = layout.layers[0]?.bindings.findIndex((binding) => (binding.kind === "holdTap" && "code" in binding.tap ? binding.tap.code : binding.kind === "key" ? binding.code : null) === code) ?? -1;
+  if (position === -1) throw new Error(`the layout has no ${code}`);
+  return position;
 }
 
 function changed(app: App, layoutId: string, ops: ChangeOp[]): Layout {
@@ -145,7 +168,16 @@ try {
     if (match === null) throw new Error(`${name}: no hold-tap for S in ${file}`);
     return [name, { file, text: match[0].trim() }];
   })));
-  writeSite("src/generated/boards.json", `${JSON.stringify({ boards: Object.fromEntries(boards), demos, copies: Object.fromEntries(copies), sources })}\n`);
+  const callouts = Object.fromEntries(([["moonlander", "zsa/moonlander"], ["glove80", "moergo/glove80"], ["macbook", "apple/macbook-ansi"]] as const).map(([name, boardId]) => {
+    const layout = getLayout(app, configs.get(name) ?? "").document;
+    return [name, boardLines(boardId, { mark: { position: keyFor(layout, "S"), text: "S" }, frame: FRAME })];
+  }));
+  const wall = [
+    { name: "Corne Choc Pro", ...boardLines("keebart/corne-choc-pro-bt", { dishes: false }) },
+    { name: "Ploopy A+", ...boardLines("ploopy/aplus", { dishes: false }) },
+    ...roster.map(({ name, keys, hands }) => ({ name, ...drawLines(parted({ keys, hands }), { dishes: false }) })),
+  ];
+  writeSite("src/generated/boards.json", `${JSON.stringify({ boards: Object.fromEntries(boards), demos, copies: Object.fromEntries(copies), sources, callouts, wall })}\n`);
   console.log(sources);
   for (const [name, board] of boards) console.log(name, board.width, board.height, `${Math.round(board.html.length / 1024)} KB`);
 } finally {
