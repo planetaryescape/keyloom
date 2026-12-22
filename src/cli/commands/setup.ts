@@ -1,7 +1,6 @@
 import type { Command } from "commander";
 import {
   type HandsFreeOverrides,
-  type KeyProvider,
   type SetupDeps,
   dockerReadiness,
   listBoardDefinitions,
@@ -10,7 +9,6 @@ import {
   providerStatus,
   realSetupDeps,
   remapperSetupStatus,
-  saveProviderKey,
   startDocker,
 } from "../../app/index.ts";
 import type { CliContext } from "./context.ts";
@@ -127,24 +125,12 @@ export function registerSetupCommand(program: Command, deps: SetupCommandDeps): 
         if (providers.active) {
           io.out(`   Ready: ${providers.active.provider} (${providers.active.model}).\n\n`);
         } else {
-          io.out("   No AI model is connected yet. You can still edit keys by hand without one.\n");
-          io.out("   1. Anthropic API key\n   2. OpenRouter API key\n   3. Skip for now\n");
-          const choice = await askLine(io, "Choose a number [3]: ");
-          const keyProvider: KeyProvider | null = choice === "1" ? "anthropic" : choice === "2" ? "openrouter" : null;
-          if (keyProvider !== null) {
-            const pasted = await askLine(io, `Paste your ${keyProvider} API key: `);
-            if (pasted !== "") {
-              try {
-                const saved = await withApp((app) => saveProviderKey(app.dataDir, keyProvider, pasted));
-                providers = saved.status;
-                io.out(`   Saved ${keyProvider} key.\n\n`);
-              } catch (err) {
-                io.err(`   Could not save key: ${err instanceof Error ? err.message : String(err)}\n\n`);
-              }
-            }
-          } else {
-            io.out("   Skipped. Run `keyloom provider status` or open Settings in the app anytime.\n\n");
-          }
+          io.out("   No AI model is connected yet. You can edit keys by hand without one.\n");
+          io.out("   To connect one without echoing your key to the terminal:\n");
+          io.out("     Anthropic:   pbpaste | keyloom provider key set anthropic\n");
+          io.out("     OpenRouter:  pbpaste | keyloom provider key set openrouter\n");
+          io.out("     ChatGPT:     codex login\n");
+          io.out("   Or configure any provider in the app under Settings.\n\n");
         }
 
         io.out("Setup complete. Run `keyloom web` to open the editor.\n");

@@ -48,7 +48,7 @@ export async function runGuidedRemapSetup(opts: {
   const interactive = (io.isTTY && io.prompt !== undefined) || yes;
 
   if (!printCommand && !noRun && deps.platform === "darwin" && interactive) {
-    const status = await remapperSetupStatus(board, deps);
+    let status = await remapperSetupStatus(board, deps);
     const find = (code: string) => status.findings.find((f) => f.code === code);
     const kanataMissing = find("kanata_missing");
     const kanataVersion = find("kanata_version");
@@ -70,7 +70,10 @@ export async function runGuidedRemapSetup(opts: {
           const controller = new AbortController();
           const res = await installKanata(deps, action, { signal: controller.signal, onLine: (l) => io.err(`${l}\n`) });
           if (!res.ok) io.err(`warning: ${res.reason}\n`);
-          else io.out(`kanata ${status.kanata.wanted} is ready.\n`);
+          else {
+            io.out(`kanata ${status.kanata.wanted} is ready.\n`);
+            status = await remapperSetupStatus(board, deps);
+          }
         }
       }
     }

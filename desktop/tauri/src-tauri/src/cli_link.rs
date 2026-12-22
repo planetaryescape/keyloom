@@ -81,10 +81,7 @@ pub fn install_from_menu(app: &AppHandle) -> bool {
         menu_bar::notify(app, "Could not install command-line tool", "Bundled keyloom binary was not found in this app.");
         return false;
     };
-    let path_env = crate::login_path::resolve()
-        .path
-        .or_else(|| std::env::var("PATH").ok())
-        .unwrap_or_default();
+    let path_env = crate::login_path::resolve().path;
     match install_symlink(&dest, &target, &path_env) {
         LinkOutcome::Linked { dest, on_path, .. } => {
             log::say(app, &format!("linked CLI at {}", dest.display()));

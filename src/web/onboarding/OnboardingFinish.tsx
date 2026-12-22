@@ -168,7 +168,7 @@ export function OnboardingFinish({ token, boardId, boardName, firmware, sync, on
 
             <div className="onboarding-finish-section">
               {provider.status && !provider.failed ? (
-                provider.status.active ? (
+                provider.status.active && provider.status.providers.some((p) => p.id === provider.status?.active?.provider && p.ready) ? (
                   <div className="onboarding-status-row">
                     <CircleCheck size={16} className="onboarding-status-ok" aria-hidden="true" />
                     <div className="onboarding-status-body">

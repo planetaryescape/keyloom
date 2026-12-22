@@ -156,7 +156,7 @@ export function registerKeyboardCommands(program: Command, deps: KeyboardCommand
       print(io, format(), {
         json: { added: true, board_id: out.boardId, name: out.name, firmware: preview.firmware, key_count: preview.keyCount, home_row: out.derived.homeRow, warnings: out.warnings },
         ids: [out.boardId],
-        table: quiet() ? out.boardId : `added ${out.boardId} (${out.name}, ${preview.keyCount} keys, ${preview.firmware.toUpperCase()})\nnext: open keyloom web or run \`keyloom config new --board ${out.boardId} --from blank\``,
+        table: quiet() ? out.boardId : `added ${out.boardId} (${out.name}, ${preview.keyCount} keys, ${preview.firmware.toUpperCase()})\nnext: open keyloom web or run \`keyloom config new --board ${out.boardId} --blank "${out.name} blank"\``,
       });
     });
 

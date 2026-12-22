@@ -1,5 +1,5 @@
 import { ArrowLeft, LoaderCircle, Upload } from "lucide-react";
-import { useId, useState, type ChangeEvent, type DragEvent } from "react";
+import { useId, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import type { LocalFilePreviewResponse } from "../../api/keyboards.ts";
 import { isOnePiece } from "../../boards/one-piece.ts";
 import { ApiError } from "../api.ts";
@@ -16,6 +16,8 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
 }) {
   const fileId = useId();
   const nameId = useId();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const requestSeq = useRef(0);
   const [file, setFile] = useState<{ filename: string; content: string } | null>(null);
   const [preview, setPreview] = useState<LocalFilePreviewResponse | null>(null);
   const [name, setName] = useState("");
@@ -23,13 +25,16 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
   const [layout, setLayout] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [collision, setCollision] = useState<string | null>(null);
   const [half, setHalf] = useState<"left" | "right">("left");
   const [dragging, setDragging] = useState(false);
   const phone = useMediaQuery(PHONE);
 
   const loadPreview = async (nextFile: { filename: string; content: string }, opts: { name?: string; homeRow?: number; layout?: string } = {}) => {
+    const seq = ++requestSeq.current;
     setBusy(true);
     setProblem(null);
+    setCollision(null);
     try {
       const res = await previewLocalBoardFile(token, {
         filename: nextFile.filename,
@@ -38,15 +43,18 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
         ...(opts.homeRow ? { homeRow: opts.homeRow } : {}),
         ...(opts.layout ? { layout: opts.layout } : {}),
       });
+      if (seq !== requestSeq.current) return;
       setFile(nextFile);
       setPreview(res);
       setName(opts.name ?? res.name);
       setHomeRow(opts.homeRow ?? res.guessedHomeRow);
       setLayout(res.layout);
     } catch (err) {
+      if (seq !== requestSeq.current) return;
+      setPreview(null);
       setProblem(err instanceof ApiError ? err.message : err instanceof Error ? err.message : "Could not read this layout file.");
     } finally {
-      setBusy(false);
+      if (seq === requestSeq.current) setBusy(false);
     }
   };
 
@@ -60,16 +68,17 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
     void readSelected(event.target.files?.[0]);
   };
 
-  const onDrop = (event: DragEvent<HTMLLabelElement>) => {
+  const onDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setDragging(false);
     void readSelected(event.dataTransfer.files[0]);
   };
 
-  const saveBoard = async () => {
+  const saveBoard = async (force: boolean) => {
     if (!file || !preview) return;
     setBusy(true);
     setProblem(null);
+    setCollision(null);
     try {
       const added = await addLocalBoardFile(token, {
         filename: file.filename,
@@ -77,11 +86,15 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
         homeRow: homeRow ?? preview.guessedHomeRow,
         ...(name.trim() ? { name: name.trim() } : {}),
         ...(layout ? { layout } : {}),
-        force: true,
+        ...(force ? { force: true } : {}),
       });
       onAdded({ id: added.boardId, name: added.name });
     } catch (err) {
-      setProblem(err instanceof ApiError ? err.message : err instanceof Error ? err.message : "Could not save this keyboard.");
+      if (err instanceof ApiError && err.code === "board_known") {
+        setCollision(err.message);
+      } else {
+        setProblem(err instanceof ApiError ? err.message : err instanceof Error ? err.message : "Could not save this keyboard.");
+      }
     } finally {
       setBusy(false);
     }
@@ -111,19 +124,21 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
           <p className="nb-lead">
             Drop a QMK <code>info.json</code> or <code>keyboard.json</code>, or a ZMK physical layout file (<code>.dtsi</code>, <code>.overlay</code>, or <code>.keymap</code>). keyloom reads the key coordinates and builds a clean, sculpted keyboard graphic automatically.
           </p>
-          <label
-            htmlFor={fileId}
+          <div
             className="local-board-drop"
             data-dragging={dragging || undefined}
             onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
           >
-            <input id={fileId} type="file" accept=".json,.dtsi,.dts,.overlay,.keymap" onChange={onFileChange} hidden />
+            <input ref={fileInputRef} id={fileId} className="sr-only" type="file" accept=".json,.dtsi,.dts,.overlay,.keymap" onChange={onFileChange} />
             {busy ? <LoaderCircle size={18} className="spin" aria-hidden="true" /> : <Upload size={18} aria-hidden="true" />}
-            <span>{busy ? "Reading key layout…" : "Drop a layout file here, or click to choose one"}</span>
+            <span>{busy ? "Reading key layout…" : "Drop a layout file here"}</span>
+            <button type="button" className="sheet-action" disabled={busy} onClick={() => fileInputRef.current?.click()}>
+              Choose a file
+            </button>
             <small>QMK info.json / keyboard.json · ZMK physical layout (.dtsi, .overlay, .keymap)</small>
-          </label>
+          </div>
           {problem ? <p className="sync-setup-problem" role="alert">{problem}</p> : null}
         </section>
       ) : (
@@ -155,7 +170,7 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
               <p className="nb-lead">{preview.keyCount} keys · {preview.firmware.toUpperCase()} · Click any key on the preview to pick its row as the home row.</p>
               <div className="local-board-fields">
                 <label htmlFor={nameId}>Keyboard name</label>
-                <input id={nameId} className="nb-blank-input" value={name} onChange={(e) => setName(e.target.value)} />
+                <input id={nameId} className="nb-blank-input" value={name} onChange={(e) => { setName(e.target.value); setCollision(null); }} />
                 {preview.layouts.length > 1 ? (
                   <>
                     <label>Layout variant</label>
@@ -177,11 +192,19 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
                 <p className="nb-note">Home row: row {homeRow ?? preview.guessedHomeRow} of {preview.rows.length}.</p>
               </div>
               {problem ? <p className="sync-setup-problem" role="alert">{problem}</p> : null}
+              {collision ? (
+                <div className="sync-setup-problem" role="alert">
+                  <p>{collision}</p>
+                  <button type="button" className="sheet-action" disabled={busy} onClick={() => void saveBoard(true)}>
+                    Replace existing board
+                  </button>
+                </div>
+              ) : null}
               <div className="local-board-actions">
-                <button type="button" className="sheet-action" disabled={busy} onClick={() => { setPreview(null); setFile(null); setProblem(null); }}>
+                <button type="button" className="sheet-action" disabled={busy} onClick={() => { setPreview(null); setFile(null); setProblem(null); setCollision(null); }}>
                   Choose another file
                 </button>
-                <button type="button" className="bar-apply" disabled={busy} onClick={() => void saveBoard()}>
+                <button type="button" className="bar-apply" disabled={busy} onClick={() => void saveBoard(false)}>
                   {busy ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : null}
                   Add keyboard
                 </button>

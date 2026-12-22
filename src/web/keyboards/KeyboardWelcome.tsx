@@ -44,7 +44,8 @@ export function KeyboardWelcome({ token, choices, boardsRead = "ready", boardsFa
   /** App's memory of the cards already shown or put off, so the editor doesn't open them again (R10-08). */
   cardMemory?: CardMemory | undefined;
 }) {
-  const flow = useNewKeyboard(token, sync.newKeyboards, sync.setupBoards, onBoardAdded, { memory: cardMemory });
+  const [importingLocalFile, setImportingLocalFile] = useState(false);
+  const flow = useNewKeyboard(token, sync.newKeyboards, sync.setupBoards, onBoardAdded, { memory: cardMemory, hold: importingLocalFile });
   const chooseKnown = flow.chooseKnown;
   // The import screen, at one board's card when it opened from that board's setup (R7-13), or at every card.
   const [importing, setImporting] = useState<{ board: string | null } | null>(null);
@@ -60,7 +61,6 @@ export function KeyboardWelcome({ token, choices, boardsRead = "ready", boardsFa
   const [query, setQuery] = useState("");
   const [half, setHalf] = useState<"left" | "right">("left");
   const [firmwareSearch, setFirmwareSearch] = useState(false);
-  const [importingLocalFile, setImportingLocalFile] = useState(false);
   const [collection, setCollection] = useState<CollectionKeyboard[] | null>(null);
   // Kept whole, so a failure no screen planned for offers Restart keyloom, not a Try again that fails the same way (R9-05).
   const [collectionProblem, setCollectionProblem] = useState<PageFailure | null>(null);

@@ -87,6 +87,7 @@ export function App({ token }: { token: string }) {
   const [adding, setAdding] = useState(false);
   // A first-run import whose card still has the Karabiner edit or warnings to show (R11-01): the welcome stays up though a layout now exists.
   const [importHold, setImportHold] = useState(false);
+  const startedEmpty = useRef(false);
   const [onboardingLayoutId, setOnboardingLayoutId] = useState<string | null>(null);
   const [showFirstHint, setShowFirstHint] = useState(false);
   // Bumping this refetches the list; it backs the "Check again" and "Try again" buttons.
@@ -238,6 +239,7 @@ export function App({ token }: { token: string }) {
       </Shell>
     );
   }
+  if (layouts.length === 0) startedEmpty.current = true;
   if (layouts.length === 0 || adding || importHold) {
     return wrap(
       <Shell menu={{ ...controls, layouts, selectedId: selectedId ?? "", boardChoices, onSelect: (id) => { setSelectedId(id); setAdding(false); setImportHold(false); }, onImport: openImport }}>
@@ -246,7 +248,8 @@ export function App({ token }: { token: string }) {
           boardName: boardChoices.find((b) => b.id === layout.boardId)?.name ?? layout.boardId, note: null }))}
           onImportHold={setImportHold}
           onMade={(id, { proposals = false, review = false } = {}) => {
-            const startGuide = shouldStartOnboarding(layouts.length);
+            const startGuide = shouldStartOnboarding(startedEmpty.current ? 0 : layouts.length);
+            startedEmpty.current = false;
             setAdding(false);
             setImportHold(false);
             setImporting(false);
