@@ -1,5 +1,7 @@
 # 27: Board review
 
+Source update, 2026-12-21. Local checks also report missing letters and essential keys (D-737), and give three ergonomic hints from estimated letter frequencies: a shortcut that needs one finger twice, pinkies at 22% or more, and same-finger letter pairs at 9% or more (D-738). A full review can move to another ready provider after a limit (D-739).
+
 Source update, 2026-12-20. A layer without a direct return key can still have a [two-key way back](#return-to-base-with-two-keys). Ask and Review use the same check (D-733).
 
 Source update, 2026-12-20. A home-row warning can offer a [local preview and save](#keep-quick-rolls-as-letters). Review contract 3 rechecks which ZMK profiles decide a hold on press (D-727).

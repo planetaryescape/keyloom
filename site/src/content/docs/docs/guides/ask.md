@@ -45,9 +45,11 @@ Give a reason and keyloom keeps it with the change: "Keep Escape on the thumb, I
 keyloom decisions list "My Moonlander"
 ```
 
+You can [correct or retire anything it remembers](/docs/guides/decisions/).
+
 ## Find a key without asking a model
 
-The same box finds keys and commands on your computer. Type `escape` to see where Escape is, or `typing lab` to open the lab.
+The same box finds keys and commands on your computer. Type `escape` to see where Escape is, `typing lab` to open the lab, or `heatmap` to see which keys a layer uses most.
 
 ## Ask from the terminal
 
@@ -66,4 +68,4 @@ keyloom change apply <change-set-id>
 
 ## What leaves your computer
 
-Your messages, the layouts and board descriptions it reads, and the decisions you recorded go to the provider you picked. Typing recordings don't. See [Privacy](/docs/reference/privacy/).
+Your messages, the layouts and board descriptions it reads, and the decisions you recorded go to the provider you picked. If it reaches a limit, a new conversation can move to another provider you set up, unless you [keep every message on one](/docs/guides/connect-a-model/#keep-every-message-on-one-provider). Typing recordings never go to a model. See [Privacy](/docs/reference/privacy/).

@@ -1,10 +1,10 @@
 # Ask the agent to open a view
 
-Open History, the typing lab, Decisions or settings from the conversation on your current config. This capability shipped in v0.66.0. It opens an existing view; it does not start recording, save settings, apply changes or control hardware.
+Open History, the typing lab, Decisions, settings or Board review from the conversation on your current config. This capability shipped in v0.66.0, and Board review joined it in v0.96.0. It opens an existing view; it does not start recording, save settings, apply changes or control hardware.
 
 ## Open a panel without sending a message
 
-Wait for the reply to finish and clear the key selection. Use the open conversation input. If the conversation is closed, press `⌘K` to open it. Type `review`, `proposals`, `settings`, `history`, `library` or `combos`, then inspect the highlighted row. If another config has that name, it takes priority. Use the arrow keys to select the local action. Press Enter only when that action is highlighted. If no action appears, Enter can send your text to the model. Press Escape to close Proposals.
+Wait for the reply to finish and clear the key selection. Use the open conversation input. If the conversation is closed, press `⌘K` to open it. Type `review`, `proposals`, `settings`, `history`, `library`, `combos` or `heatmap`, then inspect the highlighted row. If another config has that name, it takes priority. Use the arrow keys to select the local action. Press Enter only when that action is highlighted. If no action appears, Enter can send your text to the model. Press Escape to close Proposals.
 
 On QMK and ZMK boards, `typing lab` selects the lab. Add a question mark and `Typing lab?` selects `Ask keyloom`. Type `Watch me type and suggest improvements` to choose an exercise. Recording starts only when you select **Start listening**.
 
@@ -25,6 +25,7 @@ Use the web or desktop app with an existing config and a configured [AI provider
    | `Open the typing lab` | The lab screen on supported boards, without starting a recording |
    | `Show my Decisions` | The conversation column's Decisions view |
    | `Open settings` | The existing settings panel, without saving anything |
+   | `Open the board review` | The review of the current config, without starting a full review |
 
 3. If command suggestions appear, choose `Ask keyloom` to send the words to the agent. Pressing Enter on a highlighted local command runs that command instead; it does not test the agent tool.
 4. Keep this window focused while the request runs. Reopen the conversation if the destination replaces it to read the result.

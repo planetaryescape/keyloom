@@ -16,7 +16,7 @@ Open **Settings → Agent for new conversations** and choose a provider. You nee
 | OpenRouter | An API key |
 | OpenAI compatible | The URL of a server you trust, and a model on it that supports function calls |
 
-If you don't choose, keyloom uses the first of Anthropic, OpenRouter and Codex that is ready.
+If you don't choose, keyloom uses the first of Anthropic, OpenRouter and Codex that is ready. When a provider reaches a limit, a new conversation [can move to another one](#keep-every-message-on-one-provider).
 
 ### Codex
 
@@ -59,12 +59,33 @@ keyloom provider status
 ```text
 Active provider: codex (model: gpt-6.1-sol, effort: medium)
 
+Available providers:
 PROVIDER    STATUS       DEFAULT MODEL              SETUP / CREDENTIAL
 anthropic   needs setup  claude-opus-5-5            Save a key with `keyloom provider key set anthropic`, ...
+openrouter  needs setup  anthropic/claude-opus-5.5  Save a key with `keyloom provider key set openrouter`, ...
 codex       ready        gpt-6.1-sol                Codex
+openai      needs setup  gpt-4.1-mini               Choose a Chat Completions base URL and model in Settings.
 ```
 
 This spends no tokens. Your first message is the real test.
+
+## Keep every message on one provider
+
+Name the provider where you start keyloom:
+
+```sh
+KEYLOOM_PROVIDER=anthropic keyloom serve
+```
+
+Without that, keyloom 0.98.0 and later can use a second provider you have set up. It does this when the first one is out of credits or over a usage or rate limit. The order is Anthropic, OpenRouter, Codex, then your own server, and it skips any that aren't ready. This applies to the first message of a new conversation and to a full Board Review. The choice you save in Settings doesn't prevent it.
+
+A conversation you already started stays with its first provider and shows you the limit. That includes one whose first answer came from a second provider: its next message can stop at the limit. Choose **New conversation** to go on.
+
+For one message from the terminal, `--provider` does the same as the variable:
+
+```sh
+keyloom chat "My Moonlander" "What does the key next to Enter do?" --provider anthropic
+```
 
 ## Change provider later
 

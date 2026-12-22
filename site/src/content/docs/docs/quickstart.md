@@ -69,6 +69,7 @@ You do that by hand once, because the firmware on your keyboard isn't keyloom's 
 
 - [Flash a Moonlander](/docs/guides/flash-moonlander/)
 - [Flash a Glove80 or a Corne](/docs/guides/flash-zmk/)
+- [Flash a Ploopy A+](/docs/guides/flash-ploopy/). You put this one in its bootloader every time.
 
 **MacBook.** There is nothing to flash. [Set up kanata](/docs/guides/macbook/) once, then **Apply** changes the keys.
 

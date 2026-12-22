@@ -50,7 +50,7 @@ If a layer's own key has no place, keyloom also makes a second proposal that giv
 
 | From | On a board without it |
 |---|---|
-| Per-key colours | Left out. Only the Moonlander has them in keyloom today. |
+| Per-key colours | Left out. The Moonlander and the Keebart Corne have them, so a copy between those two keeps them. |
 | Firmware code for one maker's board | Translated when keyloom knows what it does. If not, it is left off and listed. |
 | Bluetooth keys | Left off on a board with no Bluetooth |
 | Hold timings | Taken from the new board's own settings. Tune them there. |

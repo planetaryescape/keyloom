@@ -12,6 +12,8 @@ Source update, 2026-11-01: encoder edits use the same checked proposals as key e
 
 Status update, 2026-11-11 (D-517): a run the provider fails after acceptance saves `failure: { code, message }` on its presentation, so a watched or reopened run shows the same reason and buttons as a streamed failure. A prompt too long for the model is `context_full`.
 
+Status update, 2026-12-20: `open_view` also opens Board review, since v0.96.0 (D-737).
+
 Status update, 2026-11-01: D-469 adds `open_view` for four existing views. App/CLI tests and CI pass. BK approved release with independent review and Computer Use/visual checks waived, not passed; [evidence and limits](../research/ui-audit/d-open-view/README.md).
 
 Revision, 2026-10-29: D-452 replaced D-020's alternatives. `propose_changes` takes one proposal and `supersedes`, and `ask_user` takes considerations and a step; the tool table and the loop below say how. D-458 lets a question be answered after the layout head moves, behind a note to the model. D-460 implements whole-config adaptation in a target-owned conversation, keeping ordinary writes scoped to one layout.
@@ -51,7 +53,7 @@ Each tool is a `betaZodTool` in `src/agent/tools/`, one file per tool.
 
 | Tool | Input | Returns | Why it exists |
 |---|---|---|---|
-| `open_view` | `{ view: history \| lab \| decisions \| settings }` | Version 1 `opened`, `already-open`, or `unavailable` with a bounded reason | Opens only the initiating foreground browser's existing view on this config. History is layout versions. Success follows a React render acknowledgement, not a state setter. No recording, settings mutation, Apply or hardware effect; unsupported clients return immediately (D-469) |
+| `open_view` | `{ view: history \| lab \| decisions \| settings \| review }` | Version 1 `opened`, `already-open`, or `unavailable` with a bounded reason | Opens only the initiating foreground browser's existing view on this config. History is layout versions. Success follows a React render acknowledgement, not a state setter. No recording, settings mutation, Apply or hardware effect; unsupported clients return immediately (D-469, D-737) |
 | `list_layouts` | `{}` | Every layout: id, name, board, firmware, layers, and what its board can and cannot do ([20](20-cross-board.md)) | So the agent looks at BK's other keyboards before asking him for them (D-220) |
 | `get_layout` | `{ layout?: string, layers?: string[] }` | The head revision as one text grid per layer (labels placed by the board's physical rows, with a legend), plus the IR JSON for the requested layers | The grid is how the model reasons about position. The JSON is what it edits against |
 | `find_function` | `{ function: string }` (canonical ID, firmware alias or recognised key label) | Matching key positions and modelled encoder turns; access paths for matching key layers | Answers "where is Option now?" deterministically, not by reading grids. Inspect opaque sensor calls with `get_layout` |
@@ -123,7 +125,7 @@ BK's bulk request (D-011, D-012), such as "give these five keys the same hold be
 
 ## What a reply may name, and how it names it (D-468)
 
-For a request to open one of the four views above, use `open_view`, not a marker. Claim it opened only after `opened` or `already-open`; `unavailable` means no confirmed open. Rendering can precede a lost acknowledgement, so unavailable is not proof that nothing appeared. A render acknowledgement does not prove data loaded, a recording started or a setting was saved. Autonomous reviews, copied configs' child runs, legacy streaming and terminal clients have no view capability. Follow [the view-opening guide](../agent-views.md) to try it.
+For a request to open one of the five views above, use `open_view`, not a marker. Claim it opened only after `opened` or `already-open`; `unavailable` means no confirmed open. Rendering can precede a lost acknowledgement, so unavailable is not proof that nothing appeared. A render acknowledgement does not prove data loaded, a recording started or a setting was saved. Autonomous reviews, copied configs' child runs, legacy streaming and terminal clients have no view capability. Follow [the view-opening guide](../agent-views.md) to try it.
 
 A reply names a config, a proposal, a layer or a key with a typed marker instead of the name: `{config:<config id>}`, `{proposal:<change set id>}`, `{layer:<layer id>}`, `{key:<layer id>:<position>}`. The marker carries an id and nothing else, so the client draws the name it can resolve and nothing the model writes can become a link, an href, HTML or a scheme (D-404). The prompt teaches the four forms beside the reply rules and says where the ids come from (`list_layouts`, `get_layout`, `find_function`, the `propose_changes` result), that keyloom draws the name, and that a screen, a setting or a menu has no marker. The stored message keeps its markers: the page and the terminal parse them where they render ([28](28-agent-experience.md#results-use-app-owned-views-instead-of-prose-imitations), [10](10-cli.md#what-a-reply-names)). Grammar, resolution and the words for a marker that names nothing are one pure module, `src/layout/references.ts`, so both clients read a reply the same way.
 

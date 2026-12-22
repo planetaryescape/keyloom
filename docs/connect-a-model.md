@@ -2,6 +2,18 @@
 
 Choose a default for new conversations. If you want to keep a chat on its current server, reopen it from conversation history. The chat keeps its provider, any recorded model and its compatible server URL. [Older chats without a model ID](blueprint/19-model-providers.md#choosing-a-provider) can use a new default for the same provider.
 
+## Keep every message on one provider
+
+Set the provider where you start keyloom. This example uses Anthropic for the running server:
+
+```sh
+KEYLOOM_PROVIDER=anthropic keyloom serve
+```
+
+Without this setting or `--provider`, a new chat can move to another provider you set up. It moves when the first one is out of credits or over a usage or rate limit. keyloom tries the ready providers in this order: Anthropic, OpenRouter, Codex, then your compatible server. Full board reviews do the same. A default saved in Settings doesn't stop the move. This behaviour shipped in v0.98.0.
+
+An existing chat stays on its first provider and shows the limit instead, even when another provider [answered its first message](issues/backup-model-not-kept-for-the-conversation.md). `keyloom provider status` lists the providers that are ready.
+
 ## Sign in with ChatGPT
 
 In **Settings → Agent for new conversations**, choose **Change** or **Set up**, then **Codex**. If prompted, install the Codex CLI. Choose **Sign in with ChatGPT** and finish in the browser. Choose **Use for new conversations**. Open **New conversation** and check the model beside Send.

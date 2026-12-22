@@ -21,7 +21,7 @@ With auto-sync off, **Apply** saves the change, and **Sync now** puts it on the 
 
 ## Turn on auto-sync
 
-Auto-sync is off at first. keyloom offers it after it has flashed your keyboard once without your help and seen it come back with the right build. For most boards that means:
+Auto-sync is off at first. The Ploopy A+ can't use it, because keyloom can't restart that board. keyloom offers it after it has flashed your keyboard once without your help and seen it come back with the right build. For most boards that means:
 
 1. [Flash a Moonlander](/docs/guides/flash-moonlander/) or [flash a ZMK board](/docs/guides/flash-zmk/) by hand, once.
 2. Make a small change and choose **Sync now**. This time keyloom restarts the keyboard itself.

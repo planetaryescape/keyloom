@@ -28,9 +28,12 @@ If yours isn't one of these, you can [add it](/docs/guides/add-a-keyboard/).
 | Say what you want in plain words | [Ask for a change](/docs/guides/ask/) |
 | Stop home-row mods from misfiring | [Use the typing lab](/docs/guides/typing-lab/) |
 | Find problems in a layout | [Review a board](/docs/guides/board-review/) |
+| Check that a layout can type code or shortcuts | [Test typing tasks](/docs/guides/test-typing-tasks/) |
+| Fix a reason keyloom has wrong | [Correct what keyloom remembers](/docs/guides/decisions/) |
 | Go back to last week's layout | [Keep configs and versions](/docs/guides/versions/) |
 | Use one layout on two keyboards | [Move a layout to another board](/docs/guides/move-a-layout/) |
 | Understand a sync status | [Keep a keyboard in sync](/docs/guides/sync/) |
+| Sync or restart with the window closed | [Use the Mac menu bar](/docs/guides/mac-app/) |
 | Script any of this | [Use the CLI](/docs/reference/use-the-cli/) |
 
 ## Know the five words keyloom uses
