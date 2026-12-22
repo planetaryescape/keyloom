@@ -175,7 +175,7 @@ const PLIES = ["pinky", "ring", "middle", "index", "thumb"].map((finger, index) 
         This is keyloom's own editor with a sample Moonlander layout. Click a key and press the one you'd rather have there, or click the big keycap on the card
         and pick from a list. Your change gets the same checks as in the app, and nothing you do here leaves the page.
       </p>
-      <p><a class="text-link" href="/video/keyloom.mp4" data-film><Play size={16} aria-hidden="true" />Or watch the film, 1 minute 55</a></p>
+      <p><a class="text-link" href="/video/keyloom.mp4" data-film><Play size={16} aria-hidden="true" />Or watch the video, 1 minute 55</a></p>
     </div>
     <iframe class="bench" src="/try/" title="keyloom's editor, with a sample layout to change" loading="lazy"></iframe>
     <ul class="also">
@@ -245,13 +245,13 @@ const PLIES = ["pinky", "ring", "middle", "index", "thumb"].map((finger, index) 
     </div>
   </section>
 
-  <dialog id="film" aria-label="The keyloom film">
+  <dialog id="film" aria-label="The keyloom video">
     <video preload="none" playsinline controls poster={poster.src} width="1920" height="1080">
       <source src="/video/keyloom.webm" type='video/webm; codecs="av01.0.09M.10, opus"' />
       <source src="/video/keyloom.mp4" type="video/mp4" />
       <track kind="captions" src="/video/keyloom.vtt" srclang="en" label="English" />
     </video>
-    <button type="button" class="icon-button" id="film-close"><X size={20} aria-hidden="true" /><span class="visually-hidden">Close the film</span></button>
+    <button type="button" class="icon-button" id="film-close"><X size={20} aria-hidden="true" /><span class="visually-hidden">Close the video</span></button>
   </dialog>
 </Site>
 <script>
