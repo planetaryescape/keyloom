@@ -12,6 +12,10 @@ import proposal from "../assets/screens/proposal.webp";
     <title>Try keyloom's editor</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <script is:inline>
+      if (window !== window.parent && window.name === "") {
+        window.name = "editor";
+        location.reload();
+      }
       (() => {
         const outer = window.parent.document.documentElement;
         const match = () => {

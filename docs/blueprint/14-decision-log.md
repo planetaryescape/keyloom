@@ -4054,7 +4054,7 @@ Tried on the real page and rejected: Archivo, Bricolage Grotesque, Familjen Grot
 
 BK asked for a slimmed-down app a visitor can use, in place of the app screenshot. The page now holds the real keyboard, key card, layer tabs, undo and redo from `src/web`, with a sample Moonlander layout. The real validator runs in the browser, because `src/layout` and `src/validation` are pure. `site/src/try/library.ts` answers the few `/api/` requests these parts make, so nothing is sent anywhere.
 
-It is a page of its own, `/try/`, shown in a frame. The app's styles are global, and a frame keeps them off the site. The frame loads only when a visitor scrolls near it.
+It is a page of its own, `/try/`, shown in a frame. The app's styles are global, and a frame keeps them off the site. The frame loads only when a visitor scrolls near it, and reloads itself once so its animations keep time (`docs/issues/website-editor-card-invisible.md`).
 
 It leaves out Ask, building, flashing, macros by firmware code, combos and history. The page says that the app does the building and flashing.
 
