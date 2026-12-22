@@ -20,6 +20,7 @@ export interface RemapperSetupBackend {
   restartKanata(boardId: string): Promise<SetupActionResponse>;
   /** kanata's last log lines, read as root through macOS's password dialog (R11-02). */
   kanataLog(): Promise<KanataLogResponse>;
+  installDriver?(): Promise<SetupActionResponse>;
   openSettings(pane: SettingsPaneName): Promise<SetupActionResponse>;
 }
 
@@ -28,7 +29,7 @@ const MAX_BODY_BYTES = 10_000;
 
 const errorResponse = (status: number, code: string, message: string): Response => Response.json({ error: { code, message } } satisfies ApiErrorBody, { status });
 
-type Action = "status" | "install" | "cancel" | "start" | "restart" | "log" | "settings";
+type Action = "status" | "install" | "cancel" | "start" | "restart" | "log" | "install_driver" | "settings";
 const ROUTES: ReadonlyArray<{ method: "GET" | "POST"; path: string; action: Action }> = [
   { method: "GET", path: "/api/system/remapper", action: "status" },
   { method: "POST", path: "/api/system/remapper/install-kanata", action: "install" },
@@ -36,6 +37,7 @@ const ROUTES: ReadonlyArray<{ method: "GET" | "POST"; path: string; action: Acti
   { method: "POST", path: "/api/system/remapper/start", action: "start" },
   { method: "POST", path: "/api/system/remapper/restart", action: "restart" },
   { method: "POST", path: "/api/system/remapper/log", action: "log" },
+  { method: "POST", path: "/api/system/remapper/install-driver", action: "install_driver" },
   { method: "POST", path: "/api/system/open-settings", action: "settings" },
 ];
 
@@ -68,9 +70,13 @@ export async function handleRemapperSetupRoute(request: Request, url: URL, backe
     }
     const body = await readBody(request);
     if (body instanceof Response) return body;
-    if (route.action === "cancel" || route.action === "log") {
+    if (route.action === "cancel" || route.action === "log" || route.action === "install_driver") {
       if (!EmptyBody.safeParse(body).success) return errorResponse(400, "schema", "The request body must be an empty object.");
       if (route.action === "log") return Response.json(KanataLogResponseSchema.parse(await backend.kanataLog()));
+      if (route.action === "install_driver") {
+        if (!backend.installDriver) return errorResponse(501, "unsupported", "This server does not install the keyboard driver automatically.");
+        return Response.json(SetupActionResponseSchema.parse(await backend.installDriver()));
+      }
       return Response.json(SetupActionResponseSchema.parse(await backend.cancelInstall()));
     }
     if (route.action === "install") {

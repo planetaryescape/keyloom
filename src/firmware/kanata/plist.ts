@@ -25,13 +25,24 @@ export type PlistInput = {
   kanataPath: string;
   /** Absolute path of keyloom.kbd, in BK's home folder. */
   configPath: string;
+  /** Absolute path of safe.kbd, passed as a second --cfg so kanata 1.13+ allows ReloadFile for Disable remapping. */
+  safeConfigPath?: string;
   port: number;
 };
 
 const xml = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+export const plistNames = (plist: string, value: string): boolean => plist.includes(`<string>${xml(value)}</string>`);
+
 export function launchDaemonPlist(i: PlistInput): string {
-  const args = [i.kanataPath, "-c", i.configPath, "-p", `127.0.0.1:${i.port}`, "--release-grab-on-lock", "--quiet"];
+  const args = [
+    i.kanataPath,
+    "-c", i.configPath,
+    ...(i.safeConfigPath !== undefined ? ["-c", i.safeConfigPath] : []),
+    "-p", `127.0.0.1:${i.port}`,
+    "--release-grab-on-lock",
+    "--quiet",
+  ];
   // KeepAlive restarts kanata only after a crash. The emergency chord (Left Control + Space + Escape) exits with code 0,
   // so launchd leaves it stopped, which is the way out that works with no other keyboard.
   // kanata 1.12.0 keeps a file descriptor for every TCP client that disconnects until a later broadcast to it fails, and

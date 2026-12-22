@@ -32,6 +32,7 @@ Run `keyloom <command> --help` to see the same text in your terminal. For output
 | [`config`](/docs/reference/cli/config/) | Configs: the layouts you keep for a board, and which one is on its keyboard. |
 | [`version`](/docs/reference/cli/version/) | A config's versions: what went on the keyboard and when, naming them, going back and comparing. |
 | [`remap`](/docs/reference/cli/remap/) | The MacBook's built-in keyboard through kanata: setup, doctor, disable, and the exit-chord proof. |
+| [`setup`](/docs/reference/cli/setup/) | Guided first-time setup: choose a keyboard, update tools, connect a model, and get ready to edit. |
 | [`keyboard`](/docs/reference/cli/keyboard/) | Keyboards on USB: detect one, build a board for one keyloom has not seen, put a config on it. |
 | [`emulate`](/docs/reference/cli/emulate/) | Run the real firmware logic on this machine and print what the keyboard would send for a sequence of key presses. |
 | [`workload`](/docs/reference/cli/workload/) | Deterministic local workload checks through real firmware; no AI, hardware, apply or sync. |

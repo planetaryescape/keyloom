@@ -5,9 +5,16 @@ import { CredentialError, PlatformUnavailableError, BuildFailedError, BusyError,
 
 export const EXIT = { ok: 0, bug: 1, usage: 2, notFound: 3, validation: 4, staleBase: 5, toolchain: 6, buildFailed: 7, flashFailed: 8, modelApi: 9, incompatible: 10 } as const;
 
+export class SetupStoppedError extends Error {
+  constructor(command: string) {
+    super(`Setup stopped. What is already set up stays; run \`keyloom ${command}\` to carry on.`);
+  }
+}
+
 export type Classified = { code: number; kind: string; message: string };
 
 export function classify(err: unknown, dataDir: string): Classified {
+  if (err instanceof SetupStoppedError) return { code: EXIT.toolchain, kind: "cancelled", message: err.message };
   if (err instanceof PlatformUnavailableError) return { code: EXIT.toolchain, kind: err.code, message: err.message };
   // A refused key is the provider's answer (9); a key store that failed is this computer's tooling (6); the rest are the input (2).
   if (err instanceof CredentialError) return { code: err.code === "key_rejected" ? EXIT.modelApi : err.code === "key_store_failed" ? EXIT.toolchain : EXIT.usage, kind: err.code, message: err.message };

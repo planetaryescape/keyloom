@@ -14,11 +14,13 @@ Set it up once, on the Mac you want to remap. It takes your password and two per
 Import a layout for the MacBook, or start blank. Then open the keyboard's status in the header. It lists what is missing, in this order:
 
 1. **Install kanata.** With Homebrew, choose **Install kanata**. Without it, **Get kanata** downloads the release and checks it.
-2. **Install the Karabiner VirtualHID driver.** kanata types through it. Choose **Download the driver** and run the installer. It needs the version that keyloom names.
+2. **Install the Karabiner VirtualHID driver.** kanata types through it. Choose **Install driver** and enter your password. keyloom downloads the installer and checks it first. macOS then asks you to allow the extension under **Login Items & Extensions**.
 3. **Start kanata.** Choose **Set up and start kanata**, and enter your password. This puts a copy of kanata where only macOS can change it, and starts it as a background service.
 4. **Allow kanata in Privacy & Security.** Turn it on under **Input Monitoring** and under **Accessibility**. Allow the copy in `/Library/Application Support/keyloom`.
 
-From the terminal, `remap doctor` shows the same list and changes nothing. `remap setup` writes a starting config that remaps nothing, then prints the command to run as root:
+If your kanata or driver is older than keyloom needs, the same list offers **Update kanata** and **Update driver**.
+
+From the terminal, `remap doctor` shows the same list and changes nothing. `remap setup` asks before each install or update, writes a starting config that remaps nothing, then asks for your password. Add `--print-command` to read the root command instead of running it:
 
 ```sh
 keyloom remap doctor
@@ -29,7 +31,7 @@ keyloom remap setup
 
 Two remappers can't share one keyboard. Turn off Karabiner's rules for the built-in keyboard, or copy the entry that keyloom shows you into `karabiner.json`. keyloom never edits that file.
 
-Karabiner-Elements 16 installs a newer driver than kanata 1.12 can use. If `remap doctor` reports the wrong driver, install the version it names.
+Karabiner-Elements 15 and older bring a driver that kanata 1.13 can't use. Update Karabiner-Elements to version 16. If `remap doctor` still reports the wrong driver, install the version it names.
 
 ## Learn the emergency exit
 

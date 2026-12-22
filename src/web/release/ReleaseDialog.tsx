@@ -33,6 +33,7 @@ interface Props {
   boardName: string;
   /** The board's hardware revisions, for "Which <board> is this?". */
   boardRevisions: BoardDefinition["revisions"];
+  layoutId: string;
   status: ReleaseStatus;
   now: number;
   /** Goes back to an earlier revision as a new one (D-502), then shows it; for a build that fails the same way every time (R5-02). */
@@ -86,7 +87,7 @@ function Progress({ label }: { label: string }) {
   );
 }
 
-export function ReleaseDialog({ token, open, onClose, release, head, earlierRevision = false, autoSync = null, boardName, boardRevisions, status, now, onGoBack, onShowLatest, onAskAboutBuild }: Props) {
+export function ReleaseDialog({ token, open, onClose, release, head, earlierRevision = false, autoSync = null, boardName, boardRevisions, layoutId, status, now, onGoBack, onShowLatest, onAskAboutBuild }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [confirmation, setConfirmation] = useState<string | null>(null);
   // Go back to the last version that built (R5-02): while it runs, what the server refused, and the revision it went back to. Both
@@ -109,6 +110,7 @@ export function ReleaseDialog({ token, open, onClose, release, head, earlierRevi
   const wentBack = wentBackSummary(wentBackTo, lastBuildId, head.id);
   const dockerNow = dockerView(docker.readiness, docker.starting, docker.problem, release.dockerInstall.state, docker.lastAction, docker.problemCode, docker.linkedFile);
   const blocked = buildBlockedReason(dockerNow);
+  const layoutOnly = boardRevisions.length > 0 && boardRevisions.every((revision) => revision.layoutOnly === true);
   const buildOff = buildDisabledReason(blocked, release.needsBoardRevision, release.boardRevision, boardName);
   // While Docker is missing, the dialog asks again by itself, so installing it elsewhere needs no click here (D-488).
   useDockerRecheck(docker, open && recheckDocker(dockerNow));
@@ -279,7 +281,12 @@ export function ReleaseDialog({ token, open, onClose, release, head, earlierRevi
 
         <ol className="release-steps">
           <Step number={1} title="Build the firmware" state={buildState} {...(build === null ? {} : { aside: elapsedOf(build, now) })}>
-            {build === null ? (
+            {layoutOnly ? (
+              <>
+                <p>You added {boardName} from a layout file, which doesn't name its firmware target, so keyloom can't build its firmware. Write the keymap source, then build it in your own QMK or ZMK repository.</p>
+                <CopyCommand command={`keyloom generate ${layoutId} --rev ${head.id} --out keymap`} />
+              </>
+            ) : build === null ? (
               <>
                 {buildStopped ? <p className="muted" role="status">Build stopped.</p> : null}
                 <p>
@@ -490,7 +497,7 @@ export function ReleaseDialog({ token, open, onClose, release, head, earlierRevi
               <p className="muted">Available once you build again.</p>
             ) : flash === null ? (
               !canFlash ? (
-                <p className="muted">Available once the build succeeds.</p>
+                <p className="muted">{layoutOnly ? "Flash the firmware you build with the tool your keyboard uses." : "Available once the build succeeds."}</p>
               ) : flashPlan?.kind === "manual" ? (
                 <ManualFlash view={flashPlan} boardName={boardName} onDownload={release.download} onReveal={release.reveal} onBuildAgain={() => release.buildNow(head.id)} problem={release.fileProblem} />
               ) : flashPlan?.kind === "needs-tool" ? (

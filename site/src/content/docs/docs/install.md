@@ -22,7 +22,9 @@ Check the install:
 keyloom --version
 ```
 
-If your shell can't find `keyloom`, add `~/.local/bin` to your `PATH`.
+If your shell can't find `keyloom`, add `~/.local/bin` to your `PATH`. The installer prints the line to paste.
+
+`keyloom setup` checks your tools and asks before it installs or updates anything. You can skip it and open the app.
 
 ## Choose a version or a folder
 
@@ -42,17 +44,26 @@ curl -fsSL https://raw.githubusercontent.com/planetaryescape/keyloom/main/instal
 
 The desktop app is for Apple silicon Macs. It is signed and notarized, and it includes its own copy of the server.
 
+Install the app and the CLI inside it with one command. If keyloom is already open, quit it first.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/planetaryescape/keyloom/main/install.sh | sh -s -- --desktop
+```
+
+Or install it by hand:
+
 1. Open the [latest release](https://github.com/planetaryescape/keyloom/releases/latest).
-2. Download `keyloom-<version>-darwin-arm64.app.zip` and the `.sha256` file beside it.
+2. Download `keyloom-<version>-darwin-arm64.dmg` and the `.sha256` file beside it.
 3. Check the download from the folder you saved it in:
 
    ```sh
-   shasum -a 256 -c keyloom-*-darwin-arm64.app.zip.sha256
+   shasum -a 256 -c keyloom-*-darwin-arm64.dmg.sha256
    ```
 
-4. Unzip it and move `keyloom.app` to **Applications**. If keyloom is already open, quit it first.
+4. Open it and drag `keyloom.app` to **Applications**.
+5. For the `keyloom` command, choose **Install command-line tool** from keyloom's menu in the menu bar.
 
-The app and the CLI update separately. When the app offers an update, installing it restarts the app. To check a copy that is already installed, [verify the desktop app](/docs/guides/verify-the-desktop-app/).
+A CLI linked to the app updates with it. A CLI you installed on its own updates separately. When the app offers an update, installing it restarts the app. To check a copy that is already installed, [verify the desktop app](/docs/guides/verify-the-desktop-app/).
 
 ## Windows
 

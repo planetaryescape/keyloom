@@ -27,15 +27,18 @@ export {
 } from "./versions.ts";
 export { type Board, type CheckResult, boardDevView, checkBoard, listBoardDefinitions, loadUserBoards, regenerateGeometry, showBoard } from "./boards.ts";
 export type { GeometryOptions } from "../boards/geometry.ts";
-export { type AddDeps, type AddInput, type AddOutcome, type KeyboardAddCode, KeyboardAddError, type KeyboardPreview, type PreviewBoard, addKeyboard, previewKeyboard } from "./keyboard-add.ts";
+export { type AddDeps, type AddInput, type AddOutcome, type KeyboardAddCode, KeyboardAddError, type KeyboardPreview, type LocalBoardFileInput, type LocalFilePreview, type PreviewBoard, addKeyboard, addLocalBoardFile, previewKeyboard, previewLocalBoardFile } from "./keyboard-add.ts";
 export { type CandidateView, type DetectedKeyboard, type KeyboardDeps, detectKeyboards, findCandidate, searchKeyboards } from "./keyboard-detect.ts";
 export { type PutInput, type PutOutcome, type PutPreview, type PutProposal, previewPut, putConfig } from "./keyboard-put.ts";
 export { renderLayoutText, renderPositionGrid, selectLayers } from "./render.ts";
 export { type CredentialOverrides, type DoctorCheck, runCredentialChecks, runDeviceHelperCheck, runDoctor, runKeyboardChecks, runRemapperChecks, runToolchainChecks } from "./doctor.ts";
 export { type DockerReadiness, type EnsureDockerResult, type ToolchainOverrides, dockerAutoStart, dockerReadiness, ensureDocker, reasonWithHint, restartDocker, startDocker } from "./toolchain.ts";
 export {
-  type RemapperOverrides, EXIT_CHORD_WINDOW_MS, applyToRemapper, confirmExitChord, disableRemapperFor, lookAtRemapper, probeRemapper, readRemapper, remapperDoctor, setupRemapper,
+  type RemapperOverrides, EXIT_CHORD_WINDOW_MS, ROOT_KANATA_PATH, applyToRemapper, confirmExitChord, disableRemapperFor, lookAtRemapper, noteKanataSeen, probeRemapper, readRemapper, remapperDoctor, setupRemapper,
 } from "./remapper.ts";
+export {
+  type ActionResult, type RemapperSetupStatus, type SetupDeps, installKanata, installKarabinerDriver, openSettingsPane, realSetupDeps, remapperSetupStatus, startKanataDaemon,
+} from "./remapper-setup.ts";
 export { type HandsFreeDeps, type HandsFreeOverrides, type RebootOutcome, rebootKeyboard } from "./keyboard.ts";
 export {
   type BuildOptions, type BuildView, type FlashOptions, type FlashView, type GenerateOutcome, buildAndWait, flashAndWait, generateFirmware,

@@ -29,7 +29,7 @@ describe("unmodelled boards keep the keyboard under the light", () => {
       const html = render(display);
       expect(html.match(/class="cap-body"/g)).toHaveLength(board.geometry.keys.length);
       expect(html.match(/class="cap-top"/g)).toHaveLength(board.geometry.keys.length);
-      expect(html.match(/class="case-edge"/g)).toHaveLength(2);
+      expect(html.match(/class="case-side"/g)).toHaveLength(2);
       expect(html).toContain("linearGradient");
       expect(html).toContain('class="keyboard-contact"');
       expect(html).toContain('class="keyboard-glow"');
@@ -46,7 +46,7 @@ describe("unmodelled boards keep the keyboard under the light", () => {
   test("the add-keyboard preview uses the same dimensional body and caps, including one half on a phone", () => {
     const html = renderToStaticMarkup(<NewBoardKeyboard board={{ keys: board.geometry.keys, hands: board.definition.hands, fingers: {}, rows: [] }}
       mode="confirm" homeRow={null} mapped={null} placed={NONE} onPickRow={noop} half="right" />);
-    expect(html.match(/class="case-edge"/g)).toHaveLength(1);
+    expect(html.match(/class="case-side"/g)).toHaveLength(1);
     expect(html.match(/class="cap-body"/g)).toHaveLength(board.definition.hands.right.length);
     expect(html).not.toContain('data-hand="left"');
   });

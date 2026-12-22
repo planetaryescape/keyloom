@@ -165,6 +165,44 @@ describe("a board's case (D-266)", () => {
 });
 
 describe("outline helpers", () => {
+  test("keys turned about their own middle keep a hull enclosure, not a fan drawn through the pivot", () => {
+    const pad = 0.24;
+    const keys = [0, 1, 2, 3].map((x) => ({ x, y: 0, w: 1, h: 1, r: 45, rx: 1.5, ry: 0.5 }));
+    const [part] = caseParts(keys, { left: [0, 1, 2, 3], right: [] }, { caseHug: pad });
+    const expected = roundedPath(convexHull(keys.flatMap((key) => rotatedCorners({ ...key, x: key.x - pad, y: key.y - pad, w: key.w + 2 * pad, h: key.h + 2 * pad }))), pad * 1.2);
+    expect(part?.d).toBe(expected);
+    expect((part?.d.match(/Q/g) ?? []).length).toBeLessThan(10);
+    expect(part?.d).toEndWith("Z");
+  });
+
+  test("a tilted grid whose padded fan arc would wrap falls back to a convex hull", () => {
+    const pad = 0.24;
+    const keys: GeometryKey[] = Array.from({ length: 9 }, (_, i) => ({ x: i % 3, y: Math.floor(i / 3), w: 1, h: 1, r: 15, rx: -0.3, ry: 0 }));
+    const [part] = caseParts(keys, { left: [0, 1, 2, 3, 4, 5, 6, 7, 8], right: [] }, { caseHug: pad });
+    const expected = roundedPath(convexHull(keys.flatMap((key) => rotatedCorners({ ...key, x: key.x - pad, y: key.y - pad, w: key.w + 2 * pad, h: key.h + 2 * pad }))), pad * 1.2);
+    expect(part?.d).toBe(expected);
+    expect(part?.d.match(/Q/g)).toHaveLength(4);
+  });
+
+  test("wide rotated keys whose edge midpoint dips near the pivot fall back to a convex hull", () => {
+    const pad = 0.24;
+    const keys: GeometryKey[] = [
+      { x: 0, y: 0, w: 2, h: 1, r: 15, rx: 1, ry: -0.5 },
+      { x: 0, y: 1, w: 2, h: 1, r: 15, rx: 1, ry: -0.5 },
+    ];
+    const [part] = caseParts(keys, { left: [0, 1], right: [] }, { caseHug: pad });
+    const expected = roundedPath(convexHull(keys.flatMap((key) => rotatedCorners({ ...key, x: key.x - pad, y: key.y - pad, w: key.w + 2 * pad, h: key.h + 2 * pad }))), pad * 1.2);
+    expect(part?.d).toBe(expected);
+  });
+
+  test("a genuine thumb fan keeps its curved band", async () => {
+    const { board, keys } = await load("moergo/glove80");
+    const thumbs = board.hands.left.filter((i: number) => keys[i]?.r !== 0);
+    const thumbKeys = thumbs.map((i: number) => keys[i]!);
+    const [part] = caseParts(thumbKeys, { left: thumbKeys.map((_: GeometryKey, i: number) => i), right: [] }, { caseHug: 0.24 });
+    expect((part?.d.match(/Q/g) ?? []).length).toBeGreaterThan(10);
+  });
+
   test("the hull keeps the outside corners only", () => {
     const hull = convexHull([{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 2 }, { x: 0, y: 2 }]);
     expect(hull).toHaveLength(4);

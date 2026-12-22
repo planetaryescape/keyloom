@@ -107,7 +107,10 @@ describe("kanata's checklist when its service is installed and kanata doesn't an
     const { sync, calls } = fakeSync(notAnswering());
     await mount(<RemapperSetup sync={sync} boardId="apple/macbook-ansi" />);
     const titles = [...document.querySelectorAll(".sync-setup-title")].map((el) => el.textContent);
-    expect(titles.indexOf("Allow kanata in Privacy & Security")).toBeLessThan(titles.indexOf("kanata's service is installed, but kanata isn't answering"));
+    const permIdx = titles.indexOf("Allow kanata and its driver in System Settings");
+    const serviceIdx = titles.indexOf("kanata's service is installed, but kanata isn't answering");
+    expect(permIdx).toBeGreaterThanOrEqual(0);
+    expect(permIdx).toBeLessThan(serviceIdx);
     expect(button("Set up and start kanata")).toBeUndefined();
     await press("Show kanata's log");
     expect(calls).toEqual(["log"]);

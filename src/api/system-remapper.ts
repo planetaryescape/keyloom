@@ -65,6 +65,7 @@ export const RemapperSetupResponseSchema = z.object({
   /** keyloom can download kanata's pinned release for this Mac, so Get kanata can run (D-560). Optional for older servers. */
   canDownload: z.boolean().optional(),
   install: KanataInstallSchema,
+  driverInstall: z.object({ running: z.boolean(), failure: z.object({ code: z.string().min(1), reason: z.string().min(1) }).nullable() }).optional(),
   /**
    * The kanata on PATH and the version keyloom writes for. `update` says how to get that version: `brew` runs Update kanata (a Homebrew
    * kanata older than it), `link` is kanata's release page (also after an update that found nothing newer), and null means nothing to
@@ -94,3 +95,24 @@ export const KanataLogResponseSchema = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(false), code: z.string().min(1), reason: z.string().min(1) }),
 ]);
 export type KanataLogResponse = z.infer<typeof KanataLogResponseSchema>;
+
+const driverProtocolOf = (version: string): number | undefined => {
+  const major = Number(version.split(".")[0]);
+  if (major === 6) return 5;
+  if (major >= 8) return 7;
+  return undefined;
+};
+
+const kanataProtocolOf = (version: string): number | undefined => {
+  const [major, minor] = version.split(".").map(Number);
+  if (major === 1 && (minor ?? 0) <= 12) return 5;
+  if (major === 1 && (minor ?? 0) >= 13) return 7;
+  return undefined;
+};
+
+export function driverNeedsKanataUpgrade(kanataVersion: string | null, driverVersion: string | null): boolean {
+  if (kanataVersion === null || driverVersion === null) return false;
+  const kp = kanataProtocolOf(kanataVersion);
+  const dp = driverProtocolOf(driverVersion);
+  return kp !== undefined && dp !== undefined && kp !== dp;
+}

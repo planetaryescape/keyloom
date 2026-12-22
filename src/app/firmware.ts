@@ -161,6 +161,12 @@ async function resolveBoardRevision(board: Board, requested: string | undefined)
   );
 }
 
+export function requireFirmwareTarget(board: Board, boardRevision: string, what: string): void {
+  const revision = board.definition.revisions.find((candidate) => candidate.id === boardRevision);
+  if (revision?.layoutOnly !== true) return;
+  throw new UsageError(`${board.definition.name} was added from a layout file, which doesn't name its firmware target, so keyloom can't ${what}. Write the keymap source with \`keyloom generate <layout> --out <folder>\` and build it in your own firmware repository.`);
+}
+
 // --- generate -------------------------------------------------------------------------------
 
 export function sourceFor(view: LayoutView, boardRevisionId: string): GeneratedSource {
@@ -258,6 +264,7 @@ export async function startBuild(app: App, ref: string, opts: BuildOptions = {})
   requirePlatformSupport("keyloom build");
   const view = getLayout(app, ref, opts.revisionId);
   const boardRevision = await resolveBoardRevision(view.board, opts.boardRevision);
+  requireFirmwareTarget(view.board, boardRevision, "build its firmware");
   const id = newBuildId();
   const row = createBuild(app.db, { id, revisionId: view.revision.id, layoutId: view.layout.id, boardRevision, logPath: `logs/build-${id}.log` });
   const control = new AbortController();

@@ -147,17 +147,16 @@ function surfaceTexture(part: CasePart) {
   return texturedKinds.has(part.kind) ? part.kind : null;
 }
 
-function CasePiece({ part, caseId, generatedBody, physicalMaterials, wells }: PieceProps) {
+function CasePiece({ part, caseId, physicalMaterials, wells }: PieceProps) {
   const { kind, d } = part;
   const hand = part.hand ?? undefined;
   const fill = (name: string) => ({ fill: `url(#${caseId}-${name})` });
-  const litBody = kind === "body" && (generatedBody || physicalMaterials);
-  if (litBody || (physicalMaterials && kind === "module")) {
+  if (physicalMaterials && (kind === "body" || kind === "module")) {
     return (
       <g data-hand={hand}>
         <path className="case-edge" d={d} transform="translate(0 0.12)" />
         <path className="case-body" d={d} style={fill("body")} />
-        {physicalMaterials ? <path d={d} fill={`url(#${caseId}-grain)`} /> : null}
+        <path d={d} fill={`url(#${caseId}-grain)`} />
       </g>
     );
   }
@@ -189,12 +188,13 @@ function CasePiece({ part, caseId, generatedBody, physicalMaterials, wells }: Pi
 function CaseShell({ part, caseId, wells }: Pick<PieceProps, "part" | "caseId" | "wells">) {
   const { kind, d } = part;
   const depth = kind === "deck" ? 0.1 : wells ? 0.15 : 0.13;
+  const composite = kind === "plate" || d.indexOf("M", 1) !== -1;
   return (
     <g data-hand={part.hand ?? undefined}>
-      <path className="case-side" d={d} transform={`translate(0 ${depth})`} style={{ fill: `url(#${caseId}-edge)` }} />
-      <path className={`case-${kind}`} d={d} style={{ fill: `url(#${caseId}-${kind === "deck" ? "alu" : "lit"})` }} />
-      {kind === "plate" ? null : <path className="case-bevel" d={d} stroke={`url(#${caseId}-bevel)`} />}
-      <path className="case-rimlight" d={d} style={{ stroke: `url(#${caseId}-rim)` }} />
+      <path className="case-side" d={d} transform={`translate(0 ${depth})`} style={{ fill: `url(#${caseId}-edge)`, ...(composite ? { stroke: "none" } : {}) }} />
+      <path className={`case-${kind}`} d={d} style={{ fill: `url(#${caseId}-${kind === "deck" ? "alu" : "lit"})`, ...(composite ? { stroke: "none" } : {}) }} />
+      {composite ? null : <path className="case-bevel" d={d} stroke={`url(#${caseId}-bevel)`} />}
+      {composite ? null : <path className="case-rimlight" d={d} style={{ stroke: `url(#${caseId}-rim)` }} />}
     </g>
   );
 }

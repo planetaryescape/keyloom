@@ -37,6 +37,7 @@ const short = (sha: string) => sha.slice(0, 7);
 export async function readDefaultKeymap(def: BoardDefinition, opts: GeometryOptions = {}): Promise<DefaultKeymap> {
   const rev = def.revisions[0];
   if (rev === undefined) return { layout: null, reason: `${def.name} has no firmware revision` };
+  if (rev.layoutOnly === true) return { layout: null, reason: `${def.name} was added from a layout file, so it has no default keymap in the firmware tree` };
   const where = candidates(rev);
   if (typeof where === "string") return { layout: null, reason: where };
   const fetchText = opts.fetchText ?? defaultFetcher;

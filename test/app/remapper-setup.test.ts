@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   ADMIN_PROMPT, IDLE_INSTALL, karabinerAppInstalled, type KanataInstall, ROOT_SCRIPT_ENV, SETTINGS_PANES, SETTINGS_PANE_NAMES, type Runner, type SetupDeps, type StreamRunner, adminCommand, appleScriptString,
-  compareVersions, daemonInstallScript, installKanata, kanataInstaller, kanataUpdate, openSettingsPane, remapperSetupStatus, shellQuote, startKanataDaemon,
+  compareVersions, daemonInstallScript, driverInstaller, installKanata, kanataInstaller, kanataUpdate, openSettingsPane, remapperSetupStatus, shellQuote, startKanataDaemon,
   streamRunner,
 } from "../../src/app/remapper-setup.ts";
 import { cmdCheckResult, fileSha256 } from "../../src/firmware/kanata/binary.ts";
@@ -14,7 +14,7 @@ import { remapperDoctor, setupRemapper } from "../../src/app/remapper.ts";
 import { writeFakeKanataBinary } from "../helpers/fake-kanata.ts";
 import { SettingsPaneSchema } from "../../src/api/system-remapper.ts";
 import type { DoctorProbe } from "../../src/firmware/kanata/doctor.ts";
-import { launchDaemonPlist } from "../../src/firmware/kanata/plist.ts";
+import { launchDaemonPlist, plistNames } from "../../src/firmware/kanata/plist.ts";
 import { MAC, remapperWorld } from "../helpers/remapper-world.ts";
 import { tempDir } from "../helpers/tmp.ts";
 import { kanataZip, serving, testPins } from "../helpers/tool-download.ts";
@@ -454,6 +454,43 @@ describe("Get kanata, on a Mac without Homebrew (D-560)", () => {
   });
 });
 
+describe("the driver install", () => {
+  test("a second press joins the running install, and the failure stays readable until the next start", async () => {
+    let asked = 0;
+    let fail!: () => void;
+    const held = new Promise<void>((resolve) => (fail = resolve));
+    const fetch = async () => {
+      asked += 1;
+      await held;
+      throw new Error("offline");
+    };
+    const job = driverInstaller(deps(recorder().run, { driverDownload: { fetch } }));
+    expect(job.state()).toEqual({ running: false, failure: null });
+    const first = job.start();
+    expect(job.start()).toBe(first);
+    expect(job.state()).toEqual({ running: true, failure: null });
+    fail();
+    expect(await first).toMatchObject({ ok: false, code: "download_failed" });
+    expect(asked).toBe(1);
+    expect(job.state()).toMatchObject({ running: false, failure: { code: "download_failed", reason: expect.stringContaining("offline") } });
+    void job.start();
+    expect(job.state()).toEqual({ running: true, failure: null });
+  });
+
+  test("the checklist's read carries it", async () => {
+    const world = (w = remapperWorld());
+    const status = await remapperSetupStatus(MAC, deps(recorder().run, { remapper: { ...world.over, probe: machine() } }), IDLE_INSTALL, { running: true, failure: null });
+    expect(status.driverInstall).toEqual({ running: true, failure: null });
+  });
+});
+
+test("a config path with XML characters is found in the plist keyloom wrote", () => {
+  const safe = "/Users/r&d <x>/safe.kbd";
+  const plist = launchDaemonPlist({ kanataPath: ROOT_KANATA_PATH, configPath: "/Users/r&d <x>/keyloom.kbd", safeConfigPath: safe, port: 10_000 });
+  expect(plistNames(plist, safe)).toBe(true);
+  expect(plistNames(plist, "/Users/r&d <x>/other.kbd")).toBe(false);
+});
+
 describe("the install job", () => {
   test("follows one install: running with Homebrew's last lines, then succeeded; a second press joins it", async () => {
     let finish!: () => void;
@@ -631,7 +668,7 @@ describe("the checklist's read", () => {
   test("every finding carries its code, and Homebrew decides whether Install can run", async () => {
     const world = (w = remapperWorld());
     const status = await remapperSetupStatus(MAC, deps(recorder().run, { remapper: { ...world.over, probe: machine() } }));
-    expect(status).toMatchObject({ platform: "darwin", canInstall: true, install: IDLE_INSTALL, kanata: { version: null, wanted: "1.12.0", update: null } });
+    expect(status).toMatchObject({ platform: "darwin", canInstall: true, install: IDLE_INSTALL, kanata: { version: null, wanted: "1.13.0", update: null } });
     const codes = status.findings.map((f) => f.code);
     expect(codes).toContain("kanata_missing");
     expect(codes).toContain("permissions");
@@ -684,6 +721,16 @@ describe("the checklist's read", () => {
     expect((await remapperDoctor(MAC, { ...world.over, probe: machineAfterUpdate })).rootCommand).toContain("sudo sh -c");
     const same = await remapperSetupStatus(MAC, deps(recorder().run, { remapper: { ...world.over, probe: installed("/opt/homebrew/bin/kanata", "1".repeat(64), { real: CELLAR }) } }));
     expect(same.findings.find((f) => f.code === "kanata_updated")).toMatchObject({ status: "ok" });
+  });
+
+  test("keyloom's own newer download is kanata_updated, so setting up again is offered (D-748)", async () => {
+    const world = (w = remapperWorld());
+    const kept = "/Users/x/.local/share/keyloom/tools/kanata";
+    const probe = { ...installed(kept, "2".repeat(64), { version: "1.13.0", copyVersion: "1.12.0" }), isKeptKanata: (path: string) => path === kept };
+    const status = await remapperSetupStatus(MAC, deps(recorder().run, { remapper: { ...world.over, probe } }));
+    expect(status.findings.find((f) => f.code === "kanata_updated")).toMatchObject({ status: "warn", detail: expect.stringContaining(`keyloom downloaded kanata 1.13.0 at ${kept}`) });
+    expect(status.findings.some((f) => f.code === "kanata_replaced")).toBe(false);
+    expect((await remapperDoctor(MAC, { ...world.over, probe })).rootCommand).toContain("sudo sh -c");
   });
 
   test("a kanata that changed any other way is kanata_replaced, with no root command (review of #279)", async () => {

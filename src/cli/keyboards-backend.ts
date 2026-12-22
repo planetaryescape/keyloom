@@ -1,7 +1,7 @@
 // The server's new-keyboard interface over the app (22, D-336). The keyboards on USB come from the sync engine's own reads, so the card
 // and the engine share one look at USB; previews and adds read the pinned firmware trees as `keyloom keyboard add` does.
 import {
-  BoardRefusal, KeyboardAddError, NotFoundError, StaleBaseError, UsageError, ValidationFailedError, addKeyboard, previewKeyboard, previewPut, putConfig, searchKeyboards, type AddDeps, type App,
+  BoardRefusal, KeyboardAddError, NotFoundError, StaleBaseError, UsageError, ValidationFailedError, addKeyboard, addLocalBoardFile, previewKeyboard, previewLocalBoardFile, previewPut, putConfig, searchKeyboards, type AddDeps, type App,
   listKeyboardCollection, removeKeyboard, restoreKeyboard, prepareBoardContribution,
 } from "../app/index.ts";
 import type { SyncEngine } from "../app/sync-engine.ts";
@@ -40,6 +40,13 @@ export function appKeyboardsBackend(app: App, engine: SyncEngine, deps: AddDeps 
       translate(async () => {
         const out = await addKeyboard(app, defined(request), deps);
         // The keyboard is known from now on; the engine reads it at once so the card and the board switch agree.
+        engine.notifyApplied();
+        return { boardId: out.boardId, name: out.name, displayName: out.displayName, warnings: out.warnings };
+      }),
+    previewLocalFile: (request) => translate(() => previewLocalBoardFile(defined(request))),
+    addLocalFile: (request) =>
+      translate(async () => {
+        const out = await addLocalBoardFile(app, defined(request));
         engine.notifyApplied();
         return { boardId: out.boardId, name: out.name, displayName: out.displayName, warnings: out.warnings };
       }),

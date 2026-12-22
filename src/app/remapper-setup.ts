@@ -2,14 +2,15 @@
 // Every outside command goes through an injected runner, so tests describe a Mac instead of changing one: no real `brew`,
 // `osascript` or `open` runs under `bun test`.
 import { existsSync, realpathSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { findKanata } from "../firmware/kanata/binary.ts";
-import { daemonInstallScript, rootScriptFailure, shellQuote } from "../firmware/kanata/daemon-install.ts";
+import { daemonInstallScript, driverInstallScript, rootScriptFailure, shellQuote } from "../firmware/kanata/daemon-install.ts";
 import { LOG_TAIL_LINES, kanataLogScript, kanataRestartScript } from "../firmware/kanata/daemon-service.ts";
 import type { Finding } from "../firmware/kanata/doctor.ts";
 import { KARABINER_IGNORE_ENTRY } from "../firmware/kanata/karabiner.ts";
 import { hello } from "../firmware/kanata/client.ts";
 import { type RemapperOverrides, remapperDoctor, remapperEnv, setupRemapper } from "./remapper.ts";
-import { type DownloadDeps, canDownload, downloadReady, downloadTool } from "./tool-download.ts";
+import { type DownloadDeps, type DriverDownloadDeps, canDownload, downloadDriverPackage, downloadReady, downloadTool } from "./tool-download.ts";
 
 export { daemonInstallScript, shellQuote } from "../firmware/kanata/daemon-install.ts";
 
@@ -106,6 +107,8 @@ export type KanataInstall = {
   log: string[];
   failure: { code: string; reason: string } | null;
 };
+export type DriverInstall = { running: boolean; failure: { code: string; reason: string } | null };
+
 export type RemapperSetupStatus = {
   platform: "darwin" | "other";
   /** Homebrew is here, so "Install kanata" and "Update kanata" can run. */
@@ -114,6 +117,7 @@ export type RemapperSetupStatus = {
   canDownload: boolean;
   /** The install or update started from the app, while it runs and after it ends. */
   install: KanataInstall;
+  driverInstall: DriverInstall;
   /** `path` is where the kanata on PATH really is, and `copyVersion` the version of the root copy the daemon runs, when it differs. */
   kanata: { version: string | null; wanted: string; update: "brew" | "link" | null; path: string | null; copyVersion: string | null };
   /** The driver release keyloom's kanata works with, for its download link. */
@@ -203,6 +207,7 @@ export type SetupDeps = {
   sleep?: (ms: number) => Promise<void>;
   /** Where and how Get kanata downloads (D-560); tests pass a fake fetcher and a scratch folder. */
   download?: DownloadDeps;
+  driverDownload?: DriverDownloadDeps;
 };
 
 export const realSetupDeps = (remapper: RemapperOverrides = {}): SetupDeps => ({
@@ -237,8 +242,9 @@ export function kanataUpdate(kanata: { bin: string; version: string | undefined 
 }
 
 export const IDLE_INSTALL: KanataInstall = { state: "idle", action: null, log: [], failure: null };
+export const IDLE_DRIVER_INSTALL: DriverInstall = { running: false, failure: null };
 
-export async function remapperSetupStatus(boardId: string, deps: SetupDeps, install: KanataInstall = IDLE_INSTALL): Promise<RemapperSetupStatus> {
+export async function remapperSetupStatus(boardId: string, deps: SetupDeps, install: KanataInstall = IDLE_INSTALL, driverInstall: DriverInstall = IDLE_DRIVER_INSTALL): Promise<RemapperSetupStatus> {
   const report = await remapperDoctor(boardId, deps.remapper ?? {}, { rootCommand: false });
   const rev = remapperEnv(boardId, deps.remapper ?? {}).rev;
   const canInstall = deps.platform === "darwin" && deps.brew() !== undefined;
@@ -250,6 +256,7 @@ export async function remapperSetupStatus(boardId: string, deps: SetupDeps, inst
     canInstall,
     canDownload: canDownloadKanata(deps),
     install,
+    driverInstall,
     kanata: {
       version: report.kanata?.version ?? null, wanted: rev.kanataVersion, update: brewHasNothingNewer ? "link" : update,
       path: report.kanata?.real ?? null, copyVersion: report.copyVersion ?? null,
@@ -279,7 +286,6 @@ export async function installKanata(deps: SetupDeps, action: KanataInstallAction
     // downloadTool refuses a Mac it can't serve with the same codes as the job's precheck.
     const got = await downloadTool("kanata", opts.onLine, { ...deps.download, platform: deps.platform }, opts.signal);
     if (!got.ok) return got;
-    // The kanata keyloom uses is the first one found; one on PATH or from Homebrew comes before keyloom's own copy.
     return deps.kanata() === undefined ? { ok: false, code: "failed", reason: "keyloom kept kanata, but still can't find it." } : { ok: true };
   }
   const ready = installPrecheck(deps);
@@ -367,8 +373,42 @@ export async function startKanataDaemon(boardId: string, deps: SetupDeps): Promi
   return { ok: true };
 }
 
+export function driverInstaller(deps: SetupDeps) {
+  let running: Promise<ActionResult> | null = null;
+  let failure: DriverInstall["failure"] = null;
+  return {
+    state: (): DriverInstall => ({ running: running !== null, failure }),
+    start(): Promise<ActionResult> {
+      if (running !== null) return running;
+      failure = null;
+      running = installKarabinerDriver(deps)
+        .catch((err: unknown): ActionResult => ({ ok: false, code: "failed", reason: err instanceof Error ? err.message : String(err) }))
+        .then((result) => {
+          failure = result.ok ? null : { code: result.code, reason: result.reason };
+          running = null;
+          return result;
+        });
+      return running;
+    },
+  };
+}
+
 export const RESTART_PROMPT = "keyloom wants to restart kanata's background service, so your MacBook keyboard can type your layout.";
 export const LOG_PROMPT = "keyloom wants to show the last lines of kanata's log, which only an administrator can read.";
+export const DRIVER_PROMPT = "keyloom wants to install the Karabiner VirtualHID keyboard driver that kanata needs on this Mac.";
+
+export async function installKarabinerDriver(deps: SetupDeps, onLine: (line: string) => void = () => {}): Promise<ActionResult> {
+  if (deps.platform !== "darwin") return { ok: false, code: "unsupported_platform", reason: "keyloom installs the keyboard driver on macOS only." };
+  const got = await downloadDriverPackage(onLine, { ...deps.driverDownload, platform: deps.platform });
+  if (!got.ok) return { ok: false, code: got.code, reason: got.reason };
+  try {
+    const r = await deps.run(adminCommand(driverInstallScript(got.path, got.sha256), DRIVER_PROMPT));
+    if (r.code !== 0) return adminFailure(r, "You cancelled the password dialog, so the keyboard driver wasn't installed.", "macOS couldn't install the keyboard driver");
+    return { ok: true };
+  } finally {
+    await rm(got.dir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
 
 // kanata waits about two seconds after it starts before it takes the keyboard (S30 step 5); this leaves room for that and a slow start.
 const RESTART_WAIT_MS = 8000;

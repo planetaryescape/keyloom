@@ -78,8 +78,66 @@ function grown(key: GeometryKey, pad: number): Point[] {
   return rotatedCorners({ ...key, x: key.x - pad, y: key.y - pad, w: key.w + 2 * pad, h: key.h + 2 * pad });
 }
 
-// A box around keys that are all square to the page; a hull around keys where any one turns.
+function hasColumnStagger(keys: readonly GeometryKey[]): boolean {
+  if (keys.length < 6) return false;
+  const topByCol = new Map<number, number>();
+  for (const key of keys) {
+    if (key.r !== 0) return true;
+    const col = Math.round(key.x * 2) / 2;
+    const prev = topByCol.get(col);
+    if (prev === undefined || key.y < prev) topByCol.set(col, key.y);
+  }
+  if (topByCol.size < 3) return false;
+  const tops = [...topByCol.values()];
+  const span = Math.max(...tops) - Math.min(...tops);
+  return span >= 0.18 && span <= 1.25;
+}
+
+function segmentMinDist(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lenSq = dx * dx + dy * dy;
+  const t = lenSq === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+function minEdgeDistance(keys: readonly GeometryKey[], pivot: Point): number {
+  return Math.min(
+    ...keys.flatMap((key) => {
+      const corners = rotatedCorners(key);
+      return corners.map((a, i) => segmentMinDist(pivot, a, corners[(i + 1) % 4]!));
+    }),
+  );
+}
+
+function isFan(keys: readonly GeometryKey[], pad: number): boolean {
+  const pivot = { x: keys[0]?.rx ?? 0, y: keys[0]?.ry ?? 0 };
+  const minR = minEdgeDistance(keys, pivot);
+  if (minR < Math.max(0.25, pad + 0.1)) return false;
+  const angles = keys.flatMap(rotatedCorners).map((p) => Math.atan2(p.y - pivot.y, p.x - pivot.x));
+  const inner = minR - pad;
+  const from = Math.min(...angles) - pad / inner;
+  const to = Math.max(...angles) + pad / inner;
+  return to - from < Math.PI - 0.01;
+}
+
+function huggedGroupPath(own: readonly GeometryKey[], pad: number): string {
+  const upright = own.filter((key) => key.r === 0);
+  const fans = new Map<string, GeometryKey[]>();
+  for (const key of own) if (key.r !== 0) fans.set(`${key.rx},${key.ry}`, [...(fans.get(`${key.rx},${key.ry}`) ?? []), key]);
+  const shapes = upright.map((key) => roundedPath(rect(key.x - pad, key.y - pad, key.w + 2 * pad, key.h + 2 * pad), pad * 1.2));
+  for (const fan of fans.values()) {
+    if (fan.length === 1) shapes.push(roundedPath(grown(fan[0]!, pad), pad * 1.1));
+    else if (isFan(fan, pad)) shapes.push(fanBand(fan, pad));
+    else shapes.push(roundedPath(convexHull(fan.flatMap((key) => grown(key, pad))), pad * 1.2));
+  }
+  return shapes.join(" ");
+}
+
 function outline(keys: readonly GeometryKey[], pad: number, radius: number): string {
+  if (keys.some((key) => key.r !== 0) || hasColumnStagger(keys)) {
+    return huggedGroupPath(keys, Math.min(pad, 0.24));
+  }
   if (keys.every((key) => key.r === 0)) {
     const b = boardBounds(keys);
     return roundedPath(rect(b.minX - pad, b.minY - pad, b.width + 2 * pad, b.height + 2 * pad), radius);
@@ -181,19 +239,17 @@ export function caseBounds(parts: readonly CasePart[]): { minX: number; minY: nu
   return box;
 }
 
-// A case that hugs its keys: each upright key grown by `pad`, overlapping its neighbours so they fill as one shape with the steps of
-// the columns kept, and each fan of keys turned about one point (a thumb cluster) as a curved band around that point.
 function huggedCase(keys: readonly GeometryKey[], hands: Hands, pad: number, visible: (p: number) => boolean): CasePart[] {
+  if (isOnePiece({ hands }, keys)) {
+    const all = keys.filter((_, p) => visible(p));
+    if (all.length === 0) return [];
+    return [{ kind: "plate", d: huggedGroupPath(all, pad), hand: null }];
+  }
   const parts: CasePart[] = [];
   for (const hand of ["left", "right"] as const) {
     const own = hands[hand].filter(visible).flatMap((p) => keys[p] ?? []);
     if (own.length === 0) continue;
-    const upright = own.filter((key) => key.r === 0);
-    const fans = new Map<string, GeometryKey[]>();
-    for (const key of own) if (key.r !== 0) fans.set(`${key.rx},${key.ry}`, [...(fans.get(`${key.rx},${key.ry}`) ?? []), key]);
-    const shapes = upright.map((key) => roundedPath(rect(key.x - pad, key.y - pad, key.w + 2 * pad, key.h + 2 * pad), pad * 1.2));
-    for (const fan of fans.values()) shapes.push(fanBand(fan, pad));
-    parts.push({ kind: "plate", d: shapes.join(" "), hand });
+    parts.push({ kind: "plate", d: huggedGroupPath(own, pad), hand });
   }
   return parts;
 }
@@ -202,7 +258,7 @@ function huggedCase(keys: readonly GeometryKey[], hands: Hands, pad: number, vis
 function fanBand(fan: readonly GeometryKey[], pad: number): string {
   const pivot = { x: fan[0]?.rx ?? 0, y: fan[0]?.ry ?? 0 };
   const polar = fan.flatMap(rotatedCorners).map((p) => ({ r: Math.hypot(p.x - pivot.x, p.y - pivot.y), a: Math.atan2(p.y - pivot.y, p.x - pivot.x) }));
-  const inner = Math.max(0.1, Math.min(...polar.map((p) => p.r)) - pad);
+  const inner = Math.max(0.1, minEdgeDistance(fan, pivot) - pad);
   const outer = Math.max(...polar.map((p) => p.r)) + pad;
   // The pad along the arc is measured on the inner edge, so the band's ends clear the keys there too.
   const from = Math.min(...polar.map((p) => p.a)) - pad / inner;

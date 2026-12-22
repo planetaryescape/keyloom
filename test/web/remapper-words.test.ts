@@ -22,17 +22,38 @@ describe("setupSteps", () => {
     expect(steps.map((s) => s.key)).toEqual(["kanata", "driver", "start", "permissions"]);
     expect(steps[0]?.actions).toEqual([{ id: { kind: "install_kanata" }, label: "Install kanata" }]);
     expect(steps[1]?.link?.href).toContain("/tag/v6.2.0");
+    expect(steps[1]?.actions).toEqual([{ id: { kind: "install_driver" }, label: "Install driver 6.2.0" }]);
     // Starting before kanata is installed can't work, so it isn't offered yet.
     expect(steps[2]).toMatchObject({ detail: "Install kanata first.", actions: [] });
-    expect(steps[3]?.actions.map((a) => a.label)).toEqual(["Open Input Monitoring settings", "Open Accessibility settings"]);
+    expect(steps[3]?.actions.map((a) => a.label)).toEqual(["Open Login Items & Extensions", "Open Input Monitoring settings", "Open Accessibility settings"]);
     // The copy to allow doesn't exist until Start has run, so the step says to do it after.
-    expect(steps[3]?.detail).toStartWith("After the Start kanata step above, turn kanata on");
+    expect(steps[3]?.detail).toContain("After the Start kanata step above, turn kanata on");
+  });
+
+  test("the driver step hides its action while kanata is on an older protocol than the driver", () => {
+    const steps = setupSteps(status(
+      [f("kanata_version", "warn"), f("driver_mismatch", "fail"), f("permissions", "unknown"), f("daemon_missing", "ok"), f("port_closed", "warn")],
+      { kanata: k({ version: "1.12.0", wanted: "1.13.0", update: "brew" }), driverVersion: "8.9.0" },
+    ));
+    const driver = steps.find((s) => s.key === "driver");
+    expect(driver?.actions).toEqual([]);
+    expect(driver?.link).toBeNull();
+    expect(driver?.detail).toContain("Update kanata to 1.13.0 above first");
+  });
+
+  test("the driver step shows an install that is running and one that failed, after the page was reopened too", () => {
+    const step = (driverInstall: RemapperSetupResponse["driverInstall"]) => setupSteps(status(fresh, { driverInstall })).find((s) => s.key === "driver");
+    expect(step({ running: true, failure: null })).toMatchObject({ problem: null, actions: [{ label: "Installing the driver…", off: true }] });
+    expect(step({ running: false, failure: { code: "download_failed", reason: "keyloom couldn't download the driver: offline." } })).toMatchObject({
+      problem: expect.stringContaining("offline"), actions: [{ label: "Install driver 6.2.0" }],
+    });
   });
 
   test("with kanata running, the permissions step no longer points at Start (R10-03)", () => {
     const steps = setupSteps(status([f("kanata_version", "ok"), f("driver_mismatch", "ok"), f("permissions", "unknown"), f("daemon_missing", "ok"), f("port_closed", "ok")]));
     expect(steps.map((s) => s.key)).toEqual(["kanata", "driver", "start", "permissions"]);
-    expect(steps[3]?.detail).toStartWith("Turn kanata on under Input Monitoring");
+    expect(steps[3]?.detail).toContain("turn kanata on under Input Monitoring");
+    expect(steps[3]?.detail).not.toContain("After the Start kanata step above");
   });
 
   test("a Mac with no built-in keyboard says so, with nothing to install or name (R10-14)", () => {

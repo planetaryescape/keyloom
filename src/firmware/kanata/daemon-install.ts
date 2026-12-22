@@ -25,6 +25,7 @@ export const ROOT_FAILURE_CODES = [
   "kanata_swapped", "root_copy_failed", "root_plist_failed", "root_log_failed", "root_start_failed",
   // The restart and log scripts for an installed service (daemon-service.ts, R11-02).
   "service_missing", "service_outdated", "log_missing",
+  "driver_swapped", "driver_install_failed",
 ] as const;
 export type RootFailureCode = (typeof ROOT_FAILURE_CODES)[number];
 
@@ -91,3 +92,22 @@ export function daemonInstallScript(input: DaemonInstall, dest: DaemonInstallDes
 
 /** The command the CLI prints for the person to run as root: the same script the app runs. keyloom never runs sudo (D-231). */
 export const rootInstallCommand = (input: DaemonInstall): string => `sudo sh -c ${shellQuote(daemonInstallScript(input))}`;
+
+export const DRIVER_MANAGER_PATH = "/Applications/.Karabiner-VirtualHIDDevice-Manager.app/Contents/MacOS/Karabiner-VirtualHIDDevice-Manager";
+
+export function driverInstallScript(pkgPath: string, sha256: string, destDir: string = dirname(ROOT_DEST.kanata)): string {
+  if (!/^[0-9a-f]{64}$/.test(sha256)) throw new Error("driver SHA-256 must be 64 lowercase hex digits");
+  const dir = shellQuote(destDir);
+  const template = shellQuote(join(destDir, ".driver.XXXXXX.pkg"));
+  const manager = shellQuote(DRIVER_MANAGER_PATH);
+  return [
+    `fail() { printf "keyloom setup stopped (%s): %s\\n" "$1" "$2" >&2; exit 1; };`,
+    `mkdir -p ${dir} && chown root:wheel ${dir} && chmod 755 ${dir} || ${failLine("driver_install_failed", `keyloom could not prepare ${destDir} for the driver package.`)};`,
+    `p=$(mktemp ${template}) || ${failLine("driver_install_failed", `keyloom could not create a temporary driver package in ${destDir}.`)};`,
+    `cp ${shellQuote(pkgPath)} "$p" || { rm -f "$p"; ${failLine("driver_install_failed", "keyloom could not copy the driver installer package.")}; };`,
+    `[ "$(shasum -a 256 "$p" | cut -d ' ' -f 1)" = ${sha256} ] || { rm -f "$p"; ${failLine("driver_swapped", "The downloaded driver package changed before install, so nothing was installed. Try again.")}; };`,
+    `/usr/sbin/installer -pkg "$p" -target / || { rm -f "$p"; ${failLine("driver_install_failed", "macOS installer could not install the Karabiner VirtualHID driver.")}; };`,
+    `rm -f "$p";`,
+    `if [ -x ${manager} ]; then ${manager} activate || true; fi`,
+  ].join(" ");
+}

@@ -4073,3 +4073,39 @@ BK found D-743's colours too bright and happy. This replaces its pink, sky, butt
 BK asked for this. It replaces the part of D-740 that left publishing to someone running a command. When a change to the site, `src/` or `boards/` lands on `main`, `.github/workflows/site.yml` runs its checks, builds the site and uploads that build to the `keyloom` Pages project. A failed check publishes nothing. A newer push cancels an older run, so an old build can't replace a new one.
 
 The upload uses a Cloudflare token stored as the repository secret `CLOUDFLARE_PAGES_TOKEN`. It can edit Pages in the one account and nothing else. Pages permissions cover the whole account, so it can also change BK's other Pages sites there. `bun run deploy` in `site/` still publishes by hand.
+
+### D-748. Update MacBook target to kanata 1.13.0 and VirtualHIDDevice 8.9.0 with one-click updates (2026-12-21)
+
+Homebrew now installs `kanata 1.13.0`, which drops VirtualHIDDevice protocol 5 (driver 6.x) in favour of protocol 7 (driver 8.x/9.x, PR #2123) and restricts TCP `ReloadFile` to files passed with `--cfg` (PR #2273).
+
+`boards/apple/macbook-ansi/board.json` now pins `kanata 1.13.0` (`a8f541695c405f49488d5cb0f7694b1da3ebcb7f`) and driver `8.0.0`/`8.9.0`. `src/firmware/toolchain/tool-pins.ts` pins the `v1.13.0` macOS plain kanata zips and the `v8.9.0` Karabiner VirtualHIDDevice `.pkg`. `launchDaemonPlist` registers both `keyloom.kbd` and `safe.kbd` with `-c`, and `runRemapperDoctor` marks an older plist missing `safe.kbd` as `daemon_outdated` and warns on Karabiner-Elements `< 16` instead of `>= 16`. `POST /api/system/remapper/install-driver` downloads the SHA-256-verified driver package, re-verifies it as root, installs it with `/usr/sbin/installer`, and activates the DriverKit extension. The permissions checklist now includes a button to open **Login Items & Extensions** alongside Input Monitoring and Accessibility. Real Mac hardware verification remains open until tested on macOS.
+
+kanata 1.13.0 and driver 8.9.0 speak the same protocol by their source: kanata's `Cargo.lock` at `v1.13.0` has `karabiner-driverkit` 0.4.0, whose client protocol is 7, and the driver's embedded client protocol is 7 at both `v8.0.0` and `v8.9.0`. The kanata 1.13.0 release page still names driver 6.2.0.
+
+This replaces D-560's rule that a kanata keyloom downloaded comes after every other one. `findKanata` now takes `KEYLOOM_KANATA_BIN`, then keyloom's own download, then `PATH`, then Homebrew. Otherwise an older kanata on `PATH` hid the one the person had just asked keyloom to get, and the checklist offered the same download again. The download still counts only while its hash matches the pin. When it differs from the root copy, the doctor reports `kanata_updated` and offers setup again.
+
+The driver install is one job on the server. A second press joins it, and a failed one keeps its reason until the next start, so a page that was reloaded still shows both.
+
+### D-749. Run administrator setup directly in `keyloom remap setup` after confirmation, and add `keyloom setup` (2026-12-21)
+
+Replaces D-231's rule that the CLI never invokes administrator elevation on its own. Printing the full base64-encoded `sudo sh -c` command (D-497, D-498) produced an unreadable 30-line terminal wall during first install.
+
+`keyloom remap setup` now checks kanata, the VirtualHID driver, and the LaunchDaemon, offers to install or update outdated versions, prints a short 3-step plain summary of the administrator actions, and runs the same checksum-verified `startKanataDaemon` macOS password prompt after confirmation (or with `--yes`). `--print-command` preserves the raw `sudo sh -c` output for audit and scripting, and `--format json` remains non-interactive. `keyloom setup` (alias `keyloom init`) provides a guided first-time CLI onboarding command covering keyboard creation, tool and driver readiness, and optional AI model setup.
+
+### D-750. Streamline desktop and web first install and guided onboarding (2026-12-21)
+
+The Apple Silicon desktop release now publishes a drag-to-Applications `.dmg` (`desktop/tauri/scripts/make-dmg.sh`) alongside `.app.zip`, and `install.sh --desktop` installs the checksum-verified desktop app and links its bundled CLI into `~/.local/bin/keyloom`. The desktop shell adds **Install command-line tool** in the menu bar (`cli_link.rs`) to link the bundled CLI to `~/.local/bin/keyloom`, and defers macOS notification permission until after the first window opens.
+
+`release.yml` attaches the zip and the updater files before it makes the `.dmg`, so a failed disk image never holds back the app. `scripts/sign-device-helper.sh --dmg` signs the image with its own temporary keychain, notarises it and staples the ticket, the way the CLI and the helper are signed. Tauri's keychain is gone by then, and the login keychain on the build Mac holds the same certificate (D-484).
+
+`install.sh --desktop` unpacks the new app beside the installed one and puts the old one back if the swap fails. The menu's **Install command-line tool** never overwrites a CLI that was installed on its own: it keeps it as `keyloom.old`, and stops if that name is taken.
+
+In the web and desktop UI, first-run users see a three-step onboarding flow: (1) choose or import a first keyboard on `KeyboardWelcome`, (2) ready that keyboard inline on `OnboardingFinish` (showing `RemapperSetup` directly for MacBook or Docker readiness for QMK/ZMK, plus the desktop CLI link tip), and (3) optionally connect an AI model before landing on the lit board with a single dismissible `FirstEditHint`. Every step after picking a board is skippable and tracked in `localStorage` so returning users go straight to their keyboards.
+
+### D-751. Sculpt procedural cases for unlisted keyboards, unify instant QMK/ZMK search, and accept local layout files (2026-12-21)
+
+Previously, typing in `KeyboardWelcome` searched only the 6 built-in boards until the user clicked a second button for the 3,756 QMK/ZMK entries, derived boards omitted `display` hints so angled or staggered splits rendered as rough convex hull polygons with flat fills, and boards outside the QMK/ZMK index hit a dead end at `CONTRIBUTING.md`.
+
+`KeyboardWelcome` now searches built-in and indexed QMK/ZMK boards together as soon as two characters are typed. `caseParts` and `inferDerivedDisplay` automatically give staggered, split, and angled firmware layouts key-hugging contours with curved thumb bands (`huggedCase` / `fanBand`), and `KeyboardCase` renders all procedural cases through the sculpted top-lit `CaseShell` (skipping internal overlap strokes on composite paths). Users whose board is missing from the firmware index can now drop a local QMK `info.json`/`keyboard.json` or ZMK physical layout file (`.dtsi`, `.overlay`, `.keymap`) in `LocalBoardImport` or via `keyloom keyboard add-file <file>` to preview and store a local board definition immediately.
+
+A layout file names no firmware target, so these boards carry `layoutOnly: true` on their revision. They can be drawn, edited and written out with `keyloom generate`, and keyloom refuses to build, flash or emulate them. They are never matched to a keyboard on USB either. A file with several layouts gives one of them: the largest, or the one the person names. A board that has saved configs can't be replaced by a file with other keys.

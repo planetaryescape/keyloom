@@ -3,7 +3,7 @@
 import type { z } from "zod";
 import type { ApiErrorBody } from "../api/http.ts";
 import {
-  AddRequestSchema, AddResponseSchema, DetectResponseSchema, PreviewRequestSchema, PreviewResponseSchema, PutPreviewResponseSchema, PutRequestSchema, PutResponseSchema,
+  AddRequestSchema, AddResponseSchema, DetectResponseSchema, LocalFileAddRequestSchema, LocalFilePreviewRequestSchema, LocalFilePreviewResponseSchema, PreviewRequestSchema, PreviewResponseSchema, PutPreviewResponseSchema, PutRequestSchema, PutResponseSchema,
   CollectionResponseSchema, CollectionActionSchema, CollectionKeyboardSchema,
 } from "../api/keyboards.ts";
 import { zipSync, strToU8 } from "fflate";
@@ -11,11 +11,12 @@ import { checkToken } from "./guard.ts";
 import { KeyboardsError, type KeyboardsBackend } from "./keyboards-backend.ts";
 
 const MAX_BODY_BYTES = 10_000;
+const MAX_LOCAL_FILE_BYTES = 512_000;
 
 const errorResponse = (status: number, code: string, message: string, board?: string, boardName?: string): Response =>
   Response.json({ error: { code, message, ...(board === undefined ? {} : { board }), ...(boardName === undefined ? {} : { boardName }) } } satisfies ApiErrorBody, { status });
 
-type Action = "detect" | "preview" | "add" | "putPreview" | "put" | "collection" | "remove" | "restore" | "contribute";
+type Action = "detect" | "preview" | "add" | "localFilePreview" | "localFileAdd" | "putPreview" | "put" | "collection" | "remove" | "restore" | "contribute";
 type Route = { method: "GET" | "POST"; action: Action };
 const ROUTES = new Map<string, Route>(Object.entries({
   "/api/keyboards/collection": { method: "GET", action: "collection" },
@@ -25,15 +26,17 @@ const ROUTES = new Map<string, Route>(Object.entries({
   "/api/keyboards/detect": { method: "GET", action: "detect" },
   "/api/keyboards/preview": { method: "POST", action: "preview" },
   "/api/keyboards/add": { method: "POST", action: "add" },
+  "/api/keyboards/local-file/preview": { method: "POST", action: "localFilePreview" },
+  "/api/keyboards/local-file/add": { method: "POST", action: "localFileAdd" },
   "/api/keyboards/put/preview": { method: "POST", action: "putPreview" },
   "/api/keyboards/put": { method: "POST", action: "put" },
 } satisfies Record<string, Route>));
 
-async function readBody<T>(request: Request, schema: z.ZodType<T>): Promise<T | Response> {
+async function readBody<T>(request: Request, schema: z.ZodType<T>, maxBytes: number = MAX_BODY_BYTES): Promise<T | Response> {
   const type = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
   if (type !== "application/json") return errorResponse(415, "content_type", "Send this request as application/json.");
   const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) return errorResponse(413, "too_large", "The request body is too large.");
+  if (text.length > maxBytes) return errorResponse(413, "too_large", "The request body is too large.");
   let json: unknown;
   try {
     json = JSON.parse(text);
@@ -87,6 +90,18 @@ export async function handleKeyboardRoute(request: Request, pathname: string, ba
       const body = await readBody(request, AddRequestSchema);
       if (body instanceof Response) return body;
       return Response.json(AddResponseSchema.parse(await backend.add(body)), { status: 201 });
+    }
+    if (route.action === "localFilePreview") {
+      if (!backend.previewLocalFile) return errorResponse(404, "not_found", "Custom layout file preview is unavailable in this server.");
+      const body = await readBody(request, LocalFilePreviewRequestSchema, MAX_LOCAL_FILE_BYTES);
+      if (body instanceof Response) return body;
+      return Response.json(LocalFilePreviewResponseSchema.parse(await backend.previewLocalFile(body)));
+    }
+    if (route.action === "localFileAdd") {
+      if (!backend.addLocalFile) return errorResponse(404, "not_found", "Custom layout file import is unavailable in this server.");
+      const body = await readBody(request, LocalFileAddRequestSchema, MAX_LOCAL_FILE_BYTES);
+      if (body instanceof Response) return body;
+      return Response.json(AddResponseSchema.parse(await backend.addLocalFile(body)), { status: 201 });
     }
     const body = await readBody(request, PutRequestSchema);
     if (body instanceof Response) return body;

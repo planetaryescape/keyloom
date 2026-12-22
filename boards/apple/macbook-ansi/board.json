@@ -10,19 +10,19 @@
       "id": "builtin",
       "source": {
         "repo": "https://github.com/jtroo/kanata",
-        "ref": "v1.12.0",
-        "sha": "02242ef761ef43b860eac30067ce86904be7d466"
+        "ref": "v1.13.0",
+        "sha": "a8f541695c405f49488d5cb0f7694b1da3ebcb7f"
       },
       "build": {
         "kind": "kanata-config",
-        "kanataVersion": "1.12.0"
+        "kanataVersion": "1.13.0"
       },
       "flash": {
         "kind": "kanata-reload",
         "tcpPort": 5829,
         "driverVersions": [
-          "6.2.0",
-          "6.5.0"
+          "8.0.0",
+          "8.9.0"
         ]
       },
       "detect": null,

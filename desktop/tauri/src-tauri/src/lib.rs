@@ -1,6 +1,7 @@
 // Native shell around the unchanged `keyloom serve`: runs (or attaches to) the server, shows its page in a window, and puts the
 // sync line in the menu bar. No product logic lives here (chapter 26); the server words every string about keyboards. When there is
 // no server to show, the shell's problem window says why and offers the way out (problem.rs).
+mod cli_link;
 mod external;
 mod log;
 mod login_path;
@@ -124,15 +125,12 @@ fn hide_main(app: &AppHandle) {
 /// (restarts.rs). When there is none to show, opens the problem window and waits for the person to pick Try again (or the CLI's
 /// replace offer) in it or in the menu bar, then starts again.
 async fn supervise(app: AppHandle, tray: TrayIcon, items: menu_bar::Items) {
-    // macOS shows a notification only after the user has allowed it; this asks on first launch.
-    if let Err(err) = app.notification().request_permission() {
-        log::say(&app, &format!("notification permission failed: {err}"));
-    }
     let state = app.state::<AppState>();
     let mut mode = sidecar::Mode::Reuse;
     let mut restarts = Restarts::default();
     // False only after an automatic restart: the window keeps whatever the person left it as.
     let mut reveal = true;
+    let mut asked_notifications = false;
     loop {
         // Quitting stops the server on purpose; starting it again would undo that.
         if state.quit.is_set() {
@@ -145,6 +143,12 @@ async fn supervise(app: AppHandle, tray: TrayIcon, items: menu_bar::Items) {
                 *state.server.lock().unwrap() = Some(server);
                 problem::close(&app);
                 present_main(&app, &url, reveal);
+                if !asked_notifications {
+                    asked_notifications = true;
+                    if let Err(err) = app.notification().request_permission() {
+                        log::say(&app, &format!("notification permission failed: {err}"));
+                    }
+                }
                 menu_bar::watch(&app, &tray, &items).await;
                 if state.quit.is_set() {
                     return;
@@ -230,6 +234,7 @@ pub fn run() {
             let summary = MenuItem::with_id(&handle, "summary", "Starting", false, None::<&str>)?;
             let sync_now = MenuItem::with_id(&handle, "sync_now", "Sync now", false, None::<&str>)?;
             let open = MenuItem::with_id(&handle, "open", "Open keyloom", true, None::<&str>)?;
+            let install_cli = MenuItem::with_id(&handle, "install_cli", cli_link::label_for_current(), true, None::<&str>)?;
             let restart = MenuItem::with_id(&handle, menu_bar::RESTART, menu_bar::RESTART_LABEL, false, None::<&str>)?;
             #[cfg(feature = "updater")]
             let update = MenuItem::with_id(&handle, "update", "Checking for updates…", false, None::<&str>)?;
@@ -244,6 +249,7 @@ pub fn run() {
                     &menu_bar::separator(&handle)?,
                     &sync_now,
                     &open,
+                    &install_cli,
                     &restart,
                     &update,
                     &login,
@@ -254,7 +260,7 @@ pub fn run() {
             #[cfg(not(feature = "updater"))]
             let menu = Menu::with_items(
                 &handle,
-                &[&summary, &menu_bar::separator(&handle)?, &sync_now, &open, &restart, &login, &menu_bar::separator(&handle)?, &quit],
+                &[&summary, &menu_bar::separator(&handle)?, &sync_now, &open, &install_cli, &restart, &login, &menu_bar::separator(&handle)?, &quit],
             )?;
 
             let tray = TrayIconBuilder::with_id("tray")
@@ -264,8 +270,14 @@ pub fn run() {
                 .menu(&menu)
                 .on_menu_event({
                     let login = login.clone();
+                    let install_cli = install_cli.clone();
                     move |app, event| match event.id().as_ref() {
                         "open" => show_window(app),
+                        "install_cli" => {
+                            if cli_link::install_from_menu(app) {
+                                let _ = install_cli.set_text("Command-line tool installed");
+                            }
+                        }
                         "sync_now" => menu_bar::sync_now(app),
                         menu_bar::RESTART => menu_bar::restart(app),
                         id @ (problem::REPLACE | problem::TRY_AGAIN | problem::DOWNLOAD | problem::STOP_DOWNLOAD) => problem::act(app, id),

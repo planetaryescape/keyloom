@@ -154,7 +154,7 @@ export type SetupOutcome = {
   wroteConfig: boolean;
 };
 
-const daemonPlist = (env: RemapperEnv): string => launchDaemonPlist({ kanataPath: ROOT_KANATA_PATH, configPath: env.paths.kbd, port: env.rev.tcpPort });
+const daemonPlist = (env: RemapperEnv): string => launchDaemonPlist({ kanataPath: ROOT_KANATA_PATH, configPath: env.paths.kbd, safeConfigPath: env.paths.safe, port: env.rev.tcpPort });
 
 /**
  * What root would install: the plist and the kanata to copy, with the SHA-256 the root script checks the copy against (D-498). A kanata

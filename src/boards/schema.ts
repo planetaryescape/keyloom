@@ -52,6 +52,7 @@ export const RevisionSchema = z.strictObject({
     sha: z.string().regex(/^[0-9a-f]{40}$/),
   }),
   qmkTarget: z.string().min(1).optional(),
+  layoutOnly: z.literal(true).optional(),
   build: BuildRecipeSchema,
   flash: FlashRecipeSchema,
   // The running firmware's USB product ID, and the product strings that identify it among hardware sharing those IDs,

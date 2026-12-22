@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { zipSync } from "fflate";
 import { CMD_ALLOWED, KANATA, ZAPP, kanataZip, redirecting, serving, testPins, zappTar } from "../helpers/tool-download.ts";
 import { showBoard } from "../../src/app/boards.ts";
-import { type Fetcher, PINNED_TOOLS, type PinnedTool, canDownload, downloadTool, pinnedAsset } from "../../src/app/tool-download.ts";
+import { type Fetcher, PINNED_TOOLS, type PinnedTool, canDownload, downloadDriverPackage, downloadTool, pinnedAsset } from "../../src/app/tool-download.ts";
 import { kanataRevision } from "../../src/firmware/kanata/board-config.ts";
 import { findKanata } from "../../src/firmware/kanata/binary.ts";
 import { findTool, keptTool, keptToolChanged, keptToolsDir } from "../../src/firmware/toolchain/kept-tools.ts";
@@ -141,6 +141,18 @@ describe("downloadTool", () => {
     expect(readdirSync(parent)).toEqual(["bin"]);
   });
 
+  test("downloadDriverPackage returns write_failed when temporary directory creation fails", async () => {
+    const pkgBytes = new Uint8Array([1, 2, 3, 4]);
+    const sha = new Bun.CryptoHasher("sha256").update(pkgBytes).digest("hex");
+    const out = await downloadDriverPackage(() => undefined, {
+      platform: "darwin",
+      fetch: serving(pkgBytes).fetch,
+      driver: { name: "Karabiner VirtualHID driver", version: "8.9.0", pkgName: "driver.pkg", url: "https://github.com/pqrs-org/Karabiner-DriverKit-VirtualHIDDevice/releases/download/v8.9.0/driver.pkg", sha256: sha, size: pkgBytes.byteLength },
+      mkdtemp: async () => { throw new Error("ENOSPC: no space left on device"); },
+    });
+    expect(out).toMatchObject({ ok: false, code: "write_failed", reason: expect.stringContaining("ENOSPC") });
+  });
+
   test("a processor with no release file, and a computer that isn't a Mac, download nothing", async () => {
     const { fetch, asked } = serving(kanataZip);
     const ppc = await downloadTool("kanata", () => undefined, { platform: "darwin", arch: "ppc64", fetch, dir: scratch(), pins: pins() });
@@ -201,7 +213,7 @@ describe("where keyloom keeps them", () => {
     expect(keptToolsDir({})).toEndWith(join("Library", "Application Support", "keyloom", "bin"));
   });
 
-  test("a kept kanata is found after every place the person installs one, and a folder of the same name is not a tool", async () => {
+  test("a kept kanata is found before the ones on PATH and in Homebrew (D-748), and a folder of the same name is not a tool", async () => {
     const dir = scratch();
     const env = { KEYLOOM_TOOLS_DIR: dir };
     expect(keptTool("kanata", env)).toBeUndefined();
@@ -209,11 +221,10 @@ describe("where keyloom keeps them", () => {
     expect(keptTool("zapp", env)).toBeUndefined();
     await downloadTool("kanata", () => undefined, { ...mac, fetch: serving(kanataZip).fetch, dir, pins: pins() });
     expect(keptTool("kanata", env, { ...mac, pins: pins() })).toBe(join(dir, "kanata"));
-    // findKanata reads the same folder. PATH and Homebrew come first, so this holds only where neither has kanata.
-    if (Bun.which("kanata") === null && !existsSync("/opt/homebrew/bin/kanata") && !existsSync("/usr/local/bin/kanata")) {
-      expect(findKanata(env, { ...mac, pins: pins() })).toBe(join(dir, "kanata"));
-    }
-    expect(findKanata({ ...env, KEYLOOM_KANATA_BIN: join(dir, "kanata") })).toBe(join(dir, "kanata"));
+    expect(findKanata(env, { ...mac, pins: pins() })).toBe(join(dir, "kanata"));
+    const named = join(scratch(), "my-kanata");
+    writeFileSync(named, CMD_ALLOWED);
+    expect(findKanata({ ...env, KEYLOOM_KANATA_BIN: named }, { ...mac, pins: pins() })).toBe(named);
   });
 
   test("a kept copy changed since the download is never found, so nothing runs it, and Get kanata or Get Zapp replaces it (D-560, D-561)", async () => {

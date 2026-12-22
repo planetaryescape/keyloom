@@ -1,7 +1,7 @@
 // The checklist the sync popover shows while kanata isn't running (D-493), and the steps it still shows while kanata runs (an update,
 // setting up again after one): the doctor's findings, by code, as steps with the button that does each one. Plain words in one place, tested without a browser. The doctor's own sentences name CLI commands, so they are
 // never shown here.
-import type { KanataInstallAction, RemapperSetupResponse, SettingsPaneName } from "../../api/system-remapper.ts";
+import { driverNeedsKanataUpgrade, type KanataInstallAction, type RemapperSetupResponse, type SettingsPaneName } from "../../api/system-remapper.ts";
 
 /**
  * When a step's button has ended, the checklist reads the machine again: at once for anything keyloom ran, and when the window is back in
@@ -11,7 +11,7 @@ export const recheckAfter = (id: { kind: string }): "now" | "on_return" => (id.k
 
 export type SetupActionId =
   | { kind: "install_kanata" } | { kind: "update_kanata" } | { kind: "reinstall_kanata" } | { kind: "download_kanata" } | { kind: "cancel_install" } | { kind: "start_kanata" }
-  | { kind: "restart_kanata" } | { kind: "show_kanata_log" }
+  | { kind: "restart_kanata" } | { kind: "show_kanata_log" } | { kind: "install_driver" }
   | { kind: "open_settings"; pane: SettingsPaneName };
 
 /** A step's button. `off`: shown but not pressable, because a step above has to be done first; the step's detail says which (R11-02). */
@@ -132,16 +132,22 @@ export function setupSteps(status: RemapperSetupResponse, extras: SetupExtras = 
     if (kanata.status === "ok") steps.push(step({ key: "kanata", state: "done", title: "kanata is installed" }));
     else {
       const { version, wanted, update } = status.kanata;
-      const job = update === "brew" ? installJob(status, "upgrade", "kanata is installed") : null;
+      const job = (update === "brew" ? installJob(status, "upgrade", "kanata is installed") : null)
+        ?? (status.canDownload === true ? installJob(status, "download", "kanata is installed") : null);
       // The server turns `brew` into `link` after an update that found nothing newer (Homebrew's newest is older than keyloom's).
       const brewHasNothingNewer = update === "link" && status.install.action === "upgrade" && status.install.state === "succeeded";
       const is = `It's ${version === null ? "a version keyloom couldn't read" : `version ${version}`}`;
+      const defaultActions: SetupAction[] = [];
+      if (update === "brew") defaultActions.push({ id: { kind: "update_kanata" }, label: "Update kanata" });
+      if (status.canDownload === true && update !== null && (update !== "brew" || brewHasNothingNewer)) {
+        defaultActions.push({ id: { kind: "download_kanata" }, label: `Get kanata ${wanted}` });
+      }
       steps.push(step({
         key: "kanata", state: "note", title: job?.title ?? "kanata is installed", whileRunning: true,
         detail: job?.detail ?? (brewHasNothingNewer
           ? `Homebrew has nothing newer than ${version ?? "this kanata"}, and keyloom writes for ${wanted}. Get ${wanted} from kanata's releases page. ${kanataPlacement(status.kanata.path)}`
           : `${is}, and keyloom writes for ${wanted}, so some keys may not load.${update === null || status.install.state === "running" ? "" : ` If you get ${wanted} from its release page, ${lowerFirst(kanataPlacement(status.kanata.path))}`}`),
-        actions: job?.actions ?? (update === "brew" ? [{ id: { kind: "update_kanata" }, label: "Update kanata" }] : []),
+        actions: job?.actions ?? defaultActions,
         log: job?.log ?? null, problem: job?.problem ?? null,
         // Beside Update kanata too: Homebrew may not have the version keyloom writes for yet.
         link: update !== null && status.install.state !== "running" ? { href: kanataRelease(wanted), label: `Get kanata ${wanted}` } : null,
@@ -154,10 +160,32 @@ export function setupSteps(status: RemapperSetupResponse, extras: SetupExtras = 
   const driverReady = driver === undefined || driver.status === "ok";
   if (driver !== undefined) {
     const ok = driver.status === "ok";
+    const missing = driver.code === "driver_missing";
+    const ver = status.driverVersion;
+    const waitsForKanata = !ok && driverNeedsKanataUpgrade(status.kanata.version, ver);
+    const installing = status.driverInstall?.running === true;
+    const failure = installing ? null : status.driverInstall?.failure ?? null;
     steps.push(step({
-      key: "driver", state: ok ? "done" : "todo", title: ok ? "kanata's keyboard driver is installed" : `Install the Karabiner VirtualHID driver${status.driverVersion ? ` ${status.driverVersion}` : ""}`,
-      detail: ok ? null : driver.code === "driver_missing" ? "kanata types through it. Open the installer from its download page." : "The driver here is one kanata can't use. Install this one in its place.",
-      link: ok ? null : { href: driverPage(status.driverVersion), label: "Download the driver" },
+      key: "driver",
+      problem: ok || waitsForKanata || failure === null ? null : setupFailure(failure.code, failure.reason, "install_driver").text,
+      state: ok ? "done" : "todo",
+      whileRunning: !ok,
+      title: ok
+        ? "kanata's keyboard driver is installed"
+        : missing
+          ? `Install the Karabiner VirtualHID driver${ver ? ` ${ver}` : ""}`
+          : `Update the Karabiner VirtualHID driver${ver ? ` to ${ver}` : ""}`,
+      detail: ok
+        ? null
+        : waitsForKanata
+          ? `Update kanata to ${status.kanata.wanted} above first. Driver ${ver} works with kanata ${status.kanata.wanted}, not ${status.kanata.version}.`
+          : missing
+            ? "kanata types through it. keyloom downloads the verified installer and asks for your password, then macOS asks you to approve the extension in Login Items & Extensions."
+            : "The driver on this Mac does not match this kanata version. Update it so kanata can type your layout.",
+      actions: ok || !mac || waitsForKanata
+        ? []
+        : [{ id: { kind: "install_driver" }, ...(installing ? { off: true } : {}), label: installing ? "Installing the driver…" : missing ? `Install driver${ver ? ` ${ver}` : ""}` : `Update driver${ver ? ` to ${ver}` : ""}` }],
+      link: ok || waitsForKanata ? null : { href: driverPage(ver), label: "Download the driver" },
     }));
   }
 
@@ -190,13 +218,15 @@ export function setupSteps(status: RemapperSetupResponse, extras: SetupExtras = 
   const notAnswering = port?.status === "warn" && daemon?.status === "ok" && ready && !replaced
     && find("kanata_updated")?.status !== "warn" && find("daemon_outdated")?.status !== "warn";
   const permissions = find("permissions") === undefined ? null : step({
-    key: "permissions", state: "todo", title: "Allow kanata in Privacy & Security",
-    // The kanata to allow is the copy Set up and start kanata makes, so before that step this one says so (R10-03): until then there is
-    // nothing in Privacy & Security to turn on.
+    key: "permissions", state: "todo", title: "Allow kanata and its driver in System Settings",
     detail: startable && !notAnswering
-      ? `After the Start kanata step above, turn kanata on under Input Monitoring and under Accessibility. The kanata to allow is keyloom's copy, in ${KANATA_COPY_DIR}, which that step puts there. macOS doesn't let keyloom check this.`
-      : `Turn kanata on under Input Monitoring and under Accessibility. The kanata to allow is keyloom's copy, in ${KANATA_COPY_DIR}. macOS doesn't let keyloom check this.`,
-    actions: mac ? [{ id: { kind: "open_settings", pane: "input_monitoring" }, label: "Open Input Monitoring settings" }, { id: { kind: "open_settings", pane: "accessibility" }, label: "Open Accessibility settings" }] : [],
+      ? `Approve Karabiner VirtualHIDDevice under Login Items & Extensions if macOS asks. After the Start kanata step above, turn kanata on under Input Monitoring and under Accessibility. The kanata to allow is keyloom's copy, in ${KANATA_COPY_DIR}, which that step puts there. macOS doesn't let keyloom check this.`
+      : `Approve Karabiner VirtualHIDDevice under Login Items & Extensions if macOS asks, and turn kanata on under Input Monitoring and under Accessibility. The kanata to allow is keyloom's copy, in ${KANATA_COPY_DIR}. macOS doesn't let keyloom check this.`,
+    actions: mac ? [
+      { id: { kind: "open_settings", pane: "login_items" }, label: "Open Login Items & Extensions" },
+      { id: { kind: "open_settings", pane: "input_monitoring" }, label: "Open Input Monitoring settings" },
+      { id: { kind: "open_settings", pane: "accessibility" }, label: "Open Accessibility settings" },
+    ] : [],
   });
   if (port?.status === "ok") steps.push(step({ key: "start", state: "done", title: "kanata is running" }));
   else if (notAnswering) {
@@ -235,7 +265,7 @@ export function setupSteps(status: RemapperSetupResponse, extras: SetupExtras = 
       const { path, version } = status.kanata;
       steps.push(step({
         key: "copy", state: "todo", title: "kanata was updated. Set it up again", whileRunning: true, actions: again,
-        detail: `Homebrew updated kanata${version === null ? "" : ` to ${version}`}${path === null ? "" : `, at ${path}`}. kanata's background service still runs the kanata from before. Setting up again copies the new one, and macOS asks for your password.${needsDriver}`,
+        detail: `${path !== null && !path.includes("/Cellar/kanata/") ? `keyloom got kanata${version === null ? "" : ` ${version}`}` : `Homebrew updated kanata${version === null ? "" : ` to ${version}`}`}${path === null ? "" : `, at ${path}`}. kanata's background service still runs the kanata from before. Setting up again copies the new one, and macOS asks for your password.${needsDriver}`,
       }));
     } else if (outdated?.status === "warn") {
       steps.push(step({
@@ -267,8 +297,15 @@ export function setupSteps(status: RemapperSetupResponse, extras: SetupExtras = 
       actions: mac && installed ? [{ id: { kind: "open_settings", pane: "karabiner_elements" }, label: "Open Karabiner-Elements" }] : [],
     }));
   }
-  if (find("karabiner_elements")?.status === "warn") {
-    steps.push(step({ key: "karabiner-upgrade", state: "note", title: "Don't upgrade Karabiner-Elements", detail: "Version 16 replaces the driver with one kanata can't use yet." }));
+  const ke = find("karabiner_elements");
+  if (ke?.status === "warn") {
+    steps.push(step({
+      key: "karabiner-upgrade",
+      state: "note",
+      whileRunning: true,
+      title: "Update Karabiner-Elements or its driver",
+      detail: ke.detail,
+    }));
   }
   return steps;
 }
@@ -337,6 +374,7 @@ export function setupWaiting(kind: string): string | null {
     case "start_kanata": return "Waiting for your password, then for kanata to start…";
     case "restart_kanata": return "Waiting for your password, then for kanata to answer…";
     case "show_kanata_log": return "Waiting for your password…";
+    case "install_driver": return "Downloading the verified driver and waiting for your password…";
     default: return null;
   }
 }
@@ -355,6 +393,7 @@ export function setupFailure(code: string, reason: string, kind?: SetupActionId[
     case "cancelled":
       if (kind === "restart_kanata") return { text: "You cancelled the password dialog, so kanata's service wasn't restarted. Press Restart kanata's service again when you're ready.", link: null };
       if (kind === "show_kanata_log") return { text: "You cancelled the password dialog, so keyloom didn't read kanata's log. Press Show kanata's log again when you're ready.", link: null };
+      if (kind === "install_driver") return { text: "You cancelled the password dialog, so the keyboard driver wasn't installed. Press the button again when you're ready.", link: null };
       return { text: "You cancelled the password dialog, so kanata didn't start. Press the button again when you're ready.", link: null };
     // Restart kanata's service ran, and kanata still didn't answer after it (R11-02). The step's own Show kanata's log, right above, is
     // what can say more, so the line adds no second one.

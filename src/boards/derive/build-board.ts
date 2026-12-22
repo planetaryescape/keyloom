@@ -4,6 +4,7 @@
 // contributed board (`keyloom boards check`), which the caller runs. Pure.
 import type { BoardDefinition, BoardRevision, Geometry, GeometryKey } from "../schema.ts";
 import { keyCentre } from "../key-slots.ts";
+import { isOnePiece } from "../one-piece.ts";
 import { positionHalves } from "../position-halves.ts";
 import type { Candidate } from "./detect.ts";
 import { qmkFlash, targetId, zmkFlash, zmkControllersWithBootDrive } from "./flash-recipe.ts";
@@ -133,7 +134,7 @@ function revisionFor(input: DeriveInput): { revision: BoardRevision; manualFlash
   };
 }
 
-function resolveHands(keys: readonly GeometryKey[]): { left: number[]; right: number[] } {
+export function resolveHands(keys: readonly GeometryKey[]): { left: number[]; right: number[] } {
   const xs = [...new Set(keys.map((k) => keyCentre(k).x))].sort((a, b) => a - b);
   let maxGap = 0;
   for (let i = 1; i < xs.length; i++) {
@@ -159,6 +160,22 @@ function resolveHands(keys: readonly GeometryKey[]): { left: number[]; right: nu
   return hands;
 }
 
+export function inferDerivedDisplay(keys: readonly GeometryKey[], hands: { left: number[]; right: number[] }): BoardDefinition["display"] | undefined {
+  if (keys.length === 0) return undefined;
+  if (keys.some((k) => k.r !== 0)) return { caseHug: 0.24 };
+  const onePiece = isOnePiece({ hands }, keys);
+  const topByCol = new Map<number, number>();
+  for (const key of keys) {
+    const col = Math.round(key.x * 2) / 2;
+    const prev = topByCol.get(col);
+    if (prev === undefined || key.y < prev) topByCol.set(col, key.y);
+  }
+  const tops = [...topByCol.values()];
+  const staggered = tops.length >= 3 && Math.max(...tops) - Math.min(...tops) >= 0.18;
+  if (!onePiece && staggered) return { caseHug: 0.24 };
+  return undefined;
+}
+
 export function deriveBoard(input: DeriveInput): DerivedBoard {
   const { candidate: c, geometry } = input;
   const keys = geometry.keys;
@@ -176,6 +193,7 @@ export function deriveBoard(input: DeriveInput): DerivedBoard {
   if (found.thumbs.length > 0) rows.thumb = found.thumbs;
 
   const name = c.name;
+  const display = inferDerivedDisplay(keys, hands);
   const definition: BoardDefinition = {
     schemaVersion: 1,
     id: localBoardId(c),
@@ -189,6 +207,7 @@ export function deriveBoard(input: DeriveInput): DerivedBoard {
     rows,
     mirror: deriveMirror(keys, hands, found.fingers, rowOf),
     importers: [c.firmware === "qmk" ? "qmk-keymap" : "zmk-keymap"],
+    ...(display === undefined ? {} : { display }),
   };
   const source = revision.source;
   return {
