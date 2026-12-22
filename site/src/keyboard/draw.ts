@@ -56,11 +56,14 @@ const cap = (key: Key) => roundedPath(key.outline.map(([x, y]) => ({ x, y })), R
 const wide = (key: Key) => Math.hypot((key.outline[1]?.[0] ?? 0) - (key.outline[0]?.[0] ?? 0), (key.outline[1]?.[1] ?? 0) - (key.outline[0]?.[1] ?? 0));
 const fitted = (label: string, room: number, most: number) => f(Math.min(most, (room * 0.86) / Math.max(1, label.length * 0.54)));
 
+const TURNED: Record<string, number> = { "←": -90, "→": 90 };
+
 function legend(key: Key): string {
   const escape = (label: string) => label.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const room = wide(key);
   const bar = key.code === "Space" && isBar(key) ? " data-bar" : "";
-  const tap = key.tap === "" ? "" : `<text${bar} class="tap${key.tap.length > 1 ? " word" : ""}" font-size="${fitted(key.tap, room, key.tap.length > 1 ? 0.24 : 0.36)}" y="${key.hold ? -0.13 : 0}" dy="0.35em">${escape(key.tap)}</text>`;
+  const turn = key.tap in TURNED ? ` transform="rotate(${TURNED[key.tap]})"` : "";
+  const tap = key.tap === "" ? "" : `<text${bar} class="tap${key.tap.length > 1 ? " word" : ""}" font-size="${fitted(key.tap, room, key.tap.length > 1 ? 0.24 : 0.36)}" y="${key.hold ? -0.13 : 0}" dy="0.35em"${turn}>${escape(turn ? "↑" : key.tap)}</text>`;
   const hold = key.hold === "" ? "" : `<text class="word" font-size="${fitted(key.hold, room, 0.19)}" y="0.25" dy="0.35em">${escape(key.hold)}</text>`;
   return tap + hold;
 }

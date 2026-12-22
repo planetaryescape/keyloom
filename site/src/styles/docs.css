@@ -7,7 +7,6 @@
   --surface: #2c0f2f; --surface-2: #2c0f2f; --surface-3: #3b1a3e; --line: rgb(249 234 245 / 0.13); --line-2: rgb(249 234 245 / 0.26); --primary: #f9eaf5; --primary-ink: #1e0a20;
 }
 :root, :root[data-theme="light"], :root[data-theme="dark"] {
-  --sl-font-heading: "National Park", "Instrument Sans", sans-serif;
   --sl-font: "Instrument Sans";
   --sl-font-mono: var(--font-code);
   --sl-color-white: var(--ink);
@@ -49,7 +48,6 @@
 }
 
 .sl-markdown-content, .content-panel h1 { text-wrap: pretty; }
-.content-panel h1, .sl-markdown-content :is(h2, h3, h4), .site-title { font-family: var(--sl-font-heading); }
 .content-panel h1, .sl-markdown-content :is(h2, h3) { font-weight: 600; letter-spacing: -0.028em; line-height: 1.12; }
 .sl-markdown-content :is(h2) { margin-top: 2.6rem; }
 .sl-markdown-content :is(strong, td:first-child strong) { color: var(--ink); font-weight: 600; }

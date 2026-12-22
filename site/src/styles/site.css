@@ -3,9 +3,9 @@
 *, ::before, ::after { box-sizing: border-box; }
 
 :root {
-  --font-site: "National Park", "Instrument Sans", ui-rounded, system-ui, sans-serif;
+  --font-site: var(--font-ui);
   --gutter: clamp(1.15rem, 3.4vw, 3.4rem);
-  --wide: 104rem;
+  --wide: clamp(104rem, 76vw, 128rem);
 }
 
 [data-way] {
@@ -100,7 +100,7 @@ main > section:not(.instrument) { padding-block: clamp(4.5rem, 9vw, 8.5rem); }
 .lead > p { max-width: 42rem; font-size: clamp(1.15rem, 1.6vw, 1.35rem); line-height: 1.45; }
 
 .instrument {
-  --steps: 5; --least: 36rem; --gap: clamp(7px, min(0.76vw, 1.4svh), 13px); --aside: clamp(16.5rem, 25vw, 25rem); --big: clamp(2.6rem, min(6.7vw, 13.4svh), 7.4rem);
+  --steps: 5; --bend: calc(var(--gap) * 11); --least: 36rem; --gap: clamp(7px, min(0.76vw, 1.4svh), 13px); --aside: clamp(16.5rem, 25vw, var(--wide) * 0.24); --big: clamp(2.6rem, min(6.7vw, 13.4svh), var(--wide) * 0.071);
   overflow-x: clip;
 }
 .instrument[data-live] { height: calc(100svh + (var(--steps) - 1) * 85svh); min-height: calc(var(--least) + (var(--steps) - 1) * 85svh); }
@@ -113,7 +113,7 @@ body:has(.instrument[data-live]) .top { margin-bottom: -4rem; }
 
 .words { display: grid; grid-area: 1 / 1 / 4 / -1; }
 .step { display: grid; grid-template-columns: var(--aside); gap: clamp(0.8rem, 2.4svh, 1.5rem); align-content: start; }
-.step > :is(h1, h2) { width: max-content; max-width: calc(100vw - 2 * var(--gutter)); margin-left: -0.04em; font-size: var(--big); letter-spacing: -0.04em; line-height: 0.93; }
+.step > :is(h1, h2) { width: max-content; max-width: calc(min(100vw - 2 * var(--gutter), var(--wide)) - var(--bend)); margin-left: -0.04em; font-size: var(--big); letter-spacing: -0.04em; line-height: 0.93; }
 .step > p:not(.actions) { font-size: clamp(1.02rem, min(1.4vw, 2.5svh), 1.4rem); line-height: 1.4; }
 .step > div { display: grid; gap: 0.7rem; font-size: clamp(1rem, min(1.3vw, 2.4svh), 1.25rem); line-height: 1.4; }
 .step strong { font-variant-numeric: tabular-nums; }
@@ -268,7 +268,8 @@ button.text-link { border: 0; padding: 0.4rem 0; background: none; text-decorati
   .top { position: relative; }
 }
 @media (max-width: 860px) {
-  .instrument { --least: 42rem; --gap: 5px; --big: clamp(2.3rem, min(12vw, 8svh), 5rem); }
+  .instrument { --least: 42rem; --bend: 0px; --gap: 5px; --big: clamp(2.3rem, min(12vw, 8svh), 5rem); }
+  .step h1 br { display: none; }
   .pin, .instrument[data-live] .pin { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr); row-gap: 0.6rem; }
   .words, .field, .meter, .lanes, .drawing { grid-area: auto; }
   .step { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }

@@ -4041,3 +4041,11 @@ BK asked for the page to be ten times better. The page D-742 built had the right
 The app keeps its own look (D-260), so its screenshots stand apart from the page.
 
 Rejected: ten different colours, which hid that both little fingers do the same job; one colour theme for the whole page; and running the ten lines down every section, which made them decoration.
+
+### D-744. The website uses Instrument Sans, like the app (2026-12-22)
+
+BK likes the D-743 page but not National Park, so this replaces D-743's "One pen" point. The landing page, the docs and the app now share Instrument Sans, and the lines carry the character. The site has no font of its own.
+
+The hero headline also ran under the ten lines on screens wider than about 1,900 px. It now breaks after "keyboard" and stops short of the lines, and the page grows with the window up to 2,048 px.
+
+Tried on the real page and rejected: Archivo, Bricolage Grotesque, Familjen Grotesk, Funnel Display, Host Grotesk, Mona Sans, Radio Canada Big, Schibsted Grotesk and Special Gothic. None did enough better to be worth a second font.

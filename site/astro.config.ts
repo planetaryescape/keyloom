@@ -10,7 +10,7 @@ export default defineConfig({
       title: "keyloom",
       favicon: "/favicon.png",
       expressiveCode: { defaultProps: { frame: "none", overridesByLang: { "sh,powershell": { wrap: true } } } },
-      customCss: ["../src/web/tokens.css", "../src/web/fonts/fonts.css", "./src/fonts/fonts.css", "./src/styles/docs.css"],
+      customCss: ["../src/web/tokens.css", "../src/web/fonts/fonts.css", "./src/styles/docs.css"],
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/planetaryescape/keyloom" }],
       editLink: { baseUrl: "https://github.com/planetaryescape/keyloom/edit/main/site/" },
       lastUpdated: true,
