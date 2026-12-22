@@ -20,6 +20,14 @@ const contrast = (a = "", b = "") => {
 };
 
 describe("the colourways", () => {
+  test("the page only names colourways that exist, and the browser's toolbar matches the first", () => {
+    const source = ["layouts/Site.astro", "pages/index.astro", "pages/404.astro"].map((file) => readFileSync(join(import.meta.dir, "../src", file), "utf8")).join("\n");
+    const known = ways.map(({ way }) => way.split(" ")[0]);
+    expect([...source.matchAll(/data-way="(\w+)"/g)].map(([, name]) => name).filter((name) => !known.includes(name))).toEqual([]);
+    const toolbar = Object.fromEntries([...source.matchAll(/theme-color" content="(#\w{6})" media="\(prefers-color-scheme: (\w+)\)"/g)].map(([, colour = "", theme = ""]) => [`stone ${theme}`, colour]));
+    expect(toolbar).toEqual(Object.fromEntries(ways.filter(({ way }) => way.startsWith("stone")).map(({ way, colours }) => [way, colours.paper ?? ""])));
+  });
+
   test("there are four, each in light and dark", () => expect(ways.map(({ way }) => way)).toHaveLength(8));
 
   test.each(ways)("$way: words read at 7:1 and every finger's line at 3:1", ({ colours }) => {
