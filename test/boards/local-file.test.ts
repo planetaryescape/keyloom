@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { addLocalBoardFile, closeApp, newBlankConfig, openApp, previewLocalBoardFile, startBuild } from "../../src/app/index.ts";
@@ -6,6 +6,7 @@ import { flashPlanFor } from "../../src/app/firmware-flash-plan.ts";
 import type { Board } from "../../src/boards/load.ts";
 import type { Candidate } from "../../src/boards/derive/detect.ts";
 import { boardByUsbId, boardForCandidate } from "../../src/boards/derive/known.ts";
+import { setUserBoards } from "../../src/boards/registry.ts";
 import { deriveBoardFromLocalFile, parseLocalBoardFile } from "../../src/boards/derive/local-file.ts";
 import { runCli } from "../../src/cli/main.ts";
 import type { Io } from "../../src/cli/output.ts";
@@ -53,6 +54,8 @@ const ZMK_DTSI = `
   };
 };
 `;
+
+afterAll(() => setUserBoards([]));
 
 describe("local QMK and ZMK board file derivation", () => {
   test("parses QMK info.json, infers hugged display for angled split geometry, and generates split sculpted plates", () => {
