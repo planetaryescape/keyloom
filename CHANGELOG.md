@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.100.1](https://github.com/planetaryescape/keyloom/compare/v0.100.0...v0.100.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* resolve open issues across mapping, failover, remap, pads, shortcuts, port and review ([9bb92f8](https://github.com/planetaryescape/keyloom/commit/9bb92f8dbf80be1792385b48f7678b30d452d44b))
+* resolve open issues across mapping, failover, remap, pads, shortcuts, port and review ([3ac8464](https://github.com/planetaryescape/keyloom/commit/3ac846428f3553a0ba7e13b26a5fffac6b767fc0))
+
 ## [0.100.0](https://github.com/planetaryescape/keyloom/compare/v0.99.0...v0.100.0) (2026-12-23)
 
 
