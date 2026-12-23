@@ -75,6 +75,7 @@ Encoder turns use `setSensorBindings` through `change check`, `change propose` a
 
 ```
 keyloom
+  setup [--yes]                            guided first-time setup: choose a keyboard, update tools, connect a model (also: init)
   live <command>                           control the running server or an open window; see Control a running Keyloom session
   serve [--port 4477] [--no-open]          start the local web app and open it in the browser (also: web)
                                            [--reuse | --replace] [--client-protocol N]   see Serving beside another keyloom
@@ -87,6 +88,7 @@ keyloom
   keyboard contribute <board> --out <dir> [--as <maker/keyboard>]   package a board-only contribution; publishes nothing
   keyboard detect [--search T]             the QMK and ZMK keyboards on USB: the board keyloom has, or ranked candidates with the reasons (22)
   keyboard add --candidate C [--home-row N] [--layout L] [--controller B] [--force]   derive a board from the firmware tree, check it, store it in the data directory
+  keyboard add-file <file> [--name N] [--home-row N] [--layout L] [--force]   derive a layout-only board from a local QMK info.json/keyboard.json or ZMK physical layout file
   keyboard put <layout> --on <board> [--name N] [--placements <pairs...>] [--layers <layers...>] [--activities <ids>]   map a layout onto that board as proposals on a new config; nothing is applied or flashed
 
   import --board <board> <file> [--name N] [--activities <ids>]   import an existing layout; prints the new layout ID and an import report

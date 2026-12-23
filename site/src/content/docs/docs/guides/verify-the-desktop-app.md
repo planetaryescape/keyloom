@@ -19,7 +19,7 @@ echo "App: $version"
 command -v keyloom && keyloom --version
 ```
 
-The first two must match. The last line is the CLI on your `PATH`. It updates separately, so it can differ.
+The first two must match. The last line is the CLI on your `PATH`. If `readlink "$(command -v keyloom)"` points into `/Applications/keyloom.app`, it updates with the app. A standalone CLI updates separately, so it can differ.
 
 ## Check that macOS trusts it
 
@@ -42,7 +42,7 @@ ditto -x -k "$work/$archive" "$work/unpacked"
 diff -rq "$app/Contents" "$work/unpacked/keyloom.app/Contents"
 ```
 
-The checksum line must end in `OK`. The last command prints nothing when the installed app is the same as the release.
+The checksum line must end in `OK`. The last command prints nothing when the installed app is the same as the release. Releases also publish `keyloom-<version>-darwin-arm64.dmg` and its `.sha256` file, and `.app.zip` is the quickest archive to unpack for `diff -rq`.
 
 Don't compare the CLI inside the app with the one in `SHA256SUMS`. Signing the app changes that file.
 

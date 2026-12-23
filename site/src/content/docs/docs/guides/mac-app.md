@@ -11,6 +11,7 @@ The Mac app keeps running in the menu bar after you close its window, so auto-sy
 |---|---|
 | **Sync now** | Put waiting changes on the connected keyboard |
 | **Open keyloom** | Open the window again |
+| **Install command-line tool** | Link the app's `keyloom` CLI into `~/.local/bin/keyloom`. Moves an existing standalone CLI to `keyloom.old`. Changes to **Command-line tool installed** once linked. |
 | **Restart keyloom** | Restart the server. It finishes any keyboard write first. |
 | **Launch at login** | Open keyloom when you log in. It is off until you choose it. |
 | **Quit keyloom** | Stop the app and its server |
@@ -28,7 +29,7 @@ To see what you have, compare the two:
 keyloom --version
 ```
 
-The app doesn't update the `keyloom` command in your terminal. [Install that again](/docs/install/) to update it.
+If you linked the CLI with **Install command-line tool** or `install.sh --desktop`, it updates with the app. If you installed a separate standalone CLI, [install it again](/docs/install/) to update it.
 
 ## Fix an app that won't start
 

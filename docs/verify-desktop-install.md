@@ -24,7 +24,10 @@ fi
 
 The first two versions describe the app bundle and a fresh invocation of its
 sidecar. Neither identifies the already-running process. `command -v` identifies
-the separate CLI on PATH, if any; `install.sh` updates that CLI, not the desktop
+the CLI on PATH, if any. When linked with **Install command-line tool** or
+`install.sh --desktop`, `readlink "$(command -v keyloom)"` points into
+`/Applications/keyloom.app/Contents/MacOS/keyloom` and updates with the app.
+A standalone `install.sh` run updates only that standalone CLI, not the desktop
 app. Setting `KEYLOOM_INSTALL_DIR` to a scratch directory verifies only that scratch
 installation.
 
@@ -61,7 +64,8 @@ ditto -x -k "$work/$archive" "$work/unpacked"
 ```
 
 Expect the archive name followed by `OK`. Stop if the checksum fails. These asset
-names describe the published Apple Silicon desktop app; Intel CLI support does
+names describe the published Apple Silicon desktop app (releases also attach
+`keyloom-$version-darwin-arm64.dmg` and `.dmg.sha256`); Intel CLI support does
 not imply a published Intel app bundle. A local preview version may have no
 matching public release.
 

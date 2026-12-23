@@ -145,7 +145,7 @@ The keyboard name in the top bar opens a searchable picker, even for a large col
 
 Removal keeps every config and its history and stops automatic syncing; it does not change firmware or disable running software remapping. Restore brings it back with syncing paused. Archived-only boards are available under **Removed**, not in the picker. First-run setup works without an existing layout: connect a keyboard, choose a supported one, or search QMK/ZMK by name.
 
-The CLI equivalents are `keyloom keyboard list`, `keyloom keyboard remove <board>`, `keyloom keyboard restore <board>` and `keyloom keyboard contribute <board> --out <new-directory>`. Contribution export includes a handoff to `/add-keyboard` and [CONTRIBUTING.md](CONTRIBUTING.md), and never publishes anything. Collection entries currently represent board models, not independently targeted physical copies of the same model.
+The CLI equivalents are `keyloom keyboard list`, `keyloom keyboard remove <board>`, `keyloom keyboard restore <board>`, `keyloom keyboard add-file <file>` and `keyloom keyboard contribute <board> --out <new-directory>`. Contribution export includes a handoff to `/add-keyboard` and [CONTRIBUTING.md](CONTRIBUTING.md), and never publishes anything. Collection entries currently represent board models, not independently targeted physical copies of the same model.
 
 ## AI providers
 
@@ -180,6 +180,7 @@ Run `keyloom live --help` to [control the running app](docs/blueprint/10-cli.md#
 
 | Command | What it does |
 |---|---|
+| `keyloom setup` | Run guided first-time setup for a keyboard, tools, and an optional model (also `keyloom init`) |
 | `keyloom import` | Import a layout |
 | `keyloom layout`, `boards`, `config`, `version` | List layouts and boards, read a layout's firmware settings, manage configs, and move between versions |
 | `keyloom provider` | Inspect model settings, choose a default for new conversations, and save or forget a key |
