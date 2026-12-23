@@ -1,6 +1,6 @@
 # A ZMK layer-hold that taps a modified key cannot be put on a QMK board
 
-Status: open, 2026-10-30. Surfaced while putting a Corne config on the Moonlander; the put now says so and leaves no config behind (`c13f929`), but the mapping still cannot be made.
+Status: fixed in `3ac84642` on `fix/open-issues`, 2026-12-23 (D-753). `BindingTransfer.bind` in `src/layout/transfer.ts` now skips QMK hold-taps whose tap carries modifiers, a macro, or a non-basic QMK keycode, recording the key in `notCarried` with its reason so the rest of the layout can be put cleanly without silently changing bindings. Covered by `test/app/keyboard-put-atomic.test.ts`.
 
 Putting the Corne config that runs BK's Glove80 layout onto the Moonlander was refused by the validator:
 

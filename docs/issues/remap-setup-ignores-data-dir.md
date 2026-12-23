@@ -1,6 +1,6 @@
 # `keyloom remap setup` writes outside `--data-dir`, on any operating system
 
-Status: open.
+Status: fixed in `3ac84642` on `fix/open-issues`, 2026-12-23. `requireMacRemapper` in `src/app/remapper.ts` refuses `remap setup`, `apply`, `disable`, and `confirm-exit-chord` off macOS with the `needs a Mac` wording before creating any kanata folder, and `remap setup` on macOS prints a note naming the kanata folder when `--data-dir` is passed. Covered by `test/cli/remap.test.ts` and verified on Linux against a scratch `--data-dir`.
 
 Found 2026-12-22 on 0.98.0 while checking the documentation's commands on Linux against a scratch data directory.
 
