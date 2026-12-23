@@ -165,7 +165,7 @@ export function OnboardingFinish({ token, boardId, boardName, firmware, sync, on
             <header className="onboarding-finish-head">
               <div>
                 <p className="onboarding-finish-eyebrow"><MessageSquare size={13} aria-hidden="true" />Step 3 of 3 · Optional</p>
-                <h1>Connect an AI model</h1>
+                <h1>Connect a model</h1>
                 <p className="onboarding-finish-lead">
                   Describe layout frustrations in plain words and preview validated changes on the keys. You can skip this and edit every key by hand.
                 </p>

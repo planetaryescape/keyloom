@@ -90,7 +90,7 @@ The [config reader](../../src/app/agent-config.ts) keeps `agent.openai.endpoint`
 
 `--provider`, `KEYLOOM_PROVIDER` and a conversation's own provider prevent the move. `agent.provider` in `config.json` does not. So it applies to the first message of a new conversation and to full board reviews.
 
-The conversation keeps the provider it was created with, even when another one answered. Its next message can meet the same limit. See [the open issue](../issues/backup-model-not-kept-for-the-conversation.md).
+When another provider answers the first turn, keyloom updates the conversation row with the provider, model and endpoint that answered, so follow-up messages stay on that provider. See [the fixed issue](../issues/backup-model-not-kept-for-the-conversation.md).
 
 ## Credentials follow the destination
 

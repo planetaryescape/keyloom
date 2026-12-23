@@ -117,6 +117,11 @@ export class BindingTransfer {
           const why = this.unsendable(tap.code);
           if (why !== null) return { skip: `the key it lands on is ${why}` };
         }
+        if (this.env.target.firmware === "qmk") {
+          if (tap.macroId !== undefined) return { skip: "QMK hold-taps can't tap a macro" };
+          if (tap.mods?.length) return { skip: `QMK hold-taps can't tap a modified key (${tap.code} with ${tap.mods.join("+")})` };
+          if (isKeyCode(tap.code) && !keyCodeInfo(tap.code).qmkBasic) return { skip: `${tap.code} is not a QMK basic keycode, so it can't be the tap of a hold-tap` };
+        }
         let hold = source.hold;
         if ("mods" in hold) {
           if (hand === null) return { skip: "the key it lands on belongs to neither hand, so a modifier has no hand to take" };

@@ -83,6 +83,19 @@ async function runChecks() {
     // Its running response must not replace the finished snapshot.
     post.finish(response("running")); await manual; await frame();
     check(panel().textContent?.includes("Finding for lay") === true, "Late POST replaced the completed review");
+    // Hold a POST rejection across a matching review event and replacement GET:
+    // the superseded action error must not trigger the failed-read presentation.
+    const failingDismiss = current.dismiss("finding"); await frame();
+    const dismissPost = take();
+    check(dismissPost.method === "POST", "Dismiss did not submit");
+    sendEvent({ type: "review", layoutId: "lay", revisionId: "rev", reviewId: "review-lay", aiStatus: "running" }); await frame(); locked();
+    const replacementGet = take();
+    check(replacementGet.method === "GET", "Matching event did not start replacement GET");
+    dismissPost.fail(); await failingDismiss; await frame();
+    check(document.querySelector(".br-marker")?.textContent?.includes("Review unavailable") === false, "Superseded POST rejection switched marker to Review unavailable");
+    check(panel().querySelector('[role="alert"]') === null, "Superseded POST rejection rendered alert during replacement GET");
+    replacementGet.finish(response()); await frame();
+    check(panel().textContent?.includes("Finding for lay") === true, "Replacement GET did not restore findings after superseded POST rejection");
     current.reload(); await frame(); const oldGet = take();
     current.reload(); await frame(); take().finish(response()); await frame();
     oldGet.finish(response("running")); await frame();

@@ -125,11 +125,11 @@ export function registerSetupCommand(program: Command, deps: SetupCommandDeps): 
         }
         io.out("\n");
 
-        io.out("3. AI model (optional):\n");
+        io.out("3. Chat provider (optional):\n");
         if (readyModel !== null) {
           io.out(`   Ready: ${readyModel.provider} (${readyModel.model}).\n\n`);
         } else {
-          io.out("   No AI model is connected yet. You can edit keys by hand without one.\n");
+          io.out("   No provider is connected yet. You can edit keys by hand without one.\n");
           io.out("   To connect one without echoing your key to the terminal:\n");
           const paste = setupDeps.platform === "darwin" ? "pbpaste" : process.env.WAYLAND_DISPLAY ? "wl-paste" : "xclip -o -selection clipboard";
           io.out(`     Anthropic:   ${paste} | keyloom provider key set anthropic\n`);
@@ -155,7 +155,7 @@ export function registerSetupCommand(program: Command, deps: SetupCommandDeps): 
         nextSteps.push({ id: "start_docker", title: "Start Docker for QMK/ZMK firmware builds", command: "keyloom doctor --start-docker" });
       }
       if (readyModel === null) {
-        nextSteps.push({ id: "connect_provider", title: "Connect an AI model (optional)", command: "keyloom provider status" });
+        nextSteps.push({ id: "connect_provider", title: "Connect a chat provider (optional)", command: "keyloom provider status" });
       }
       nextSteps.push({ id: "open_app", title: "Open the keyloom editor", command: "keyloom web" });
 
@@ -183,7 +183,7 @@ export function registerSetupCommand(program: Command, deps: SetupCommandDeps): 
           "keyloom setup status",
           "",
           `Keyboards:  ${layouts.length === 0 ? "none yet" : `${layouts.length} layout${layouts.length === 1 ? "" : "s"} (${[...new Set(layouts.map((l) => l.boardId))].join(", ")})`}`,
-          `AI model:   ${readyModel === null ? "not configured (optional)" : `${readyModel.provider} (${readyModel.model})`}`,
+          `Provider:   ${readyModel === null ? "not configured (optional)" : `${readyModel.provider} (${readyModel.model})`}`,
           `Docker:     ${docker.ok ? `running (${docker.engine})` : `${docker.problem} (${docker.reason})`}`,
           ...(macbookStatus === null ? [] : [
             `MacBook:    kanata ${macbookStatus.kanata.version ?? "missing"} (target ${macbookStatus.kanata.wanted}), driver target ${macbookStatus.driverVersion ?? "8.9.0"}`,

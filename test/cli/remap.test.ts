@@ -294,6 +294,28 @@ describe("keyloom remap", () => {
     expect(r.err).toContain("Left Control + Space + Escape");
   });
 
+  test("remap setup, disable, and confirm-exit-chord refuse off macOS without writing kanata files", async () => {
+    const world = (w = remapperWorld());
+    const freshHome = tempDir();
+    for (const args of [["remap", "setup"], ["remap", "setup", "--format", "json"], ["remap", "disable"], ["remap", "confirm-exit-chord"]]) {
+      let out = "";
+      let err = "";
+      const io: Io = { out: (t) => void (out += t), err: (t) => void (err += t), isTTY: false };
+      const code = await runCli([...args, "--data-dir", world.app.dataDir], io, {}, { remapper: { ...world.over, home: freshHome, platform: "linux" } }, world.deps);
+      expect(code).not.toBe(0);
+      expect(err).toContain("needs a Mac: the MacBook keyboard needs keyloom running on a Mac.");
+      expect(existsSync(join(freshHome, "Library"))).toBe(false);
+    }
+  });
+
+  test("remap setup with --data-dir on macOS names the kanata folder it writes", async () => {
+    const world = (w = remapperWorld());
+    const r = await cli(world, ["remap", "setup", "--no-run"]);
+    expect(r.code).toBe(0);
+    expect(r.err).toContain("--data-dir does not change kanata's folder");
+    expect(r.err).toContain(world.paths.dir);
+  });
+
   test("nothing in these tests touched the real home folder", () => {
     expect(snapshot(REAL_KANATA)).toEqual(realKanataBefore);
   });

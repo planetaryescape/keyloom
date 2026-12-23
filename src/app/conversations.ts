@@ -12,7 +12,7 @@ import { type Draft, typedText, userMessageText } from "../agent/prompt.ts";
 import type { DecisionDraft } from "../layout/change.ts";
 import type { Usage } from "../agent/model.ts";
 import {
-  type ConversationRow, type MessageRow, type Selection, findConversation, insertConversation, insertMessage, listConversations, listMessages,
+  type ConversationRow, type MessageRow, type Selection, findConversation, insertConversation, insertMessage, listConversations, listMessages, updateConversationModel,
 } from "../persistence/conversations.ts";
 import { type ChangeSetRow, listConversationChangeSets } from "../persistence/change-sets.ts";
 import { type DecisionRow, type Subject, listConversationPriorities } from "../persistence/decisions.ts";
@@ -277,7 +277,8 @@ export async function runPreparedMessage(app: App, prepared: PreparedMessage, in
   // What BK had applied when this turn began, so a question it pauses on can be closed if he applies something while it runs (D-452).
   const appliedAtStart = appliedProposalIds(app, conversation.id);
   const started = Date.now();
-  const logBase = { conversationId: conversation.id, provider: model.provider, model: model.model, effort: model.effort };
+  const startedWith = { provider: model.provider, model: model.model, endpoint: model.endpoint };
+  const logBase = () => ({ conversationId: conversation.id, provider: model.provider, model: model.model, effort: model.effort });
   try {
     input.onEvent?.({ type: "start", conversationId: conversation.id, messageId: userMessage.id });
     if (input.presentationVersion === 1) for (const resolved of resolvedQuestions) input.onEvent?.({ type: "presentation", presentation: resolved });
@@ -330,7 +331,7 @@ export async function runPreparedMessage(app: App, prepared: PreparedMessage, in
       // The reason is kept with the run, so a page that watches the saved run, or reopens it later, shows the same way out as a live stream (D-517).
       if (input.signal?.aborted) presentation.finish("cancelled");
       else presentation.finish("failed", undefined, undefined, undefined, undefined, undefined, runFailure(known));
-      logTurn(app, { ...logBase, messageIds: [userMessage.id] }, started, {
+      logTurn(app, { ...logBase(), messageIds: [userMessage.id] }, started, {
         status: "error", error: known?.kind ?? (err instanceof Error ? err.name : "unknown"),
       });
       if (known) throw new ModelError(known.kind, known.message);
@@ -342,6 +343,13 @@ export async function runPreparedMessage(app: App, prepared: PreparedMessage, in
       throw new DOMException("Agent stopped; saved preparation remains", "AbortError");
     }
     return transact(app.db, () => {
+      if (model.provider !== startedWith.provider || model.model !== startedWith.model || model.endpoint !== startedWith.endpoint) {
+        updateConversationModel(app.db, conversation.id, {
+          provider: model.provider,
+          model: model.model,
+          ...(model.endpoint ? { endpoint: model.endpoint } : {}),
+        });
+      }
       const stored = outcome.messages.map((m) => insertMessage(app.db, { conversationId: conversation.id, role: m.role, content: m.content }));
       // A question refines the last proposal saved before it, in the order the model made its calls; one asked before anything was proposed
       // refines nothing, and a proposal from a call after it is not what it refines. The turn works that out where the order is known; it is
@@ -364,7 +372,7 @@ export async function runPreparedMessage(app: App, prepared: PreparedMessage, in
       const priorityIds = new Set(outcome.priorities.map((p) => p.id));
       const priorities = listConversationPriorities(app.db, conversation.id).filter((d) => priorityIds.has(d.id)).map(toPriorityCard);
 
-      logTurn(app, { ...logBase, messageIds }, started, {
+      logTurn(app, { ...logBase(), messageIds }, started, {
         usage: outcome.usage,
         ...(outcome.costUsd === undefined ? {} : { costUsd: outcome.costUsd }),
         status: outcome.status,

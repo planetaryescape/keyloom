@@ -204,7 +204,7 @@ mv "$dest.new" "$dest"
 printf 'installed keyloom %s to %s\n' "$installed_version" "$dest"
 print_path_hint
 printf '\nNext steps:\n'
-printf '  keyloom setup        guided first-time setup (keyboard, drivers, AI model)\n'
+printf '  keyloom setup        guided first-time setup (keyboard, drivers, chat provider)\n'
 printf '  keyloom web          open the keyloom editor in your browser\n'
 if [ "${os}-${arch}" = "darwin-arm64" ]; then
   printf '  desktop app:         rerun with --desktop, or download the .dmg from %s\n' "$BASE/latest"

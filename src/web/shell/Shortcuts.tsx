@@ -18,6 +18,7 @@ const SHORTCUTS: readonly { keys: readonly string[]; range?: true; does: string 
   { keys: ["⌥", "H"], does: "Open or close History" },
   { keys: ["⌥", "L"], does: "Open or close the Library" },
   { keys: ["⌥", "S"], does: "Swap the open key with the next key you click, on any layer" },
+  { keys: ["⌥", "U"], does: "Heatmap: show estimated or recorded key usage on this layer" },
   { keys: ["A"], does: "Press a letter or punctuation key on your keyboard to find it on the board" },
   { keys: ["?"], does: "Show this list" },
 ];

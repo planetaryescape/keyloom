@@ -132,9 +132,29 @@ describe("local QMK and ZMK board file derivation", () => {
     }
   });
 
-  test("a pad with fewer than three rows says why it can't be added", () => {
-    const layout = Array.from({ length: 6 }, (_, i) => ({ x: i % 3, y: Math.floor(i / 3), matrix: [0, i] }));
-    expect(() => previewLocalBoardFile({ filename: "info.json", content: JSON.stringify({ keyboard_name: "Pad", layouts: { LAYOUT: { layout } } }) })).toThrow("this 6-key layout has none");
+  test("a pad with fewer than three rows derives its rows as finger rows with no thumbs and can be added", async () => {
+    const pad6 = Array.from({ length: 6 }, (_, i) => ({ x: i % 3, y: Math.floor(i / 3), matrix: [0, i] }));
+    const pad6Json = JSON.stringify({ keyboard_name: "Pad 6", layouts: { LAYOUT: { layout: pad6 } } });
+    const preview6 = previewLocalBoardFile({ filename: "pad6.json", content: pad6Json });
+    expect(preview6.keyCount).toBe(6);
+    expect(preview6.rows).toHaveLength(2);
+    expect(deriveBoardFromLocalFile({ filename: "pad6.json", content: pad6Json }).summary.thumbs).toEqual([]);
+
+    const pad12 = Array.from({ length: 12 }, (_, i) => ({ x: i % 6, y: Math.floor(i / 6), matrix: [0, i] }));
+    const pad12Json = JSON.stringify({ keyboard_name: "Pad 12", layouts: { LAYOUT: { layout: pad12 } } });
+    const preview12 = previewLocalBoardFile({ filename: "pad12.json", content: pad12Json });
+    expect(preview12.keyCount).toBe(12);
+    expect(preview12.rows).toHaveLength(2);
+    expect(deriveBoardFromLocalFile({ filename: "pad12.json", content: pad12Json }).summary.thumbs).toEqual([]);
+
+    const dir = tempDir();
+    const infoPath = join(dir, "pad6.json");
+    writeFileSync(infoPath, pad6Json);
+    let out = "";
+    const io: Io = { out: (t) => void (out += t), err: () => {}, isTTY: false };
+    const code = await runCli(["keyboard", "add-file", infoPath, "--format", "json", "--data-dir", dir], io);
+    expect(code).toBe(0);
+    expect(JSON.parse(out)).toMatchObject({ added: true, board_id: "local/pad-6", key_count: 6 });
   });
 
   test("replacing a board that has configs is refused when the new file has other keys", async () => {

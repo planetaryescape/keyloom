@@ -1,14 +1,14 @@
 ;; keyloom generated this file. Edits are overwritten the next time you Apply; change the layout in keyloom instead.
 ;; keyloom-layout: none
 ;; keyloom-revision: safe
-;; keyloom-body-sha256: aaaaf160b9b2660d2a9de961faf85c367b903f2f5be7dbd025633ca418a0114f
+;; keyloom-body-sha256: 879a689b1479213b84a06d2c05add04bcc5ffdee5336683d27f56f80eb7844ce
 ;; ---- body ----
 (defcfg
   ;; Keys keyloom doesn't list still reach the Mac.
   process-unmapped-keys yes
   ;; Transparent keys on a switched layer fall back to the first layer, as QMK's do.
   delegate-to-first-layer yes
-  ;; The built-in keyboard only: BK's external boards stay with their own firmware.
+  ;; The built-in keyboard only: your external boards stay with their own firmware.
   macos-dev-names-include ("Apple Internal Keyboard / Trackpad")
 )
 

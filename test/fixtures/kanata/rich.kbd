@@ -1,7 +1,7 @@
 ;; keyloom generated this file. Edits are overwritten the next time you Apply; change the layout in keyloom instead.
 ;; keyloom-layout: lay_TEST
 ;; keyloom-revision: rev_TEST
-;; keyloom-body-sha256: e2c6cb264caa264660aa32e2e48c528aea3567164c3069e20e73864412a063a3
+;; keyloom-body-sha256: 1cc2a59adc27f12613d7b8a884c52e9ba669d2f45a14ac1afae928e475bc68e3
 ;; ---- body ----
 (defcfg
   ;; Keys keyloom doesn't list still reach the Mac.
@@ -10,7 +10,7 @@
   delegate-to-first-layer yes
   ;; Required by defchordsv2.
   concurrent-tap-hold yes
-  ;; The built-in keyboard only: BK's external boards stay with their own firmware.
+  ;; The built-in keyboard only: your external boards stay with their own firmware.
   macos-dev-names-include ("Apple Internal Keyboard / Trackpad")
 )
 

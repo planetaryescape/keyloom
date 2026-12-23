@@ -16,7 +16,9 @@ import {
   openSettingsPane,
   realSetupDeps,
   remapperDoctor,
+  remapperEnv,
   remapperSetupStatus,
+  requireMacRemapper,
   setupRemapper,
   startKanataDaemon,
   UsageError,
@@ -28,7 +30,7 @@ import { commandArg } from "../../app/command-words.ts";
 
 const DEFAULT_BOARD = "apple/macbook-ansi";
 
-export type RemapCommandDeps = CliContext & { handsFree?: HandsFreeOverrides; remapperSetup?: SetupDeps };
+export type RemapCommandDeps = CliContext & { handsFree?: HandsFreeOverrides; remapperSetup?: SetupDeps; givenDataDir?: () => string | undefined };
 
 async function askYesNo(io: Io, question: string, defaultYes: boolean): Promise<boolean> {
   if (!io.isTTY || !io.prompt) return false;
@@ -46,9 +48,15 @@ export async function runGuidedRemapSetup(opts: {
   printCommand: boolean;
   over: HandsFreeOverrides["remapper"];
   setupDeps?: SetupDeps;
+  givenDataDir?: string;
 }): Promise<{ plistPath: string; kanataPath: string | null; rootCommand: string | null; blocked: { code: string; reason: string } | null; applied: boolean }> {
-  const { board, io, yes, noRun, printCommand, over } = opts;
+  const { board, io, yes, noRun, printCommand, over, givenDataDir } = opts;
   const deps: SetupDeps = opts.setupDeps ?? realSetupDeps(over ?? {});
+  requireMacRemapper({ ...(over ?? {}), ...(opts.setupDeps ? { platform: deps.platform } : {}) });
+  if (givenDataDir !== undefined) {
+    const dir = remapperEnv(board, over ?? {}).paths.dir;
+    io.err(`Note: --data-dir does not change kanata's folder; writing kanata files to ${dir}\n`);
+  }
   const interactive = (io.isTTY && io.prompt !== undefined) || yes;
 
   if (!printCommand && !noRun && deps.platform === "darwin" && interactive) {
@@ -207,8 +215,12 @@ export function registerRemapCommands(program: Command, deps: RemapCommandDeps):
     .option("--print-command", "print the raw sudo sh -c command instead of running administrator setup")
     .action(async (opts: { board: string; yes?: boolean; run?: boolean; printCommand?: boolean }) => {
       const fmt = format();
+      const givenDataDir = deps.givenDataDir?.();
       if (fmt !== "table") {
         const r = await setupRemapper(opts.board, over);
+        if (givenDataDir !== undefined) {
+          io.err(`Note: --data-dir does not change kanata's folder; writing kanata files to ${r.dir}\n`);
+        }
         print(io, fmt, {
           json: { plist_path: r.plistPath, kanata_path: r.kanataPath ?? null, root_command: r.rootCommand, blocked: r.blocked },
           table: "",
@@ -222,6 +234,7 @@ export function registerRemapCommands(program: Command, deps: RemapCommandDeps):
         noRun: opts.run === false,
         printCommand: opts.printCommand === true,
         over,
+        ...(givenDataDir === undefined ? {} : { givenDataDir }),
         ...(deps.remapperSetup ? { setupDeps: deps.remapperSetup } : {}),
       });
     });

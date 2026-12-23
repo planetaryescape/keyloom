@@ -34,7 +34,7 @@ export { renderLayoutText, renderPositionGrid, selectLayers } from "./render.ts"
 export { type CredentialOverrides, type DoctorCheck, runCredentialChecks, runDeviceHelperCheck, runDoctor, runKeyboardChecks, runRemapperChecks, runToolchainChecks } from "./doctor.ts";
 export { type DockerReadiness, type EnsureDockerResult, type ToolchainOverrides, dockerAutoStart, dockerReadiness, ensureDocker, reasonWithHint, restartDocker, startDocker } from "./toolchain.ts";
 export {
-  type RemapperOverrides, EXIT_CHORD_WINDOW_MS, ROOT_KANATA_PATH, applyToRemapper, confirmExitChord, disableRemapperFor, lookAtRemapper, noteKanataSeen, probeRemapper, readRemapper, remapperDoctor, setupRemapper,
+  type RemapperOverrides, EXIT_CHORD_WINDOW_MS, NEEDS_MAC_REMAP, ROOT_KANATA_PATH, applyToRemapper, confirmExitChord, disableRemapperFor, lookAtRemapper, noteKanataSeen, probeRemapper, readRemapper, remapperDoctor, remapperEnv, requireMacRemapper, setupRemapper,
 } from "./remapper.ts";
 export {
   type ActionResult, type RemapperSetupStatus, type SetupDeps, installKanata, installKarabinerDriver, openSettingsPane, realSetupDeps, remapperSetupStatus, startKanataDaemon,
@@ -57,7 +57,7 @@ export {
 } from "./firmware-errors.ts";
 export { type BuildArtifact, type RevealDeps, buildArtifact, revealBuildArtifact } from "./firmware-artifact.ts";
 export type { FlashPlan, FlashTool } from "./firmware-flash-plan.ts";
-export { type AgentConfig, CONFIG_FILE, readAgentConfig, writeAgentConfig } from "./agent-config.ts";
+export { type AgentConfig, CONFIG_FILE, readAgentConfig, readServerPort, writeAgentConfig } from "./agent-config.ts";
 export { type EmulateOptions, type EmulateOutcome, emulateLayout } from "./emulate.ts";
 export {
   type WorkloadOptions, type WorkloadDeps, type WorkloadReport, type WorkloadSuite, type WorkloadPolicy, type WorkloadEvidence,

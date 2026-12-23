@@ -100,7 +100,7 @@ describe("OnboardingFinish", () => {
     expect(text).toContain("Ready your MacBook");
     expect(text).toContain("Update driver to 8.9.0");
     await press("Continue to model setup");
-    expect(document.body.textContent ?? "").toContain("Connect an AI model");
+    expect(document.body.textContent ?? "").toContain("Connect a model");
     expect(document.body.textContent ?? "").toContain("Model ready: anthropic");
     expect(document.body.textContent ?? "").not.toContain("Could not check available models");
     await press("Open your keyboard");

@@ -62,6 +62,16 @@ export function findConversation(db: Database, id: string): ConversationRow | un
   return row ? toConversation(row) : undefined;
 }
 
+export function updateConversationModel(
+  db: Database,
+  id: string,
+  input: { provider: ConversationProvider; model: string; endpoint?: string },
+): void {
+  db.query("UPDATE conversations SET provider = ?, model = ?, endpoint = ? WHERE id = ?").run(
+    input.provider, input.model, input.endpoint ?? null, id,
+  );
+}
+
 /** Newest first. */
 export function listConversations(db: Database, layoutId: string): ConversationRow[] {
   const rows = db.query("SELECT * FROM conversations WHERE layout_id = ? ORDER BY created_at DESC, id DESC").all(layoutId);
