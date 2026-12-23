@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.100.0](https://github.com/planetaryescape/keyloom/compare/v0.99.0...v0.100.0) (2026-12-23)
+
+
+### Features
+
+* improve first-install, onboarding, kanata 1.13 updates and unlisted keyboards ([08099b7](https://github.com/planetaryescape/keyloom/commit/08099b7308844ed223bdf86976a8962e6e8c43b6))
+
+
+### Bug Fixes
+
+* address follow-up PR 425 review comments on PATH order, driver check and fan edges ([4bc449a](https://github.com/planetaryescape/keyloom/commit/4bc449a2024d647c59c1e53d3371bb75dfe5ca78))
+* address PR 425 review findings on CLI path, driver gating, USB matching and case shape ([d43b001](https://github.com/planetaryescape/keyloom/commit/d43b001eb6c7a4fa04cd6ff134b76b369973919b))
+* an imported ZMK board's flash plan is manual ([b196a09](https://github.com/planetaryescape/keyloom/commit/b196a093262c9e1895f5a3a1ff55f9d97ecd2fcc))
+* first-install review findings, kanata lookup, layout-only boards and disk image signing ([9afe056](https://github.com/planetaryescape/keyloom/commit/9afe056286ffe38ee82a6a97a225316e9db8bd38))
+
 ## [0.99.0](https://github.com/planetaryescape/keyloom/compare/v0.98.0...v0.99.0) (2026-12-22)
 
 
