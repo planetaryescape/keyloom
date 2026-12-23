@@ -180,6 +180,7 @@ Run `keyloom live --help` to [control the running app](docs/blueprint/10-cli.md#
 
 | Command | What it does |
 |---|---|
+| `keyloom setup` | Guided first-time setup for a keyboard, tools and optional model |
 | `keyloom import` | Import a layout |
 | `keyloom layout`, `boards`, `config`, `version` | List layouts and boards, read a layout's firmware settings, manage configs, and move between versions |
 | `keyloom provider` | Inspect model settings, choose a default for new conversations, and save or forget a key |
@@ -191,7 +192,7 @@ Run `keyloom live --help` to [control the running app](docs/blueprint/10-cli.md#
 | `keyloom undo` | Take back the last revision |
 | `keyloom build`, `flash`, `sync` | Build firmware, flash it, and show where each keyboard stands |
 | `keyloom remap` | Set up and manage the MacBook keyboard through kanata |
-| `keyloom keyboard` | Detect, add and put a config on a new keyboard |
+| `keyloom keyboard` | Detect, add (from the index or a local layout file) and put a config on a new keyboard |
 | `keyloom lab` | Record typing, analyse it, and turn suggestions into proposed changes |
 | `keyloom workload` | Test a config against deterministic typing tasks and compare supplied changes without applying them |
 | `keyloom emulate` | Print what a layout would send for a sequence of key presses, using the real firmware logic |

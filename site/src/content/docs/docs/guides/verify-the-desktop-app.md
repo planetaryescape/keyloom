@@ -19,7 +19,7 @@ echo "App: $version"
 command -v keyloom && keyloom --version
 ```
 
-The first two must match. The last line is the CLI on your `PATH`. It updates separately, so it can differ.
+The first two must match. The last line is the CLI on your `PATH`. If you linked it to the app with `install.sh --desktop` or **Install command-line tool**, it points at the app's binary and updates with it. A standalone CLI installed on its own updates separately, so its version can differ.
 
 ## Check that macOS trusts it
 

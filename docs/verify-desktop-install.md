@@ -24,9 +24,11 @@ fi
 
 The first two versions describe the app bundle and a fresh invocation of its
 sidecar. Neither identifies the already-running process. `command -v` identifies
-the separate CLI on PATH, if any; `install.sh` updates that CLI, not the desktop
-app. Setting `KEYLOOM_INSTALL_DIR` to a scratch directory verifies only that scratch
-installation.
+the CLI on PATH, if any. If you linked it with `install.sh --desktop` or
+**Install command-line tool**, it points at the app's bundled binary and updates
+with the app. A standalone `install.sh` run updates a separate CLI, not the
+desktop app. Setting `KEYLOOM_INSTALL_DIR` to a scratch directory verifies only
+that scratch installation.
 
 ## Check macOS trust
 

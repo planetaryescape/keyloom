@@ -18,12 +18,13 @@ Import a layout for the MacBook, or start blank. Then open the keyboard's status
 3. **Start kanata.** Choose **Set up and start kanata**, and enter your password. This puts a copy of kanata where only macOS can change it, and starts it as a background service.
 4. **Allow kanata in Privacy & Security.** Turn it on under **Input Monitoring** and under **Accessibility**. Allow the copy in `/Library/Application Support/keyloom`.
 
-If your kanata or driver is older than keyloom needs, the same list offers **Update kanata** and **Update driver**.
+If your kanata or driver is older than keyloom needs, the list offers **Update kanata** first. Once kanata is on 1.13, it offers **Update driver** for Karabiner VirtualHIDDevice 8.9.0. keyloom hides the driver update while kanata 1.12 is active, because driver 8.9.0 does not work with kanata 1.12.
 
-From the terminal, `remap doctor` shows the same list and changes nothing. `remap setup` asks before each install or update, writes a starting config that remaps nothing, then asks for your password. Add `--print-command` to read the root command instead of running it:
+From the terminal, `remap doctor` checks the setup and changes nothing. `remap setup --no-run` writes the plist and starting config without touching installed tools, and `--print-command` prints the raw `sudo` command instead of running it. `remap setup` asks before each install or update, checks that the installed driver matches kanata, and then asks for your password:
 
 ```sh
 keyloom remap doctor
+keyloom remap setup --no-run
 keyloom remap setup
 ```
 
