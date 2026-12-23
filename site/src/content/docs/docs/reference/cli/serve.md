@@ -14,7 +14,7 @@ keyloom serve [options]
 
 | Option | Description |
 |---|---|
-| `--port <port>` | port on 127.0.0.1; 0 picks a free one Default: `4477`. |
+| `--port <port>` | port on 127.0.0.1; 0 picks a free one (default: config.json server.port, or 4477) |
 | `--no-open` | don't open the browser |
 | `--exit-on-stdin-close` | stop when standard input closes, so a parent that dies can't leave this server running (the desktop app uses it) |
 | `--reuse` | if keyloom is already serving this data directory, print its URL and exit 0 instead of failing (the desktop app uses it) |

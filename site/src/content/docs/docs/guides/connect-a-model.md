@@ -79,7 +79,7 @@ KEYLOOM_PROVIDER=anthropic keyloom serve
 
 Without that, keyloom 0.98.0 and later can use a second provider you have set up. It does this when the first one is out of credits or over a usage or rate limit. The order is Anthropic, OpenRouter, Codex, then your own server, and it skips any that aren't ready. This applies to the first message of a new conversation and to a full Board Review. The choice you save in Settings doesn't prevent it.
 
-A conversation you already started stays with its first provider and shows you the limit. That includes one whose first answer came from a second provider: its next message can stop at the limit. Choose **New conversation** to go on.
+A conversation that starts on a backup provider keeps that provider for its later messages. A conversation that already started on one provider stays with it and shows you the limit. Choose **New conversation** to switch.
 
 For one message from the terminal, `--provider` does the same as the variable:
 

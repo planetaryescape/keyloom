@@ -81,7 +81,7 @@ Builds need Docker. That's a deliberate requirement (Q12). Both firmwares docume
 
 | Path | Holds |
 |---|---|
-| `<data dir>/config.json` | Saved `agent.provider`, `agent.model` and `agent.effort`, read with zod; missing values take defaults. API keys stay in the environment |
+| `<data dir>/config.json` | Saved `server.port`, `agent.provider`, `agent.model` and `agent.effort`, read with zod; missing values take defaults. API keys stay in the environment |
 | `$XDG_DATA_HOME/keyloom/keyloom.db` | The database ([02](02-layout-model.md#database)) |
 | `$XDG_DATA_HOME/keyloom/artifacts/` | Built `.bin` and `.uf2` files by build ID |
 | `$XDG_DATA_HOME/keyloom/logs/` | Build, flash and server logs |

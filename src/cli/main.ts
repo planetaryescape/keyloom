@@ -4,7 +4,7 @@ import { resolve as resolvePath } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { Command, CommanderError, Option } from "commander";
 import {
-  requireCommandSupport, type App, type ImportOutcome, type WorkloadDeps, dataDir as dataDirOf, PROVIDERS, boardDevView, closeApp, shutdownDeviceConnections, checkBoard, exportLayout, getLayout, importLayout, layoutSettings, listBoardDefinitions, listLayouts, openApp, upgradeLayout, backfillLayerRefs, backfillConditionalLayers,
+  requireCommandSupport, type App, type ImportOutcome, type WorkloadDeps, dataDir as dataDirOf, PROVIDERS, boardDevView, closeApp, shutdownDeviceConnections, checkBoard, exportLayout, getLayout, importLayout, layoutSettings, listBoardDefinitions, listLayouts, openApp, readServerPort, upgradeLayout, backfillLayerRefs, backfillConditionalLayers,
   loadUserBoards, regenerateGeometry, renderLayoutText, renderPositionGrid, runCredentialChecks, runDeviceHelperCheck, runDoctor, runKeyboardChecks, runRemapperChecks, runToolchainChecks, reasonWithHint, restartDocker, startDocker, type HandsFreeOverrides, type SyncDeps, selectLayers, showBoard, UsageError, IncompatibleError, ValidationFailedError,
 } from "../app/index.ts";
 import { registerLiveCommands } from "./commands/live.ts";
@@ -280,7 +280,7 @@ export function buildProgram(io: Io, state: { exitCode: number; dataDir: string;
     .command("serve")
     .alias("web")
     .description("start the local web app and open it in the browser")
-    .option("--port <port>", "port on 127.0.0.1; 0 picks a free one", String(DEFAULT_PORT))
+    .option("--port <port>", `port on 127.0.0.1; 0 picks a free one (default: config.json server.port, or ${DEFAULT_PORT})`)
     .option("--no-open", "don't open the browser")
     .option("--exit-on-stdin-close", "stop when standard input closes, so a parent that dies can't leave this server running (the desktop app uses it)")
     .option("--reuse", "if keyloom is already serving this data directory, print its URL and exit 0 instead of failing (the desktop app uses it)")
@@ -288,9 +288,11 @@ export function buildProgram(io: Io, state: { exitCode: number; dataDir: string;
     .option("--client-protocol <n>", "the desktop protocol the caller was built for (the desktop app passes it); refuses to start if this keyloom speaks another, and makes --reuse refuse a server that does. With --exit-on-stdin-close it also lets the page restart keyloom, because the caller starts it again")
     .option("--board-dev <board>", "contributors: show a board's keys with their position numbers instead of your layouts; takes a board ID under ./boards or a board folder")
     .option("--provider <provider>", `model provider for new chats: ${PROVIDERS.join(", ")} (default: the config, then the first one with a credential)`)
-    .action(async (opts: { port: string; open: boolean; exitOnStdinClose?: boolean; reuse?: boolean; replace?: boolean; clientProtocol?: string; boardDev?: string; provider?: string }) => {
+    .action(async (opts: { port?: string; open: boolean; exitOnStdinClose?: boolean; reuse?: boolean; replace?: boolean; clientProtocol?: string; boardDev?: string; provider?: string }) => {
       const provider = opts.provider === undefined ? undefined : parseProvider(opts.provider);
-      const port = Number(opts.port);
+      const port = opts.port === undefined
+        ? (readServerPort(dataDirOf(globals().dataDir)) ?? DEFAULT_PORT)
+        : Number(opts.port);
       if (!Number.isInteger(port) || port < 0 || port > 65535) throw new UsageError(`--port must be 0-65535, got "${opts.port}"`);
       if (opts.reuse && opts.replace) throw new UsageError("--reuse attaches to a running server and --replace stops it; pass one");
       let clientProtocol: number | undefined;
@@ -310,7 +312,7 @@ export function buildProgram(io: Io, state: { exitCode: number; dataDir: string;
       const restart = {
         canRestart: clientProtocol !== undefined && opts.exitOnStdinClose === true,
         // Absolute, so the line opens this database from whichever folder the terminal is in.
-        command: restartCommand({ dataDir: givenDataDir === undefined ? undefined : resolvePath(givenDataDir), port: opts.port, provider }),
+        command: restartCommand({ dataDir: givenDataDir === undefined ? undefined : resolvePath(givenDataDir), port: opts.port ?? String(DEFAULT_PORT), provider }),
         restart: () => {
           // runCli reads it after every cleanup, so a drain or helper cleanup that fails still exits RESTART_EXIT_CODE.
           state.restarting = true;
@@ -392,7 +394,7 @@ export function buildProgram(io: Io, state: { exitCode: number; dataDir: string;
   registerSyncCommands(program, syncCommandDeps);
   registerConfigCommands(program, syncCommandDeps, keyboards ?? {});
   registerVersionCommands(program, syncCommandDeps);
-  registerRemapCommands(program, { io, format, withApp, ...(handsFree ? { handsFree } : {}) });
+  registerRemapCommands(program, { io, format, withApp, givenDataDir: () => globals().dataDir, ...(handsFree ? { handsFree } : {}) });
   registerSetupCommand(program, { io, format, withApp, ...(handsFree ? { handsFree } : {}) });
   registerKeyboardCommands(program, { io, format, quiet: () => globals().quiet === true, withApp, ...(handsFree ? { handsFree } : {}), ...(keyboards ? { keyboards } : {}) });
   registerEmulateCommand(program, { io, format, quiet: () => globals().quiet === true, withApp });

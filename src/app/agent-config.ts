@@ -42,6 +42,10 @@ export function readAgentConfig(dataDir: string): AgentConfig {
   return readConfig(dataDir).agent;
 }
 
+export function readServerPort(dataDir: string): number | undefined {
+  return readConfig(dataDir).server?.port;
+}
+
 /**
  * Saves the provider and model the next conversation starts on (19#choosing-a-provider). Other settings in the
  * file stay as they are; a file keyloom can't read is left alone and reported, since overwriting it would lose

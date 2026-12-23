@@ -1,6 +1,6 @@
 # Copying a layout to or from the MacBook swaps M and N, and scrambles the number row
 
-Status: open.
+Status: fixed in `3ac84642` on `fix/open-issues`, 2026-12-23 (D-753). `keySlots` in `src/boards/key-slots.ts` now computes `colOffset` by rank within each `(hand, finger, row)` group from the finger's home column instead of rounding raw `x` offset against the home-row anchor. Existing ortholinear and column-staggered boards keep identical slots, and MacBook ANSI copies in both directions preserve left-to-right number and bottom rows with unique slots. Covered by `test/boards/correspondence.test.ts` and verified via CLI `keyboard put`.
 
 Found 2026-12-22 on 0.98.0 while making the website's boards. The site shows the stock MacBook layout with home-row mods instead.
 

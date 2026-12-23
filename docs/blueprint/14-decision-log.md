@@ -4115,3 +4115,11 @@ A layout file names no firmware target, so these boards carry `layoutOnly: true`
 ### D-752. A review row's source reads "Local check" or "Full review". Replaces D-690's words. (2026-12-15, `b9dc97a7`; recorded 2026-12-22)
 
 Since 15 December, local checks cover the saved layout when the full review is missing or stale (see [27](27-board-review.md)). A row's source now names which of the two found it: "Local check" when `source` is `check`, and "Full review" when it is `agent`, for findings and suggestions alike (`foundBy` in `src/web/review/review-words.ts`). D-690's plain-text style stays. This entry records a change that shipped in `b9dc97a7` without a decision.
+
+### D-753. Open-issue behaviour rules for cross-board copy, two-row pads, backup failover and `server.port` (2026-12-23)
+
+- **Uncarryable QMK hold-taps (`src/layout/transfer.ts`):** When copying a ZMK or kanata hold-tap onto a QMK board, a tap that carries modifiers, a macro, or a non-basic QMK keycode is skipped and recorded in `notCarried` with its reason rather than throwing a validation error or silently stripping modifiers (D-014). The rest of the layout is put cleanly.
+- **Row-staggered `colOffset` (`src/boards/key-slots.ts`):** `keySlots` ranks keys within each `(hand, finger, row)` group from the finger's home column outward (or inward for index) instead of rounding raw `x` distance against the home-row anchor. Existing ortholinear and column-staggered boards keep identical slots; row-staggered boards (MacBook ANSI) keep unique slots and left-to-right order across all rows.
+- **One- and two-row pads (`src/boards/derive/heuristics.ts`):** When a hand has no column of three or more keys, `handColumns` treats all columns as finger columns with no thumbs so 6-key and 12-key pads derive rows and work in `keyboard add-file`.
+- **Backup failover persistence (`src/app/conversations.ts`, `src/persistence/conversations.ts`):** When `fallbackAgentModel` answers a new conversation on a backup provider, the conversation row updates to that provider, model and endpoint so follow-up messages stay on the provider that answered.
+- **`server.port` (`src/app/agent-config.ts`, `src/cli/main.ts`):** `keyloom serve` reads `server.port` from `<data dir>/config.json` as the default port when `--port` is omitted; `--port` still overrides it.

@@ -363,4 +363,33 @@ describe("keyloom serve for the desktop app", () => {
     },
     SLOW_RUNNER_MS,
   );
+
+  test(
+    "server.port in config.json sets the default port when --port is omitted, and --port overrides it",
+    async () => {
+      const probe = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("") });
+      const configuredPort = probe.port!;
+      probe.stop(true);
+      const dir = tempDir();
+      writeFileSync(join(dir, "config.json"), JSON.stringify({ server: { port: configuredPort } }));
+      const proc = spawnServe(dir, "--exit-on-stdin-close");
+      try {
+        const url = await firstLine(proc, /http:\/\/127\.0\.0\.1:\d+\/\?t=\S+/);
+        expect(Number(new URL(url).port)).toBe(configuredPort);
+      } finally {
+        proc.stdin.end();
+        await proc.exited;
+      }
+
+      const override = spawnServe(dir, "--port", "0", "--exit-on-stdin-close");
+      try {
+        const url = await firstLine(override, /http:\/\/127\.0\.0\.1:\d+\/\?t=\S+/);
+        expect(Number(new URL(url).port)).toBeGreaterThan(0);
+      } finally {
+        override.stdin.end();
+        await override.exited;
+      }
+    },
+    SLOW_RUNNER_MS,
+  );
 });
