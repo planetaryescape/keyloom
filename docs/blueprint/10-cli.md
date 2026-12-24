@@ -76,7 +76,7 @@ Encoder turns use `setSensorBindings` through `change check`, `change propose` a
 ```
 keyloom
   live <command>                           control the running server or an open window; see Control a running Keyloom session
-  serve [--port 4477] [--no-open]          start the local web app and open it in the browser (also: web)
+  serve [--port P] [--no-open]             start the local web app and open it in the browser (also: web; default port: config.json server.port or 4477)
                                            [--reuse | --replace] [--client-protocol N]   see Serving beside another keyloom
   setup [-y|--yes]                         guided first-time setup: keyboard, tools and optional model (also: init; D-749)
   boards list                              boards keyloom has definitions for
@@ -172,9 +172,9 @@ keyloom
   version restore <config> <revision|version|name>   a new revision (the go-back path); not a sync
   version compare <config> <revision|version|name>   key-by-key diff against the head
   autosync on|off|pause|resume|status <board>   whether Apply puts the change on the board by itself
-  remap setup [--board B] [-y|--yes] [--no-run] [--print-command]   prepare LaunchDaemon, offer kanata/driver updates, and run administrator setup after confirmation (D-749)
+  remap setup [--board B] [-y|--yes] [--no-run] [--print-command]   prepare LaunchDaemon, offer kanata/driver updates, and run administrator setup after confirmation (macOS only; names the kanata folder when --data-dir is set; D-749)
   remap doctor [--board B] [--print-command]   read-only check of kanata, driver, daemon and port
-  remap apply|disable|confirm-exit-chord    MacBook kanata management; see remap --help (21)
+  remap apply|disable|confirm-exit-chord    MacBook kanata management (macOS only; see remap --help, 21)
   doctor [--device-helper-only]            installed helper; normally also Docker, checkouts, keyboards, API key and database
   doctor --start-docker                    the same, starting Docker Desktop, Colima or the service first when it isn't running
   doctor --install-docker                  the same, installing Docker first (Colima, with Homebrew on a Mac) and starting it, only where there is no Docker (D-500)

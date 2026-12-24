@@ -14,7 +14,7 @@
 
 **Later releases (annotated 2026-11-01, v0.65.0).** v0.58.0 replaced alternatives with one best proposal plus refining questions (D-452). v0.60.0 made a whole-config copy continue in the target config's conversation (D-460). v0.61.0 added the setup card for a known board with no config and made a refused put leave no config (D-336). v0.62.0 added the review panel's Fix issues run (D-461). v0.63.0 brought the Keebart Corne support and the half-by-half flash fixes onto main (D-462 to D-466). v0.64.0 showed what a copy carried, and v0.65.0 added reply-reference links. The rung statuses below keep the release that built them and carry a "Later" note where hardware changed.
 
-**Releases up to v0.99.0 (annotated 2026-12-22).** These shipped outside the rungs. The [changelog](../../CHANGELOG.md) has every release.
+**Releases up to v0.100.1 (annotated 2026-12-24).** These shipped outside the rungs. The [changelog](../../CHANGELOG.md) has every release.
 
 | Release | What it added | Decision |
 |---|---|---|
@@ -29,6 +29,8 @@
 | v0.97.0 | Ergonomic estimates, layer heatmaps and the agent benchmark | D-738 |
 | v0.98.0 | A move to another ready provider after a limit, and less memory in use | D-739 |
 | v0.99.0 | The website and documentation | D-740 to D-746 |
+| v0.100.0 | Guided onboarding (`keyloom setup`), `.dmg` and menu-bar CLI symlink, kanata 1.13 + driver 8.9, unified keyboard search and local board files | D-747 to D-751 |
+| v0.100.1 | Row-staggered MacBook copy, modified QMK hold-tap skip, 1- and 2-row pads, backup provider persistence, `server.port`, remap off-macOS guard, review error channel split | D-753 |
 
 **Source follow-up (verified 2026-11-01).** D-471 adds layer-specific ZMK encoder editing, including mouse turns and ordinary editable presses. D-472 puts completed results before working details and separates failure recovery from routine success. Synthetic editor/agent checks and the compiled scratch CLI passed; real build `bld_01M6ACXF8GWXY7Z9DYMP59X0H8` produced valid UF2s for both Keebart halves. No new flash or physical pointer test was performed. [Recipe](../encoder-layers.md) and [verification evidence](../screenshots/encoder-layers/README.md).
 
