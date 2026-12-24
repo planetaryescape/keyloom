@@ -17,6 +17,8 @@ Open keyloom:
 keyloom web
 ```
 
+On your first run, keyloom walks you through three steps: pick or import a keyboard, then optionally ready Docker or MacBook kanata inline and connect a model. In an interactive terminal, `keyloom setup` covers the same three areas (creating a blank layout if you pick a keyboard, or printing `keyloom import --board <id> <file>` to import one). Outside an interactive terminal, `keyloom setup` prints status and next steps.
+
 Plug in your keyboard. If keyloom knows it, a setup card offers to put one of your configs on it, import a layout, or start blank. Choose **Import a layout**, then drop your file on your board's card.
 
 | Keyboard | File to bring |
