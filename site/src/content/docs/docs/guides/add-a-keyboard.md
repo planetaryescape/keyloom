@@ -10,7 +10,7 @@ Six keyboards come with keyloom, and that list is a starting point. keyloom carr
 ## Add it from the app
 
 1. Plug the keyboard in. If keyloom doesn't know it, a card says **A keyboard keyloom hasn't met** and lists the likely matches.
-2. Not listed? Choose **Search QMK and ZMK** and type its name.
+2. Not listed? Type two or more letters in the search box to search built-in, QMK, and ZMK keyboards together, or choose **Not listed? Search 3,700+ QMK and ZMK keyboards**.
 3. Confirm the keyboard, its home row and, for a ZMK shield, its controller.
 4. Put one of your configs on it, import a keymap, or start blank.
 

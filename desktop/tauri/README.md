@@ -43,11 +43,13 @@ The app and its `keyloom` sidecar are one release. `fetch-sidecar.sh` with no ar
 - The window has no Tauri drag-and-drop handler, so the page gets drops and drags itself (D-521).
 - Closing the main window destroys it, which frees its WebKit memory, and opening keyloom again creates a new one (D-739). Other windows hide. The menu-bar extra, the Dock icon and the server stay. Quit (menu bar or Cmd-Q) sends SIGTERM to a server it started and waits up to 30 seconds, so a keyboard write in progress finishes.
 - Launch at login is a menu-bar checkbox and is off until it is ticked.
+- **Install command-line tool** (`src/cli_link.rs`) symlinks `/Applications/keyloom.app/Contents/MacOS/keyloom` into `~/.local/bin/keyloom`, moving an existing regular file there to `keyloom.old` rather than overwriting it (replacing an existing symlink without a backup while leaving its target untouched), and changes to **Command-line tool installed** once linked (D-750).
+- macOS notification permission is deferred until after the first window opens (D-750).
 - A link to another site opens in the default browser and the window keeps keyloom; a download goes to Downloads, never over an existing file, and Finder shows it (D-515, `src/external.rs`).
 
 ## Notarisation (needs BK)
 
-The release workflow's `build-desktop` job signs when `APPLE_CERT_P12_BASE64`, `APPLE_CERT_PASSWORD` and `APPLE_SIGNING_IDENTITY` exist, and notarises and staples when the signing certificate and either notarization credential set below exist. That desktop step has unsigned and unnotarized fallback branches. The complete release also depends on the Mac CLI jobs, which require signing and notarization credentials. Published v0.80.4 passed both Mac verification jobs. See the [signature history and receipt](../../docs/issues/standalone-macos-cli-signature.md#v0804-passes-both-published-mac-checks).
+The release workflow's `build-desktop` job signs when `APPLE_CERT_P12_BASE64`, `APPLE_CERT_PASSWORD` and `APPLE_SIGNING_IDENTITY` exist, and notarises and staples when the signing certificate and either notarization credential set below exist. That desktop step has unsigned and unnotarized fallback branches. After `.app.zip` and updater assets upload, `build-desktop` builds an Apple Silicon drag-to-Applications `.dmg` via `desktop/tauri/scripts/make-dmg.sh` and signs, notarises, and staples it with `scripts/sign-device-helper.sh --dmg` in its own temporary keychain (D-750). The complete release also depends on the Mac CLI jobs, which require signing and notarization credentials. Published v0.80.4 passed both Mac verification jobs. See the [signature history and receipt](../../docs/issues/standalone-macos-cli-signature.md#v0804-passes-both-published-mac-checks).
 
 | Secret | Value |
 | --- | --- |

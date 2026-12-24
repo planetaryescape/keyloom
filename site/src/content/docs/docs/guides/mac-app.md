@@ -12,7 +12,7 @@ The Mac app keeps running in the menu bar after you close its window, so auto-sy
 | **Sync now** | Put waiting changes on the connected keyboard |
 | **Open keyloom** | Open the window again |
 | **Restart keyloom** | Restart the server. It finishes any keyboard write first. |
-| **Install command-line tool** | Link the app's bundled `keyloom` command into `~/.local/bin/keyloom`. If another copy already lives there, keyloom renames it to `keyloom.old` instead of overwriting it. |
+| **Install command-line tool** | Link the app's bundled `keyloom` command into `~/.local/bin/keyloom`. If a regular file already lives there, keyloom renames it to `keyloom.old` instead of overwriting it. An existing symlink is replaced without saving a backup, and its target stays unchanged. Changes to **Command-line tool installed** once linked. |
 | **Launch at login** | Open keyloom when you log in. It is off until you choose it. |
 | **Quit keyloom** | Stop the app and its server |
 
