@@ -1,6 +1,6 @@
 # A conversation answered by a backup model goes back to the provider that ran out
 
-Status: open.
+Status: fixed in `3ac84642` on `fix/open-issues`, 2026-12-23 (D-753). `runPreparedMessage` now updates the conversation row with the answering provider, model and endpoint when failover changes them, without altering legacy `model: null` rows when no failover occurs. Covered by `test/app/provider-fallback.test.ts` and `test/agent/neutral-blocks.test.ts`.
 
 Found 2026-12-22 on 0.99.0 while checking the documentation against the code. Read from the source, not reproduced against a live provider.
 

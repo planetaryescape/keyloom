@@ -4,6 +4,7 @@ import { type KeySlot, keySlots } from "../../src/boards/key-slots.ts";
 import { type Board, loadBoardDir } from "../../src/boards/load.ts";
 import { importOryxSource } from "../../src/firmware/qmk/import.ts";
 import { importZmkSource } from "../../src/firmware/zmk/import.ts";
+import { identityLayout } from "../../src/firmware/kanata/identity.ts";
 import { bindingFunctions } from "../../src/layout/functions.ts";
 import type { Binding, Layout } from "../../src/layout/schema.ts";
 import { FIXTURE_DIR, MOONLANDER_DIR } from "../helpers/board.ts";
@@ -11,16 +12,20 @@ import { GLOVE80_DIR, TEMPLATE_FIXTURE } from "../helpers/zmk.ts";
 
 const CORNE_DIR = `${import.meta.dir}/../../boards/foostan/corne`;
 const CORNE_FIXTURE = `${import.meta.dir}/../fixtures/zmk/corne`;
+const MACBOOK_DIR = `${import.meta.dir}/../../boards/apple/macbook-ansi`;
 
 type Fixture = { name: string; board: Board; layout: Layout };
 
 const moonBoard = await loadBoardDir(MOONLANDER_DIR);
 const gloveBoard = await loadBoardDir(GLOVE80_DIR);
 const corneBoard = await loadBoardDir(CORNE_DIR);
+const macBoard = await loadBoardDir(MACBOOK_DIR);
 const moonlander: Fixture = { name: "Moonlander", board: moonBoard, layout: (await importOryxSource(FIXTURE_DIR, moonBoard.definition)).layout };
 const glove80: Fixture = { name: "Glove80", board: gloveBoard, layout: (await importZmkSource(TEMPLATE_FIXTURE, gloveBoard.definition)).layout };
 const corne: Fixture = { name: "Corne", board: corneBoard, layout: (await importZmkSource(CORNE_FIXTURE, corneBoard.definition)).layout };
+const macbook: Fixture = { name: "MacBook", board: macBoard, layout: identityLayout(macBoard.definition) };
 const boards = [moonlander, glove80, corne];
+const allBoards = [moonlander, glove80, corne, macbook];
 
 const side = (f: Fixture, layerId = f.layout.layers[0]?.id as string): Side => ({ layout: f.layout, board: f.board, layerId });
 const slotsOf = (f: Fixture) => keySlots(f.board.definition, f.board.geometry).slots;
@@ -60,8 +65,8 @@ describe("key slots", () => {
     }
   });
 
-  test("every key of the three boards has a place, and no two keys of one hand share one", () => {
-    for (const f of boards) {
+  test("every key of the shipped boards including MacBook has a place, and no two keys of one hand share one", () => {
+    for (const f of allBoards) {
       const table = keySlots(f.board.definition, f.board.geometry);
       expect(table.unplaced).toEqual([]);
       const seen = new Set<string>();
@@ -70,6 +75,27 @@ describe("key slots", () => {
         expect(seen.has(id)).toBe(false);
         seen.add(id);
       }
+    }
+  });
+
+  test("position mapping between Moonlander and MacBook preserves left-to-right number and bottom rows", () => {
+    const mlToMac = mapKeys(side(moonlander), side(macbook), "position");
+    const targetOf = (m: KeyMapping, sourcePos: number) => m.mapped.find((x) => x.source === sourcePos)?.matches[0]?.target;
+    const mlBase = moonlander.layout.layers[0]!.bindings;
+    const macKeys = macbook.board.definition.physicalKeys!;
+    for (const code of ["N1", "N2", "N3", "N4", "N5", "N6", "N7", "N8", "N9", "N0", "Z", "X", "C", "V", "B", "N", "M", "COMMA", "DOT", "SLASH"]) {
+      const mlPos = mlBase.findIndex((b) => bindingFunctions(b, moonlander.layout.tapDances)[0] === `key:${code}`);
+      const mappedPos = targetOf(mlToMac, mlPos);
+      expect(mappedPos, `Moonlander ${code}`).toBeDefined();
+      expect(macKeys[mappedPos!], `Moonlander ${code} -> MacBook`).toBe(code);
+    }
+
+    const macToMl = mapKeys(side(macbook), side(moonlander), "position");
+    for (const code of ["N1", "N2", "N3", "N4", "N5", "N6", "N7", "N8", "N9", "N0", "Z", "X", "C", "V", "B", "N", "M", "COMMA", "DOT", "SLASH"]) {
+      const macPos = macKeys.indexOf(code);
+      const mappedPos = targetOf(macToMl, macPos);
+      expect(mappedPos, `MacBook ${code}`).toBeDefined();
+      expect(bindingFunctions(mlBase[mappedPos!]!, moonlander.layout.tapDances)[0], `MacBook ${code} -> Moonlander`).toBe(`key:${code}`);
     }
   });
 });

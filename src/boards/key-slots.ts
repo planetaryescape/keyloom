@@ -36,9 +36,6 @@ const fingerName = (raw: string | undefined): string | null => (raw === undefine
 
 const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
 
-// A float that is "the same column" on two keys of a hand-measured geometry can differ in the last digits.
-const round = (n: number) => (Math.round(n) === 0 ? 0 : Math.round(n));
-
 export function keySlots(def: BoardDefinition, geometry: Geometry): SlotTable {
   const centres = geometry.keys.map(keyCentre);
   const fingers = new Map<number, string>();
@@ -75,16 +72,30 @@ export function keySlots(def: BoardDefinition, geometry: Geometry): SlotTable {
     return hands.get(p) === "left" ? -x : x;
   };
 
-  // A finger's home key is the one on the home row nearest the middle finger: the outermost of the index columns, the innermost of the rest.
-  const anchors = new Map<string, number>();
-  for (const hand of ["left", "right"] as const) {
-    for (const finger of FINGER_ORDER) {
-      const keys = placed.filter((p) => hands.get(p) === hand && fingers.get(p) === finger && !isThumb(p));
-      if (keys.length === 0) continue;
-      const onHome = keys.filter((p) => rowRank.get(rowOf.get(p) ?? "") === 0);
-      const pool = onHome.length ? onHome : keys.filter((p) => Math.abs(rowRank.get(rowOf.get(p) ?? "") ?? 99) === Math.min(...keys.map((q) => Math.abs(rowRank.get(rowOf.get(q) ?? "") ?? 99))));
-      const sorted = [...pool].sort((a, b) => outward(a) - outward(b) || a - b);
-      anchors.set(`${hand}:${finger}`, (finger === "index" ? sorted[sorted.length - 1] : sorted[0]) as number);
+  // Within each (hand, finger, row) group, rank keys from the finger's home column outward (or inward for index),
+  // rather than rounding raw x against the home row's key: row-staggered boards shift rows sideways by 0.25u-0.75u
+  // and have wider edge keys, which otherwise shifts or collides offsets across rows.
+  const colOffset = new Map<number, number>();
+  const fingerRowGroups = new Map<string, number[]>();
+  for (const p of placed) {
+    if (isThumb(p)) continue;
+    const row = rowRank.get(rowOf.get(p) ?? "");
+    if (row === undefined) continue;
+    const key = `${hands.get(p)}:${fingers.get(p)}:${row}`;
+    const list = fingerRowGroups.get(key) ?? [];
+    list.push(p);
+    fingerRowGroups.set(key, list);
+  }
+  for (const [key, group] of fingerRowGroups) {
+    const finger = key.split(":")[1];
+    if (finger === "index") {
+      // Outermost (nearest middle finger) is column 0; inward keys are -1, -2, ...
+      group.sort((a, b) => outward(b) - outward(a) || (centres[a] as { y: number }).y - (centres[b] as { y: number }).y || a - b);
+      group.forEach((p, i) => colOffset.set(p, i === 0 ? 0 : -i));
+    } else {
+      // Innermost (nearest the middle/ring finger) is column 0; outward keys are 1, 2, ...
+      group.sort((a, b) => outward(a) - outward(b) || (centres[a] as { y: number }).y - (centres[b] as { y: number }).y || a - b);
+      group.forEach((p, i) => colOffset.set(p, i));
     }
   }
 
@@ -113,12 +124,12 @@ export function keySlots(def: BoardDefinition, geometry: Geometry): SlotTable {
       continue;
     }
     const row = rowRank.get(rowOf.get(p) ?? "");
-    const anchor = anchors.get(`${hand}:${finger}`);
-    if (row === undefined || anchor === undefined) {
+    const col = colOffset.get(p);
+    if (row === undefined || col === undefined) {
       unplaced.push(p);
       continue;
     }
-    slots.set(p, { position: p, hand, finger, thumb: false, rowOffset: row, colOffset: round(outward(p) - outward(anchor)) });
+    slots.set(p, { position: p, hand, finger, thumb: false, rowOffset: row, colOffset: col });
   }
   return { slots, unplaced: unplaced.sort((a, b) => a - b) };
 }

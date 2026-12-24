@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { readAgentConfig, writeAgentConfig } from "../../src/app/agent-config.ts";
+import { readAgentConfig, readServerPort, writeAgentConfig } from "../../src/app/agent-config.ts";
 import { tempDir } from "../helpers/tmp.ts";
 
 describe("agent config", () => {
@@ -18,5 +18,13 @@ describe("agent config", () => {
       server: { port: 4000 }, agent: { provider: "openrouter", model: "new", effort: "high" },
     });
     expect(readAgentConfig(dir)).toEqual({ provider: "openrouter", model: "new", effort: "high" });
+    expect(readServerPort(dir)).toBe(4000);
+  });
+
+  test("readServerPort returns undefined when unset or file missing", () => {
+    expect(readServerPort(tempDir())).toBeUndefined();
+    const dir = tempDir();
+    writeFileSync(join(dir, "config.json"), JSON.stringify({ agent: { provider: "anthropic" } }));
+    expect(readServerPort(dir)).toBeUndefined();
   });
 });

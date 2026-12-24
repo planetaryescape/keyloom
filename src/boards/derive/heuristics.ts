@@ -52,17 +52,18 @@ type HandColumns = { columns: number[][]; thumbs: number[] };
  */
 function handColumns(hand: "left" | "right", positions: readonly number[], c: readonly Point[]): HandColumns {
   const groups = cluster(positions.map((p) => (c[p] as Point).x), COLUMN_TOLERANCE).map((g) => g.map((i) => positions[i] as number));
+  const hasMainColumn = groups.some((g) => g.length >= 3);
   const thumbs: number[] = [];
   const columns: number[][] = [];
   for (const group of groups) {
     const column = [...group].sort((a, b) => (c[a] as Point).y - (c[b] as Point).y || a - b);
-    if (column.length < 3) {
+    if (hasMainColumn && column.length < 3) {
       thumbs.push(...column);
       continue;
     }
     const kept = [column[0] as number];
     for (const p of column.slice(1)) {
-      if ((c[p] as Point).y - (c[kept.at(-1) as number] as Point).y > THUMB_DROP && kept.length >= 2) thumbs.push(p);
+      if (hasMainColumn && (c[p] as Point).y - (c[kept.at(-1) as number] as Point).y > THUMB_DROP && kept.length >= 2) thumbs.push(p);
       else kept.push(p);
     }
     columns.push(kept);

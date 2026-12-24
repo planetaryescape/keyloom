@@ -20,10 +20,9 @@ export const asFailure = (error: unknown): { code: string | undefined; status: n
 export function useReview(token: string, layoutId: string, headRevisionId: string, lastEvent: ReviewEvent | null, live: boolean) {
   const [saved, setSaved] = useState<{ token: string; layoutId: string; headRevisionId: string; response: ReviewResponse } | null>(null);
   const response = saved?.token === token && saved.layoutId === layoutId ? saved.response : null;
-  // The request that failed, in words, and the way on: the same request again, or a fresh read when it was refused (R5-10).
-  // A failed read has no `again`: Try again reads with the current `load`.
-  // A failed read keeps its failure and way, so the panel picks its buttons from the code (R9-06).
-  const [failure, setFailure] = useState<{ action: ReviewAction; view: ReviewProblem; again: (() => void) | null; load?: { failure: PageFailure } & ReviewLoadProblem } | null>(null);
+  // Read errors and action errors stay on separate channels: a failed POST never sets readFailed or blocks recovery polling.
+  const [readError, setReadError] = useState<{ view: ReviewProblem; load: { failure: PageFailure } & ReviewLoadProblem } | null>(null);
+  const [actionError, setActionError] = useState<{ action: Exclude<ReviewAction, "load">; view: ReviewProblem; again: () => void } | null>(null);
   const [action, setAction] = useState<{ token: string; layoutId: string; serial: number; kind: Exclude<ReviewAction, "load"> } | null>(null);
   const busy = action?.token === token && action.layoutId === layoutId;
   // The fixed items of a review that arrived while the page was open, for the tick and the toast; once per review.
@@ -43,13 +42,15 @@ export function useReview(token: string, layoutId: string, headRevisionId: strin
 
   const load = useCallback(async (signal?: AbortSignal) => {
     const serial = ++request.current;
-    setFailure(null);
+    setReadError(null);
+    setActionError(null);
     try {
       const r = await api.fetchReview(token, layoutId, signal);
       if (signal?.aborted || serial !== request.current) return;
       setSaved({ token, layoutId, headRevisionId, response: r });
       setSettledEvent(event);
-      setFailure(null);
+      setReadError(null);
+      setActionError(null);
       const review = r.review;
       if (review !== null && r.headRevisionId === headRevisionId && isReviewCurrent(review, headRevisionId)) {
         // A review made while the page watched, with findings the change cleared: that's the satisfaction beat.
@@ -60,7 +61,8 @@ export function useReview(token: string, layoutId: string, headRevisionId: strin
       if (signal?.aborted || serial !== request.current) return;
       const kept = pageFailure(error, "The review couldn't be read.");
       const load = reviewLoadProblem(kept, asFailure(error).status);
-      setFailure({ action: "load", view: { words: load.words, button: "Try again", next: "repeat" }, again: null, load: { failure: kept, ...load } });
+      setActionError(null);
+      setReadError({ view: { words: load.words, button: "Try again", next: "repeat" }, load: { failure: kept, ...load } });
     }
   }, [token, layoutId, headRevisionId, event]);
 
@@ -79,16 +81,18 @@ export function useReview(token: string, layoutId: string, headRevisionId: strin
 
   const act = async (kind: Exclude<ReviewAction, "load">, run: () => Promise<ReviewResponse>): Promise<void> => {
     const serial = ++request.current;
+    setActionError(null);
     setAction({ token, layoutId, serial, kind });
     try {
       const next = await run();
       if (serial !== request.current) return;
       setSaved({ token, layoutId, headRevisionId, response: next });
       setSettledEvent(event);
-      setFailure(null);
+      setReadError(null);
+      setActionError(null);
     } catch (error) {
       if (serial !== request.current) return;
-      setFailure({ action: kind, view: reviewProblemWords(kind, asFailure(error)), again: () => void act(kind, run) });
+      setActionError({ action: kind, view: reviewProblemWords(kind, asFailure(error)), again: () => void act(kind, run) });
     } finally {
       setAction((pending) => pending?.serial === serial ? null : pending);
     }
@@ -97,18 +101,19 @@ export function useReview(token: string, layoutId: string, headRevisionId: strin
   const review = response?.review ?? null;
   const refreshing = response === null || saved?.headRevisionId !== headRevisionId || event !== settledEvent || (busy && action?.kind === "run");
   useEffect(() => {
-    if (busy || refreshing || failure || (review?.ai.status !== "running" && review?.ai.status !== "pending")) return;
+    if (busy || refreshing || readError !== null || (review?.ai.status !== "running" && review?.ai.status !== "pending")) return;
     const controller = new AbortController();
     const timer = setTimeout(() => void load(controller.signal), live ? 12_000 : 1_500);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [busy, refreshing, failure, review, live, load]);
+  }, [busy, refreshing, readError, review, live, load]);
   const sameHead = response?.layoutId === layoutId && response.headRevisionId === headRevisionId;
   const stale = review !== null && (!sameHead || !isReviewCurrent(review, headRevisionId));
-  const local = !refreshing && failure?.action !== "load" && sameHead && (!review || stale)
+  const local = !refreshing && readError === null && sameHead && (!review || stale)
     && response.local?.revisionId === headRevisionId ? response.local : undefined;
+  const activeError = readError ?? actionError;
   return {
     review,
     ...(local ? { local } : {}),
@@ -119,16 +124,20 @@ export function useReview(token: string, layoutId: string, headRevisionId: strin
     stale,
     loaded: response !== null,
     /** True when the review itself couldn't be read, so the last results are withheld. */
-    readFailed: failure?.action === "load",
+    readFailed: readError !== null,
     /** What failed, in words; null when nothing has. */
-    problem: failure?.view.words ?? null,
+    problem: activeError?.view.words ?? null,
     /**
      * A failed read's failure and way (R9-06): `unexpected` gets `UnexpectedWayOut`, `gone` gets Restart keyloom alone, `retry` keeps
      * `problemAction`. Null for every other request.
      */
-    loadProblem: failure?.load ?? null,
+    loadProblem: readError?.load ?? null,
     /** The button for `problem`: Try again repeats the request that failed, Read the review again reads it afresh. */
-    problemAction: failure === null ? null : { label: failure.view.button, run: failure.view.next === "repeat" && failure.again !== null ? failure.again : () => void load() },
+    problemAction: readError !== null
+      ? { label: readError.view.button, run: () => void load() }
+      : actionError !== null
+        ? { label: actionError.view.button, run: actionError.view.next === "repeat" ? actionError.again : () => void load() }
+        : null,
     // A review event disables the old results before the GET can replace them, even when it reuses the same review row.
     busy: busy || refreshing,
     refreshing,

@@ -28,6 +28,7 @@ import { tmpdir } from "node:os";
 export type RemapperOverrides = {
   /** The home folder keyloom's kanata files live under; a temporary one in tests. */
   home?: string;
+  platform?: NodeJS.Platform;
   endpoint?: KanataEndpoint;
   check?: (path: string) => Promise<{ ok: boolean; output: string }>;
   probe?: DoctorProbe;
@@ -36,6 +37,13 @@ export type RemapperOverrides = {
   /** The kanata binary setup copies for the daemon (D-498); a fake script in tests. */
   kanataBin?: () => string | undefined;
 };
+
+export const NEEDS_MAC_REMAP = "needs a Mac: the MacBook keyboard needs keyloom running on a Mac. You can still read and edit its layout on this computer.";
+
+export function requireMacRemapper(over: RemapperOverrides = {}): void {
+  const platform = over.platform ?? (over.home !== undefined || over.endpoint !== undefined || over.probe !== undefined ? "darwin" : process.platform);
+  if (platform !== "darwin") throw new UsageError(NEEDS_MAC_REMAP);
+}
 
 export { ROOT_KANATA_PATH };
 
@@ -90,6 +98,7 @@ async function refusalCause(boardId: string, over: RemapperOverrides): Promise<"
 
 /** Generates the file for one revision of a layout and applies it. Never throws for a problem with the layout or kanata. */
 export async function applyToRemapper(app: App, layoutRef: string, revisionId: string | undefined, over: RemapperOverrides = {}, opts: ApplyOptions = {}): Promise<RemapperApplyOutcome> {
+  requireMacRemapper(over);
   const view = getLayout(app, layoutRef, revisionId);
   const env = remapperEnv(view.layout.boardId, over);
   let source: ReturnType<typeof generateKanataSource>;
@@ -121,16 +130,19 @@ export async function probeRemapper(boardId: string, over: RemapperOverrides = {
 
 /** The probe, telling a kanata running a config keyloom wrote (keyloom.kbd or safe.kbd) from one running someone else's. */
 export async function lookAtRemapper(boardId: string, over: RemapperOverrides = {}): Promise<"keyloom" | "other" | "stopped" | "unreadable"> {
+  requireMacRemapper(over);
   try {
     const running = await readRemapper(boardId, over);
     if (running.state === "absent") return running.refused ? "stopped" : "unreadable";
     return running.state === "other" ? "other" : "keyloom";
-  } catch {
+  } catch (err) {
+    if (err instanceof UsageError) throw err;
     return "unreadable";
   }
 }
 
 export async function disableRemapperFor(boardId: string, over: RemapperOverrides = {}): Promise<DisableResult> {
+  requireMacRemapper(over);
   const env = remapperEnv(boardId, over);
   const source = generateKanataSource({ layout: identityLayout(env.board.definition), board: env.board.definition, layoutId: "none", revisionId: "safe" });
   const safe = source.files.find((f) => f.path === SAFE_FILE);
@@ -142,6 +154,7 @@ export async function disableRemapperFor(boardId: string, over: RemapperOverride
 export type DaemonInstallBlock = { code: "no_kanata" | "kanata_unreadable" | "kanata_kept_changed" | "kanata_allows_cmd" | "kanata_cmd_unknown"; reason: string };
 
 export type SetupOutcome = {
+  dir: string;
   plistPath: string;
   plist: string;
   /** The command to run as root, or null when `blocked` says why it can't be given. */
@@ -214,6 +227,7 @@ async function daemonInstallFor(env: RemapperEnv, over: RemapperOverrides, plist
  * root-owned place and installs that plist (D-498). keyloom never runs it itself (D-231): the command is BK's to read and run.
  */
 export async function setupRemapper(boardId: string, over: RemapperOverrides = {}): Promise<SetupOutcome> {
+  requireMacRemapper(over);
   const env = remapperEnv(boardId, over);
   const plist = daemonPlist(env);
   await mkdir(env.paths.dir, { recursive: true });
@@ -228,8 +242,8 @@ export async function setupRemapper(boardId: string, over: RemapperOverrides = {
   }
   const plan = await daemonInstallFor(env, over, plist);
   return "install" in plan
-    ? { plistPath: env.paths.plist, plist, rootCommand: rootInstallCommand(plan.install), install: plan.install, blocked: null, kanataPath: plan.kanataPath, wroteConfig }
-    : { plistPath: env.paths.plist, plist, rootCommand: null, install: null, blocked: plan.blocked, kanataPath: plan.kanataPath, wroteConfig };
+    ? { dir: env.paths.dir, plistPath: env.paths.plist, plist, rootCommand: rootInstallCommand(plan.install), install: plan.install, blocked: null, kanataPath: plan.kanataPath, wroteConfig }
+    : { dir: env.paths.dir, plistPath: env.paths.plist, plist, rootCommand: null, install: null, blocked: plan.blocked, kanataPath: plan.kanataPath, wroteConfig };
 }
 
 /** The doctor's findings, and the root command when the daemon needs (re)installing; `blocked` says why there is none. */

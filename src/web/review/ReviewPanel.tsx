@@ -302,7 +302,7 @@ export function ReviewPanel({ token, review: r, layout, board, rows, boardName, 
             <button type="button" className="sheet-action" disabled={r.stopping} onClick={() => void r.stop()}>{r.stopping ? <LoaderCircle size={12} className="spin" aria-hidden="true" /> : <Square size={12} aria-hidden="true" />}{r.stopping ? "Stopping" : testing ? "Stop testing" : "Stop the review"}</button>
           </div>
         ) : null}
-        {problem}
+        {readFailed || running ? problem : null}
       </div>
     </section>
   );

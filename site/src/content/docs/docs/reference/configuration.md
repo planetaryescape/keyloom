@@ -13,10 +13,13 @@ You don't need any of this to use keyloom. Use it to fix a model for a server, m
 keyloom provider use anthropic --model claude-opus-5-5
 ```
 
-This writes `config.json` in your [library folder](#find-your-files), and **Settings** writes the same file. It never holds a key. You can edit it by hand to set the effort as well:
+This writes `config.json` in your [library folder](#find-your-files), and **Settings** writes the same file. It never holds a key. You can edit it by hand to set the effort or the default server port as well:
 
 ```json
 {
+  "server": {
+    "port": 4477
+  },
   "agent": {
     "provider": "anthropic",
     "model": "claude-opus-5-5",
@@ -25,7 +28,7 @@ This writes `config.json` in your [library folder](#find-your-files), and **Sett
 }
 ```
 
-`effort` is `low`, `medium`, `high`, `xhigh` or `max`. keyloom refuses a file with a name it doesn't know, and says which one. Check the result:
+`server.port` sets the default port for `keyloom serve` when you don't pass `--port`. `effort` is `low`, `medium`, `high`, `xhigh` or `max`. keyloom refuses a file with a name it doesn't know, and says which one. Check the result:
 
 ```sh
 keyloom provider status

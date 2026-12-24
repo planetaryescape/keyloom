@@ -34,7 +34,7 @@ export type KanataGenerateInput = { layout: Layout; board: BoardDefinition; layo
 
 const physName = (k: PhysicalKey): string => (k.kind === "fn" ? "fn" : keyName(k.code));
 
-const DEVICE_COMMENT = ";; The built-in keyboard only: BK's external boards stay with their own firmware.";
+const DEVICE_COMMENT = ";; The built-in keyboard only: your external boards stay with their own firmware.";
 
 function defcfg(deviceName: string, combos: boolean): string {
   return [

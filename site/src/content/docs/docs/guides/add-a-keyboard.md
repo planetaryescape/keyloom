@@ -71,8 +71,6 @@ The file doesn't say how to build your firmware. You can edit a layout for this 
 keyloom generate "My layout" --out ./keymap
 ```
 
-A keyboard with fewer than three rows of keys can't be added this way yet.
-
 ## Know what works on a new board
 
 | | New QMK board | New ZMK board |
