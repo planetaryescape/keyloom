@@ -275,11 +275,20 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: ./.github/actions/self-hosted-rust-home
+      - name: Keep build output on the self-hosted runner
+        if: runner.environment == 'self-hosted'
+        run: |
+          target="${RUNNER_TOOL_CACHE:?}/keyloom-desktop-target"
+          mkdir -p "$target"
+          if [ "$(du -sk "$target" | cut -f1)" -gt 10485760 ]; then
+            rm -rf "$target"
+          fi
+          echo "CARGO_TARGET_DIR=$target" >> "$GITHUB_ENV"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: runner.environment != 'self-hosted'
         with:
-          # On BK's Mac the registry lives in the runner's own Rust home, never his ~/.cargo.
           path: |
-            ${{ env.CARGO_HOME || '~/.cargo' }}/registry
+            ~/.cargo/registry
             desktop/tauri/src-tauri/target
           key: desktop-${{ hashFiles('desktop/tauri/src-tauri/Cargo.lock') }}
       # tauri-build insists the sidecar file exists; its contents don't matter to a check.
