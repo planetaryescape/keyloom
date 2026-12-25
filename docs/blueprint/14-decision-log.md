@@ -4137,7 +4137,6 @@ Most app and agent tests open a new database on disk, and each open commits 14 m
 A branch is compared with its merge base on `main`. `main` and the release PR are compared with the previous release tag, so a desktop change is checked again on every run until it ships. When the script finds no base or no changed files, every job runs.
 
 Replayed over the 210 `ci` runs before 2026-12-25, this skips `desktop` in 123 and the device-helper jobs in 10. Both use BK's Mac (D-483). A new stable Rust can now add a lint that no run reports until the next desktop change.
-||||||| 3a76af7b
 
 ### D-756. The desktop CI job keeps its build output on BK's Mac (2026-12-25)
 
