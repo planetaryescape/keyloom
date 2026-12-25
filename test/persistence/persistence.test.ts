@@ -34,6 +34,23 @@ describe("migrations", () => {
     b.close();
   });
 
+  test("a test database never waits for the disk, and a real one keeps SQLite's full sync", () => {
+    const syncLevel = () => {
+      const db = openDatabase(tempDir());
+      const row = db.query<{ synchronous: number }, []>("PRAGMA synchronous").get();
+      db.close();
+      return row?.synchronous;
+    };
+    expect(process.env.KEYLOOM_DB_SYNC).toBe("off");
+    expect(syncLevel()).toBe(0);
+    delete process.env.KEYLOOM_DB_SYNC;
+    try {
+      expect(syncLevel()).toBe(2);
+    } finally {
+      process.env.KEYLOOM_DB_SYNC = "off";
+    }
+  });
+
   test("two processes opening a new database at once don't both migrate it", async () => {
     const dir = tempDir();
     const script = `import { openDatabase } from ${JSON.stringify(join(import.meta.dir, "../../src/persistence/db.ts"))}; const db = openDatabase(${JSON.stringify(dir)}); console.log(db.query("SELECT COUNT(*) AS n FROM schema_migrations").get().n); db.close();`;

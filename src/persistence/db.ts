@@ -10,6 +10,7 @@ export function openDatabase(dir: string): Database {
   const db = new Database(databasePath(dir), { create: true, strict: true });
   // busy_timeout first: the server and the CLI can open the same file at once (01).
   db.run("PRAGMA busy_timeout = 5000");
+  if (process.env.KEYLOOM_DB_SYNC === "off") db.run("PRAGMA synchronous = OFF");
   enableWal(db);
   db.run("PRAGMA cache_size = -4000");
   db.run("PRAGMA wal_autocheckpoint = 200");

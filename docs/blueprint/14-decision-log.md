@@ -4123,3 +4123,9 @@ Since 15 December, local checks cover the saved layout when the full review is m
 - **One- and two-row pads (`src/boards/derive/heuristics.ts`):** When a hand has no column of three or more keys, `handColumns` treats all columns as finger columns with no thumbs so 6-key and 12-key pads derive rows and work in `keyboard add-file`.
 - **Backup failover persistence (`src/app/conversations.ts`, `src/persistence/conversations.ts`):** When `fallbackAgentModel` answers a new conversation on a backup provider, the conversation row updates to that provider, model and endpoint so follow-up messages stay on the provider that answered.
 - **`server.port` (`src/app/agent-config.ts`, `src/cli/main.ts`):** `keyloom serve` reads `server.port` from `<data dir>/config.json` as the default port when `--port` is omitted; `--port` still overrides it.
+
+### D-754. Test databases don't wait for the disk (2026-12-25)
+
+`openDatabase` sets `PRAGMA synchronous = OFF` when `KEYLOOM_DB_SYNC=off`, and the test preload (`test/helpers/isolate-data-dir.ts`) sets that variable. The app and the CLI never set it, so a person's database keeps SQLite's full sync.
+
+Most app and agent tests open a new database on disk, and each open commits 14 migrations one by one. On Descartes on 2026-12-25, with other agents working, one open took a median 1,547 ms on the btrfs disk and 17 ms in RAM. An environment variable reaches the `keyloom` processes that CLI tests start; a mock in the preload would not. The setting can lose data only when the operating system or the power fails, and a test database is deleted after its file.
