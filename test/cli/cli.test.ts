@@ -56,7 +56,7 @@ describe("the rung 1 demo", () => {
     const dir = tempDir();
     const main = join(import.meta.dir, "../../src/cli/main.ts");
     const run = async (...args: string[]) => {
-      const p = Bun.spawn(["bun", main, ...args, "--data-dir", dir], { cwd: tempDir(), stdout: "pipe", stderr: "pipe" });
+      const p = Bun.spawn(["bun", main, ...args, "--data-dir", dir], { cwd: tempDir(), env: { ...process.env }, stdout: "pipe", stderr: "pipe" });
       return { code: await p.exited, out: await new Response(p.stdout).text(), err: await new Response(p.stderr).text() };
     };
     const imp = await run("import", "--board", "zsa/moonlander", FIXTURE_DIR);
@@ -71,7 +71,7 @@ describe("the rung 1 demo", () => {
     const dir = tempDir();
     const main = join(import.meta.dir, "../../src/cli/main.ts");
     const procs = Array.from({ length: 3 }, () =>
-      Bun.spawn(["bun", main, "import", "--board", "zsa/moonlander", FIXTURE_DIR, "--data-dir", dir, "--format", "ids"], { stdout: "pipe", stderr: "pipe" }),
+      Bun.spawn(["bun", main, "import", "--board", "zsa/moonlander", FIXTURE_DIR, "--data-dir", dir, "--format", "ids"], { env: { ...process.env }, stdout: "pipe", stderr: "pipe" }),
     );
     const codes = await Promise.all(procs.map((p) => p.exited));
     expect(codes).toEqual([0, 0, 0]);
