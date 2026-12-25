@@ -4131,3 +4131,10 @@ Since 15 December, local checks cover the saved layout when the full review is m
 A branch is compared with its merge base on `main`. `main` and the release PR are compared with the previous release tag, so a desktop change is checked again on every run until it ships. When the script finds no base or no changed files, every job runs.
 
 Replayed over the 210 `ci` runs before 2026-12-25, this skips `desktop` in 123 and the device-helper jobs in 10. Both use BK's Mac (D-483). A new stable Rust can now add a lint that no run reports until the next desktop change.
+||||||| 95fe78c5
+
+### D-756. The desktop CI job keeps its build output on BK's Mac (2026-12-25)
+
+On the `keyloom-builder` runner (D-483), `ci.yml`'s `desktop` job builds into `keyloom-desktop-target` in the runner's tool cache, and no longer downloads and unpacks a 491 MB cache from GitHub on every run. In the 210 `ci` runs before 2026-12-25, that cache step took a median 103 s of a 2.2-minute job. Cargo decides what to rebuild, as it does in any checkout.
+
+The job deletes the folder when it passes 10 GiB, and the next run builds from nothing. Hosted runners still use `actions/cache`. Release builds are unchanged and start clean.
