@@ -189,9 +189,9 @@ describe("--ops -", () => {
   test("reads the ops from stdin", async () => {
     const dir = tempDir();
     const main = join(import.meta.dir, "../../src/cli/main.ts");
-    const imp = await Bun.spawn(["bun", main, "import", "--board", "zsa/moonlander", FIXTURE_DIR, "--data-dir", dir, "--format", "json"], { stdout: "pipe" });
+    const imp = await Bun.spawn(["bun", main, "import", "--board", "zsa/moonlander", FIXTURE_DIR, "--data-dir", dir, "--format", "json"], { env: { ...process.env }, stdout: "pipe" });
     const { layout_id } = JSON.parse(await new Response(imp.stdout).text());
-    const p = Bun.spawn(["bun", main, "change", "check", layout_id, "--ops", "-", "--data-dir", dir], { stdin: "pipe", stdout: "pipe", stderr: "pipe" });
+    const p = Bun.spawn(["bun", main, "change", "check", layout_id, "--ops", "-", "--data-dir", dir], { env: { ...process.env }, stdin: "pipe", stdout: "pipe", stderr: "pipe" });
     p.stdin.write(JSON.stringify(setKey(6, "F17")));
     p.stdin.end();
     expect(await p.exited).toBe(0);

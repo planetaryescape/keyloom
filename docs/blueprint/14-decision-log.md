@@ -4126,6 +4126,6 @@ Since 15 December, local checks cover the saved layout when the full review is m
 
 ### D-754. Test databases don't wait for the disk (2026-12-25)
 
-`openDatabase` sets `PRAGMA synchronous = OFF` when `KEYLOOM_DB_SYNC=off`, and the test preload (`test/helpers/isolate-data-dir.ts`) sets that variable. The app and the CLI never set it, so a person's database keeps SQLite's full sync.
+`openDatabase` sets `PRAGMA synchronous = OFF` when `KEYLOOM_DB_SYNC=off` and the data directory is inside the system's temporary folder. The test preload (`test/helpers/isolate-data-dir.ts`) sets the variable. The app and the CLI never set it, and a data directory anywhere else ignores it, so a person's database keeps SQLite's full sync.
 
-Most app and agent tests open a new database on disk, and each open commits 14 migrations one by one. On Descartes on 2026-12-25, with other agents working, one open took a median 1,547 ms on the btrfs disk and 17 ms in RAM. An environment variable reaches the `keyloom` processes that CLI tests start; a mock in the preload would not. The setting can lose data only when the operating system or the power fails, and a test database is deleted after its file.
+Most app and agent tests open a new database on disk, and each open commits 14 migrations one by one. On Descartes on 2026-12-25, with other agents working, one open took a median 1,547 ms on the btrfs disk and 17 ms in RAM. A test that starts a `keyloom` process passes `env: { ...process.env }`, because Bun 1.3.14 otherwise gives the child the environment from before the preload ran. A mock in the preload could not reach that process. The setting can lose data only when the operating system or the power fails, and a test database is deleted after its file.
