@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import { readdirSync } from "node:fs";
+import { readdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { importOryxSource } from "../../src/firmware/qmk/import.ts";
 import { openDatabase, migrate } from "../../src/persistence/db.ts";
@@ -34,10 +34,40 @@ describe("migrations", () => {
     b.close();
   });
 
+  test("only a database in the temporary folder skips the disk sync, and only when asked", () => {
+    const syncLevel = (dir: string) => {
+      const db = openDatabase(dir);
+      const row = db.query<{ synchronous: number }, []>("PRAGMA synchronous").get();
+      db.close();
+      return row?.synchronous;
+    };
+    expect(process.env.KEYLOOM_DB_SYNC).toBe("off");
+    expect(syncLevel(tempDir())).toBe(0);
+    const outside = tempDir();
+    const temporaryFolder = process.env.TMPDIR;
+    const otherTemporaryFolder = tempDir();
+    process.env.TMPDIR = otherTemporaryFolder;
+    try {
+      expect(syncLevel(outside)).toBe(2);
+      const link = join(otherTemporaryFolder, "link");
+      symlinkSync(outside, link);
+      expect(syncLevel(link)).toBe(2);
+    } finally {
+      if (temporaryFolder === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = temporaryFolder;
+    }
+    delete process.env.KEYLOOM_DB_SYNC;
+    try {
+      expect(syncLevel(tempDir())).toBe(2);
+    } finally {
+      process.env.KEYLOOM_DB_SYNC = "off";
+    }
+  }, SLOW_RUNNER_MS);
+
   test("two processes opening a new database at once don't both migrate it", async () => {
     const dir = tempDir();
     const script = `import { openDatabase } from ${JSON.stringify(join(import.meta.dir, "../../src/persistence/db.ts"))}; const db = openDatabase(${JSON.stringify(dir)}); console.log(db.query("SELECT COUNT(*) AS n FROM schema_migrations").get().n); db.close();`;
-    const run = () => Bun.spawn(["bun", "-e", script], { stdout: "pipe", stderr: "pipe" });
+    const run = () => Bun.spawn(["bun", "-e", script], { env: { ...process.env }, stdout: "pipe", stderr: "pipe" });
     const procs = Array.from({ length: 4 }, run);
     const results = await Promise.all(procs.map(async (p) => ({ code: await p.exited, out: (await new Response(p.stdout).text()).trim(), err: await new Response(p.stderr).text() })));
     for (const r of results) {
@@ -153,7 +183,7 @@ describe("layouts and revisions", () => {
     openDatabase(dir).close();
     const script = (name: string) => `import { openDatabase } from ${JSON.stringify(join(import.meta.dir, "../../src/persistence/db.ts"))}; import { createLayout } from ${JSON.stringify(join(import.meta.dir, "../../src/persistence/layouts.ts"))}; const layout = await Bun.file(${JSON.stringify(join(dir, "layout.json"))}).json(); const db = openDatabase(${JSON.stringify(dir)}); for (let i = 0; i < 25; i++) createLayout(db, { name: ${JSON.stringify(name)} + i, layout, summary: "s", origin: "import" }); db.close();`;
     await Bun.write(join(dir, "layout.json"), JSON.stringify(layout));
-    const procs = ["x", "y", "z"].map((n) => Bun.spawn(["bun", "-e", script(n)], { stdout: "pipe", stderr: "pipe" }));
+    const procs = ["x", "y", "z"].map((n) => Bun.spawn(["bun", "-e", script(n)], { env: { ...process.env }, stdout: "pipe", stderr: "pipe" }));
     const codes = await Promise.all(procs.map((p) => p.exited));
     expect(codes).toEqual([0, 0, 0]);
     const db = new Database(databasePath(dir), { readonly: true });

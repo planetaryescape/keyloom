@@ -16,7 +16,7 @@ function spawnServe(dataDir: string, ...flags: string[]) {
 }
 
 function spawnCommand(command: "serve" | "web", dataDir: string, ...flags: string[]) {
-  const proc = Bun.spawn(["bun", MAIN, "--data-dir", dataDir, command, "--no-open", ...flags], { stdin: "pipe", stdout: "pipe", stderr: "pipe" });
+  const proc = Bun.spawn(["bun", MAIN, "--data-dir", dataDir, command, "--no-open", ...flags], { env: { ...process.env }, stdin: "pipe", stdout: "pipe", stderr: "pipe" });
   return proc;
 }
 
@@ -106,7 +106,7 @@ describe("keyloom serve for the desktop app", () => {
       const dir = tempDir();
       // Only the desktop app passes --exit-on-stdin-close beside it, and only the app starts keyloom again. The data directory is given
       // relative to the terminal's folder.
-      const proc = Bun.spawn(["bun", MAIN, "--data-dir", basename(dir), "serve", "--no-open", "--port", "0", "--client-protocol", String(DESKTOP_PROTOCOL)], { cwd: dirname(dir), stdin: "pipe", stdout: "pipe", stderr: "pipe" });
+      const proc = Bun.spawn(["bun", MAIN, "--data-dir", basename(dir), "serve", "--no-open", "--port", "0", "--client-protocol", String(DESKTOP_PROTOCOL)], { cwd: dirname(dir), env: { ...process.env }, stdin: "pipe", stdout: "pipe", stderr: "pipe" });
       const url = new URL(await firstLine(proc, /http:\/\/127\.0\.0\.1:\d+\/\?t=\S+/));
       const token = url.searchParams.get("t") ?? "";
       try {
@@ -242,7 +242,7 @@ describe("keyloom serve for the desktop app", () => {
       expect(await serve.exited).toBe(10);
       expect(await new Response(serve.stderr).text()).toMatch(/schema 999.*Upgrade keyloom/s);
 
-      const list = Bun.spawn(["bun", MAIN, "--data-dir", dir, "layout", "list"], { stdout: "pipe", stderr: "pipe" });
+      const list = Bun.spawn(["bun", MAIN, "--data-dir", dir, "layout", "list"], { env: { ...process.env }, stdout: "pipe", stderr: "pipe" });
       expect(await list.exited).toBe(10);
 
       // A live server (as another keyloom) on that directory is not stopped by a replace this binary couldn't follow through on.
@@ -354,7 +354,7 @@ describe("keyloom serve for the desktop app", () => {
       db.run("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at INTEGER NOT NULL)");
       db.query("INSERT INTO schema_migrations VALUES (999, 'from_the_future', 0)").run();
       db.close();
-      const doctor = Bun.spawn(["bun", MAIN, "--data-dir", dir, "doctor"], { stdout: "pipe", stderr: "pipe" });
+      const doctor = Bun.spawn(["bun", MAIN, "--data-dir", dir, "doctor"], { env: { ...process.env }, stdout: "pipe", stderr: "pipe" });
       const [out, err] = await Promise.all([new Response(doctor.stdout).text(), new Response(doctor.stderr).text()]);
       expect(await doctor.exited).toBe(10);
       expect(err).toContain("schema_too_new");
