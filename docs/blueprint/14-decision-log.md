@@ -4130,6 +4130,14 @@ Since 15 December, local checks cover the saved layout when the full review is m
 
 Most app and agent tests open a new database on disk, and each open commits 14 migrations one by one. On Descartes on 2026-12-25, with other agents working, one open took a median 1,547 ms on the btrfs disk and 17 ms in RAM. A test that starts a `keyloom` process passes `env: { ...process.env }`, because Bun 1.3.14 otherwise gives the child the environment from before the preload ran. A mock in the preload could not reach that process. The setting can lose data only when the operating system or the power fails, and a test database is deleted after its file.
 
+### D-755. CI skips the native jobs that a change can't affect (2026-12-25)
+
+`scripts/ci-affected.sh` lists the changed files and decides which jobs `ci.yml` runs. The `desktop` job runs when something under `desktop/` or `.github/` changed. The device-helper jobs run unless every change is under `docs/` or `site/`, or is a Markdown file in the repository root. They compile the whole CLI, so a change in `src/` still runs them. `check` and `boards` always run.
+
+A branch is compared with its merge base on `main`. `main` and the release PR are compared with the previous release tag, so a desktop change is checked again on every run until it ships. When the script finds no base or no changed files, every job runs.
+
+Replayed over the 210 `ci` runs before 2026-12-25, this skips `desktop` in 123 and the device-helper jobs in 10. Both use BK's Mac (D-483). A new stable Rust can now add a lint that no run reports until the next desktop change.
+
 ### D-756. The desktop CI job keeps its build output on BK's Mac (2026-12-25)
 
 On the `keyloom-builder` runner (D-483), `ci.yml`'s `desktop` job builds into `keyloom-desktop-target` in the runner's tool cache, and no longer downloads and unpacks a 491 MB cache from GitHub on every run. In the 210 `ci` runs before 2026-12-25, that cache step took a median 103 s of a 2.2-minute job. Cargo decides what to rebuild, as it does in any checkout.
