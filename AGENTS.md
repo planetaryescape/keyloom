@@ -89,4 +89,8 @@ Issues are markdown files in `docs/issues/`, one per issue, named by a short slu
 
 ## Local build resources
 
-On BK's computer, run heavy local commands (Docker firmware builds, evals) through `agent-work run -- <command> [args...]`, so agents and worktrees share the two-job queue.
+On BK's computers, run heavy local commands (the full `bun test`, Docker firmware builds, evals) through `agent-work run -- <command> [args...]`, so agents and worktrees share each machine's queue.
+
+- While you edit, run only the test files for the code you changed: `bun test test/app/sync-zmk.test.ts`. To find them, search `test/` for the module's name.
+- Run the full suite once, on the finished change. CI runs it again on every push, so don't repeat a passing local run on the same commit.
+- Don't use `bun test --changed`. On Bun 1.3.14 it finds no tests for a changed file that tests import, and exits 0 (checked 2026-12-25 with `src/web/review/review-words.ts`).
