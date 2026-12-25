@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { resolve, sep } from "node:path";
+import { sep } from "node:path";
 import { MIGRATIONS } from "./migrations.ts";
 import { databasePath } from "./paths.ts";
 import { assertSchemaKnown } from "./schema-guard.ts";
@@ -12,7 +12,7 @@ export function openDatabase(dir: string): Database {
   const db = new Database(databasePath(dir), { create: true, strict: true });
   // busy_timeout first: the server and the CLI can open the same file at once (01).
   db.run("PRAGMA busy_timeout = 5000");
-  if (process.env.KEYLOOM_DB_SYNC === "off" && resolve(dir).startsWith(resolve(tmpdir()) + sep)) db.run("PRAGMA synchronous = OFF");
+  if (process.env.KEYLOOM_DB_SYNC === "off" && realpathSync(dir).startsWith(realpathSync(tmpdir()) + sep)) db.run("PRAGMA synchronous = OFF");
   enableWal(db);
   db.run("PRAGMA cache_size = -4000");
   db.run("PRAGMA wal_autocheckpoint = 200");

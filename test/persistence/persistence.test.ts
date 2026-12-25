@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import { readdirSync } from "node:fs";
+import { readdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { importOryxSource } from "../../src/firmware/qmk/import.ts";
 import { openDatabase, migrate } from "../../src/persistence/db.ts";
@@ -45,9 +45,13 @@ describe("migrations", () => {
     expect(syncLevel(tempDir())).toBe(0);
     const outside = tempDir();
     const temporaryFolder = process.env.TMPDIR;
-    process.env.TMPDIR = tempDir();
+    const otherTemporaryFolder = tempDir();
+    process.env.TMPDIR = otherTemporaryFolder;
     try {
       expect(syncLevel(outside)).toBe(2);
+      const link = join(otherTemporaryFolder, "link");
+      symlinkSync(outside, link);
+      expect(syncLevel(link)).toBe(2);
     } finally {
       if (temporaryFolder === undefined) delete process.env.TMPDIR;
       else process.env.TMPDIR = temporaryFolder;
@@ -58,7 +62,7 @@ describe("migrations", () => {
     } finally {
       process.env.KEYLOOM_DB_SYNC = "off";
     }
-  });
+  }, SLOW_RUNNER_MS);
 
   test("two processes opening a new database at once don't both migrate it", async () => {
     const dir = tempDir();
