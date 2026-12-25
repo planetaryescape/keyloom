@@ -4123,3 +4123,9 @@ Since 15 December, local checks cover the saved layout when the full review is m
 - **One- and two-row pads (`src/boards/derive/heuristics.ts`):** When a hand has no column of three or more keys, `handColumns` treats all columns as finger columns with no thumbs so 6-key and 12-key pads derive rows and work in `keyboard add-file`.
 - **Backup failover persistence (`src/app/conversations.ts`, `src/persistence/conversations.ts`):** When `fallbackAgentModel` answers a new conversation on a backup provider, the conversation row updates to that provider, model and endpoint so follow-up messages stay on the provider that answered.
 - **`server.port` (`src/app/agent-config.ts`, `src/cli/main.ts`):** `keyloom serve` reads `server.port` from `<data dir>/config.json` as the default port when `--port` is omitted; `--port` still overrides it.
+
+### D-756. The desktop CI job keeps its build output on BK's Mac (2026-12-25)
+
+On the `keyloom-builder` runner (D-483), `ci.yml`'s `desktop` job builds into `keyloom-desktop-target` in the runner's tool cache, and no longer downloads and unpacks a 491 MB cache from GitHub on every run. In the 210 `ci` runs before 2026-12-25, that cache step took a median 103 s of a 2.2-minute job. Cargo decides what to rebuild, as it does in any checkout.
+
+The job deletes the folder when it passes 10 GiB, and the next run builds from nothing. Hosted runners still use `actions/cache`. Release builds are unchanged and start clean.
