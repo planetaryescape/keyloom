@@ -8,6 +8,10 @@ on:
   # default token never starts pull_request workflows (docs/issues/release-pr-ci-never-runs.md).
   workflow_dispatch:
 
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
