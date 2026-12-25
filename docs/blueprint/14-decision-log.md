@@ -4123,3 +4123,11 @@ Since 15 December, local checks cover the saved layout when the full review is m
 - **One- and two-row pads (`src/boards/derive/heuristics.ts`):** When a hand has no column of three or more keys, `handColumns` treats all columns as finger columns with no thumbs so 6-key and 12-key pads derive rows and work in `keyboard add-file`.
 - **Backup failover persistence (`src/app/conversations.ts`, `src/persistence/conversations.ts`):** When `fallbackAgentModel` answers a new conversation on a backup provider, the conversation row updates to that provider, model and endpoint so follow-up messages stay on the provider that answered.
 - **`server.port` (`src/app/agent-config.ts`, `src/cli/main.ts`):** `keyloom serve` reads `server.port` from `<data dir>/config.json` as the default port when `--port` is omitted; `--port` still overrides it.
+
+### D-755. CI skips the native jobs that a change can't affect (2026-12-25)
+
+`scripts/ci-affected.sh` lists the changed files and decides which jobs `ci.yml` runs. The `desktop` job runs when something under `desktop/` or `.github/` changed. The device-helper jobs run unless every change is under `docs/` or `site/`, or is a Markdown file in the repository root. They compile the whole CLI, so a change in `src/` still runs them. `check` and `boards` always run.
+
+A branch is compared with its merge base on `main`. `main` and the release PR are compared with the previous release tag, so a desktop change is checked again on every run until it ships. When the script finds no base or no changed files, every job runs.
+
+Replayed over the 210 `ci` runs before 2026-12-25, this skips `desktop` in 123 and the device-helper jobs in 10. Both use BK's Mac (D-483). A new stable Rust can now add a lint that no run reports until the next desktop change.

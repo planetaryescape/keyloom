@@ -12,6 +12,20 @@ permissions:
   contents: read
 
 jobs:
+  affected:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      device_helper: ${{ steps.affected.outputs.device_helper }}
+      desktop: ${{ steps.affected.outputs.desktop }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - id: affected
+        run: bash scripts/ci-affected.sh | tee -a "$GITHUB_OUTPUT"
+
   check:
     runs-on: ubuntu-latest
     steps:
@@ -34,6 +48,8 @@ jobs:
 
   # Diagnostics has no native device backend; Windows also exercises the installed CLI.
   device-helper:
+    needs: affected
+    if: needs.affected.outputs.device_helper == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -224,6 +240,8 @@ jobs:
 
   # Separate outputs and runner keep explicit device candidates out of ordinary Windows releases.
   device-helper-windows-candidate:
+    needs: affected
+    if: needs.affected.outputs.device_helper == 'true'
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -265,6 +283,8 @@ jobs:
 
   # The desktop shell (26-desktop-app.md): Rust checks only; the .app itself is built by the release workflow.
   desktop:
+    needs: affected
+    if: needs.affected.outputs.desktop == 'true'
     # Same runner choice as device-helper's Apple Silicon entry (D-483).
     runs-on: ${{ (github.actor == 'bhekanik' || github.actor == 'github-actions[bot]') && (github.triggering_actor == 'bhekanik' || github.triggering_actor == 'github-actions[bot]') && fromJSON('["self-hosted","macOS","ARM64","keyloom-builder"]') || 'macos-15' }}
     # A hung step would hold the one runner on BK's Mac for the 6-hour default.
