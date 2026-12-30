@@ -1,7 +1,5 @@
 // Links and downloads from keyloom's page (R4-01). WKWebView, through wry, refuses both unless the shell says what to do: a link
 // that opens a new window (`target="_blank"`, every external link in the page) and any download were dropped without a word.
-// External web pages open in the person's browser, the page itself stays in the window, and a download is saved to Downloads and
-// shown in Finder. The routing is pure, so every case is a table test; `attach` wires it to the main window.
 use crate::{log, AppState};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -96,7 +94,6 @@ impl Downloads {
 /// What the shell does when a download ends.
 #[derive(Debug, PartialEq)]
 pub enum Finished {
-    /// Finder shows the saved file.
     Reveal(PathBuf),
     /// Saved, but the shell no longer knows where: a second download of the same URL took its entry. Nothing to show.
     Saved,
@@ -112,7 +109,6 @@ pub fn finished(path: Option<PathBuf>, success: bool) -> Finished {
     }
 }
 
-/// What the shell tells the person when a download didn't save. A saved one is shown in Finder instead, which says it plainly.
 pub fn failed_notice(path: Option<&Path>) -> (String, String) {
     let name = path.and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned());
     let body = match name {
@@ -178,7 +174,6 @@ pub fn attach<'a>(app: &AppHandle, builder: WebviewWindowBuilder<'a, Wry, AppHan
                     match finished(path.or(kept), success) {
                         Finished::Reveal(file) => {
                             log::say(&saves, "download saved");
-                            // Finder selects the saved file, so the person sees where it went without a download shelf.
                             log::reveal(&saves, &file);
                         }
                         Finished::Saved => log::say(&saves, "download saved; another download of the same file took its place to show"),

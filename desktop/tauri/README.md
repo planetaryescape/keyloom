@@ -2,7 +2,21 @@
 
 A Tauri v2 shell around the unchanged `keyloom serve` ([chapter 26](../../docs/blueprint/26-desktop-app.md)). It runs the release `keyloom` binary as a sidecar, shows its page in a window, and mirrors `/api/events` into a menu-bar extra and native notifications. The server words sync and keyboard status; the shell owns desktop concerns such as updates and launch-at-login.
 
-## Build
+## Build on Linux x86-64
+
+Install Rust, Bun, [Tauri’s Linux dependencies](https://v2.tauri.app/start/prerequisites/#linux) and `xdg-utils`. Run these commands from the repository root for a published version.
+
+```sh
+cd desktop/tauri
+bun install --frozen-lockfile
+KEYLOOM_TAG="v$(bun -p 'require("../../package.json").version')" sh scripts/fetch-sidecar.sh
+scripts/build.sh
+src-tauri/target/release/keyloom-desktop
+```
+
+Keep `keyloom-desktop` and `keyloom` together if you move them. The first opens the window and starts the second as its local server. Linux uses `xdg-open` for external links and the log in the startup error window. After a download, it opens the containing folder. This build has no installer or automatic updates.
+
+## Build on macOS
 
 ```sh
 bun run scripts/build-binaries.ts --target bun-darwin-arm64     # at the repo root: writes dist/keyloom-darwin-arm64

@@ -329,6 +329,7 @@ pub fn run() {
         RunEvent::ExitRequested { api, code, .. } if code.is_none() && !app.state::<AppState>().quit.is_set() => {
             api.prevent_exit();
         }
+        #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => show_window(app),
         RunEvent::Exit => sidecar::stop(app),
         _ => {}

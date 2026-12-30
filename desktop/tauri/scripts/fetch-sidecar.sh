@@ -8,6 +8,7 @@ triple="$(rustc -vV | sed -n 's/^host: //p')"
 case "$triple" in
   aarch64-apple-darwin) asset=keyloom-darwin-arm64 ;;
   x86_64-apple-darwin) asset=keyloom-darwin-x64 ;;
+  x86_64-unknown-linux-gnu) asset=keyloom-linux-x64 ;;
   *) echo "no keyloom release binary for $triple" >&2; exit 1 ;;
 esac
 mkdir -p binaries
