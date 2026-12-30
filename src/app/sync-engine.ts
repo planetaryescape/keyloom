@@ -603,7 +603,7 @@ export class SyncEngine {
 
   private showKeyboardReads(b: BoardFacts, view: BoardSyncView) {
     const { reading, facts, boardId } = b;
-    if (boardId !== "keebart/corne-choc-pro-bt" || facts.active || view.last?.status === "failed") return;
+    if (boardId !== "keebart/corne-choc-pro-bt" || facts.active || facts.headSync?.status === "failed" || view.last?.status === "failed") return;
     if (reading.state !== "absent" && reading.state !== "keyloom") return;
     if (reading.state === "keyloom" && (reading.keys.length !== 1 || reading.missingHalves?.includes("left half"))) return;
     const code = reading.state === "keyloom" ? reading.keys[0] : undefined;

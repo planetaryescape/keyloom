@@ -2,7 +2,7 @@
 
 Source update, 2026-12-30 (D-759). `provider models` lists model IDs. `provider use` sets one optional backup, off by default.
 
-Source update, 2026-12-30 (D-757). `keyloom keyboard read <code>` previews the left Keebart Corne boot drive. Only `--restart` asks the connected half to enter its bootloader. If the result is `waiting` or `manual`, run the command again without that flag once the drive appears. A `ready` JSON response includes the layout. Press the left reset button once to resume typing. Add `--save` to store the layout locally or reuse the matching unedited copy (D-760). The default is preview only.
+Source update, 2026-12-30 (D-757). `keyloom keyboard read <code>` previews the left Keebart Corne boot drive. Only `--restart` asks the connected half to enter its bootloader. If the result is `waiting` or `manual`, run the command again without that flag once the drive appears. By default, the `ready` JSON preview includes the layout. Add `--save` to store the layout locally or reuse the matching unedited copy (D-760). A successful save returns `layoutId`, `revisionId` and `name` in JSON. Press the left reset button once to resume typing.
 
 Source update, 2026-12-30. `keyboard detect` reports the build code (`build_key` in JSON) when a known keyboard reports a keyloom build over USB. On the computer that built it, [export that revision](#export-a-layout-and-import-it-as-a-new-config) with `layout export --build`.
 

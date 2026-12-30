@@ -7,6 +7,7 @@ import { MIGRATIONS } from "../../src/persistence/migrations.ts";
 import { databasePath } from "../../src/persistence/paths.ts";
 import { reviewActivities } from "../../src/persistence/review-workloads.ts";
 import { appendRevision } from "../../src/persistence/revisions.ts";
+import { claimSync, finishSync, newSyncId } from "../../src/persistence/syncs.ts";
 import { transact } from "../../src/persistence/transaction.ts";
 import { tempDir } from "../helpers/tmp.ts";
 import { key, tinyLayout } from "../helpers/workload.ts";
@@ -58,6 +59,24 @@ test("an edit ends the read status and a second read preserves the edit and the 
   expect(await status(app)).toMatchObject({ layoutId: first.layoutId, otherReads: [{ layoutId: second.layoutId, revisionId: second.revisionId, source: "keyboard" }] });
   expect((await status(app, connected([other]))).otherReads).toBeUndefined();
   expect(saveKeyboardRead(app, code, layout("C")).layoutId).not.toBe(second.layoutId);
+  closeApp(app);
+});
+
+test("a later cancellation on another config keeps the selected revision’s sync failure visible", async () => {
+  const app = openApp({ dataDir: tempDir() });
+  const selected = saveKeyboardRead(app, code, layout());
+  const another = saveKeyboardRead(app, other, layout("B"));
+  function start(saved: typeof selected, now: number) {
+    const id = newSyncId();
+    claimSync(app.db, { id, boardId, layoutId: saved.layoutId, revisionId: saved.revisionId, boardRevision: "default",
+      trigger: "manual", logPath: "logs/sync.log", appliedAt: now, owner: "test", now }, () => true);
+    return id;
+  }
+  finishSync(app.db, start(selected, 10), { status: "failed", failure: "build", error: "Build failed" }, 11);
+  finishSync(app.db, start(another, 20), { status: "cancelled", failure: "cancelled", error: "Stopped" }, 21);
+  const view = await status(app, connected([code], []));
+  expect(view.last?.status).toBe("cancelled");
+  expect(view.state).toMatchObject({ kind: "behind", why: "failed", error: "Build failed" });
   closeApp(app);
 });
 
