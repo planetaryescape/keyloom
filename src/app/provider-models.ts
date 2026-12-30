@@ -42,12 +42,16 @@ async function compatibleModels(endpoint: string, key: string | undefined, signa
 export async function providerModels(dataDir: string, query: Query, env = process.env, signal?: AbortSignal): Promise<string[]> {
   const { provider, apiKey, forgetKey } = query;
   if (provider !== "openai" && (query.endpoint || apiKey || forgetKey)) throw new UsageError("Only OpenAI compatible servers accept endpoint options.");
-  const timeout = AbortSignal.timeout(7500);
-  const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  function deadline() {
+    signal?.throwIfAborted();
+    const timeout = AbortSignal.timeout(7500);
+    return signal ? AbortSignal.any([signal, timeout]) : timeout;
+  }
+  signal?.throwIfAborted();
   try {
     let ids: string[];
     if (provider === "codex") {
-      const result = await capture([codexBin(env), "debug", "models", "--bundled"], { env, signal: stop });
+      const result = await capture([codexBin(env), "debug", "models", "--bundled"], { env, signal: deadline() });
       if (result.exitCode !== 0) throw new Error();
       ids = bundled.parse(JSON.parse(result.stdout)).models.filter(m => m.visibility === "list").map(m => m.slug);
     } else if (provider === "openai") {
@@ -55,18 +59,19 @@ export async function providerModels(dataDir: string, query: Query, env = proces
       if (apiKey && !query.endpoint) throw new UsageError("Enter the base URL for this key.");
       validateEndpointKey(endpoint, apiKey, forgetKey === true, env);
       const key = forgetKey ? undefined : apiKey ?? (await endpointKey(endpoint, env))?.key;
-      ids = await compatibleModels(endpoint, key, stop);
+      ids = await compatibleModels(endpoint, key, deadline());
     } else {
       const auth = await credentials().envFor(env, provider);
       const client = provider === "anthropic" ? clientFromEnv(auth) : openRouterClientFromEnv(auth);
       if (!client) throw new UsageError("Add an API key before listing models.");
-      const page = await client.models.list({ limit: 1000 }, { signal: stop, maxRetries: 0 });
+      const page = await client.models.list({ limit: 1000 }, { signal: deadline(), maxRetries: 0 });
       ids = page.data.map(m => m.id);
     }
     const models = [...new Set(ids.filter(id => id.trim() === id && id.length > 0 && id.length <= 512 && !/\p{Cc}/u.test(id)))];
     if (models.length === 0) throw new Error();
     return models;
   } catch (error) {
+    signal?.throwIfAborted();
     if (error instanceof UsageError || error instanceof CredentialError) throw error;
     throw new UsageError("Keyloom could not list models. Enter a model ID or try again.");
   }

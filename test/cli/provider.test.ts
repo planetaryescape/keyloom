@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { Credentials, keychainStore, useCredentials } from "../../src/app/credentials.ts";
 import { providerStatus } from "../../src/app/chat-model.ts";
+import { providerModels } from "../../src/app/provider-models.ts";
 import { runCli } from "../../src/cli/main.ts";
 import type { Io } from "../../src/cli/output.ts";
 import { optionOptionApp } from "../helpers/option-option.ts";
@@ -85,6 +86,34 @@ describe("keyloom provider key (D-496)", () => {
   afterEach(() => {
     useCredentials(undefined);
     for (const c of cleanups.splice(0)) c();
+  });
+
+  test("the model list deadline starts after unlock and a cancelled lookup makes no request", async () => {
+    const { dir } = await optionOptionApp();
+    let requests = 0;
+    const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch() {
+      requests++;
+      return Response.json({ data: [{ id: "local" }] });
+    } });
+    const query = { provider: "openai" as const, endpoint: server.url.origin };
+    const controller = new AbortController();
+    const unlock = Promise.withResolvers<string>();
+    useCredentials(new Credentials(keychainStore(async () => ({ code: 0, stdout: await unlock.promise }))));
+    const timeout = spyOn(AbortSignal, "timeout");
+    try {
+      const lookup = providerModels(dir, query, {}, controller.signal);
+      expect(timeout.mock.calls.some(([ms]) => ms === 7500)).toBe(false);
+      controller.abort(new Error("cancelled while unlocking"));
+      unlock.resolve("fixture-key");
+      await expect(lookup).rejects.toThrow("cancelled while unlocking");
+      expect(requests).toBe(0);
+      expect(await providerModels(dir, query, {})).toEqual(["local"]);
+      expect(timeout.mock.calls.some(([ms]) => ms === 7500)).toBe(true);
+      expect(requests).toBe(1);
+    } finally {
+      timeout.mockRestore();
+      server.stop(true);
+    }
   });
 
   test("listing uses the supplied key only for this request and leaves the default alone", async () => {
