@@ -36,7 +36,7 @@ keyloom provider status
 
 A flag wins over a variable, and a variable wins over the file. A provider override disables the backup.
 
-To [allow a backup](/docs/guides/connect-a-model/#keep-every-message-on-one-provider), add `--backup PROVIDER` to `keyloom provider use`. This sets `agent.backup`. Omit the option to remove it. No backup is the default.
+To [allow a backup](/docs/guides/connect-a-model/#keep-every-message-on-one-provider), add `--backup PROVIDER` to `keyloom provider use`. This sets `agent.backup`. Omit the option to remove it. Include `--model MODEL` each time to keep a custom model. No backup is the default.
 
 ## Set environment variables
 

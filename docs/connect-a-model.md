@@ -12,7 +12,7 @@ Leave **No backup** selected. A usage limit, rate limit or lack of credits stops
 KEYLOOM_PROVIDER=anthropic keyloom serve
 ```
 
-To allow a second provider, choose a connected **Backup provider**. Check its model and destination before saving. If the first provider reaches a limit, the backup receives the first message of a new chat or a full board review. Charges can apply. The CLI equivalent is `keyloom provider use codex --backup anthropic`. Run `keyloom provider use codex` to remove the backup.
+To allow a second provider, choose a connected **Backup provider**. Check its model and destination before saving. If the first provider reaches a limit, the backup receives the first message of a new chat or a full board review. Charges can apply. To keep a custom Codex model, replace `MODEL` with its ID in both commands. Run `keyloom provider use codex --model MODEL --backup anthropic` to allow a backup. Run `keyloom provider use codex --model MODEL` to remove the backup.
 
 Reopen an existing chat to stay with the provider that [answered its first message](issues/backup-model-not-kept-for-the-conversation.md). A chat keeps its recorded model and compatible server URL. [Older chats without a model ID](blueprint/19-model-providers.md#choosing-a-provider) can use a new default for the same provider.
 

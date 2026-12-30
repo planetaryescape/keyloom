@@ -78,7 +78,9 @@ This spends no tokens. Your first message is the real test.
 
 Leave **No backup** selected. If the provider runs out of credits or reaches a usage or rate limit, keyloom stops. This is the default, even if you have other accounts set up.
 
-To allow a backup, choose one connected **Backup provider**. Check the model and destination before you save. After a limit, keyloom can send that provider the first message of a new conversation or a full Board Review. Charges can apply. The CLI equivalent is `keyloom provider use codex --backup anthropic`. To turn it off, run `keyloom provider use codex`.
+To allow a backup, choose one connected **Backup provider**. Check the model and destination before you save. After a limit, keyloom can send that provider the first message of a new conversation or a full Board Review. Charges can apply. To keep a custom Codex model, replace `MODEL` with its ID in both commands. Run `keyloom provider use codex --model MODEL --backup anthropic` to allow a backup. To turn it off, run `keyloom provider use codex --model MODEL`.
+
+Keep the desktop app and CLI on the same version. Before you downgrade, select **No backup** in the newer app and save. Version 0.100.1 rejects a config with `agent.backup` even if you set `KEYLOOM_PROVIDER`.
 
 Versions 0.98.0 through 0.100.1 can switch providers automatically. To keep those versions on one provider, set it when you start keyloom. This also disables a saved backup in newer versions.
 

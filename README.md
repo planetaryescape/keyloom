@@ -169,7 +169,7 @@ keyloom provider use openai --base-url http://localhost:11434/v1 --model MODEL
 
 For new chats, `--provider` on `chat` or `serve` takes precedence over `KEYLOOM_PROVIDER`, then the saved choice. Without a choice, keyloom checks Anthropic, OpenRouter and Codex in that order. Choose OpenAI compatible explicitly.
 
-**No backup** is the default. If the provider runs out of credits or hits a usage or rate limit, keyloom stops. To allow one other provider to receive the first message of a new chat or a full board review, choose it under **Backup provider**. From the CLI, add `--backup PROVIDER` to `keyloom provider use`. Omit `--backup` to clear it. A launch override disables backups.
+**No backup** is the default. If the provider runs out of credits or hits a usage or rate limit, keyloom stops. To allow one other provider to receive the first message of a new chat or a full board review, choose it under **Backup provider**. From the CLI, add `--backup PROVIDER` to `keyloom provider use`. Omit `--backup` to clear it. Include `--model MODEL` each time to keep a custom model. A launch override disables backups.
 
 keyloom checks pasted Anthropic and OpenRouter keys with a models read that spends no tokens. Saved keys live in the macOS Keychain or Linux Secret Service. Run `keyloom provider status --json` to see the source of each credential. The [provider guide](docs/connect-a-model.md) covers setup without a key store.
 
@@ -209,6 +209,7 @@ keyloom runs on your machine. There is no account and no hosted backend. Layouts
 
 Network traffic happens only in these cases:
 
+- **List models** and `keyloom provider models` request model IDs from the selected server with its key, if supplied. They send no prompts or layout data. Codex reads its list locally.
 - Chat and full board reviews send your messages, the layouts and board descriptions the agent reads, and your recorded decisions to the provider you pick. Only a [backup you choose](#ai-providers) can receive a new chat or full review after a limit.
 - Typing lab recordings never go to a model. The agent sees aggregated findings and key names, never the passage, the typed text or the raw recording.
 - Building firmware fetches pinned firmware sources and Docker images.
