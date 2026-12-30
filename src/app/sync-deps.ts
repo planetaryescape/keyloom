@@ -35,10 +35,6 @@ export type SyncDeps = {
   /** The computer keyloom runs on. The MacBook keyboard's kanata runs on macOS only (D-673). Absent in fakes, which act as a Mac. */
   platform?: NodeJS.Platform;
   readKeyboards(): Promise<Map<string, KeyboardReading>>;
-  /**
-   * The keyboards on USB, known and unknown, from the devices the last `readKeyboards` saw (D-336): the new-keyboard card and the
-   * "this board has no config yet" card follow the engine's own reads instead of polling USB again. Read-only.
-   */
   detectedKeyboards?(): Promise<DetectedKeyboard[]>;
   /** Builds `revisionId` for `boardRevision`, or reuses a successful build of exactly that. Never throws; aborting `signal` stops the build and leaves the keyboard alone. */
   build(a: { layoutId: string; revisionId: string; boardRevision: string; signal: AbortSignal; onBuildId: (id: string) => void }): Promise<BuildOutcome>;

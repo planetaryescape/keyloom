@@ -78,14 +78,15 @@ keyloom layout settings [options] <layout>
 Write a layout as a keyloom layout document, which `config new --from import` reads back.
 
 ```sh
-keyloom layout export [options] <layout>
+keyloom layout export [options] [layout]
 ```
 
 | Argument | Description |
 |---|---|
-| `layout` | layout ID or name |
+| `layout` | layout ID or name, unless you use --build |
 
 | Option | Description |
 |---|---|
+| `--build <code>` | export the exact revision for the build code shown in keyboard setup |
 | `--out <file>` | the JSON file to write Required. |
 | `--rev <revision>` | a revision ID instead of the head |

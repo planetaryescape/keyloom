@@ -10,7 +10,7 @@ const previous = "previous sidecar stays\n";
 const payload = "synthetic release payload\n";
 const sha = createHash("sha256").update(payload).digest("hex");
 
-function fixture(triple = "aarch64-apple-darwin") {
+function fixture(triple = "aarch64-apple-darwin", asset = "keyloom-darwin-arm64") {
   const root = tempDir("keyloom-sidecar-");
   const scripts = join(root, "scripts");
   const binaries = join(root, "src-tauri", "binaries");
@@ -18,7 +18,6 @@ function fixture(triple = "aarch64-apple-darwin") {
   mkdirSync(binaries, { recursive: true });
   const script = join(scripts, "fetch-sidecar.sh");
   copyFileSync(source, script);
-  const asset = triple === "x86_64-apple-darwin" ? "keyloom-darwin-x64" : "keyloom-darwin-arm64";
   const input = join(root, asset);
   const manifest = join(root, "SHA256SUMS");
   const calls = join(root, "curl.calls");
@@ -53,8 +52,12 @@ esac`,
   return { root, binaries, asset, input, manifest, calls, dest, run, unchanged };
 }
 
-test.each(["aarch64-apple-darwin", "x86_64-apple-darwin"])("verifies the exact %s release asset before replacing the sidecar", (triple) => {
-  const f = fixture(triple);
+test.each([
+  ["aarch64-apple-darwin", "keyloom-darwin-arm64"],
+  ["x86_64-apple-darwin", "keyloom-darwin-x64"],
+  ["x86_64-unknown-linux-gnu", "keyloom-linux-x64"],
+])("verifies the exact %s release asset before replacing the sidecar", (triple, asset) => {
+  const f = fixture(triple, asset);
   const result = f.run();
   expect(result.exitCode).toBe(0);
   expect(readFileSync(f.dest, "utf8")).toBe(payload);

@@ -10,7 +10,7 @@ import { guideFor } from "../../src/web/import/export-steps.ts";
 import { cardsFor } from "../../src/web/import/ImportScreen.tsx";
 import { deriveProblem } from "../../src/web/keyboards/derive-words.ts";
 import { NewBoardPanel, type PutSource } from "../../src/web/keyboards/NewBoardPanel.tsx";
-import { setupFoot, setupWrites, welcomeLead } from "../../src/web/keyboards/onboarding-words.ts";
+import { setupFoot, welcomeLead } from "../../src/web/keyboards/onboarding-words.ts";
 import { SetupCard } from "../../src/web/keyboards/SetupCard.tsx";
 import { addedElsewhere, blankBoardFor, blockedAdd, type NewKeyboard } from "../../src/web/keyboards/useNewKeyboard.ts";
 
@@ -144,16 +144,16 @@ describe("R7-13: the MacBook's onboarding words", () => {
   test("the setup card never tells a person whose own layout runs on the keyboard that nothing of theirs is on it", () => {
     for (const b of [moonlander, glove80, corne, keebart, macbook]) {
       const html = renderToStaticMarkup(<SetupCard flow={flow({ step: { kind: "setup", keyboard: null, boardId: b.id, boardName: b.name } })} boards={[b]} hasConfigs={false} onImport={() => {}} onMade={() => {}} />);
-      expect(html).toContain(`Your ${b.name} has no config yet`);
-      expect(html).toContain("Import the layout you already use, or start from a blank one.");
+      expect(html).toContain(`Set up your ${b.name}`);
+      expect(html).toContain("on this computer");
+      expect(html).not.toContain("has no config");
       expect(html).not.toContain("nothing of yours");
     }
   });
 
   test("the setup card's lead and footer are true for kanata", () => {
     expect(setupFoot("kanata", false)).toBe("Nothing changes on your MacBook from here. Your changes reach it through kanata, which keyloom helps you set up.");
-    expect(setupWrites("kanata")).not.toContain("written to the keyboard");
-    expect(setupFoot("qmk", true)).toBe("keyloom only reads the keyboard. Nothing is written to it.");
+    expect(setupFoot("qmk", true)).toBe("Setup leaves your current layout on the keyboard.");
     // Chosen from the list, keyloom never read it over USB.
     expect(setupFoot("zmk", false)).not.toContain("reads");
     const setup = flow({ step: { kind: "setup", keyboard: null, boardId: macbook.id, boardName: "MacBook" } });

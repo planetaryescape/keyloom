@@ -88,6 +88,18 @@ describe("appEditorBackend", () => {
     expect(await backend.getFlash("fl_nope")).toBeNull();
   });
 
+  test("export by code keeps the built revision after an edit", async () => {
+    const { app, backend, head } = await setup();
+    const layoutId = getLayout(app, "synchronized").layout.id;
+    const id = newBuildId();
+    createBuild(app.db, { id, revisionId: head, layoutId, boardRevision: "revb", logPath: "log" });
+    finishBuild(app.db, id, { artifactPath: "firmware" });
+    const original = await backend.exportLayout(layoutId);
+    await backend.apply(layoutId, { baseRevisionId: head, ops: F17, summary: "F17" });
+    expect(await backend.exportBuildLayout(id.slice(-12))).toEqual(original);
+    expect((await editorError(backend.exportBuildLayout("invalid"))).status).toBe(400);
+  });
+
   test("exportLayout returns the portable document, and an unknown layout is a 404", async () => {
     const { app, backend, head } = await setup();
     const document = await backend.exportLayout("synchronized");

@@ -20,6 +20,7 @@ export const DetectedKeyboardSchema = z.object({
     vendorId: z.string(), productId: z.string(), product: z.string(), maker: z.string(), bcdDevice: z.string().nullable(), serial: z.string().nullable(),
   }),
   status: z.enum(["known", "candidates", "unknown"]),
+  buildKey: z.string().regex(/^[0-9A-Z]{12}$/).optional(),
   knownBoard: z.object({ id: z.string(), name: z.string() }).nullable(),
   candidates: z.array(CandidateSchema),
   ambiguous: z.boolean(),

@@ -58,6 +58,7 @@ const ROUTES: readonly (readonly [pattern: string, route: Route])[] = [
   ["builds/:", { method: "GET", run: (b, id) => found(b.getBuild(id), BuildSchema, "build") }],
   ["builds/:/flashes", { method: "POST", run: (b, id, r) => startFlash(b, id, r) }],
   ["flashes/:", { method: "GET", run: (b, id) => found(b.getFlash(id), FlashSchema, "flash") }],
+  ["builds/:/layout", { method: "GET", run: async (b, code) => Response.json(LayoutExportDocumentSchema.parse(await b.exportBuildLayout(code))) }],
   ["builds/:/artifact", { method: "GET", run: (b, id) => artifact(b, id) }],
   ["builds/:/reveal", { method: "POST", run: (b, id, r) => reveal(b, id, r) }],
   ["flashes/:/cancel", { method: "POST", run: (b, id, r) => cancelFlash(b, id, r) }],

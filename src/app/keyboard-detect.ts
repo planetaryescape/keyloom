@@ -8,6 +8,8 @@ import { localBoardId } from "../boards/derive/build-board.ts";
 import { listBoards } from "../boards/registry.ts";
 import type { Board } from "../boards/load.ts";
 import type { BoardDefinition } from "../boards/schema.ts";
+import { markerOf } from "../firmware/qmk/handsfree.ts";
+import { parseSerial } from "../firmware/zmk/handsfree.ts";
 import { realHandsFreeDeps } from "../firmware/qmk/handsfree-flash.ts";
 import { requirePlatformSupport } from "../firmware/toolchain/platform-support.ts";
 import type { UsbDevice } from "../firmware/toolchain/usb.ts";
@@ -32,6 +34,7 @@ export type DetectedKeyboard = {
   device: { vendorId: string; productId: string; product: string; maker: string; bcdDevice: string | null; serial: string | null };
   /** `known`: keyloom has a board for it. `candidates`: it could be one of these. `unknown`: it looks like a ZMK keyboard keyloom can't name. */
   status: "known" | "candidates" | "unknown";
+  buildKey?: string;
   knownBoard: { id: string; name: string } | null;
   candidates: CandidateView[];
   /** True when the evidence does not single one candidate out; keyloom will not choose for the person. */
@@ -79,7 +82,11 @@ export async function detectKeyboards(deps: KeyboardDeps = {}, over: HandsFreeOv
     if (candidates.length === 0 && own === undefined && !zmkLooking) continue;
     const device = { vendorId: d.vendorId, productId: d.productId, product: d.name, maker: d.maker, bcdDevice: d.bcdDevice ?? null, serial: d.serial ?? null };
     if (own !== undefined) {
-      out.push({ device, status: "known", knownBoard: { id: own.id, name: own.name }, candidates: candidates.map(candidateView), ambiguous: false, next: `keyloom boards show ${own.id}` });
+      const buildKey = own.firmware === "zmk" ? parseSerial(d.serial)?.key
+        : own.firmware === "qmk" ? markerOf(d.serial)?.slice("keyloom/".length) : undefined;
+      const keyboard: DetectedKeyboard = { device, status: "known", knownBoard: { id: own.id, name: own.name }, candidates: candidates.map(candidateView), ambiguous: false, next: `keyloom boards show ${own.id}` };
+      if (buildKey) keyboard.buildKey = buildKey;
+      out.push(keyboard);
     } else if (candidates.length === 0) {
       out.push({ device, status: "unknown", knownBoard: null, candidates: [], ambiguous: false, next: `keyloom keyboard detect --search "<part of its name>"` });
     } else {

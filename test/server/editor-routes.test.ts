@@ -107,6 +107,13 @@ describe("guards", () => {
 });
 
 describe("export", () => {
+  test("a build code downloads the matching layout and rejects an unknown code", async () => {
+    const { call } = start(quick());
+    const view = await call("GET", "/api/builds/123456ABCDEF/layout");
+    expect(LayoutExportDocumentSchema.parse(await view.json()).revision_id).toBe(fixture.revision.id);
+    expect((await call("GET", "/api/builds/ABCDEF123456/layout")).status).toBe(404);
+  });
+
   test("serves the head's keyloom document, a named revision with ?rev=, and a 404 for an unknown one", async () => {
     const { call } = start(quick());
     const head = await call("GET", "/api/layouts/moonlander-daily/export");

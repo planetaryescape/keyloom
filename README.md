@@ -135,7 +135,7 @@ Other boards are added as a folder under `boards/`, with no code. The MacBook bo
 
 For a keyboard that isn't in the table, `keyloom keyboard detect` reads USB and names QMK and ZMK boards from keyloom's index of both firmware trees. `keyloom keyboard add` builds a board definition from it. `keyloom keyboard put` then proposes your config on it, and applies nothing. QMK `atmel-dfu`, `stm32-dfu` and `caterina` recipes use your installed DFU tools; unsupported bootloaders remain manual. Those recipes have been tested with fake tools, not physical keyboards.
 
-If a board in the table is connected and keyloom knows it but has no config yet, the app opens a setup card: put one of your configs on it, import the layout you already use, or start blank.
+If you configured your keyboard on another computer, plug it in over USB. When keyloom recognises its build code, setup shows you how to [bring over the exact layout you built](docs/blueprint/10-cli.md#export-a-layout-and-import-it-as-a-new-config). You can also import your original file, copy another config or start a new layout. Setup leaves the keyboard unchanged.
 
 The typing lab has [recorded a Moonlander and a Glove80](docs/research/spikes/S59.md) on an Apple Silicon Mac. Recording on Intel Macs and Linux has been tested with simulated keyboards only. The new-keyboard flow and the Keebart Corne have been used on physical boards.
 

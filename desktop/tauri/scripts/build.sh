@@ -7,4 +7,7 @@ set -eu
 cd "$(dirname "$0")/.."
 version="$(sed -n 's/.*"version": "\(.*\)".*/\1/p' ../../package.json | head -1)"
 # The app's version is keyloom's: Tauri reads it from the config, so it is passed here rather than kept in two files.
+if [ "$(uname -s)" = Linux ]; then
+  exec bunx tauri build --no-bundle --config "{\"version\":\"$version\"}" "$@"
+fi
 exec bunx tauri build --bundles app --config "{\"version\":\"$version\"}" "$@"

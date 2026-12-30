@@ -74,6 +74,16 @@ keyloom layout export "My Moonlander" --out my-moonlander.json
 keyloom config new "From backup" --from import --board zsa/moonlander my-moonlander.json
 ```
 
+## Bring the layout running on your keyboard to another computer
+
+Run `keyloom keyboard detect` with the keyboard connected over USB. If it shows a build code, use it in place of `123456ABCDEF` on the computer that built the layout.
+
+```sh
+keyloom layout export --build 123456ABCDEF --out my-layout.json
+```
+
+The code selects the revision used for that build, even if you edited the layout later. Copy the file to the new computer and [import the layout](/docs/quickstart/). It starts a new history there.
+
 ## Archive or delete
 
 Archive hides a config and keeps its history:

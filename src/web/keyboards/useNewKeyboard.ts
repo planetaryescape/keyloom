@@ -14,10 +14,6 @@ import { type PageFailure, failsAgain, pageFailure } from "../shell/unexpected.t
 // The new-keyboard flow (22, D-336): a keyboard keyloom has no board for is plugged in, BK confirms which it is, says where the home row
 // is (and, for a ZMK shield, the controller), sees the board keyloom would add, adds it, and puts one of his configs on it. Nothing here
 // writes to a device; the first flash is BK's, from Build and flash.
-//
-// The same put serves a board keyloom already knows but that has no config yet: the card says so, and offers putting one of BK's configs
-// on it, importing its own export, or starting blank. Without that the board is invisible, because the board switch lists only boards
-// that have a config (D-336).
 export type NewBoardStep =
   | { kind: "idle" }
   /** The stage card: what USB said, the candidates, and a search. */
@@ -215,8 +211,11 @@ export function useNewKeyboard(token: string, keyboards: readonly DetectedKeyboa
   useEffect(() => {
     if (step.kind !== "setup" || step.keyboard === null) return;
     const boardId = step.boardId;
-    if (!knownWithNoConfig.some((k) => k.knownBoard?.id === boardId)) setStep({ kind: "idle" });
-  }, [knownWithNoConfig, step]);
+    if (!knownWithNoConfig.some((k) => k.knownBoard?.id === boardId)) {
+      shown.current = new Set([...shown.current].filter((id) => id !== boardId));
+      setStep({ kind: "idle" });
+    }
+  }, [knownWithNoConfig, step, shown]);
 
   // The board as it would be added, drawn from the pinned firmware tree; again whenever the home row or the controller changes.
   const confirmKey = step.kind === "confirm" || step.kind === "review" ? `${step.candidate.id}|${step.homeRow ?? ""}|${step.controller ?? ""}|${step.layout ?? ""}` : null;

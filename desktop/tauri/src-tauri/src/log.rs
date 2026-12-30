@@ -1,6 +1,8 @@
 // The shell's own log, so the problem window's Show log has something to open: an app started from Finder has no terminal, and its
 // stderr goes nowhere. One file in ~/Library/Logs/<identifier>/, kept small by moving it aside at launch once it passes a limit.
+use std::ffi::OsStr;
 use std::io::Write;
+use std::path::Path;
 use tauri::{AppHandle, Manager};
 
 const FILE: &str = "keyloom.log";
@@ -49,18 +51,30 @@ pub fn show(app: &AppHandle) {
     open_external(app, file.as_os_str());
 }
 
-/// Hands a file or URL to macOS's `open`: a .log opens in Console, a URL in the default browser.
-pub fn open_external(app: &AppHandle, target: &std::ffi::OsStr) {
+const OPENER: &str = if cfg!(target_os = "linux") { "/usr/bin/xdg-open" } else { "/usr/bin/open" };
+
+pub fn open_external(app: &AppHandle, target: &OsStr) {
     run_open(app, &[target]);
 }
 
-/// Shows a file selected in Finder.
-pub fn reveal(app: &AppHandle, file: &std::path::Path) {
-    run_open(app, &[std::ffi::OsStr::new("-R"), file.as_os_str()]);
+fn reveal_args(file: &Path) -> Option<Vec<&OsStr>> {
+    if cfg!(target_os = "linux") {
+        let folder = file.parent().filter(|p| p.is_absolute())?;
+        Some(vec![folder.as_os_str()])
+    } else {
+        Some(vec![OsStr::new("-R"), file.as_os_str()])
+    }
 }
 
-fn run_open(app: &AppHandle, args: &[&std::ffi::OsStr]) {
-    match std::process::Command::new("/usr/bin/open").args(args).spawn() {
+pub fn reveal(app: &AppHandle, file: &Path) {
+    match reveal_args(file) {
+        Some(args) => run_open(app, &args),
+        None => say(app, "could not find the download folder"),
+    }
+}
+
+fn run_open(app: &AppHandle, args: &[&OsStr]) {
+    match std::process::Command::new(OPENER).args(args).spawn() {
         Ok(child) => {
             reap(child);
         }
@@ -75,7 +89,21 @@ fn reap(mut child: std::process::Child) -> std::thread::JoinHandle<std::io::Resu
 
 #[cfg(test)]
 mod tests {
-    use super::{carries_token, reap};
+    use super::{carries_token, reap, reveal_args, OsStr, Path, OPENER};
+
+    #[test]
+    fn reveal_shows_the_download_without_opening_it() {
+        let file = Path::new("/Downloads/my layout.json");
+        let args = reveal_args(file).unwrap();
+        if cfg!(target_os = "linux") {
+            assert_eq!(OPENER, "/usr/bin/xdg-open");
+            assert_eq!(args, [OsStr::new("/Downloads")]);
+            assert!(reveal_args(Path::new("layout.json")).is_none());
+        } else {
+            assert_eq!(OPENER, "/usr/bin/open");
+            assert_eq!(args, [OsStr::new("-R"), file.as_os_str()]);
+        }
+    }
 
     #[test]
     fn an_opened_helper_is_reaped_not_left_a_zombie() {

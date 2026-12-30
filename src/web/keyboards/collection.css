@@ -12,6 +12,11 @@
 .keyboard-collection::backdrop { background: rgb(0 0 0 / 0.36); }
 .collection-head, .collection-foot, .collection-tools { display: flex; gap: var(--space-4); align-items: center; justify-content: space-between; padding: var(--space-4); }
 .collection-head { align-items: start; }
+.collection-export { padding: var(--space-4); }
+.collection-export summary { cursor: pointer; font-weight: var(--weight-medium); }
+.collection-export p { margin: var(--space-2) 0 0; color: var(--ink-2); }
+.collection-export form { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.collection-export input { min-width: 0; padding: var(--space-2); color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); font: inherit; }
 .collection-head h2 { margin: 0; font-size: var(--text-xl); }
 .collection-head p, .collection-foot p { margin: var(--space-1) 0 0; color: var(--ink-2); }
 .collection-tools { padding-top: 0; flex-wrap: wrap; }
@@ -38,7 +43,7 @@
 .keyboard-welcome { padding: var(--space-5); max-width: 1440px; margin: auto; }
 .keyboard-welcome > header { display: flex; align-items: start; justify-content: space-between; gap: var(--space-3); }
 .keyboard-welcome h1 { margin: var(--space-2) 0; font-size: 36px; font-weight: 500; }
-.keyboard-welcome header p, .onboarding-contribution { color: var(--ink-2); }
+.keyboard-welcome > header p, .onboarding-contribution { color: var(--ink-2); }
 .onboarding-workbench { display: grid; gap: var(--space-5); margin: var(--space-5) 0; }
 .onboarding-workbench[data-panel] { grid-template-columns: minmax(0, 1fr) 360px; }
 .onboarding-stage { position: relative; min-width: 0; min-height: 360px; }
@@ -49,6 +54,8 @@
 .onboarding-catalogue { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-2); max-height: 42vh; overflow-y: auto; margin: var(--space-3) 0; }
 /* The rows only: a failed read's buttons inside the list keep their own look (R9-05). */
 .onboarding-catalogue > button { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border: 0; border-radius: var(--radius-md); background: var(--surface); color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
+.onboarding-catalogue > button[data-connected] { box-shadow: inset 0 0 0 1px var(--ok-ink); }
+.onboarding-connected { display: inline-flex; align-items: center; gap: var(--space-1); margin-left: var(--space-2); color: var(--ok-ink); font-weight: var(--weight-semibold); vertical-align: middle; }
 .onboarding-catalogue .silhouette { fill: var(--ink-2); }
 .onboarding-catalogue small { display: block; margin-top: var(--space-1); color: var(--ink-2); }
 /* A line about the list (reading it, or couldn't) spans the grid, and its button sits inline after the words (R6-04). */
@@ -87,7 +94,7 @@
   .onboarding-stage .keyboard-well { height: 300px; min-height: 240px; padding: var(--space-3); }
   .keyboard-welcome > header { flex-direction: column; }
   .keyboard-collection { max-height: calc(100dvh - 24px); }
-  .collection-head, .collection-tools, .collection-foot { padding: var(--space-3); }
+  .collection-head, .collection-tools, .collection-foot, .collection-export { padding: var(--space-3); }
   .collection-list { padding: 0 var(--space-3); max-height: 44dvh; }
   .collection-foot { align-items: start; flex-direction: column; }
   .collection-actions .sheet-action { min-height: 44px; }

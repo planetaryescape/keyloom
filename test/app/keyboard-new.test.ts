@@ -48,6 +48,13 @@ describe("a Corne keyloom has never seen", () => {
     expect(found[0]?.knownBoard?.id).toBe("foostan/corne");
   });
 
+  test("only a recognised firmware marker supplies a build code", async () => {
+    const marked = { ...corneLeft, name: "Corne Choc BT L", serial: "keyloom/123456ABCDEF-L:private" };
+    const moonlander = { vendorId: "0x3297", productId: "0x1969", name: "Moonlander Mark I", maker: "ZSA Technology Labs", serial: "keyloom/ABCDEF123456" };
+    const found = await detectKeyboards({ usb: async () => [moonlander, marked, { ...marked, serial: "ordinary" }, { ...marked, serial: "keyloom/123456ABCDEF" }] });
+    expect(found.map((item) => item.buildKey)).toEqual(["ABCDEF123456", "123456ABCDEF", undefined, undefined]);
+  });
+
   test("add asks for the home row and the controller before it writes anything", async () => {
     const { app, deps } = world();
     const preview = await previewKeyboard({ candidate: "zmk:corne" }, deps);
