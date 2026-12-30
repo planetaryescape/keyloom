@@ -1,5 +1,7 @@
 # 26: keyloom as a desktop app
 
+Status update, 2026-12-30. The [Linux x86-64 desktop app](../../desktop/tauri/README.md#build-on-linux-x86-64) builds from source and runs with the matching Linux CLI. Only macOS has a desktop release. The tray reports connected keyboards before the first config.
+
 Status: built through 2026-11-11 (rung 24, D-481, D-507's problem window, restarts and log, D-514's update failures, last lines and Sync now notice, D-515's links and downloads, D-516's too-new database, Stop download and busy Sync now, D-521's Restart keyloom and drag and drop, and D-541's log file named to the server in `KEYLOOM_LOG_FILE`, so the page's **Show keyloom's log** opens it); signed and notarised in the current releases and installed on BK's Mac (v0.65.0, 2026-10-31). Source baseline: origin/main at v0.36.1. Research: [../research/desktop-shell.md](../research/desktop-shell.md); the shell is `desktop/tauri/`.
 
 Status update, 2026-12-21: D-750 adds `.dmg` packaging alongside `.app.zip` in `release.yml`, adds a menu-bar **Install command-line tool** action (`cli_link.rs`) that links the bundled sidecar into `~/.local/bin/keyloom`, defers macOS notification permission until after the first window opens, and supports `install.sh --desktop`.

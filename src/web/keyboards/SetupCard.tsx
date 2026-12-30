@@ -10,8 +10,9 @@ import "./keyboards.css";
 
 // The "known board, no config" card (D-336): keyloom recognizes the keyboard on USB but has nothing on it yet. Without this the board is
 // invisible, because the board switch lists only boards that have a config. Every choice is a visible button, as on the new-keyboard card.
-export function SetupCard({ flow, boards = [], hasConfigs, onImport, onMade }: {
+export function SetupCard({ flow, live = false, boards = [], hasConfigs, onImport, onMade }: {
   flow: NewKeyboard;
+  live?: boolean;
   /** The boards keyloom has, for where the layout of the one being set up comes from (R6-11). */
   boards?: readonly BoardChoice[];
   /** False on a first run: with no config to put on it, that choice is not offered (R1-25). */
@@ -24,6 +25,7 @@ export function SetupCard({ flow, boards = [], hasConfigs, onImport, onMade }: {
   const [name, setName] = useState("");
   if (step.kind !== "setup") return null;
   const board = boards.find((b) => b.id === step.boardId);
+  const connected = live && flow.setupWaiting.some((keyboard) => keyboard.knownBoard?.id === step.boardId);
   const firmware = board?.firmware;
   const startBlank = async () => {
     const id = name.trim() === "" ? await flow.startBlank(`${step.boardName} blank`, { free: true }) : await flow.startBlank(name);
@@ -33,7 +35,7 @@ export function SetupCard({ flow, boards = [], hasConfigs, onImport, onMade }: {
     <section className="nb-card" aria-label={`${step.boardName} has no config yet`}>
       <header className="nb-card-head">
         <div>
-          <p className="nb-eyebrow">{firmware === "kanata" ? <Laptop size={13} aria-hidden="true" /> : <Usb size={13} aria-hidden="true" />}{step.keyboard === null ? "Set up a keyboard" : "Just plugged in"}</p>
+          <p className={connected ? "nb-eyebrow nb-eyebrow-ok" : "nb-eyebrow"}>{firmware === "kanata" ? <Laptop size={13} aria-hidden="true" /> : <Usb size={13} aria-hidden="true" />}{connected ? "Connected via USB" : "Set up a keyboard"}</p>
           <h2>Your {step.boardName} has no config yet</h2>
         </div>
         <button type="button" className="sheet-close" aria-label="Not now" onClick={flow.notNow}><X size={16} aria-hidden="true" /></button>

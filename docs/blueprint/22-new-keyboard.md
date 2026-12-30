@@ -1,5 +1,7 @@
 # 22: A new keyboard: connect it and put my config on it
 
+Source update, 2026-12-30. When keyloom recognises a USB keyboard without a local config, setup shows “Connected via USB”. After “Not now”, the [keyboard list](../research/ui-audit/connected-keyboard/README.md) still marks the model as connected. Select it to reopen setup.
+
 Source update, 2026-12-22 (D-751). `KeyboardWelcome` searches built-in and indexed QMK/ZMK boards together once two characters are typed. Unlisted boards outside the index can be added from a local QMK `info.json`/`keyboard.json` or ZMK physical layout file (`.dtsi`, `.overlay`, `.keymap`) in the app or with `keyloom keyboard add-file <file>`. File-imported boards carry `layoutOnly: true`: keyloom draws, edits and exports them with `keyloom generate`, never matches them on USB against firmware candidates, and refuses to build, flash or emulate them. Procedural cases use key-hugging sculpted contours with edge-safe curved thumb bands.
 
 Source update, 2026-12-13. Setup waits while the person edits, reviews or practises. Its button keeps the board name for screen readers on small screens (D-705).
