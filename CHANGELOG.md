@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.101.0](https://github.com/planetaryescape/keyloom/compare/v0.100.1...v0.101.0) (2026-12-30)
+
+
+### Features
+
+* choose a provider and model during setup and make backups opt-in ([#446](https://github.com/planetaryescape/keyloom/issues/446)) ([0b70802](https://github.com/planetaryescape/keyloom/commit/0b70802296380ca849f66a51e488a0d8d0ce677b))
+* read a Corne layout from the keyboard during setup ([#445](https://github.com/planetaryescape/keyloom/issues/445)) ([5b619a9](https://github.com/planetaryescape/keyloom/commit/5b619a9d4631492e68218f85e34d74f7683c51a7))
+
+
+### Bug Fixes
+
+* build the Linux desktop app and recognise existing layouts during keyboard setup ([#443](https://github.com/planetaryescape/keyloom/issues/443)) ([4be818c](https://github.com/planetaryescape/keyloom/commit/4be818ce1b6b723a90d98bc121d1e29133422510))
+* stop asking users to flash an unchanged Corne recovery ([#447](https://github.com/planetaryescape/keyloom/issues/447)) ([c61d81d](https://github.com/planetaryescape/keyloom/commit/c61d81d6902a57f59021c48e02d691a8e98c42c7))
+
 ## [0.100.1](https://github.com/planetaryescape/keyloom/compare/v0.100.0...v0.100.1) (2026-12-23)
 
 
