@@ -33,6 +33,17 @@ describe("keyloom import --board moergo/glove80", () => {
     expect(table.out).toContain("profiles: hm, lt_sp, lt, mt");
   });
 
+  test("a keymap folder named layout.json still imports with or without a trailing slash", async () => {
+    const dir = tempDir();
+    const folder = join(dir, "layout.json");
+    await Bun.write(join(folder, "Sample.keymap"), Bun.file(join(STYLE_FIXTURE, "Sample.keymap")));
+    for (const source of [folder, `${folder}/`]) {
+      const result = await cli(["import", "--board", "moergo/glove80", source, "--data-dir", tempDir(), "--format", "json"]);
+      expect(result.code).toBe(0);
+      expect(json(result).name).toBe("Sample");
+    }
+  });
+
   test("a file that isn't a keymap is a usage error (exit 2) with the reason", async () => {
     const dir = tempDir();
     await Bun.write(join(dir, "x.txt"), "x");

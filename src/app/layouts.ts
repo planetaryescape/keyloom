@@ -63,18 +63,15 @@ const IMPORTERS = new Map<string, Importer>([
   ["karabiner-json", karabinerJson],
 ]);
 
-/**
- * Reads a file as a keyloom layout document, by its shape. A missing path and a folder are `not-keyloom`, so
- * each of the other importers keeps giving its own message for what it can't read.
- */
-async function readLayoutExport(path: string): Promise<LayoutExportProbe> {
+async function readLayoutExport(path: string): Promise<LayoutExportProbe | undefined> {
   let info: Awaited<ReturnType<typeof stat>>;
   try {
     info = await stat(path);
   } catch {
-    return { kind: "not-keyloom" };
+    return undefined;
   }
-  if (!info.isFile() || info.size > MAX_LAYOUT_EXPORT_BYTES) return { kind: "not-keyloom" };
+  if (!info.isFile()) return undefined;
+  if (info.size > MAX_LAYOUT_EXPORT_BYTES) return { kind: "not-keyloom" };
   try {
     return probeLayoutExport(await readFile(path, "utf8"));
   } catch {
@@ -145,9 +142,9 @@ export async function importLayout(app: App, input: ImportInput): Promise<Import
   if (explicit?.startsWith("lay_")) throw new UsageError('a layout name can\'t start with "lay_"; that prefix is for IDs');
 
   const exported = await readLayoutExport(input.source);
-  if (exported.kind === "malformed") throw new UsageError(`${input.source} looks like a keyloom layout document, but ${exported.reason}`);
-  if (exported.kind === "keyloom") return importExportedLayout(app, input, board, explicit, exported.document);
-  if (board.definition.firmware === "zmk" && input.source.toLowerCase().endsWith(".json")) {
+  if (exported?.kind === "malformed") throw new UsageError(`${input.source} looks like a keyloom layout document, but ${exported.reason}`);
+  if (exported?.kind === "keyloom") return importExportedLayout(app, input, board, explicit, exported.document);
+  if (exported?.kind === "not-keyloom" && board.definition.firmware === "zmk" && input.source.toLowerCase().endsWith(".json")) {
     throw new UsageError("This JSON file isn’t a keyloom layout. Choose a keyloom export or your keyboard’s .keymap file.");
   }
 

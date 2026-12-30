@@ -19,11 +19,11 @@ keyloom web
 
 On your first run, keyloom walks you through three steps: pick or import a keyboard, then optionally ready Docker or MacBook kanata inline and connect a model. In an interactive terminal, `keyloom setup` covers the same three areas (creating a blank layout if you pick a keyboard, or printing `keyloom import --board <id> <file>` to import one). Outside an interactive terminal, `keyloom setup` prints status and next steps.
 
-Plug in your keyboard over USB. If keyloom recognises it and has no local copy of its layout, the setup card says **Connected via USB**. If you chose **Not now**, select the keyboard marked **Connected** to reopen setup.
+Plug in your keyboard over USB. If keyloom recognises the keyboard and this computer has no config for that model, the setup card says **Connected via USB**. If you chose **Not now**, select the keyboard marked **Connected** to reopen setup.
 
 **Already set up on another computer?** USB can tell keyloom which build is running. To edit it here, you need a copy of the layout.
 
-1. If setup shows a build code, copy it.
+1. Copy the build code from setup. If this computer already has a config for that model, run `keyloom keyboard detect` to check for a code.
 2. On the computer that built the layout, open **More → Keyboards → Export by code** in keyloom. Enter the code and choose **Download layout**.
 3. Bring the JSON file to this computer. Choose **Import a layout** and drop the file on your keyboard's card.
 
