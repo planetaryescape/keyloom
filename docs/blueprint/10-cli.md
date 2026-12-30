@@ -1,5 +1,7 @@
 # 10: CLI
 
+Source update, 2026-12-30 (D-759). `provider models` lists model IDs. `provider use` sets one optional backup, off by default.
+
 Source update, 2026-12-30 (D-757). `keyloom keyboard read <code>` previews the left Keebart Corne boot drive. Only `--restart` asks the connected half to enter its bootloader. If the result is `waiting` or `manual`, run the command again without that flag once the drive appears. A `ready` JSON response includes the layout. Press the left reset button once to resume typing. The command saves nothing.
 
 Source update, 2026-12-30. `keyboard detect` reports the build code (`build_key` in JSON) when a known keyboard reports a keyloom build over USB. On the computer that built it, [export that revision](#export-a-layout-and-import-it-as-a-new-config) with `layout export --build`.
@@ -123,9 +125,10 @@ keyloom
   agent answer <run> <question-tool-id> <text> --request-id <id>
   agent cancel <run-or-request>             request Stop; committed preparation remains
   agent cancel <request-id> --request       save Stop even before the request is accepted
-  provider use openai --base-url URL --model M [--key-stdin | --forget-key] [--json]
+  provider models <provider> [--base-url URL] [--key-stdin]
+  provider use openai --base-url URL --model M [--key-stdin | --forget-key] [--backup P] [--json]
   provider status [--json]                 active provider/model and credential availability; no generation
-  provider use <provider> [--model M]       save the default for new conversations in config.json
+  provider use <provider> [--model M] [--backup P]   save the default and optional backup in config.json
   provider key set|forget <provider>       save a checked key from stdin in the system key store, or remove it (D-496)
   review [layout] [--run] [--force] [--provider P] [--activities prose,shortcuts|none]
                                              show saved review; selected tests need Docker; --run can call a model
@@ -384,7 +387,7 @@ CLI JSON adds optional `workload_activities` at the root and `workload` in the r
 
 ## Check the default for new conversations
 
-`provider status --json` reports `active`, `locked_by`, `providers` and `key_store`. The CLI also prints a schema version. An active provider can still need setup. `provider use <provider> [--model <model>]` saves a default without generating text. A flag or `KEYLOOM_PROVIDER` can override the saved choice. Existing conversations keep their provider and any recorded model. [Older chats without a model ID](19-model-providers.md#choosing-a-provider) can use a new default. See [Connect a model](../connect-a-model.md) for the compatible server options and a check that sends a request.
+`provider status --json` reports `active`, `backup`, `locked_by`, `providers`, `key_store` and the schema version. An active provider can still need setup. `provider models <provider>` lists model IDs without changing settings. For a one-time key, use `provider models openai --base-url URL --key-stdin`. `provider use <provider> [--model M] [--backup P]` saves the choice. Omitting `--backup` removes any backup. A flag or `KEYLOOM_PROVIDER` overrides the saved choice and disables the backup. Existing conversations keep their provider and any recorded model. [Older chats without a model ID](19-model-providers.md#choosing-a-provider) can use a new default. See [Connect a model](../connect-a-model.md) for the compatible server options.
 
 ## config and version keep several layouts per board and go back to old ones
 

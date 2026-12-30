@@ -149,7 +149,7 @@ The CLI equivalents are `keyloom keyboard list`, `keyloom keyboard remove <board
 
 ## AI providers
 
-Open **Settings → Agent for new conversations** or select the model beside Send. Each conversation keeps its provider and any recorded model. [Older chats without a model ID](docs/blueprint/19-model-providers.md#choosing-a-provider) use the current choice for that provider.
+Choose a provider and model in step 3, even if you are already signed in. Choose **Skip for now** to edit by hand. To change your choice later, open **Settings → Agent for new conversations** or select the model beside Send. Each conversation keeps its provider and any recorded model. [Older chats without a model ID](docs/blueprint/19-model-providers.md#choosing-a-provider) use the current choice for that provider.
 
 | Provider | What it needs |
 |---|---|
@@ -161,14 +161,15 @@ Open **Settings → Agent for new conversations** or select the model beside Sen
 For a local server, replace `MODEL` with a model ID that supports function calls. [Check the connection and switch servers](docs/connect-a-model.md) before you share a real layout.
 
 ```sh
+keyloom provider models openai --base-url http://localhost:11434/v1
 keyloom provider use openai --base-url http://localhost:11434/v1 --model MODEL
 ```
 
-The first message tests the connection. The server receives your messages and any layout information the agent requests. Changing the default leaves existing chats on their original server.
+**List models** asks for model IDs without sending a message. If the server has no list, enter the model ID. The first message tests generation. The server receives your messages and any layout information the agent requests. Changing the default leaves existing chats on their original server.
 
 For new chats, `--provider` on `chat` or `serve` takes precedence over `KEYLOOM_PROVIDER`, then the saved choice. Without a choice, keyloom checks Anthropic, OpenRouter and Codex in that order. Choose OpenAI compatible explicitly.
 
-Since v0.98.0, the first message of a new chat, or a full board review, moves to your next ready provider when the first one is out of credits or over a usage or rate limit. The next one can be Anthropic, OpenRouter, Codex or your compatible server, in that order. To keep every message on one provider, start keyloom with `--provider` or `KEYLOOM_PROVIDER`. A choice saved in Settings doesn't stop the move.
+**No backup** is the default. If the provider runs out of credits or hits a usage or rate limit, keyloom stops. To allow one other provider to receive the first message of a new chat or a full board review, choose it under **Backup provider**. From the CLI, add `--backup PROVIDER` to `keyloom provider use`. Omit `--backup` to clear it. A launch override disables backups.
 
 keyloom checks pasted Anthropic and OpenRouter keys with a models read that spends no tokens. Saved keys live in the macOS Keychain or Linux Secret Service. Run `keyloom provider status --json` to see the source of each credential. The [provider guide](docs/connect-a-model.md) covers setup without a key store.
 
@@ -208,7 +209,7 @@ keyloom runs on your machine. There is no account and no hosted backend. Layouts
 
 Network traffic happens only in these cases:
 
-- Chat and full board reviews send your messages, the layouts and board descriptions the agent reads, and your recorded decisions to the provider you picked. If that provider reaches a limit, a new chat or a review can [move to another provider you set up](#ai-providers).
+- Chat and full board reviews send your messages, the layouts and board descriptions the agent reads, and your recorded decisions to the provider you pick. Only a [backup you choose](#ai-providers) can receive a new chat or full review after a limit.
 - Typing lab recordings never go to a model. The agent sees aggregated findings and key names, never the passage, the typed text or the raw recording.
 - Building firmware fetches pinned firmware sources and Docker images.
 - Board geometry/default-keymap lookups can fetch pinned source files. `doctor` reads model metadata to check configured Anthropic and OpenRouter keys, without generating text.

@@ -5,7 +5,7 @@ sidebar:
   label: Connect a model
 ---
 
-Open **Settings → Agent for new conversations** and choose a provider. You need this for [Ask](/docs/guides/ask/) and for the suggestions in a full Board Review. Nothing else in keyloom needs a model.
+In step 3 of setup, choose a provider and model, then **Save and open**. You can change the choice in **Settings → Agent for new conversations**. [Ask](/docs/guides/ask/) and suggestions in a full Board Review use this model. To edit by hand, choose **Skip for now**.
 
 ## Choose a provider
 
@@ -16,13 +16,14 @@ Open **Settings → Agent for new conversations** and choose a provider. You nee
 | OpenRouter | An API key |
 | OpenAI compatible | The URL of a server you trust, and a model on it that supports function calls |
 
-If you don't choose, keyloom uses the first of Anthropic, OpenRouter and Codex that is ready. When a provider reaches a limit, a new conversation [can move to another one](#keep-every-message-on-one-provider).
+Without a choice, keyloom uses the first of Anthropic, OpenRouter and Codex that is ready. Check the [backup setting](#keep-every-message-on-one-provider) before sharing a layout.
 
 ### Codex
 
-1. Choose **Codex**. If keyloom doesn't find the Codex CLI, it offers to install it.
-2. Choose **Sign in with ChatGPT** and finish in your browser.
-3. Choose **Use for new conversations**.
+1. Choose **ChatGPT via Codex**. If prompted, install the Codex CLI.
+2. If you need to sign in, choose **Sign in with ChatGPT** and finish in your browser.
+3. Choose a model or select **Enter model ID**. Codex lists its built-in models. Your account determines which ones you can use.
+4. In setup, choose **Save and open**. In Settings, choose **Use for new conversations**.
 
 If the picker says **Codex · API key**, Codex is billing an API account and not your plan. `codex login status` shows which one it uses.
 
@@ -40,14 +41,17 @@ Keys go in the macOS Keychain or the Linux Secret Service. You can set `ANTHROPI
 
 ### Your own server
 
-Any server with an OpenAI-style Chat Completions API works, such as Ollama on your own machine. Replace `MODEL` with a model you have:
+Choose **OpenAI compatible** for a local or hosted Chat Completions server. Enter the base URL and a key if the server requires one. Choose **List models**. This sends a request to the server without saving the key or sending a message. If the server has no list, type the model ID. The model must support function calls.
+
+To use Ollama from the terminal, replace `MODEL` with an ID from the list.
 
 ```sh
+keyloom provider models openai --base-url http://localhost:11434/v1
 keyloom provider use openai --base-url http://localhost:11434/v1 --model MODEL
 ```
 
 - Include the version in the URL. Leave off `/chat/completions`.
-- Use HTTPS for a server on another machine. Plain HTTP works on `localhost` only.
+- Use HTTPS for a server on another machine. Plain HTTP works on `localhost`, `127.0.0.1` and `[::1]`.
 - If it needs a key, add `--key-stdin` and pipe the key in. Don't put it in the command.
 
 ## Check which one is active
@@ -58,6 +62,7 @@ keyloom provider status
 
 ```text
 Active provider: codex (model: gpt-6.1-sol, effort: medium)
+Backup provider: none
 
 Available providers:
 PROVIDER    STATUS       DEFAULT MODEL              SETUP / CREDENTIAL
@@ -71,15 +76,18 @@ This spends no tokens. Your first message is the real test.
 
 ## Keep every message on one provider
 
-Name the provider where you start keyloom:
+Leave **No backup** selected. If the provider runs out of credits or reaches a usage or rate limit, keyloom stops. This is the default, even if you have other accounts set up.
+
+To allow a backup, choose one connected **Backup provider**. Check the model and destination before you save. After a limit, keyloom can send that provider the first message of a new conversation or a full Board Review. Charges can apply. The CLI equivalent is `keyloom provider use codex --backup anthropic`. To turn it off, run `keyloom provider use codex`.
+
+Versions 0.98.0 through 0.100.1 can switch providers automatically. To keep those versions on one provider, set it when you start keyloom. This also disables a saved backup in newer versions.
 
 ```sh
 KEYLOOM_PROVIDER=anthropic keyloom serve
 ```
 
-Without that, keyloom 0.98.0 and later can use a second provider you have set up. It does this when the first one is out of credits or over a usage or rate limit. The order is Anthropic, OpenRouter, Codex, then your own server, and it skips any that aren't ready. This applies to the first message of a new conversation and to a full Board Review. The choice you save in Settings doesn't prevent it.
 
-A conversation that starts on a backup provider keeps that provider for its later messages. A conversation that already started on one provider stays with it and shows you the limit. Choose **New conversation** to switch.
+A conversation stays with the provider that answered its first message. To switch, choose **New conversation**.
 
 For one message from the terminal, `--provider` does the same as the variable:
 

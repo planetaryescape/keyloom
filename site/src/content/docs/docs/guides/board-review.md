@@ -30,7 +30,7 @@ The last three are estimates from how often letters appear in English and code. 
 
 ## Run a full review
 
-A full review also asks your [connected model](/docs/guides/connect-a-model/) for suggestions, and can cost money. Choose **Run full review**. If that model's provider reaches a limit, the review can [move to another one you set up](/docs/guides/connect-a-model/#keep-every-message-on-one-provider).
+A full review asks your [connected model](/docs/guides/connect-a-model/) for suggestions and can cost money. Choose **Run full review**. If the provider reaches a limit, the review stops unless you [chose a backup](/docs/guides/connect-a-model/#keep-every-message-on-one-provider).
 
 If you connected a model, plugging in a keyboard can start a full review by itself when the config changed since the last one.
 

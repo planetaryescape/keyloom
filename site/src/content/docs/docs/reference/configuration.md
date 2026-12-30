@@ -34,7 +34,9 @@ This writes `config.json` in your [library folder](#find-your-files), and **Sett
 keyloom provider status
 ```
 
-A flag wins over a variable, and a variable wins over the file.
+A flag wins over a variable, and a variable wins over the file. A provider override disables the backup.
+
+To [allow a backup](/docs/guides/connect-a-model/#keep-every-message-on-one-provider), add `--backup PROVIDER` to `keyloom provider use`. This sets `agent.backup`. Omit the option to remove it. No backup is the default.
 
 ## Set environment variables
 
@@ -42,7 +44,7 @@ Set these where keyloom starts. An open server has to be restarted to read them.
 
 | Variable | What it does |
 |---|---|
-| `KEYLOOM_PROVIDER` | Fixes the provider: `anthropic`, `openrouter`, `codex` or `openai`. It also [stops keyloom moving to another one](/docs/guides/connect-a-model/#keep-every-message-on-one-provider). |
+| `KEYLOOM_PROVIDER` | Fixes the provider to `anthropic`, `openrouter`, `codex` or `openai` and disables the backup. |
 | `ANTHROPIC_API_KEY` | The Anthropic key. It wins over a saved one. |
 | `OPENROUTER_API_KEY` | The OpenRouter key. It wins over a saved one. |
 | `CODEX_API_KEY` | Makes Codex bill an API account |
