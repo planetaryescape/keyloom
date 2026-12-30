@@ -5,10 +5,10 @@ import type { BoardSync, MenuBar } from "../api/http.ts";
 import { syncLine, syncNotice } from "../web/sync/words.ts";
 
 // Which board decides the summary and the icon's title: the one asking for the most attention.
-const ATTENTION: Record<BoardSync["state"]["kind"], number> = { needs_hand: 5, syncing: 4, behind: 3, not_keyloom: 2, not_connected: 1, in_sync: 0 };
+const ATTENTION = { recovered: 0, needs_hand: 5, syncing: 4, behind: 3, not_keyloom: 2, not_connected: 1, in_sync: 0 } satisfies Record<BoardSync["state"]["kind"], number>;
 
 // A keyboard that is unplugged with nothing waiting for it is not news.
-const needsLooking = (b: BoardSync): boolean => b.state.kind !== "in_sync" && !(b.state.kind === "not_connected" && !(b.state.changes != null && b.state.changes > 0));
+const needsLooking = (b: BoardSync): boolean => b.state.kind !== "in_sync" && b.state.kind !== "recovered" && !(b.state.kind === "not_connected" && !(b.state.changes != null && b.state.changes > 0));
 
 export function menuBar(boards: readonly BoardSync[], before: readonly BoardSync[] | undefined, pending: readonly DetectedKeyboard["knownBoard"][] = []): MenuBar {
   if (boards.length === 0) {
@@ -25,7 +25,7 @@ export function menuBar(boards: readonly BoardSync[], before: readonly BoardSync
     return notice === null ? [] : [{ title: notice.message, body: notice.detail ?? "" }];
   });
   return {
-    summary: top ? syncLine(top, null).label : boards.length === 1 ? lines[0]!.text : "All keyboards are on their latest change",
+    summary: top ? syncLine(top, null).label : boards.length === 1 ? lines[0]!.text : boards.some(b => b.state.kind === "recovered") ? "No pending changes" : "All keyboards are on their latest change",
     title: top ? syncLine(top, null).short : null,
     lines,
     syncLayoutId: target?.layoutId ?? null,

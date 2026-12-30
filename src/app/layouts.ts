@@ -16,6 +16,8 @@ import { ReviewActivitiesSchema, type ReviewActivity } from "../layout/review-wo
 import { setReviewActivities } from "../persistence/review-workloads.ts";
 import { transact } from "../persistence/transaction.ts";
 import { findBuildByKey } from "../persistence/builds.ts";
+import { deepEqual } from "../layout/equal.ts";
+import { keyboardReads, recordKeyboardRead } from "../persistence/keyboard-reads.ts";
 import { keyboardRemoved } from "../persistence/keyboard-collection.ts";
 import {
   NameTakenError, type LayoutRow, type RevisionRow, createLayout, findLayoutRow, findRevision, listLayoutRows, markLayoutOpened,
@@ -119,6 +121,28 @@ function storeImported(app: App, imported: Imported, explicit: string | undefine
       if (attempt >= 100) throw err;
     }
   }
+}
+
+export function saveKeyboardRead(app: App, code: string, layout: Layout, activities: ReviewActivity[] = []) {
+  return transact(app.db, () => {
+    if (keyboardRemoved(app.db, layout.boardId)) throw new BoardRefusal("keyboard_removed", layout.boardId, "Restore this keyboard before saving its layout.");
+    for (const read of keyboardReads(app.db, layout.boardId)) {
+      if (read.code !== null && read.code !== code) continue;
+      const head = findRevision(app.db, read.layoutId, read.headRevisionId);
+      if (!head || !deepEqual(head.layout, layout)) continue;
+      if (read.headRevisionId !== read.revisionId) {
+        const original = findRevision(app.db, read.layoutId, read.revisionId);
+        if (!original || !deepEqual(original.layout, layout)) continue;
+      }
+      if (read.code === null) recordKeyboardRead(app.db, read.revisionId, code);
+      return { layoutId: read.layoutId, revisionId: read.headRevisionId, name: read.name };
+    }
+    const { layoutId, revisionId, name } = storeImported(app, {
+      layout, report: reportOfLayout(layout), suggestedName: "Recovered Corne",
+    }, undefined, activities);
+    recordKeyboardRead(app.db, revisionId, code);
+    return { layoutId, revisionId, name };
+  });
 }
 
 /** Imports a document keyloom wrote, binding it to the board the caller named. */

@@ -14,6 +14,7 @@ const ICON = {
 } satisfies Record<SyncTone, typeof CircleCheck>;
 
 function icon(board: BoardSync, line: SyncLine) {
+  if (line.recovered) return History;
   if (board.state.kind === "not_connected") return Unplug;
   if (board.state.kind === "behind" && board.state.why === "remapping_off") return KeyboardOff;
   if (board.state.kind === "needs_hand") return Zap;
@@ -42,6 +43,7 @@ interface PillProps {
 function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRelease, onPutOn, onUndo, onOpenHistory }: PillProps) {
   const Icon = icon(board, line);
   const auto = autoSyncLine(board);
+  const readOnly = board.needsMac === true || line.recovered;
   const paused = autoPaused(board);
   // Each action acts on the layout on screen when this is its board, and on the layout the keyboard is tracked against otherwise.
   const target = selected && layoutId !== board.layoutId ? { id: layoutId, name: layoutName } : { id: board.layoutId, name: board.layoutName };
@@ -90,7 +92,7 @@ function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRe
           <>
             {/* The sync sheet (P4): the state in words with its light, why, and the one thing to do as the only filled button. */}
             {/* Off a Mac the popover is only words, so they take the focus it opens with, where a screen reader reads them (D-673). */}
-            <div className="sync-detail" {...(board.needsMac === true ? { tabIndex: -1, "data-menu-focus": true } : {})}>
+            <div className="sync-detail" {...(readOnly ? { tabIndex: -1, "data-menu-focus": true } : {})}>
               <span className="sync-detail-board">{board.boardName}</span>
               <span className="sync-detail-state">
                 <i className="sync-light" data-tone={lightFor(board, line)} aria-hidden="true" />
@@ -110,7 +112,7 @@ function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRe
             {paneProblem === null ? null : <p className="sync-note sync-note-problem" role="alert">{paneProblem}</p>}
             {board.remapper === true && board.needsMac !== true ? <RemapperSetup sync={sync} boardId={board.boardId} mode={remapperDown ? "setup" : "attention"} /> : null}
             {/* Off a Mac the MacBook can't sync at all, so it has no auto-apply to show or explain (D-673). */}
-            {board.needsMac === true ? null : <>
+            {readOnly ? null : <>
             {auto.on || paused ? (
               <button type="button" data-menu-item className="menu-item" onClick={() => { close(); void sync.setPaused(board.boardId, !paused); }}>
                 {paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
@@ -138,8 +140,8 @@ function BoardPill({ board, line, selected, sync, layoutId, layoutName, onOpenRe
               </button>
             ) : null}
             </>}
-            {board.needsMac === true ? null : <div className="menu-separator" role="separator" />}
-            {board.needsMac === true ? null : board.remapper === true ? (
+            {readOnly ? null : <div className="menu-separator" role="separator" />}
+            {readOnly ? null : board.remapper === true ? (
               // Reloads the identity map, so the MacBook types plainly again. Needs no sudo. With kanata stopped the keyboard already types
               // plainly, and the reload would be refused, so it isn't offered.
               (board.state.kind === "behind" && board.state.why === "remapping_off") || board.state.kind === "not_connected" ? null : (
@@ -192,6 +194,7 @@ interface Props {
  * it needs a hand or the last sync failed, and off when it isn't connected.
  */
 export function lightFor(board: BoardSync, line: SyncLine): "ok" | "pending" | "bad" | "off" {
+  if (line.recovered) return "off";
   if (line.tone === "error" || line.tone === "warning") return "bad";
   switch (board.state.kind) {
     case "in_sync": return line.tone === "success" ? "ok" : "pending";

@@ -14,6 +14,7 @@ import { sameBuild } from "../layout/conditional-backfill.ts";
 import { withoutLayerNumbers } from "../layout/layer-refs.ts";
 import { type BuildRow, finishBuild, finishFlash, findBuild, findBuildByKey, findFlash, keyloomFirmwareWrittenTo, lastSuccessfulFlashAt } from "../persistence/builds.ts";
 import { boardConfigs, getBoardConfig, setBoardConfig } from "../persistence/configs.ts";
+import { keyboardReads } from "../persistence/keyboard-reads.ts";
 import { keyboardRemoved } from "../persistence/keyboard-collection.ts";
 import { transact } from "../persistence/transaction.ts";
 import { latestVerifiedVersionOnBoard } from "../persistence/versions.ts";
@@ -98,7 +99,8 @@ export type BoardSyncView = {
   headRevisionId: string;
   /** Other configs of this board that are not archived; putting one on replaces what the keyboard runs. */
   otherLayouts: number;
-  state: SyncState;
+  state: SyncState | { kind: "recovered"; source: "keyboard" | "import" };
+  otherReads?: { layoutId: string; revisionId: string; source: "keyboard" | "import" }[];
   auto: SyncAutoView;
   last: SyncRunView | null;
   /** Observed firmware/build or remapper revision marker, not a full keymap readback. Internal subscribers only. */
@@ -595,7 +597,29 @@ export class SyncEngine {
       last: last ? this.runView(last) : null,
     };
     if (setupDevices.length) view.setupDevices = setupDevices;
+    this.showKeyboardReads(b, view);
     return view;
+  }
+
+  private showKeyboardReads(b: BoardFacts, view: BoardSyncView) {
+    const { reading, facts, boardId } = b;
+    if (boardId !== "keebart/corne-choc-pro-bt" || facts.active || facts.headSync?.status === "failed" || view.last?.status === "failed") return;
+    if (reading.state !== "absent" && reading.state !== "keyloom") return;
+    if (reading.state === "keyloom" && (reading.keys.length !== 1 || reading.missingHalves?.includes("left half"))) return;
+    const code = reading.state === "keyloom" ? reading.keys[0] : undefined;
+    const reads = keyboardReads(this.app.db, boardId);
+    const allowImport = !view.last && facts.running.kind === "unknown" && reads.some(read => read.code === null)
+      && !keyloomFirmwareWrittenTo(this.app.db, boardId);
+    for (const read of reads) {
+      if (read.code === null ? !allowImport : code && code !== read.code) continue;
+      if (!this.documentsEqual(read.layoutId, read.headRevisionId, read.revisionId)) continue;
+      const source = read.code === null ? "import" : "keyboard";
+      if (read.layoutId === view.layoutId) {
+        if (code && facts.running.kind === "unknown") view.state = { kind: "recovered", source };
+      } else {
+        (view.otherReads ??= []).push({ layoutId: read.layoutId, revisionId: read.headRevisionId, source });
+      }
+    }
   }
 
   private publish(facts?: readonly BoardFacts[]): void {

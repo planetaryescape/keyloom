@@ -36,7 +36,9 @@ If this computer already has a layout for the Corne, open **More → Keyboards �
 3. Follow the progress bar. When the preview appears, press reset once on the left half to resume typing.
 4. Check the layer names and counts. Choose **Save layout** to keep a local copy.
 
-If you cancel while typing is paused, press reset once on the left half. The read leaves the firmware unchanged. The copy omits the right half’s colours, firmware settings, unused definitions and edit history. Check the layout before you flash it.
+The editor shows **Read from keyboard**. You can keep typing without flashing. If you read the same layout again, Keyloom opens your unchanged copy. If you edited that copy, Keyloom keeps your edits and saves the read separately.
+
+If you cancel while typing is paused, press reset once on the left half. The copy omits the right half’s colours, firmware settings, unused definitions and edit history. Check the layout before you flash it.
 
 ### Transfer the exact saved layout
 

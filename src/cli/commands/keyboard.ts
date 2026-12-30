@@ -6,7 +6,7 @@ import type { Command } from "commander";
 import { z } from "zod";
 import {
   type AddDeps, type App, type CandidateView, type DetectedKeyboard, type HandsFreeOverrides, UsageError, addKeyboard, addLocalBoardFile, detectKeyboards, previewKeyboard, previewLocalBoardFile, putConfig, searchKeyboards,
-  readKeyboard, listKeyboardCollection, removeKeyboard, restoreKeyboard, exportBoardContribution,
+  readKeyboard, saveKeyboardRead, listKeyboardCollection, removeKeyboard, restoreKeyboard, exportBoardContribution,
 } from "../../app/index.ts";
 import { type Format, type Io, SCHEMA_VERSION, columns, print } from "../output.ts";
 import { transferReportText } from "../transfer-text.ts";
@@ -84,11 +84,18 @@ export function registerKeyboardCommands(program: Command, deps: KeyboardCommand
   const keyboard = program.command("keyboard").description("keyboards on USB: detect one, build a board for one keyloom has not seen, put a config on it");
 
   keyboard.command("read").argument("<code>", "build code from keyboard detect")
-    .description("read a Keebart Corne layout from its left boot drive without saving or flashing")
+    .description("read a Keebart Corne layout from its left boot drive without flashing")
     .option("--restart", "restart the connected left half first, which pauses typing")
-    .action(async (code: string, opts: { restart?: boolean }) => {
-      if (format() === "ids") throw new UsageError("A preview has no saved ID.");
+    .option("--save", "save the layout locally or open the same unedited copy")
+    .action(async (code: string, opts: { restart?: boolean; save?: boolean }) => {
+      if (format() === "ids" && !opts.save) throw new UsageError("A preview has no saved ID.");
       const result = await readKeyboard(code, opts.restart, deps.handsFree?.zmk);
+      if (opts.save && result.state === "ready") {
+        const saved = await withApp(app => saveKeyboardRead(app, code, result.layout));
+        print(io, format(), { json: saved, ids: [saved.layoutId], table: `Saved locally as ${saved.name}. Press the left reset button once to resume typing.` });
+        return;
+      }
+      if (format() === "ids") throw new UsageError("No layout yet. Wait for the left drive and run keyboard read again with --save.");
       const table = result.state === "ready"
         ? result.layout.layers.map(layer => layer.name).join("\n") + "\nPress the left reset button once to resume typing. Right-side colours and firmware settings are unavailable."
         : "If the KEEBART drive does not appear, double-press the left reset button. Run keyboard read again without --restart. To stop and resume typing, press the left reset button once.";

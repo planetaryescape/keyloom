@@ -4,7 +4,7 @@ import type { z } from "zod";
 import type { ApiErrorBody } from "../api/http.ts";
 import {
   AddRequestSchema, AddResponseSchema, DetectResponseSchema, LocalFileAddRequestSchema, LocalFilePreviewRequestSchema, LocalFilePreviewResponseSchema, PreviewRequestSchema, PreviewResponseSchema, PutPreviewResponseSchema, PutRequestSchema, PutResponseSchema,
-  KeyboardReadEventSchema, type KeyboardReadRequest, KeyboardReadRequestSchema, KeyboardReadResponseSchema, CollectionResponseSchema, CollectionActionSchema, CollectionKeyboardSchema,
+  KeyboardReadEventSchema, type KeyboardReadRequest, KeyboardReadRequestSchema, KeyboardReadResponseSchema, SaveKeyboardReadSchema, SavedKeyboardReadSchema, CollectionResponseSchema, CollectionActionSchema, CollectionKeyboardSchema,
 } from "../api/keyboards.ts";
 import { zipSync, strToU8 } from "fflate";
 import { checkToken } from "./guard.ts";
@@ -16,9 +16,10 @@ const MAX_LOCAL_FILE_BYTES = 512_000;
 const errorResponse = (status: number, code: string, message: string, board?: string, boardName?: string): Response =>
   Response.json({ error: { code, message, ...(board === undefined ? {} : { board }), ...(boardName === undefined ? {} : { boardName }) } } satisfies ApiErrorBody, { status });
 
-type Action = "read" | "detect" | "preview" | "add" | "localFilePreview" | "localFileAdd" | "putPreview" | "put" | "collection" | "remove" | "restore" | "contribute";
+type Action = "saveRead" | "read" | "detect" | "preview" | "add" | "localFilePreview" | "localFileAdd" | "putPreview" | "put" | "collection" | "remove" | "restore" | "contribute";
 type Route = { method: "GET" | "POST"; action: Action };
 const ROUTES = new Map<string, Route>(Object.entries({
+  "/api/keyboards/read/save": { method: "POST", action: "saveRead" },
   "/api/keyboards/read": { method: "POST", action: "read" },
   "/api/keyboards/collection": { method: "GET", action: "collection" },
   "/api/keyboards/remove": { method: "POST", action: "remove" },
@@ -86,6 +87,12 @@ export async function handleKeyboardRoute(request: Request, pathname: string, ba
       if (request.signal.aborted) return errorResponse(400, "cancelled", "Read cancelled.");
       if (request.headers.get("accept") === "text/event-stream") return streamRead(backend.read, body, request.signal);
       return Response.json(KeyboardReadResponseSchema.parse(await backend.read(body, request.signal)), { headers: { "cache-control": "no-store" } });
+    }
+    if (route.action === "saveRead") {
+      if (!backend.saveRead) return errorResponse(404, "not_found", "This version cannot save a keyboard read.");
+      const body = await readBody(request, SaveKeyboardReadSchema);
+      if (body instanceof Response) return body;
+      return Response.json(SavedKeyboardReadSchema.parse(await backend.saveRead(body)));
     }
     if (route.action === "collection") {
       if (!backend.collection) return errorResponse(404, "not_found", "Keyboard collection management is unavailable in this server.");

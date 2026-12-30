@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { ProposalsResponseSchema } from "../../src/api/configs.ts";
 import { ApiErrorBodySchema } from "../../src/api/http.ts";
 import { AddResponseSchema, DetectResponseSchema, PreviewResponseSchema, PutPreviewResponseSchema, PutResponseSchema } from "../../src/api/keyboards.ts";
-import { detectKeyboards, importLayout, openApp, newConfig } from "../../src/app/index.ts";
+import { detectKeyboards, importLayout, openApp, newConfig, listLayouts, type readKeyboard } from "../../src/app/index.ts";
 import { unzipSync, strFromU8 } from "fflate";
 import { listBoards, setUserBoards } from "../../src/boards/registry.ts";
 import { appConfigsBackend } from "../../src/cli/configs-backend.ts";
@@ -17,6 +17,7 @@ import { handleConfigRoute } from "../../src/server/config-routes.ts";
 import { KeyboardsError, type KeyboardsBackend } from "../../src/server/keyboards-backend.ts";
 import { handleKeyboardRoute } from "../../src/server/keyboard-routes.ts";
 import { CORNE_LAYOUT_FIXTURE } from "../helpers/derive-sources.ts";
+import { tinyLayout, none } from "../helpers/workload.ts";
 import { tempDir } from "../helpers/tmp.ts";
 import { STYLE_FIXTURE } from "../helpers/zmk.ts";
 
@@ -32,7 +33,7 @@ const tree = async (url: string): Promise<string> => {
 const servers: Array<{ stop: (force?: boolean) => void }> = [];
 afterAll(() => servers.forEach((s) => s.stop(true)));
 
-async function serve(opts: { read?: NonNullable<KeyboardsBackend["read"]>; hideCommittedCorne?: boolean; fetchText?: (url: string) => Promise<string>; cacheDir?: string } = {}) {
+async function serve(opts: { reader?: typeof readKeyboard; read?: NonNullable<KeyboardsBackend["read"]>; hideCommittedCorne?: boolean; fetchText?: (url: string) => Promise<string>; cacheDir?: string } = {}) {
   const app = openApp({ dataDir: tempDir() });
   const boards = opts.hideCommittedCorne === false ? listBoards() : listBoards().filter((b) => b.definition.id !== "foostan/corne");
   const found = await detectKeyboards({ usb: async () => [corne], boards });
@@ -41,7 +42,7 @@ async function serve(opts: { read?: NonNullable<KeyboardsBackend["read"]>; hideC
     newKeyboards: () => found, notifyApplied: () => {}, views: () => [],
     useConfig: async () => { throw new Error("Unexpected config switch"); },
   };
-  const keyboards = appKeyboardsBackend(app, engine, { fetchText: opts.fetchText ?? tree, cacheDir: opts.cacheDir ?? tempDir(), boards });
+  const keyboards = appKeyboardsBackend(app, engine, { fetchText: opts.fetchText ?? tree, cacheDir: opts.cacheDir ?? tempDir(), boards }, opts.reader);
   if (opts.read) keyboards.read = opts.read;
   const configs = appConfigsBackend(app, engine);
   const server = Bun.serve({
@@ -67,6 +68,23 @@ describe("the guard", () => {
     expect((await call(path)).status).toBe(405);
     expect((await post(path, { code: body.code })).status).toBe(400);
     expect((await post(path, { ...body, path: "CURRENT.UF2" })).status).toBe(400);
+  });
+
+  test("only a current server preview can be saved and a retry reopens the same copy", async () => {
+    const layout = { ...tinyLayout(Array(46).fill(none)), boardId: "keebart/corne-choc-pro-bt", firmware: "zmk" as const };
+    const { call, post, app } = await serve({ reader: async () => ({ state: "ready", layout }) });
+    const preview = async () => (await (await post("/api/keyboards/read", { code: "123456ABCDEF", restart: false })).json()).previewId;
+    const save = "/api/keyboards/read/save";
+    const old = await preview();
+    const body = { previewId: await preview(), activities: ["shell"] };
+    expect((await call(save, { method: "POST", body: JSON.stringify(body) }, null)).status).toBe(401);
+    expect((await post(save, { ...body, layout })).status).toBe(400);
+    expect((await post(save, { ...body, previewId: old })).status).toBe(400);
+    expect(listLayouts(app)).toHaveLength(0);
+    const saved = await (await post(save, body)).json();
+    expect(saved.name).toBe("Recovered Corne");
+    expect(await (await post(save, body)).json()).toEqual(saved);
+    expect(listLayouts(app)).toHaveLength(1);
   });
 
   test("the read stream reports byte progress and failures without returning firmware", async () => {

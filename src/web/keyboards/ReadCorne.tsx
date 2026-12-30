@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import type { KeyboardReadProgress } from "../../api/keyboards.ts";
-import type { Layout } from "../../layout/schema.ts";
-import { readKeyboard } from "./api-keyboards.ts";
-import { IMPORTED_UNREADABLE, uploadLayout } from "../import/api-import.ts";
-import { ApiError } from "../api.ts";
+import type { KeyboardReadProgress, KeyboardReadResponse } from "../../api/keyboards.ts";
+import { readKeyboard, saveKeyboardRead } from "./api-keyboards.ts";
 import type { NewKeyboard } from "./useNewKeyboard.ts";
 
-type State = "idle" | "waiting" | "manual" | "failed" | "saving" | "saved" | "preview";
+type State = "idle" | "waiting" | "manual" | "failed" | "saving" | "preview";
 
 function ReadProgress({ progress, manual }: { progress: KeyboardReadProgress | null; manual: boolean }) {
   const label = progress?.state === "checking" ? "Checking the layout…" : progress ? "Reading the layout…" : "Waiting for the Corne’s USB drive…";
@@ -25,7 +22,8 @@ function ReadProgress({ progress, manual }: { progress: KeyboardReadProgress | n
 
 export function ReadCorne({ flow, code, onMade }: { flow: NewKeyboard; code: string; onMade: (id: string) => void }) {
   const [state, setState] = useState<State>("idle");
-  const [layout, setLayout] = useState<Layout | null>(null);
+  const [preview, setPreview] = useState<Extract<KeyboardReadResponse, { state: "ready" }> | null>(null);
+  const layout = preview?.layout;
   const [progress, setProgress] = useState<KeyboardReadProgress | null>(null);
   const [problem, setProblem] = useState("");
   const active = useRef<AbortController | null>(null);
@@ -53,7 +51,7 @@ export function ReadCorne({ flow, code, onMade }: { flow: NewKeyboard; code: str
         if (controller.signal.aborted) return;
         restart = false;
         if (result.state === "ready") {
-          setLayout(result.layout);
+          setPreview(result);
           setState("preview");
           return;
         }
@@ -70,16 +68,15 @@ export function ReadCorne({ flow, code, onMade }: { flow: NewKeyboard; code: str
   }
 
   async function save() {
-    if (!layout || state !== "preview") return;
+    if (!preview || state !== "preview") return;
     setState("saving");
     setProblem("");
-    const doc = { kind: "keyloom-layout", schema_version: 1, board_id: layout.boardId, layout_name: "Recovered Corne", layout };
     try {
-      const saved = await uploadLayout(flow.token, layout.boardId, new File([JSON.stringify(doc)], "Corne.json"), flow.activities);
+      const saved = await saveKeyboardRead(flow.token, { previewId: preview.previewId, activities: flow.activities });
       if (!active.current?.signal.aborted) onMade(saved.layoutId);
     } catch (err) {
       setProblem(err instanceof Error ? err.message : "Keyloom could not save this layout.");
-      setState(err instanceof ApiError && err.code === IMPORTED_UNREADABLE ? "saved" : "preview");
+      setState("preview");
     }
   }
 
@@ -94,14 +91,14 @@ export function ReadCorne({ flow, code, onMade }: { flow: NewKeyboard; code: str
     {layout ? <>
       <h3>{layout.layers.length} {layout.layers.length === 1 ? "layer" : "layers"} · {layout.layers[0]?.bindings.length} keys per layer · {layout.combos.length} {layout.combos.length === 1 ? "combo" : "combos"}</h3>
       <p>{layout.layers.map(layer => layer.name).join(" · ")}</p>
-      <p>This copy includes both halves’ keys. It leaves out the right half’s colours, firmware settings, unused definitions and edit history. Review it before flashing.</p>
+      <p>This copy includes both halves’ keys. It leaves out the right half’s colours, firmware settings, unused definitions and edit history. Saving keeps a copy on this computer. Your keyboard stays as it is.</p>
     </> : null}
     {problem ? <p role="alert">{problem}</p> : null}
     {waiting || !resumed ? <p><b>{waiting ? "If you cancel while typing is paused, press reset once to resume." : "Press reset once on the left half to resume typing."}</b></p> : null}
     <div className="nb-read-actions">
       {state === "preview" || state === "saving" ? <button type="button" className="button button-primary" disabled={state === "saving"} onClick={() => void save()}>{state === "saving" ? "Saving…" : "Save layout"}</button> : null}
       {state === "failed" ? <button type="button" className="sheet-action" onClick={() => void read(false)}>Check the drive again</button> : null}
-      <button type="button" className="sheet-action" disabled={state === "saving"} onClick={() => { active.current?.abort(); setState("idle"); setLayout(null); flow.readFromKeyboard(null); }}>{waiting ? "Cancel read" : "Back"}</button>
+      <button type="button" className="sheet-action" disabled={state === "saving"} onClick={() => { active.current?.abort(); setState("idle"); setPreview(null); flow.readFromKeyboard(null); }}>{waiting ? "Cancel read" : "Back"}</button>
     </div>
   </div>;
 }

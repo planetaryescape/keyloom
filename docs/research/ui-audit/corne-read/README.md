@@ -20,3 +20,14 @@ The progress capture pauses delivery at 41% of the actual file. The stream then 
 | Review the recovered layout | [Light](preview-1440-light.png) · [Dark](preview-1440-dark.png) | [Light](preview-390-light.png) · [Dark](preview-390-dark.png) |
 | Review the keyboard and layout on Linux | [Light](finish-1440-light.png) · [Dark](finish-1440-dark.png) | [Light](finish-390-light.png) · [Dark](finish-390-dark.png) |
 | Return to step one | [Light](return-1440-light.png) · [Dark](return-1440-dark.png) | [Light](return-390-light.png) · [Dark](return-390-dark.png) |
+
+## An unchanged copy needs no write
+
+On 2026-12-30 the compiled Linux app read the same two-layer test image with the real USB and serial devices hidden. The preview created no layout. Saving and skipping to the editor showed **Read from keyboard**. The status menu offered no write. The database held one layout, zero builds and zero flashes. Two CLI reads with `--save` returned the same layout and revision IDs.
+
+The upgrade check used two identical imports from the previous app. Keyloom opened the second copy with **No edits since import**. The saved copies kept separate IDs. At phone width, tap the status light to read the details.
+
+| Saved copy | 1440 × 900 | 390 × 844 |
+| --- | --- | --- |
+| New read | [Light](read-1440-light.webp) · [Dark](read-1440-dark.webp) | [Light](read-390-light.webp) · [Dark](read-390-dark.webp) |
+| Second original import | [Light](legacy-1440-light.webp) · [Dark](legacy-1440-dark.webp) | [Light](legacy-390-light.webp) · [Dark](legacy-390-dark.webp) |

@@ -559,3 +559,14 @@ describe("refusalNotice", () => {
     expect(refusalNotice("usage", "x").action).toBeUndefined();
   });
 });
+
+test("a recovered layout has no write action, including a second unedited import", () => {
+  const b = board({ kind: "recovered", source: "keyboard" }, { otherReads: [{ layoutId: "lay_2", revisionId: "rev_2", source: "import" }] });
+  const line = syncLine(b, "lay_1", "rev_1");
+  expect(line).toMatchObject({ label: "Read from keyboard", action: null, tone: "neutral" });
+  expect(lightFor(b, line)).toBe("off");
+  expect(syncLine(b, "lay_2", "edited").action?.id).toBe("put_on");
+  expect(syncLine(b, "lay_1", "edited").short).toBe("Checking");
+  expect(syncLine(b, "lay_2", "rev_2")).toMatchObject({ label: "No edits since import", action: null });
+  expect(syncNotice(board({ kind: "not_connected" }), b)).toBeNull();
+});

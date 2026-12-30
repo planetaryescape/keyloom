@@ -14,7 +14,7 @@ keyloom keyboard [options] <command>
 
 ## keyloom keyboard read
 
-Read a Keebart Corne layout from its left boot drive without saving or flashing.
+Read a Keebart Corne layout from its left boot drive without flashing.
 
 ```sh
 keyloom keyboard read [options] <code>
@@ -27,6 +27,7 @@ keyloom keyboard read [options] <code>
 | Option | Description |
 |---|---|
 | `--restart` | restart the connected left half first, which pauses typing |
+| `--save` | save the layout locally or open the same unedited copy |
 
 ## keyloom keyboard list
 
