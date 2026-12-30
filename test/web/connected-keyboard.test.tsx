@@ -63,6 +63,35 @@ test("setup follows live USB status even when opened from the catalogue before p
   expect(document.body.textContent).toContain("Set up a keyboard");
 });
 
+test("a Corne read survives the bootloader disconnect and can be cancelled", async () => {
+  answerReads({ "/api/keyboards/collection": { keyboards: [] }, "/api/keyboards/read": { state: "manual" } });
+  const marked = { ...left, buildKey: "123456ABCDEF", device: { ...left.device, serial: "keyloom/123456ABCDEF-L:PRIVATE" } };
+  const page = await mount(welcome([marked]));
+  expect(document.querySelector(".nb-transfer")?.hasAttribute("open")).toBe(false);
+  await press("Read layout from keyboard");
+  await page.render(welcome([]));
+  expect(document.body.textContent).toContain("Press reset twice on the left half");
+  await press("Cancel read");
+  expect(document.body.textContent).not.toContain("Waiting for");
+  await page.render(welcome([marked]));
+  expect(document.body.textContent).toContain("Read layout from keyboard");
+});
+
+test("a read previews the config before saving and hides the read action for the wrong half", async () => {
+  const marked = { ...left, buildKey: "123456ABCDEF", device: { ...left.device, serial: "keyloom/123456ABCDEF-L:PRIVATE" } };
+  const layout = { schemaVersion: 1, boardId: corne.id, firmware: "zmk", layers: [{ id: "base", name: "Everyday", bindings: Array(46).fill({ kind: "none" }) }], combos: [], macros: [], tapDances: [], holdTapProfiles: [], conditionalLayers: [], settings: [], passthrough: [] };
+  answerReads({ "/api/keyboards/collection": { keyboards: [] }, "/api/keyboards/read": { state: "ready", layout } });
+  const page = await mount(welcome([{ ...marked, device: { ...right.device, serial: "keyloom/123456ABCDEF-R" } }]));
+  expect(document.body.textContent).not.toContain("Read layout from keyboard");
+  await page.render(welcome([marked]));
+  await press("Read layout from keyboard");
+  await page.render(welcome([]));
+  expect(document.body.textContent).toContain("Everyday");
+  expect(document.body.textContent).toContain("Save layout");
+  expect(document.body.textContent).toContain("46 keys per layer");
+  expect(document.body.textContent).not.toContain("Import a layout");
+});
+
 test("a live build offers the exact layout from the original computer without showing the device serial", async () => {
   answerReads({ "/api/keyboards/collection": { keyboards: [] } });
   const marked = { ...left, buildKey: "123456ABCDEF", device: { ...left.device, serial: "keyloom/123456ABCDEF-L:PRIVATE" } };

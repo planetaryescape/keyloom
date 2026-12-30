@@ -12,6 +12,22 @@ Keyboards on USB: detect one, build a board for one keyloom has not seen, put a 
 keyloom keyboard [options] <command>
 ```
 
+## keyloom keyboard read
+
+Read a Keebart Corne layout from its left boot drive without saving or flashing.
+
+```sh
+keyloom keyboard read [options] <code>
+```
+
+| Argument | Description |
+|---|---|
+| `code` | build code from keyboard detect |
+
+| Option | Description |
+|---|---|
+| `--restart` | restart the connected left half first, which pauses typing |
+
 ## keyloom keyboard list
 
 Your keyboard collection, including removed keyboards that can be restored.

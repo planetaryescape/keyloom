@@ -6,7 +6,7 @@ import type { Command } from "commander";
 import { z } from "zod";
 import {
   type AddDeps, type App, type CandidateView, type DetectedKeyboard, type HandsFreeOverrides, UsageError, addKeyboard, addLocalBoardFile, detectKeyboards, previewKeyboard, previewLocalBoardFile, putConfig, searchKeyboards,
-  listKeyboardCollection, removeKeyboard, restoreKeyboard, exportBoardContribution,
+  readKeyboard, listKeyboardCollection, removeKeyboard, restoreKeyboard, exportBoardContribution,
 } from "../../app/index.ts";
 import { type Format, type Io, SCHEMA_VERSION, columns, print } from "../output.ts";
 import { transferReportText } from "../transfer-text.ts";
@@ -82,6 +82,18 @@ function detectedText(k: DetectedKeyboard): string {
 export function registerKeyboardCommands(program: Command, deps: KeyboardCommandDeps): void {
   const { io, format, quiet, withApp } = deps;
   const keyboard = program.command("keyboard").description("keyboards on USB: detect one, build a board for one keyloom has not seen, put a config on it");
+
+  keyboard.command("read").argument("<code>", "build code from keyboard detect")
+    .description("read a Keebart Corne layout from its left boot drive without saving or flashing")
+    .option("--restart", "restart the connected left half first, which pauses typing")
+    .action(async (code: string, opts: { restart?: boolean }) => {
+      if (format() === "ids") throw new UsageError("A preview has no saved ID.");
+      const result = await readKeyboard(code, opts.restart, deps.handsFree?.zmk);
+      const table = result.state === "ready"
+        ? result.layout.layers.map(layer => layer.name).join("\n") + "\nPress the left reset button once to resume typing. Right-side colours and firmware settings are unavailable."
+        : "If the KEEBART drive does not appear, double-press the left reset button. Run keyboard read again without --restart.";
+      print(io, format(), { json: result, table });
+    });
 
   keyboard.command("list").description("your keyboard collection, including removed keyboards that can be restored")
     .action(async () => {

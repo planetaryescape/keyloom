@@ -76,7 +76,9 @@ keyloom config new "From backup" --from import --board zsa/moonlander my-moonlan
 
 ## Bring the layout running on your keyboard to another computer
 
-Run `keyloom keyboard detect` with the keyboard connected over USB. If it shows a build code, use it in place of `123456ABCDEF` on the computer that built the layout.
+For a Keebart Corne Choc Pro BT, you can [read the keys from the left half](/docs/quickstart/#read-a-keebart-corne-choc-pro-bt) without the computer that built the layout.
+
+To transfer the saved revision, run `keyloom keyboard detect` with the keyboard connected over USB. If it shows a build code, use it in place of `123456ABCDEF` on the computer that built the layout.
 
 ```sh
 keyloom layout export --build 123456ABCDEF --out my-layout.json

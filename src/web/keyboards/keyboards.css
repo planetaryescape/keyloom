@@ -403,6 +403,8 @@
   line-height: 1.45;
 }
 
+.nb-read-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0 0; }
+
 .nb-transfer {
   margin-top: var(--space-4);
   padding: var(--space-3);
@@ -412,6 +414,7 @@
   line-height: 1.5;
 }
 
+.nb-transfer summary { cursor: pointer; font-weight: var(--weight-medium); }
 .nb-transfer h3 { margin: 0; font-size: inherit; }
 .nb-transfer p { margin: var(--space-2) 0 0; color: var(--ink-2); }
 .nb-transfer b { color: var(--ink); font-weight: var(--weight-medium); }

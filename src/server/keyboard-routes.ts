@@ -4,7 +4,7 @@ import type { z } from "zod";
 import type { ApiErrorBody } from "../api/http.ts";
 import {
   AddRequestSchema, AddResponseSchema, DetectResponseSchema, LocalFileAddRequestSchema, LocalFilePreviewRequestSchema, LocalFilePreviewResponseSchema, PreviewRequestSchema, PreviewResponseSchema, PutPreviewResponseSchema, PutRequestSchema, PutResponseSchema,
-  CollectionResponseSchema, CollectionActionSchema, CollectionKeyboardSchema,
+  KeyboardReadRequestSchema, KeyboardReadResponseSchema, CollectionResponseSchema, CollectionActionSchema, CollectionKeyboardSchema,
 } from "../api/keyboards.ts";
 import { zipSync, strToU8 } from "fflate";
 import { checkToken } from "./guard.ts";
@@ -16,9 +16,10 @@ const MAX_LOCAL_FILE_BYTES = 512_000;
 const errorResponse = (status: number, code: string, message: string, board?: string, boardName?: string): Response =>
   Response.json({ error: { code, message, ...(board === undefined ? {} : { board }), ...(boardName === undefined ? {} : { boardName }) } } satisfies ApiErrorBody, { status });
 
-type Action = "detect" | "preview" | "add" | "localFilePreview" | "localFileAdd" | "putPreview" | "put" | "collection" | "remove" | "restore" | "contribute";
+type Action = "read" | "detect" | "preview" | "add" | "localFilePreview" | "localFileAdd" | "putPreview" | "put" | "collection" | "remove" | "restore" | "contribute";
 type Route = { method: "GET" | "POST"; action: Action };
 const ROUTES = new Map<string, Route>(Object.entries({
+  "/api/keyboards/read": { method: "POST", action: "read" },
   "/api/keyboards/collection": { method: "GET", action: "collection" },
   "/api/keyboards/remove": { method: "POST", action: "remove" },
   "/api/keyboards/restore": { method: "POST", action: "restore" },
@@ -60,6 +61,13 @@ export async function handleKeyboardRoute(request: Request, pathname: string, ba
   if (denied) return denied;
   if (request.method !== route.method) return new Response("method not allowed", { status: 405 });
   try {
+    if (route.action === "read") {
+      if (!backend.read) return errorResponse(404, "not_found", "This version cannot read the keyboard.");
+      const body = await readBody(request, KeyboardReadRequestSchema);
+      if (body instanceof Response) return body;
+      if (request.signal.aborted) return errorResponse(400, "cancelled", "Read cancelled.");
+      return Response.json(KeyboardReadResponseSchema.parse(await backend.read(body, request.signal)), { headers: { "cache-control": "no-store" } });
+    }
     if (route.action === "collection") {
       if (!backend.collection) return errorResponse(404, "not_found", "Keyboard collection management is unavailable in this server.");
       return Response.json(CollectionResponseSchema.parse({ keyboards: await backend.collection() }));

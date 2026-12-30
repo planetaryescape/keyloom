@@ -55,6 +55,16 @@ async function serve(opts: { hideCommittedCorne?: boolean; fetchText?: (url: str
 }
 
 describe("the guard", () => {
+  test("reading firmware requires the session token and an explicit restart choice, with no paths", async () => {
+    const { call, post } = await serve();
+    const path = "/api/keyboards/read";
+    const body = { code: "123456ABCDEF", restart: false };
+    expect((await call(path, { method: "POST", body: JSON.stringify(body) }, null)).status).toBe(401);
+    expect((await call(path)).status).toBe(405);
+    expect((await post(path, { code: body.code })).status).toBe(400);
+    expect((await post(path, { ...body, path: "CURRENT.UF2" })).status).toBe(400);
+  });
+
   test("collection writes are authenticated and schema-checked; a contribution contains only board files", async () => {
     const { app, call, post } = await serve();
     const config = newConfig(app, { name: "Collection synthetic", from: "blank", board: "foostan/corne" });

@@ -1,4 +1,5 @@
 // The only module src/cli (and src/server) may import (01#modules).
+export { readKeyboard } from "./keyboard-read.ts";
 export { type App, closeApp, openApp } from "./context.ts";
 export { type CollectionKeyboard, listKeyboardCollection, listSetupLayouts, removeKeyboard, restoreKeyboard } from "./keyboard-collection.ts";
 export { prepareBoardContribution, exportBoardContribution } from "./board-contribution.ts";

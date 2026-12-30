@@ -1,5 +1,7 @@
 # 22: A new keyboard: connect it and put my config on it
 
+Source update, 2026-12-30 (D-757). [Read layout from keyboard](../research/ui-audit/corne-read/README.md) appears first when a single Keebart Corne Choc Pro BT left half reports a keyloom build and the connected halves agree. The card stays open while the boot drive replaces the USB keyboard. The user reviews the layer names and counts before saving a separate config. The original computer is optional for supported builds.
+
 Source update, 2026-12-30. When keyloom recognises a USB keyboard without a local config, setup shows “Connected via USB”. After “Not now”, the [keyboard list](../research/ui-audit/connected-keyboard/README.md) still marks the model as connected. Select it to reopen setup.
 
 A known keyboard can already be running a layout that another computer built. [Setup shows its build code](../research/ui-audit/layout-transfer/README.md) only when the live USB readings for that board agree. A missing or conflicting code tells us nothing about whether the keyboard has a layout. On the original computer, **More → Keyboards → Export by code** retrieves the [matching revision](10-cli.md#export-a-layout-and-import-it-as-a-new-config). Each import card accepts the portable JSON file alongside its usual formats.
