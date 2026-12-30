@@ -5,17 +5,22 @@ import { capture, which } from "../toolchain/run.ts";
 import { MAX_CORNE_UF2 } from "./corne-image.ts";
 import { defaultVolumeFinder } from "./volumes.ts";
 
-async function readRegular(path: string, limit: number) {
+type ReadOptions = { signal?: AbortSignal | undefined; progress?: (percent: number) => void };
+
+async function readRegular(path: string, limit: number, options: ReadOptions) {
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const stat = await file.stat();
     if (!stat.isFile() || !stat.size || stat.size > limit) throw new Error("Unexpected file on the keyboard drive.");
     const result = Buffer.alloc(stat.size);
     let at = 0;
+    options.progress?.(0);
     while (at < result.length) {
-      const { bytesRead } = await file.read(result, at, result.length - at, at);
+      options.signal?.throwIfAborted();
+      const { bytesRead } = await file.read(result, at, Math.min(65536, result.length - at), at);
       if (!bytesRead) throw new Error("The keyboard disconnected during the read.");
       at += bytesRead;
+      options.progress?.(Math.floor(100 * at / result.length));
     }
     return result;
   } finally {
@@ -23,10 +28,10 @@ async function readRegular(path: string, limit: number) {
   }
 }
 
-export async function readCorneDrive(root: string) {
-  const info = await readRegular(join(root, "INFO_UF2.TXT"), 4096);
+export async function readCorneDrive(root: string, options: ReadOptions = {}) {
+  const info = await readRegular(join(root, "INFO_UF2.TXT"), 4096, {});
   if (!/^Board-ID:\s*keebart_nrf52840\s*$/m.test(info.toString())) throw new Error("Unexpected keyboard drive.");
-  return readRegular(join(root, "CURRENT.UF2"), MAX_CORNE_UF2);
+  return readRegular(join(root, "CURRENT.UF2"), MAX_CORNE_UF2, options);
 }
 
 async function linuxDrive() {
@@ -42,18 +47,19 @@ async function linuxDrive() {
   return "/dev/" + node;
 }
 
-export async function currentCorneFirmware() {
+export async function currentCorneFirmware(options: ReadOptions = {}) {
   const find = defaultVolumeFinder();
   const mounted = await find("KEEBART");
-  if (mounted) return readCorneDrive(mounted);
+  if (mounted) return readCorneDrive(mounted, options);
   const disk = process.platform === "linux" ? await linuxDrive() : null;
   if (!disk) return null;
   if (!which("udisksctl")) throw new Error("Mount the KEEBART drive first.");
+  options.signal?.throwIfAborted();
   const mount = await capture(["udisksctl", "mount", "--no-user-interaction", "-b", disk, "-o", "ro,noatime"], { timeoutMs: 8000 });
   try {
     const root = await find("KEEBART");
     if (!root) throw new Error("Cannot mount KEEBART.");
-    return await readCorneDrive(root);
+    return await readCorneDrive(root, options);
   } finally {
     if (mount.exitCode === 0 && await linuxDrive() === disk) {
       const result = await capture(["udisksctl", "unmount", "--no-user-interaction", "-b", disk], { timeoutMs: 8000 });

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { hsvToHex } from "../../../src/layout/colour.ts";
 import { readKeyboard } from "../../../src/app/keyboard-read.ts";
 import { readCorneDrive } from "../../../src/firmware/zmk/corne-drive.ts";
 import { tempDir } from "../../helpers/tmp.ts";
@@ -66,6 +67,30 @@ test("reads the matching left drive, all positions, encoders, combos and packed 
   expect(layer.sensorBindings).toHaveLength(4);
 });
 
+test("a generated LED colour survives rounding in the inverse HSV conversion", async () => {
+  const colour = hsvToHex([1, 12, 245]);
+  const bytes = fixture(f => {
+    const word = (p: number, n: number) => f.writeUInt32LE(n, p);
+    f.write("layer_0\0", 0x26ec0);
+    f.write("colours\0", 0x26ee0);
+    word(0x26340, 0x26ec0);
+    word(0x26344, 0x26580);
+    word(0x2634c, 0x200000a0);
+    word(0x26580, 0x265c0);
+    word(0x265c0, 0x26ec0);
+    word(0x2659c, 0x26360);
+    word(0x26360, 0x26ee0);
+    word(0x26364, 0x26600);
+    word(0x2636c, 0x200000b0);
+    word(0x26608, 0x26620);
+    word(0x2660c, 23);
+    word(0x26620, parseInt(colour.slice(1), 16));
+  });
+  const result = await readKeyboard(code, false, { firmware: async () => bytes });
+  if (result.state !== "ready") throw new Error("Expected layout preview");
+  expect(Object.values(result.layout.layers[0]!.lighting!.keys!).map(hsvToHex)).toContain(colour);
+});
+
 test("refuses wrong, incomplete or unrecognised images instead of producing a partial keymap", async () => {
   for (const bytes of [
     fixture().subarray(0, -512),
@@ -76,6 +101,26 @@ test("refuses wrong, incomplete or unrecognised images instead of producing a pa
     fixture(f => f.writeUInt32LE(0, 0x27000 + 48)),
   ]) await expect(readKeyboard(code, false, { firmware: async () => bytes })).rejects.toThrow("could not verify");
   await expect(readKeyboard("000000000000", false, { firmware: async () => fixture() })).rejects.toThrow("could not verify");
+});
+
+test("reports the actual read percentage before validation and stops at a cancelled chunk", async () => {
+  const root = tempDir();
+  await writeFile(join(root, "INFO_UF2.TXT"), "Board-ID: keebart_nrf52840\n");
+  await writeFile(join(root, "CURRENT.UF2"), Buffer.alloc(131072));
+  const percentages: number[] = [];
+  const controller = new AbortController();
+  await expect(readCorneDrive(root, { signal: controller.signal, progress: value => {
+    percentages.push(value);
+    if (value === 50) controller.abort();
+  } })).rejects.toThrow();
+  expect(percentages).toEqual([0, 50]);
+  await writeFile(join(root, "CURRENT.UF2"), fixture());
+  const events: (number | string)[] = [];
+  await readKeyboard(code, false, {
+    firmware: options => readCorneDrive(root, options),
+    progress: event => events.push(event.state === "reading" ? event.percent : event.state),
+  });
+  expect(events).toEqual([0, 100, "checking"]);
 });
 
 test("the drive reader refuses links", async () => {

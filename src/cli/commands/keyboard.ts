@@ -91,7 +91,7 @@ export function registerKeyboardCommands(program: Command, deps: KeyboardCommand
       const result = await readKeyboard(code, opts.restart, deps.handsFree?.zmk);
       const table = result.state === "ready"
         ? result.layout.layers.map(layer => layer.name).join("\n") + "\nPress the left reset button once to resume typing. Right-side colours and firmware settings are unavailable."
-        : "If the KEEBART drive does not appear, double-press the left reset button. Run keyboard read again without --restart.";
+        : "If the KEEBART drive does not appear, double-press the left reset button. Run keyboard read again without --restart. To stop and resume typing, press the left reset button once.";
       print(io, format(), { json: result, table });
     });
 

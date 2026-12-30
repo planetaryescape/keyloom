@@ -7,6 +7,23 @@ import { BASE_INCLUDES } from "./files.ts";
 import { generateZmkSource } from "./generate.ts";
 import { importZmk } from "./import.ts";
 
+function ledColour(rgb: number): Hsv {
+  const hex = "#" + rgb.toString(16).padStart(6, "0");
+  const estimate = hexToHsv(hex);
+  checkImage(estimate !== null);
+  if (hsvToHex(estimate) === hex) return estimate;
+  const value = estimate[2];
+  const minimum = Math.min(rgb >>> 16, (rgb >>> 8) & 255, rgb & 255);
+  for (let saturation = 0; saturation < 256; saturation++) {
+    if (Math.round(value * (1 - saturation / 255)) !== minimum) continue;
+    for (let hue = 0; hue < 256; hue++) {
+      const candidate: Hsv = [hue, saturation, value];
+      if (hsvToHex(candidate) === hex) return candidate;
+    }
+  }
+  throw new Error("Unrecognised Corne LED colour.");
+}
+
 function lighting(image: CorneImage, board: BoardDefinition, layout: Layout) {
   const { devices, name, ref, u } = image;
   const positions = board.lighting?.ledPositions.slice(0, 23);
@@ -28,10 +45,7 @@ function lighting(image: CorneImage, board: BoardDefinition, layout: Layout) {
       checkImage(u(strip + 12) === positions.length);
       const keys: Record<string, Hsv> = {};
       for (const [i, position] of positions.entries()) {
-        const hex = "#" + u(ref(strip + 8) + 4 * i).toString(16).padStart(6, "0");
-        const hsv = hexToHsv(hex);
-        checkImage(hsv !== null && hsvToHex(hsv) === hex);
-        keys[String(position)] = hsv;
+        keys[String(position)] = ledColour(u(ref(strip + 8) + 4 * i));
       }
       layer.lighting = { keys };
     }

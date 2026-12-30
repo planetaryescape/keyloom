@@ -25,6 +25,32 @@
   color: var(--ok-ink);
 }
 
+.onboarding-complete {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.onboarding-complete:hover { text-decoration: underline; }
+.onboarding-selection {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.onboarding-selection b { color: var(--ink); font-weight: var(--weight-medium); }
+.onboarding-selection button { flex: none; }
+
 .onboarding-step-num {
   display: inline-flex;
   align-items: center;

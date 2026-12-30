@@ -10,7 +10,11 @@ import { showBoard } from "./boards.ts";
 import { UsageError } from "./errors.ts";
 import { detectKeyboards } from "./keyboard-detect.ts";
 
-type ReadDeps = Partial<ZmkHandsFreeDeps> & { signal?: AbortSignal; firmware?: () => Promise<Uint8Array | null> };
+type ReadDeps = Partial<ZmkHandsFreeDeps> & {
+  signal?: AbortSignal;
+  firmware?: typeof currentCorneFirmware;
+  progress?: ((event: { state: "reading"; percent: number } | { state: "checking" }) => void) | undefined;
+};
 type ReadResult = { state: "waiting" | "manual" } | { state: "ready"; layout: Layout };
 const boardId = "keebart/corne-choc-pro-bt";
 let reading = false;
@@ -22,11 +26,16 @@ export async function readKeyboard(code: string, restart = false, deps: ReadDeps
   try {
     let bytes;
     try {
-      bytes = await (deps.firmware ?? currentCorneFirmware)();
+      bytes = await (deps.firmware ?? currentCorneFirmware)({
+        signal: deps.signal,
+        progress: percent => deps.progress?.({ state: "reading", percent }),
+      });
     } catch {
       throw new UsageError("Cannot read the KEEBART drive. Connect only the left half and open its drive in your file manager.");
     }
+    if (deps.signal?.aborted) throw new UsageError("Read cancelled.");
     if (bytes) {
+      deps.progress?.({ state: "checking" });
       const board = showBoard(boardId).definition;
       try {
         const layout = await readCorne(bytes, code, board);

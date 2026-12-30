@@ -9,12 +9,12 @@ import { ApiErrorBodySchema } from "../../src/api/http.ts";
 import { AddResponseSchema, DetectResponseSchema, PreviewResponseSchema, PutPreviewResponseSchema, PutResponseSchema } from "../../src/api/keyboards.ts";
 import { detectKeyboards, importLayout, openApp, newConfig } from "../../src/app/index.ts";
 import { unzipSync, strFromU8 } from "fflate";
-import type { SyncEngine } from "../../src/app/sync-engine.ts";
 import { listBoards, setUserBoards } from "../../src/boards/registry.ts";
 import { appConfigsBackend } from "../../src/cli/configs-backend.ts";
 import { appKeyboardsBackend } from "../../src/cli/keyboards-backend.ts";
 import type { UsbDevice } from "../../src/firmware/toolchain/usb.ts";
 import { handleConfigRoute } from "../../src/server/config-routes.ts";
+import { KeyboardsError, type KeyboardsBackend } from "../../src/server/keyboards-backend.ts";
 import { handleKeyboardRoute } from "../../src/server/keyboard-routes.ts";
 import { CORNE_LAYOUT_FIXTURE } from "../helpers/derive-sources.ts";
 import { tempDir } from "../helpers/tmp.ts";
@@ -32,13 +32,17 @@ const tree = async (url: string): Promise<string> => {
 const servers: Array<{ stop: (force?: boolean) => void }> = [];
 afterAll(() => servers.forEach((s) => s.stop(true)));
 
-async function serve(opts: { hideCommittedCorne?: boolean; fetchText?: (url: string) => Promise<string>; cacheDir?: string } = {}) {
+async function serve(opts: { read?: NonNullable<KeyboardsBackend["read"]>; hideCommittedCorne?: boolean; fetchText?: (url: string) => Promise<string>; cacheDir?: string } = {}) {
   const app = openApp({ dataDir: tempDir() });
   const boards = opts.hideCommittedCorne === false ? listBoards() : listBoards().filter((b) => b.definition.id !== "foostan/corne");
   const found = await detectKeyboards({ usb: async () => [corne], boards });
   // The engine's side of it: what its last read saw. The routes never read USB themselves.
-  const engine = { newKeyboards: () => found, notifyApplied: () => {} } as unknown as SyncEngine;
+  const engine = {
+    newKeyboards: () => found, notifyApplied: () => {}, views: () => [],
+    useConfig: async () => { throw new Error("Unexpected config switch"); },
+  };
   const keyboards = appKeyboardsBackend(app, engine, { fetchText: opts.fetchText ?? tree, cacheDir: opts.cacheDir ?? tempDir(), boards });
+  if (opts.read) keyboards.read = opts.read;
   const configs = appConfigsBackend(app, engine);
   const server = Bun.serve({
     hostname: "127.0.0.1", port: 0,
@@ -63,6 +67,21 @@ describe("the guard", () => {
     expect((await call(path)).status).toBe(405);
     expect((await post(path, { code: body.code })).status).toBe(400);
     expect((await post(path, { ...body, path: "CURRENT.UF2" })).status).toBe(400);
+  });
+
+  test("the read stream reports byte progress and failures without returning firmware", async () => {
+    const { call } = await serve({ read: async (_, _signal, progress) => {
+      progress?.({ state: "reading", percent: 37 });
+      progress?.({ state: "checking" });
+      throw new KeyboardsError(400, "usage", "Unsupported layout");
+    } });
+    const response = await call("/api/keyboards/read", {
+      method: "POST", headers: { accept: "text/event-stream" },
+      body: JSON.stringify({ code: "123456ABCDEF", restart: false }),
+    });
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const frames = (await response.text()).trim().split("\n\n").map(frame => JSON.parse(frame.slice(6)));
+    expect(frames).toEqual([{ state: "reading", percent: 37 }, { state: "checking" }, { state: "failed", message: "Unsupported layout" }]);
   });
 
   test("collection writes are authenticated and schema-checked; a contribution contains only board files", async () => {

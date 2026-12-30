@@ -71,7 +71,9 @@ test("a Corne read survives the bootloader disconnect and can be cancelled", asy
   await press("Read layout from keyboard");
   await page.render(welcome([]));
   expect(document.body.textContent).toContain("Press reset twice on the left half");
+  expect(document.querySelector('[role="progressbar"]')?.hasAttribute("aria-valuenow")).toBe(false);
   await press("Cancel read");
+  expect(document.querySelector('[role="progressbar"]')).toBeNull();
   expect(document.body.textContent).not.toContain("Waiting for");
   await page.render(welcome([marked]));
   expect(document.body.textContent).toContain("Read layout from keyboard");
@@ -90,6 +92,22 @@ test("a read previews the config before saving and hides the read action for the
   expect(document.body.textContent).toContain("Save layout");
   expect(document.body.textContent).toContain("46 keys per layer");
   expect(document.body.textContent).not.toContain("Import a layout");
+});
+
+test("step one resumes the saved selection or starts another layout for the same board", async () => {
+  answerReads({ "/api/keyboards/collection": { keyboards: [] } });
+  const resumed: string[] = [];
+  const marked = { ...left, buildKey: "123456ABCDEF", device: { ...left.device, serial: "keyloom/123456ABCDEF-L" } };
+  await mount(<KeyboardWelcome token="t" choices={[corne]} sync={{ newKeyboards: [], setupBoards: [marked], live: true }}
+    sources={[{ id: "home", name: "Home", boardId: corne.id, boardName: corne.name, note: null }]}
+    guide={{ id: "home", resume: id => resumed.push(id) }} onMade={() => {}} onManage={() => {}} />);
+  expect(document.body.textContent).toContain("Corne Choc Pro BT · Home · Selected");
+  expect(document.body.textContent).not.toContain("Read layout from keyboard");
+  await press("Continue");
+  expect(resumed).toEqual(["home"]);
+  await act(async () => document.querySelector<HTMLButtonElement>(".onboarding-catalogue button")?.click());
+  expect(document.body.textContent).toContain("Import a layout");
+  expect(document.body.textContent).toContain("Read layout from keyboard");
 });
 
 test("a live build offers the exact layout from the original computer without showing the device serial", async () => {

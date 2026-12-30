@@ -4151,3 +4151,9 @@ The USB build code identifies the firmware. The left half also exposes the compi
 The reader targets the Keebart recipe and its pinned ZMK 0.3.0 structures. It checks the UF2 blocks, bounds the live application by the initialised data region and checks both copies of the build marker. A previous firmware image can leave a second keymap beyond that region. The reader follows references inside the live image and rebuilds supported behaviours through the ZMK importer. An unknown binding, ambiguous combo table or failed validation stops the read. The app keeps the firmware bytes in memory and returns only the layout.
 
 The [hardware and browser checks](../research/ui-audit/corne-read/README.md) cover the limits. The right half carries its own colours. Firmware settings, edit history and unused definitions are outside the recovery. Export by code remains available for an exact copy of a saved revision.
+
+### D-758. Setup keeps the first choice available (2026-12-30)
+
+This amends D-750. Steps two and three show the keyboard and saved layout. Returning to step one lets the user continue with a saved layout or choose another. The picker uses the sync engine’s latest USB reading even when the keyboard already has a config. This avoids a second USB scan and keeps configured keyboards out of unsolicited setup prompts.
+
+The Corne read reports the percentage of firmware bytes received. Waiting for the drive and validating the result take an unknown time, so the progress bar shows activity without a percentage during those steps.

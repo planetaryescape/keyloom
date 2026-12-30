@@ -4,7 +4,7 @@ import type { z } from "zod";
 import type { ApiErrorBody } from "../api/http.ts";
 import {
   AddRequestSchema, AddResponseSchema, DetectResponseSchema, LocalFileAddRequestSchema, LocalFilePreviewRequestSchema, LocalFilePreviewResponseSchema, PreviewRequestSchema, PreviewResponseSchema, PutPreviewResponseSchema, PutRequestSchema, PutResponseSchema,
-  KeyboardReadRequestSchema, KeyboardReadResponseSchema, CollectionResponseSchema, CollectionActionSchema, CollectionKeyboardSchema,
+  KeyboardReadEventSchema, type KeyboardReadRequest, KeyboardReadRequestSchema, KeyboardReadResponseSchema, CollectionResponseSchema, CollectionActionSchema, CollectionKeyboardSchema,
 } from "../api/keyboards.ts";
 import { zipSync, strToU8 } from "fflate";
 import { checkToken } from "./guard.ts";
@@ -52,6 +52,24 @@ async function readBody<T>(request: Request, schema: z.ZodType<T>, maxBytes: num
   return parsed.data;
 }
 
+function streamRead(read: NonNullable<KeyboardsBackend["read"]>, body: KeyboardReadRequest, signal: AbortSignal) {
+  const encoder = new TextEncoder();
+  const cancel = new AbortController();
+  const combined = AbortSignal.any([signal, cancel.signal]);
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const send = (event: z.infer<typeof KeyboardReadEventSchema>) => {
+        if (!combined.aborted) controller.enqueue(encoder.encode("data: " + JSON.stringify(KeyboardReadEventSchema.parse(event)) + "\n\n"));
+      };
+      void read(body, combined, send).then(send).catch(error => {
+        send({ state: "failed", message: error instanceof KeyboardsError ? error.message : "Keyloom could not read the Corne." });
+      }).finally(() => { if (!cancel.signal.aborted) controller.close(); });
+    },
+    cancel() { cancel.abort(); },
+  });
+  return new Response(stream, { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } });
+}
+
 /** Null when the request is not a keyboards route, so startServer carries on with its own. */
 export async function handleKeyboardRoute(request: Request, pathname: string, backend: KeyboardsBackend, token: string): Promise<Response | null> {
   if (!pathname.startsWith("/api/keyboards")) return null;
@@ -66,6 +84,7 @@ export async function handleKeyboardRoute(request: Request, pathname: string, ba
       const body = await readBody(request, KeyboardReadRequestSchema);
       if (body instanceof Response) return body;
       if (request.signal.aborted) return errorResponse(400, "cancelled", "Read cancelled.");
+      if (request.headers.get("accept") === "text/event-stream") return streamRead(backend.read, body, request.signal);
       return Response.json(KeyboardReadResponseSchema.parse(await backend.read(body, request.signal)), { headers: { "cache-control": "no-store" } });
     }
     if (route.action === "collection") {

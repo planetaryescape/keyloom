@@ -28,9 +28,9 @@ async function translate<T>(fn: () => Promise<T> | T): Promise<T> {
 const defined = <T extends Record<string, unknown>>(o: T): { [K in keyof T]: Exclude<T[K], undefined> } =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as { [K in keyof T]: Exclude<T[K], undefined> };
 
-export function appKeyboardsBackend(app: App, engine: SyncEngine, deps: AddDeps = {}): KeyboardsBackend {
+export function appKeyboardsBackend(app: App, engine: Pick<SyncEngine, "newKeyboards" | "notifyApplied">, deps: AddDeps = {}): KeyboardsBackend {
   return {
-    read: ({ code, restart }, signal) => translate(() => readKeyboard(code, restart, { signal })),
+    read: ({ code, restart }, signal, progress) => translate(() => readKeyboard(code, restart, { signal, progress })),
     collection: () => translate(() => listKeyboardCollection(app)),
     remove: (board) => translate(() => { const result = removeKeyboard(app, board); engine.notifyApplied(); return result; }),
     restore: (board) => translate(() => { const result = restoreKeyboard(app, board); engine.notifyApplied(); return result; }),

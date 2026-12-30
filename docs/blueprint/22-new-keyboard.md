@@ -2,6 +2,8 @@
 
 Source update, 2026-12-30 (D-757). [Read layout from keyboard](../research/ui-audit/corne-read/README.md) appears first when a single Keebart Corne Choc Pro BT left half reports a keyloom build and the connected halves agree. The card stays open while the boot drive replaces the USB keyboard. The user reviews the layer names and counts before saving a separate config. The original computer is optional for supported builds.
 
+Steps two and three show the selected board and layout. **Change** or the completed first step returns to the keyboard picker. Previously saved layouts remain available. **More → Keyboards → Review setup** reopens the guide. Only the macOS desktop app shows the menu bar tip. The sync view includes connected devices for configured boards in `setupDevices`. It omits chip IDs and candidate lists. The picker uses these devices only when revisiting setup.
+
 Source update, 2026-12-30. When keyloom recognises a USB keyboard without a local config, setup shows “Connected via USB”. After “Not now”, the [keyboard list](../research/ui-audit/connected-keyboard/README.md) still marks the model as connected. Select it to reopen setup.
 
 A known keyboard can already be running a layout that another computer built. [Setup shows its build code](../research/ui-audit/layout-transfer/README.md) only when the live USB readings for that board agree. A missing or conflicting code tells us nothing about whether the keyboard has a layout. On the original computer, **More → Keyboards → Export by code** retrieves the [matching revision](10-cli.md#export-a-layout-and-import-it-as-a-new-config). Each import card accepts the portable JSON file alongside its usual formats.
@@ -36,6 +38,8 @@ The authenticated HTTP routes use the normal `x-keyloom-token` header:
 | `POST /api/keyboards/contribute` | Same | ZIP download |
 
 To read a supported Keebart Corne, send its 12-character build code. Set `restart` to `true` only when the user chooses to pause typing. Use `false` for every subsequent check. If the state is `manual`, ask the user to press reset twice on the left half. When `ready` arrives, show the preview and ask the user to press reset once to resume typing. A mismatched or unsupported image returns 400. The route never saves a layout or writes firmware.
+
+With `Accept: text/event-stream`, the read route sends `reading` events with a percentage of firmware bytes read, then `checking` before validation. The last event contains the normal result or `{ state: "failed", message: string }`. The UI cancels an unfinished request after 90 seconds. A cancelled read never requests a second restart.
 
 The collection row has `boardId`, `name`, nullable `removedAt` and `layoutId`, `configCount`, `paused` and `modelled`. POST bodies require JSON and reject extra fields. Malformed JSON, schema failures and busy operations return 400; wrong content types return 415 and oversized bodies return 413. An unknown collection board returns 404, and a missing or wrong token returns 401. Export can also package a known catalogue board without configs. Neither removal, restore nor export writes to a keyboard.
 

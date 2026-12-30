@@ -33,10 +33,12 @@ export function markOnboardingDone(storage?: Pick<Storage, "setItem"> | null): v
   }
 }
 
-export function OnboardingFinish({ token, boardId, boardName, firmware, sync, onDone }: {
+export function OnboardingFinish({ token, boardId, boardName, layoutName, firmware, sync, onBack, onDone }: {
   token: string;
   boardId: string;
   boardName: string;
+  layoutName: string;
+  onBack: () => void;
   firmware: BoardChoice["firmware"];
   sync: SyncApi;
   onDone: () => void;
@@ -46,7 +48,7 @@ export function OnboardingFinish({ token, boardId, boardName, firmware, sync, on
   const [startingDocker, setStartingDocker] = useState(false);
   const [dockerMessage, setDockerMessage] = useState<string | null>(null);
   const provider = useProviderStatus(token);
-  const desktop = inDesktopApp();
+  const mac = /^Mac/i.test(globalThis.navigator?.platform ?? "");
   const active = provider.status?.active;
   const modelReady = active != null && provider.status?.providers.some((p) => p.id === active.provider && p.ready) === true;
   const [choosing, setChoosing] = useState(false);
@@ -88,18 +90,22 @@ export function OnboardingFinish({ token, boardId, boardName, firmware, sync, on
 
   return (
     <div className="onboarding-finish-wrap">
-      <OnboardingSteps current={step} />
+      <OnboardingSteps current={step} onBack={(target) => target === 1 ? onBack() : setStep(2)} />
+      <div className="onboarding-selection">
+        <span><b>{boardName}</b> · {layoutName}</span>
+        <button className="sheet-action" type="button" onClick={onBack}>Change</button>
+      </div>
       <section className="onboarding-finish-card" aria-label={step === 2 ? "Ready your setup" : "Connect a model"}>
         {step === 2 ? (
           <>
             <header className="onboarding-finish-head">
               <div>
                 <p className="onboarding-finish-eyebrow"><Wrench size={13} aria-hidden="true" />Step 2 of 3</p>
-                <h1>Ready your {boardName}</h1>
+                <h1>Ready your setup</h1>
                 <p className="onboarding-finish-lead">
                   {firmware === "kanata"
                     ? "Your layout is ready to edit. Finish these macOS steps when you want your MacBook keyboard to run it."
-                    : "Your layout is ready to edit. Firmware builds use Docker; you can set it up now or do it later when you flash."}
+                    : "You can edit your layout now. You only need Docker to build firmware."}
                 </p>
               </div>
             </header>
@@ -120,7 +126,7 @@ export function OnboardingFinish({ token, boardId, boardName, firmware, sync, on
                 <div className="onboarding-status-row">
                   <CircleCheck size={16} className="onboarding-status-ok" aria-hidden="true" />
                   <div className="onboarding-status-body">
-                    <p>Docker is running ({docker.engine}).</p>
+                    <p>{docker.engine} is running.</p>
                     <p>keyloom can build firmware for your {boardName} right away.</p>
                   </div>
                 </div>
@@ -143,7 +149,7 @@ export function OnboardingFinish({ token, boardId, boardName, firmware, sync, on
               )}
             </div>
 
-            {desktop ? (
+            {mac && inDesktopApp() ? (
               <div className="onboarding-desktop-tip">
                 <Terminal size={15} aria-hidden="true" />
                 <span>In the macOS menu bar, choose Install command-line tool to link the keyloom terminal command to this app.</span>
@@ -151,8 +157,9 @@ export function OnboardingFinish({ token, boardId, boardName, firmware, sync, on
             ) : null}
 
             <footer className="onboarding-finish-foot">
-              <button type="button" className="sheet-action" onClick={finish}>Skip to editor</button>
+              <button type="button" className="sheet-action" onClick={onBack}><ArrowLeft size={14} aria-hidden="true" />Back</button>
               <div className="onboarding-finish-foot-actions">
+                <button type="button" className="sheet-action" onClick={finish}>Skip to editor</button>
                 <button type="button" className="bar-apply" onClick={() => setStep(3)}>
                   Continue to model setup
                   <ArrowRight size={14} aria-hidden="true" />
@@ -180,7 +187,7 @@ export function OnboardingFinish({ token, boardId, boardName, firmware, sync, on
                       <CircleCheck size={16} className="onboarding-status-ok" aria-hidden="true" />
                       <div className="onboarding-status-body">
                         <p>Model ready: {active.provider} ({active.model}).</p>
-                        <p>Press ⌘K anywhere in the editor to ask for layout changes, or switch models in Settings.</p>
+                        <p>Press {mac ? "⌘K" : "Ctrl+K"} anywhere in the editor to ask for layout changes, or switch models in Settings.</p>
                       </div>
                     </div>
                   ) : null}

@@ -1,16 +1,32 @@
 import { useEffect, useRef, useState } from "react";
-import { KeyboardReadResponseSchema } from "../../api/keyboards.ts";
+import type { KeyboardReadProgress } from "../../api/keyboards.ts";
 import type { Layout } from "../../layout/schema.ts";
-import { request } from "../api-write.ts";
+import { readKeyboard } from "./api-keyboards.ts";
 import { IMPORTED_UNREADABLE, uploadLayout } from "../import/api-import.ts";
 import { ApiError } from "../api.ts";
 import type { NewKeyboard } from "./useNewKeyboard.ts";
 
 type State = "idle" | "waiting" | "manual" | "failed" | "saving" | "saved" | "preview";
 
+function ReadProgress({ progress, manual }: { progress: KeyboardReadProgress | null; manual: boolean }) {
+  const label = progress?.state === "checking" ? "Checking the layout…" : progress ? "Reading the layout…" : "Waiting for the Corne’s USB drive…";
+  const percent = progress?.state === "reading" ? progress.percent : undefined;
+  return <>
+    {manual && !progress ? <>
+      <h3>Press reset twice on the left half</h3>
+      <p>Quickly press the button on the underside twice. Keep the USB cable connected.</p>
+    </> : null}
+    <div className="nb-read-status"><span>{label}</span><b>{percent === undefined ? null : percent + "%"}</b></div>
+    <div className="progress" role="progressbar" aria-label={label} aria-valuenow={percent}>
+      <span style={percent === undefined ? undefined : { width: percent + "%", animation: "none" }} />
+    </div>
+  </>;
+}
+
 export function ReadCorne({ flow, code, onMade }: { flow: NewKeyboard; code: string; onMade: (id: string) => void }) {
   const [state, setState] = useState<State>("idle");
   const [layout, setLayout] = useState<Layout | null>(null);
+  const [progress, setProgress] = useState<KeyboardReadProgress | null>(null);
   const [problem, setProblem] = useState("");
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
@@ -22,11 +38,18 @@ export function ReadCorne({ flow, code, onMade }: { flow: NewKeyboard; code: str
     active.current = controller;
     flow.readFromKeyboard(code);
     setState("waiting");
+    setProgress(null);
     setProblem("");
+    const deadline = setTimeout(() => {
+      if (controller.signal.aborted) return;
+      controller.abort();
+      setProblem("Keyloom could not finish reading the Corne in 90 seconds. Check the USB cable and try again.");
+      setState("failed");
+    }, 90000);
     const start = Date.now();
     try {
       while (!controller.signal.aborted) {
-        const result = await request("POST", "/api/keyboards/read", flow.token, KeyboardReadResponseSchema, controller.signal, { code, restart });
+        const result = await readKeyboard(flow.token, { code, restart }, controller.signal, setProgress);
         if (controller.signal.aborted) return;
         restart = false;
         if (result.state === "ready") {
@@ -35,13 +58,14 @@ export function ReadCorne({ flow, code, onMade }: { flow: NewKeyboard; code: str
           return;
         }
         if (result.state === "manual" || Date.now() - start > 6500) setState("manual");
-        if (Date.now() - start > 90000) throw new Error("Keyloom did not find the KEEBART drive. Check the USB cable and try again.");
         await new Promise(resolve => setTimeout(resolve, 1000));
       }
     } catch (err) {
       if (controller.signal.aborted) return;
       setProblem(err instanceof Error ? err.message : "Keyloom lost the connection to the Corne.");
       setState("failed");
+    } finally {
+      clearTimeout(deadline);
     }
   }
 
@@ -66,15 +90,11 @@ export function ReadCorne({ flow, code, onMade }: { flow: NewKeyboard; code: str
   const waiting = state === "waiting" || state === "manual";
   const resumed = flow.setupWaiting.some(k => k.buildKey === code && k.device.serial?.startsWith("keyloom/" + code + "-L"));
   return <div className="nb-transfer" aria-live="polite">
-    {state === "waiting" ? <h3>Waiting for the Corne’s USB drive…</h3> : null}
-    {state === "manual" ? <>
-      <h3>Press reset twice on the left half</h3>
-      <p>Keep the USB cable connected. Quickly press the button on the underside twice. Keyloom will read the drive when it appears.</p>
-    </> : null}
+    {waiting ? <ReadProgress progress={progress} manual={state === "manual"} /> : null}
     {layout ? <>
       <h3>{layout.layers.length} {layout.layers.length === 1 ? "layer" : "layers"} · {layout.layers[0]?.bindings.length} keys per layer · {layout.combos.length} {layout.combos.length === 1 ? "combo" : "combos"}</h3>
       <p>{layout.layers.map(layer => layer.name).join(" · ")}</p>
-      <p>This copy includes both halves’ keys. It leaves out the right half’s colours, firmware settings and edit history. Review it before flashing.</p>
+      <p>This copy includes both halves’ keys. It leaves out the right half’s colours, firmware settings, unused definitions and edit history. Review it before flashing.</p>
     </> : null}
     {problem ? <p role="alert">{problem}</p> : null}
     {waiting || !resumed ? <p><b>{waiting ? "If you cancel while typing is paused, press reset once to resume." : "Press reset once on the left half to resume typing."}</b></p> : null}

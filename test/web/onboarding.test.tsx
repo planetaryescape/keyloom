@@ -24,7 +24,7 @@ describe("onboarding state", () => {
   });
 
   test("renders three-step indicator with current step marked", () => {
-    const html = renderToStaticMarkup(<OnboardingSteps current={2} />);
+    const html = renderToStaticMarkup(<OnboardingSteps current={2} onBack={() => {}} />);
     expect(html).toContain("Choose your keyboard");
     expect(html).toContain("Ready your setup");
     expect(html).toContain("Connect a model");
@@ -81,6 +81,45 @@ describe("OnboardingFinish", () => {
     }],
   });
 
+  test("the guide shows the selection, returns to step one and reserves the menu bar tip for Mac desktop", async () => {
+    answerReads({
+      "/api/chat/provider": providerResponse(true),
+      "/api/system/docker": { ok: true, version: "1", engine: "Docker", autoStart: false },
+    });
+    const previous = Object.getOwnPropertyDescriptor(navigator, "platform");
+    const choosePlatform = (value: string) => Object.defineProperty(navigator, "platform", { configurable: true, value });
+    let back = 0;
+    const guide = () => <OnboardingFinish token="t" boardId="keebart/corne-choc-pro-bt" boardName="Corne Choc Pro BT"
+      layoutName="Travel" onBack={() => { back++; }} firmware="zmk" sync={fakeSync} onDone={() => {}} />;
+    try {
+      choosePlatform("MacIntel");
+      const page = await mount(guide());
+      expect(document.body.textContent).not.toContain("macOS menu bar");
+      Object.defineProperty(globalThis, "__TAURI_INTERNALS__", { configurable: true, value: {} });
+      await page.render(guide());
+      expect(document.body.textContent).toContain("macOS menu bar");
+      choosePlatform("Linux x86_64");
+      await page.render(guide());
+      expect(document.body.textContent).not.toContain("macOS menu bar");
+      expect(document.body.textContent).toContain("Docker is running.");
+      expect(document.body.textContent).toContain("Corne Choc Pro BT · Travel");
+      await press("Change");
+      await press("Back");
+      await press("Choose your keyboard");
+      await press("Continue to model setup");
+      expect(document.body.textContent).toContain("Ctrl+K");
+      expect(document.body.textContent).toContain("Corne Choc Pro BT · Travel");
+      await press("Choose your keyboard");
+      expect(back).toBe(4);
+      await press("Ready your setup");
+      expect(document.body.textContent).toContain("Step 2 of 3");
+    } finally {
+      Reflect.deleteProperty(globalThis, "__TAURI_INTERNALS__");
+      if (previous) Object.defineProperty(navigator, "platform", previous);
+      else Reflect.deleteProperty(navigator, "platform");
+    }
+  });
+
   test("shows MacBook driver update step inline and advances to model step", async () => {
     answerReads({
       "/api/chat/provider": providerResponse(true),
@@ -90,14 +129,14 @@ describe("OnboardingFinish", () => {
       <OnboardingFinish
         token="t"
         boardId="apple/macbook-ansi"
-        boardName="MacBook"
+        boardName="MacBook" layoutName="Typing" onBack={() => {}}
         firmware="kanata"
         sync={fakeSync}
         onDone={() => { finished = true; }}
       />,
     );
     const text = document.body.textContent ?? "";
-    expect(text).toContain("Ready your MacBook");
+    expect(text).toContain("MacBook · Typing");
     expect(text).toContain("Update driver to 8.9.0");
     await press("Continue to model setup");
     expect(document.body.textContent ?? "").toContain("Connect a model");
@@ -109,7 +148,7 @@ describe("OnboardingFinish", () => {
 
   test("a chosen provider with no key is not called ready, renders the picker, and Skip stays", async () => {
     answerReads({ "/api/chat/provider": providerResponse(false) });
-    await mount(<OnboardingFinish token="t" boardId="apple/macbook-ansi" boardName="MacBook" firmware="kanata" sync={fakeSync} onDone={() => undefined} />);
+    await mount(<OnboardingFinish token="t" boardId="apple/macbook-ansi" boardName="MacBook" layoutName="Typing" onBack={() => {}} firmware="kanata" sync={fakeSync} onDone={() => undefined} />);
     await press("Continue to model setup");
     const text = document.body.textContent ?? "";
     expect(text).not.toContain("Could not check available models");

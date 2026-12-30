@@ -76,7 +76,7 @@ keyloom config new "From backup" --from import --board zsa/moonlander my-moonlan
 
 ## Bring the layout running on your keyboard to another computer
 
-For a Keebart Corne Choc Pro BT, you can [read the keys from the left half](/docs/quickstart/#read-a-keebart-corne-choc-pro-bt) without the computer that built the layout.
+For a Keebart Corne Choc Pro BT, you can [read the keys from the left half](/docs/quickstart/#read-a-keebart-corne-choc-pro-bt) without the computer that built the layout. If you already have a Corne layout here, open **More → Keyboards → Review setup**. Choose **Change** and select the connected Corne.
 
 To transfer the saved revision, run `keyloom keyboard detect` with the keyboard connected over USB. If it shows a build code, use it in place of `123456ABCDEF` on the computer that built the layout.
 
