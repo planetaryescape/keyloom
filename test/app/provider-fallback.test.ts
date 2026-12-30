@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { AgentModel, ModelResult } from "../../src/agent/model.ts";
-import { fallbackAgentModel } from "../../src/app/chat-model.ts";
+import { fakeCodex } from "../helpers/fake-codex.ts";
+import { chooseNextProvider, defaultAgentModel, fallbackAgentModel, providerStatus } from "../../src/app/chat-model.ts";
 import { closeApp, newBlankConfig, openApp, sendMessage, showConversation } from "../../src/app/index.ts";
 import { tempDir } from "../helpers/tmp.ts";
 
@@ -13,10 +14,38 @@ function fakeResult(text: string): ModelResult {
   };
 }
 
-describe("automatic backup AI provider failover", () => {
+describe("a backup provider chosen by the user", () => {
   const req = { system: "s", messages: [], tools: [], maxIterations: 3 };
 
-  test("fails over from usage_limit to the next ready provider and updates provider metadata", async () => {
+  test("a rate limit stays on the chosen server until the user names a backup", async () => {
+    const dir = tempDir();
+    const codex = fakeCodex({ steps: [{ say: "Backup reply" }] });
+    const env = { KEYLOOM_CODEX_BIN: codex.bin, PATH: process.env.PATH };
+    const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => Response.json({}, { status: 429 }) });
+    const primary = { provider: "openai" as const, endpoint: server.url.origin, model: "local" };
+    try {
+      await chooseNextProvider(dir, primary, {}, env);
+      const limited = await defaultAgentModel(dir, {}, env);
+      await expect(limited.run(req)).rejects.toThrow();
+      expect(codex.record()).toBeUndefined();
+      await expect(chooseNextProvider(dir, { ...primary, backup: "openai" }, {}, env)).rejects.toThrow("different");
+      await expect(chooseNextProvider(dir, { ...primary, backup: "anthropic" }, {}, env)).rejects.toThrow("Connect");
+      expect((await chooseNextProvider(dir, { ...primary, backup: "codex" }, {}, env)).backup).toBe("codex");
+      const pinned = await defaultAgentModel(dir, { provider: "openai" }, env);
+      await expect(pinned.run(req)).rejects.toThrow();
+      expect(codex.record()).toBeUndefined();
+      const allowed = await defaultAgentModel(dir, {}, env);
+      await allowed.run({ ...req, messages: [{ role: "user", content: [{ type: "text", text: "Test" }] }] });
+      expect(allowed.provider).toBe("codex");
+      expect(codex.record()).toBeDefined();
+      await chooseNextProvider(dir, primary, {}, env);
+      expect((await providerStatus(dir, {}, env)).backup).toBeUndefined();
+    } finally {
+      server.stop(true);
+    }
+  });
+
+  test("fails over from usage_limit to the selected backup provider and updates provider metadata", async () => {
     const primary: AgentModel = {
       provider: "codex",
       model: "gpt-6.2-sol",
@@ -31,14 +60,9 @@ describe("automatic backup AI provider failover", () => {
       async run() { return fakeResult("from backup"); },
       classifyError() { return null; },
     };
-    const triedSets: string[][] = [];
-    const model = fallbackAgentModel(primary, async (tried) => {
-      triedSets.push([...tried]);
-      return backup;
-    });
+    const model = fallbackAgentModel(primary, async () => backup);
 
     const result = await model.run(req);
-    expect(triedSets).toEqual([["codex"]]);
     expect(model.provider).toBe("anthropic");
     expect(model.model).toBe("claude-sonnet-5-5");
     expect(result.messages[0]?.content[0]).toEqual({ type: "text", text: "from backup" });

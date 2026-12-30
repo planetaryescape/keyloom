@@ -1,11 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { RemapperSetupResponse } from "../../src/api/system-remapper.ts";
 import { FirstEditHint } from "../../src/web/onboarding/FirstEditHint.tsx";
 import { ONBOARDING_DONE_KEY, OnboardingFinish, markOnboardingDone, shouldStartOnboarding } from "../../src/web/onboarding/OnboardingFinish.tsx";
 import { OnboardingSteps } from "../../src/web/onboarding/OnboardingSteps.tsx";
 import type { SyncApi } from "../../src/web/sync/useSync.ts";
-import { answerReads, button, mount, press, setUpDom } from "../helpers/dom.tsx";
+import { act, answerReads, button, mount, press, setUpDom, type } from "../helpers/dom.tsx";
 
 await setUpDom();
 
@@ -140,9 +140,10 @@ describe("OnboardingFinish", () => {
     expect(text).toContain("Update driver to 8.9.0");
     await press("Continue to model setup");
     expect(document.body.textContent ?? "").toContain("Connect a model");
-    expect(document.body.textContent ?? "").toContain("Model ready: anthropic");
+    expect(document.querySelector<HTMLInputElement>(".provider-choice input:checked")?.value).toBe("anthropic");
+    expect(document.querySelector<HTMLInputElement>(".provider-model input")?.value).toBe("claude-sonnet-4-6");
     expect(document.body.textContent ?? "").not.toContain("Could not check available models");
-    await press("Open your keyboard");
+    await press("Save and open");
     expect(finished).toBe(true);
   });
 
@@ -154,9 +155,60 @@ describe("OnboardingFinish", () => {
     expect(text).not.toContain("Could not check available models");
     expect(text).not.toContain("Model ready");
     expect(text).toContain("Anthropic");
-    expect(text).toContain("claude-sonnet-4-6");
+    expect(document.querySelector<HTMLInputElement>(".provider-model input")?.value).toBe("claude-sonnet-4-6");
     expect(button("Change")).toBeDefined();
     expect(button("Skip for now")).toBeDefined();
+  });
+
+  test("an existing ChatGPT login still offers providers, model IDs and an optional backup", async () => {
+    const sample = providerResponse(false).providers[0]!;
+    const codex = { ...sample, id: "codex", ready: true, codexAuth: "chatgpt", defaultModel: "codex-model" };
+    const openai = { ...sample, id: "openai", endpoint: "https://api.openai.com/v1", defaultModel: "hosted" };
+    const status = { ...providerResponse(false), active: { provider: "codex", model: "codex-model", effort: "default" }, providers: [sample, codex, openai] };
+    answerReads({ "/api/chat/provider": status, "/api/chat/provider/models": { models: ["codex-model", "another-model"] } });
+    let finished = false;
+    await mount(<OnboardingFinish token="t" boardId="apple/macbook-ansi" boardName="MacBook" layoutName="Typing" onBack={() => {}} firmware="kanata" sync={fakeSync} onDone={() => { finished = true; }} />);
+    await press("Continue to model setup");
+    expect(document.body.textContent).toContain("ChatGPT via Codex");
+    expect(document.body.textContent).toContain("Signed in");
+    expect(document.body.textContent).toContain("another-model");
+    expect(document.body.textContent).toContain("OpenAI compatible");
+    await act(() => document.querySelector<HTMLInputElement>("input[value=openai]")!.click());
+    await type("input[type=password]", "synthetic-key");
+    await type("input[type=url]", "http://localhost:11434/v1");
+    expect(document.querySelector<HTMLInputElement>("input[type=password]")!.value).toBe("");
+    expect(button("Save and open")?.disabled).toBe(true);
+    const backup = document.querySelector<HTMLSelectElement>("select")!;
+    expect(backup.value).toBe("");
+    await act(() => {
+      backup.value = "codex";
+      backup.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await type(".model-label + input", "my-model");
+    expect(button("Save and open")?.disabled).toBe(false);
+    answerReads({ "/api/chat/provider": { ...status, active: { ...status.active, provider: "openai", model: "my-model" }, providers: [codex, { ...openai, ready: true }] } });
+    const requests = spyOn(globalThis, "fetch");
+    try {
+      await press("Save and open");
+      const sent = requests.mock.calls.filter(([url, init]) => url === "/api/chat/provider" && init?.method === "POST")
+        .map(([, init]) => JSON.parse(String(init?.body)));
+      expect(sent).toEqual([{ provider: "openai", endpoint: "http://localhost:11434/v1", model: "my-model", backup: "codex" }]);
+      expect(finished).toBe(true);
+    } finally {
+      requests.mockRestore();
+    }
+  });
+
+  test("an installed but signed-out Codex offers ChatGPT sign-in and lets someone skip", async () => {
+    const sample = providerResponse(false);
+    const codex = { ...sample.providers[0], id: "codex" };
+    answerReads({ "/api/chat/provider": { ...sample, active: null, providers: [...sample.providers, codex] } });
+    let finished = false;
+    await mount(<OnboardingFinish token="t" boardId="apple/macbook-ansi" boardName="MacBook" layoutName="Typing" onBack={() => {}} firmware="kanata" sync={fakeSync} onDone={() => { finished = true; }} />);
+    await press("Continue to model setup");
+    expect(button("Sign in with ChatGPT")).toBeDefined();
+    await press("Skip for now");
+    expect(finished).toBe(true);
   });
 
   test("FirstEditHint dismisses cleanly on click", async () => {

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { credentials, isKeyShaped, type KeyAccount } from "./credentials.ts";
+import { credentials, hasValidKeyFormat, type KeyAccount } from "./credentials.ts";
 import { CredentialError, UsageError } from "./errors.ts";
 
 export const OPENAI_URL = "https://api.openai.com/v1";
@@ -35,15 +35,20 @@ export async function endpointKey(endpoint: string, env: Record<string, string |
   return key ? { key, source: store.kind } : null;
 }
 
-export async function updateEndpointKey(endpoint: string, key: string | undefined, forget: boolean, env: Record<string, string | undefined>) {
+export function validateEndpointKey(endpoint: string, key: string | undefined, forget: boolean, env: Record<string, string | undefined>) {
   if (!key && !forget) return;
   if (key && forget) throw new UsageError("Choose either Replace or Forget.");
   if (env.KEYLOOM_OPENAI_API_KEY?.trim() && configuredURL(env.KEYLOOM_OPENAI_BASE_URL) === endpoint) {
     throw new CredentialError("key_from_environment", "This endpoint uses KEYLOOM_OPENAI_API_KEY. Change it where keyloom starts.");
   }
+  if (key && !hasValidKeyFormat(key, true)) throw new CredentialError("key_malformed", "Check that you pasted the full API key.");
+}
+
+export async function updateEndpointKey(endpoint: string, key: string | undefined, forget: boolean, env: Record<string, string | undefined>) {
+  if (!key && !forget) return;
+  validateEndpointKey(endpoint, key, forget, env);
   const store = credentials().store;
   if (!store || !await credentials().usableStore()) throw new CredentialError("key_store_unavailable", "No system key store is available. Set KEYLOOM_OPENAI_BASE_URL and KEYLOOM_OPENAI_API_KEY together.");
-  if (key && !isKeyShaped(key, true)) throw new CredentialError("key_malformed", "Check that you pasted the full API key.");
   try {
     if (key) await store.write(account(endpoint), key);
     else await store.remove(account(endpoint));

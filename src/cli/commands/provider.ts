@@ -2,7 +2,7 @@
 // API key in the system key store (D-496).
 import type { Command } from "commander";
 import {
-  KEY_PROVIDERS, PROVIDERS, type ProviderId, type ProviderStatus, chooseNextProvider, forgetProviderKey, isKeyProvider, isProviderId, providerStatus,
+  KEY_PROVIDERS, PROVIDERS, type ProviderId, type ProviderStatus, chooseNextProvider, forgetProviderKey, isKeyProvider, isProviderId, providerModels, providerStatus,
   saveProviderKey, UsageError,
 } from "../../app/index.ts";
 import { SCHEMA_VERSION, columns, print } from "../output.ts";
@@ -11,6 +11,7 @@ import type { CliContext } from "./context.ts";
 const statusJson = (s: ProviderStatus) => ({
   active: s.active && { provider: s.active.provider, model: s.active.model, effort: s.active.effort },
   locked_by: s.lockedBy,
+  backup: s.backup ?? null,
   providers: s.providers.map((p) => ({
     id: p.id,
     ...(p.endpoint ? { endpoint: p.endpoint } : {}),
@@ -40,7 +41,7 @@ function statusTable(s: ProviderStatus): string {
   } else {
     lines.push("No active provider is set up.");
   }
-  lines.push("", "Available providers:");
+  lines.push("Backup provider: " + (s.backup ?? "none"), "", "Available providers:");
   const rows = s.providers.map((p) => [
     p.id,
     p.ready ? "ready" : "needs setup",
@@ -77,21 +78,38 @@ export function registerProviderCommands(program: Command, ctx: CliContext & { q
     });
 
   provider
+    .command("models")
+    .description("list model IDs without saving a choice or sending a message")
+    .argument("<provider>", `the provider to check: ${PROVIDERS.join(", ")}`)
+    .option("--base-url <url>", "OpenAI compatible base URL, including the API version")
+    .option("--key-stdin", "read the key for this request from stdin")
+    .action(async (id: string, opts: { baseUrl?: string; keyStdin?: boolean }) => {
+      if (!isProviderId(id)) throw new UsageError(`unknown provider "${id}"; choose one of ${PROVIDERS.join(", ")}`);
+      if (opts.keyStdin && (id !== "openai" || !opts.baseUrl)) throw new UsageError("Use --key-stdin with openai and an explicit --base-url.");
+      const apiKey = opts.keyStdin ? await readPipedKey(io, id) : undefined;
+      const models = await withApp(app => providerModels(app.dataDir, { provider: id, endpoint: opts.baseUrl, apiKey }));
+      print(io, format(), { json: { models }, ids: models, table: models.join("\n"), rows: models.map(model => ({ schema_version: SCHEMA_VERSION, model })) });
+    });
+
+  provider
     .command("use")
     .description("set the default provider and optional model in config.json")
     .argument("<provider>", `the provider to use: ${PROVIDERS.join(", ")}`)
     .option("--base-url <url>", "OpenAI compatible base URL, including the API version")
     .option("--key-stdin", "save the API key from stdin for this endpoint")
     .option("--forget-key", "forget this endpoint’s saved API key")
+    .option("--backup <provider>", "try only this ready provider on limits or exhausted credits (default: no backup)")
     .option("--model <model>", "optional model ID to configure for this provider")
     .option("--json", "print JSON, whatever the output format")
-    .action(async (providerArg: string, opts: { model?: string; json?: boolean; baseUrl?: string; keyStdin?: boolean; forgetKey?: boolean }) => {
+    .action(async (providerArg: string, opts: { model?: string; backup?: string; json?: boolean; baseUrl?: string; keyStdin?: boolean; forgetKey?: boolean }) => {
       if (!isProviderId(providerArg)) {
         throw new UsageError(`unknown provider "${providerArg}"; choose one of ${PROVIDERS.join(", ")}`);
       }
-      const providerId = providerArg as ProviderId;
+      const backup = opts.backup;
+      if (backup !== undefined && !isProviderId(backup)) throw new UsageError("Choose a backup from " + PROVIDERS.join(", "));
+      const providerId = providerArg;
       const apiKey = opts.keyStdin ? await readPipedKey(io, providerId) : undefined;
-      const status = await withApp((app) => chooseNextProvider(app.dataDir, { provider: providerId, model: opts.model, endpoint: opts.baseUrl, apiKey, forgetKey: opts.forgetKey }));
+      const status = await withApp((app) => chooseNextProvider(app.dataDir, { provider: providerId, backup, model: opts.model, endpoint: opts.baseUrl, apiKey, forgetKey: opts.forgetKey }));
       const fmt = opts.json ? "json" : format();
       print(io, fmt, {
         json: statusJson(status),

@@ -4,7 +4,7 @@ import { checkCodexLogin } from "../agent/codex/login.ts";
 import { type ModelChoice, type ProviderStatus, providerStatus } from "./chat-model.ts";
 import { codexSignIn } from "./codex-signin.ts";
 import { type CredentialOutcome, verifyCredential } from "./credential-check.ts";
-import { KEY_ENV, KEY_NAMES, type KeyProvider, KeyStoreError, credentials, isKeyShaped } from "./credentials.ts";
+import { KEY_ENV, KEY_NAMES, type KeyProvider, KeyStoreError, credentials, hasValidKeyFormat } from "./credentials.ts";
 import { CredentialError } from "./errors.ts";
 
 type Env = Record<string, string | undefined>;
@@ -40,7 +40,7 @@ export async function saveProviderKey(dataDir: string, provider: KeyProvider, pa
       throw new CredentialError("key_from_environment", `${KEY_ENV[provider]} is set where keyloom started, and it outranks a saved key.`);
     }
     const key = pasted.trim();
-    if (!isKeyShaped(key)) throw new CredentialError("key_malformed", `That doesn't look like an ${name} key. Copy the whole key and paste it again.`);
+    if (!hasValidKeyFormat(key)) throw new CredentialError("key_malformed", `That doesn't look like an ${name} key. Copy the whole key and paste it again.`);
     const outcome = await (opts.verify ?? verifyCredential)(provider, { [KEY_ENV[provider]]: key });
     if (outcome.status === "rejected") throw new CredentialError("key_rejected", `${name} refused this key.`);
     checked = outcome.status === "ok";

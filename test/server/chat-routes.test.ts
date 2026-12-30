@@ -107,6 +107,38 @@ describe("chat routes", () => {
     });
   });
 
+  test("model discovery requires a token and JSON, keeps keys on their server and never changes the active model", async () => {
+    const { call } = await serve([], false);
+    const seen: Array<[string, string | null]> = [];
+    const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch(req) {
+      const path = new URL(req.url).pathname;
+      seen.push([path, req.headers.get("authorization")]);
+      if (path === "/redirect/models") return Response.redirect(new URL("/other", req.url).href);
+      if (path === "/bad/models") return Response.json({ error: "fixture-key" }, { status: 401 });
+      return Response.json({ data: [{ id: "local-a" }, { id: "local-b" }, { id: "local-a" }, { id: "" }] });
+    } });
+    try {
+      const path = "/api/chat/provider/models";
+      const query = { provider: "openai", apiKey: "fixture-key", endpoint: server.url.origin + "/v1/" };
+      const post = (body: typeof query) => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      const before = await (await call("/api/chat/provider")).json();
+      expect((await call(path, post(query), null)).status).toBe(401);
+      expect((await call(path, { ...post(query), headers: { "content-type": "text/plain" } })).status).toBe(415);
+      expect((await call(path, post({ ...query, endpoint: "http://example.org" }))).status).toBe(400);
+      expect((await call(path, post({ ...query, provider: "codex" }))).status).toBe(400);
+      expect(await (await call(path, post(query))).json()).toEqual({ models: ["local-a", "local-b"] });
+      for (const dest of ["/bad", "/redirect"]) {
+        const result = await call(path, post({ ...query, endpoint: server.url.origin + dest }));
+        expect(result.status).toBe(400);
+        expect(await result.text()).not.toContain("fixture-key");
+      }
+      expect(seen).toEqual(["/v1/models", "/bad/models", "/redirect/models"].map(p => [p, "Bearer fixture-key"]));
+      expect(await (await call("/api/chat/provider")).json()).toEqual(before);
+    } finally {
+      server.stop(true);
+    }
+  });
+
   test("POST /api/chat/provider needs the token and JSON, and saves the choice for the next conversation", async () => {
     const { call } = await serve([], false);
     const post = (body: unknown, headers: Record<string, string> = { "content-type": "application/json" }) => ({ method: "POST", headers, body: JSON.stringify(body) });
@@ -118,6 +150,8 @@ describe("chat routes", () => {
     expect((await saved.json()).active).toMatchObject({ provider: "anthropic", model: "claude-test" });
     const local = { provider: "openai", model: "fixture", endpoint: "http://localhost:11434/v1" };
     expect((await call("/api/chat/provider", post({ ...local, endpoint: "http://example.org" }))).status).toBe(400);
+    expect((await call("/api/chat/provider", post({ ...local, endpoint: "https://api.openai.com:443/v1/" }))).status).toBe(400);
+    expect((await (await call("/api/chat/provider")).json()).active.provider).toBe("anthropic");
     const response = await call("/api/chat/provider", post(local));
     expect(response.status).toBe(200);
     expect((await response.json()).active).toMatchObject({ provider: local.provider, model: local.model });
