@@ -2,7 +2,7 @@
 // and the engine share one look at USB; previews and adds read the pinned firmware trees as `keyloom keyboard add` does.
 import {
   BoardRefusal, KeyboardAddError, NotFoundError, StaleBaseError, UsageError, ValidationFailedError, addKeyboard, addLocalBoardFile, previewKeyboard, previewLocalBoardFile, previewPut, putConfig, searchKeyboards, type AddDeps, type App,
-  readKeyboard, listKeyboardCollection, removeKeyboard, restoreKeyboard, prepareBoardContribution,
+  type Layout, readKeyboard, saveKeyboardRead, listKeyboardCollection, removeKeyboard, restoreKeyboard, prepareBoardContribution,
 } from "../app/index.ts";
 import type { SyncEngine } from "../app/sync-engine.ts";
 import { KeyboardsError, type KeyboardsBackend } from "../server/keyboards-backend.ts";
@@ -28,9 +28,22 @@ async function translate<T>(fn: () => Promise<T> | T): Promise<T> {
 const defined = <T extends Record<string, unknown>>(o: T): { [K in keyof T]: Exclude<T[K], undefined> } =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as { [K in keyof T]: Exclude<T[K], undefined> };
 
-export function appKeyboardsBackend(app: App, engine: Pick<SyncEngine, "newKeyboards" | "notifyApplied">, deps: AddDeps = {}): KeyboardsBackend {
+export function appKeyboardsBackend(app: App, engine: Pick<SyncEngine, "newKeyboards" | "notifyApplied">, deps: AddDeps = {}, read = readKeyboard): KeyboardsBackend {
+  let preview: { previewId: string; code: string; layout: Layout } | undefined;
   return {
-    read: ({ code, restart }, signal, progress) => translate(() => readKeyboard(code, restart, { signal, progress })),
+    read: ({ code, restart }, signal, progress) => translate(async () => {
+      const result = await read(code, restart, { signal, progress });
+      if (result.state !== "ready") return result;
+      const previewId = crypto.randomUUID();
+      preview = { previewId, code, layout: result.layout };
+      return { ...result, previewId };
+    }),
+    saveRead: ({ previewId, activities }) => translate(() => {
+      if (preview?.previewId !== previewId) throw new UsageError("This preview expired. Read the layout again before saving.");
+      const saved = saveKeyboardRead(app, preview.code, preview.layout, activities);
+      engine.notifyApplied();
+      return saved;
+    }),
     collection: () => translate(() => listKeyboardCollection(app)),
     remove: (board) => translate(() => { const result = removeKeyboard(app, board); engine.notifyApplied(); return result; }),
     restore: (board) => translate(() => { const result = restoreKeyboard(app, board); engine.notifyApplied(); return result; }),

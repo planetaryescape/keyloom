@@ -3,7 +3,7 @@ import { EventSourceParserStream } from "eventsource-parser/stream";
 import { ProposalsResponseSchema } from "../../api/configs.ts";
 import {
   CollectionKeyboardSchema, type CollectionKeyboard,
-  KeyboardReadEventSchema, KeyboardReadResponseSchema, type KeyboardReadProgress, type KeyboardReadRequest, type KeyboardReadResponse,
+  SavedKeyboardReadSchema, type SaveKeyboardRead, KeyboardReadEventSchema, KeyboardReadResponseSchema, type KeyboardReadProgress, type KeyboardReadRequest, type KeyboardReadResponse,
   AddResponseSchema, DetectResponseSchema, LocalFilePreviewResponseSchema, PreviewResponseSchema, PutPreviewResponseSchema, PutResponseSchema, type AddRequest, type AddResponse, type DetectResponse,
   type LocalFileAddRequest, type LocalFilePreviewRequest, type LocalFilePreviewResponse,
   type PreviewRequest, type PreviewResponse, type PutPreviewResponse, type PutRequest, type PutResponse,
@@ -42,6 +42,9 @@ export async function readKeyboard(token: string, body: KeyboardReadRequest, sig
     reader.releaseLock();
   }
 }
+
+export const saveKeyboardRead = (token: string, body: SaveKeyboardRead) =>
+  request("POST", "/api/keyboards/read/save", token, SavedKeyboardReadSchema, undefined, body);
 
 export const searchKeyboards = (token: string, text: string, signal?: AbortSignal): Promise<DetectResponse> =>
   request("GET", `/api/keyboards/detect?search=${encodeURIComponent(text)}`, token, DetectResponseSchema, signal);

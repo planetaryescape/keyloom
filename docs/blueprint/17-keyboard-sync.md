@@ -1,5 +1,7 @@
 # 17: Saving a revision and syncing a keyboard
 
+Source update, 2026-12-30. A Corne read can show `recovered` without a local build. The status describes the saved copy and offers no write. Only the existing verification path can report `in_sync` (D-760).
+
 Source update, 2026-12-20. The saved card shows which keys are waiting. If a write finished but the keyboard has yet to confirm it, **Verify…** opens that write. [See the status checks](../research/ui-audit/key-delivery/README.md) (D-731).
 
 Source update, 2026-12-15. The card and status menu share a pending request. Changed keys show progress only for the matching write (D-723).

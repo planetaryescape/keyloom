@@ -21,6 +21,7 @@ export type SyncActionId = "sync_now" | "flash_keyloom" | "put_on" | "open_relea
 export type SyncAction = { id: SyncActionId; label: string; buildId?: string; pane?: SettingsPaneName; verify?: true };
 
 export interface SyncLine {
+  recovered?: true;
   /** The pill's text. */
   label: string;
   /** The pill's text on a phone, where the header keeps only the state. */
@@ -104,8 +105,20 @@ function openFailedBuild(board: BoardSync): SyncAction & { id: "open_release" } 
 /** The one state of the MacBook keyboard when keyloom isn't running on a Mac (D-673): no steps, because none can finish here. */
 export const NEEDS_MAC: SyncLine = { label: "Needs a Mac", short: "Needs a Mac", detail: "The MacBook keyboard needs keyloom running on a Mac. You can still read and edit its layout on this computer.", tone: "neutral", action: null };
 
+export function otherRead(board: BoardSync | undefined, layoutId: string, revisionId?: string) {
+  return board?.otherReads?.find(read => read.layoutId === layoutId && read.revisionId === revisionId);
+}
+
+function recoveredLine(source: "keyboard" | "import"): SyncLine {
+  return source === "keyboard"
+    ? { recovered: true, label: "Read from keyboard", short: "Recovered", detail: "The keys match the copy Keyloom read from the left half. You can keep typing without flashing.", tone: "neutral", action: null }
+    : { recovered: true, label: "No edits since import", short: "Unedited", detail: "This copy is unchanged. Keyloom did not save the keyboard’s build code with this import.", tone: "neutral", action: null };
+}
+
 /** `selectedLayoutId` is the layout on screen: a keyboard that runs another layout of the same board says so. */
 export function syncLine(board: BoardSync, selectedLayoutId: string | null, revisionId?: string): SyncLine {
+  const read = selectedLayoutId === null ? undefined : otherRead(board, selectedLayoutId, revisionId);
+  if (read) return board.state.kind === "not_connected" ? boardLine(board, null) : recoveredLine(read.source);
   const line = boardLine(board, selectedLayoutId);
   const progress = selectedLayoutId === null ? null : revisionSync(board, selectedLayoutId, revisionId);
   if (progress?.kind !== "checking") return line;
@@ -118,7 +131,7 @@ function boardLine(board: BoardSync, selectedLayoutId: string | null): SyncLine 
   const name = board.boardName;
   const s = board.state;
   const other = selectedLayoutId !== null && selectedLayoutId !== board.layoutId;
-  if (other && (s.kind === "in_sync" || s.kind === "behind")) {
+  if (other && (s.kind === "in_sync" || s.kind === "behind" || s.kind === "recovered")) {
     return {
       label: s.kind === "in_sync" ? `Your ${name} runs “${board.layoutName}”` : `“${board.layoutName}” is selected for your ${name}`,
       short: "Other layout",
@@ -126,6 +139,7 @@ function boardLine(board: BoardSync, selectedLayoutId: string | null): SyncLine 
       tone: "neutral", action: { id: "put_on", label: "Put this layout on it" },
     };
   }
+  if (s.kind === "recovered") return recoveredLine(s.source);
   if (board.remapper === true) return remapperLine(board, name, s);
   switch (s.kind) {
     case "in_sync":
@@ -282,7 +296,7 @@ function kanataRefusal(board: BoardSync): { text: string; way: "setup" | "back" 
   return { text: `${lead} ${back.text}`, way: "back", ...said };
 }
 
-function remapperLine(board: BoardSync, name: string, s: BoardSync["state"]): SyncLine {
+function remapperLine(board: BoardSync, name: string, s: Exclude<BoardSync["state"], { kind: "recovered" }>): SyncLine {
   switch (s.kind) {
     case "in_sync":
       return { label: `On your ${name}`, short: "In sync", detail: "kanata is running the latest change.", tone: "success", action: null };

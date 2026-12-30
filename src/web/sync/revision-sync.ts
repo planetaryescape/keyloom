@@ -26,7 +26,7 @@ export function revisionSync(board: BoardSync | undefined, layoutId: string, rev
     }
     return { kind: "syncing", step: state.step };
   }
-  if (state.kind !== "in_sync" && state.kind !== "behind") return null;
+  if (state.kind !== "in_sync" && state.kind !== "behind" && state.kind !== "recovered") return null;
   if (headRevisionId !== revisionId) return { kind: "checking", detail: "Checking the latest change." };
   return state.kind === "in_sync" ? { kind: "confirmed" } : null;
 }

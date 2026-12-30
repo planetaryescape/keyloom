@@ -133,7 +133,7 @@ import { Toasts, useToasts } from "./shell/Toasts.tsx";
 import { COARSE, NARROW, PHONE, useMediaQuery } from "./shell/useMediaQuery.ts";
 import type { SyncApi } from "./sync/useSync.ts";
 import { type RefusalHandlers, refusalProblem, useSyncToasts } from "./sync/useSyncToasts.ts";
-import { syncLine, undoReachesKanata } from "./sync/words.ts";
+import { otherRead, syncLine, undoReachesKanata } from "./sync/words.ts";
 import { keyIn, keyOn } from "../validation/words.ts";
 
 interface ViewerProps {
@@ -255,7 +255,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   // The status popover hangs off the sync pill. A config that isn't on the keyboard shows EditingStatus in its place (D-315), so there it
   // opens on the keyboard's config, which opens the popover when it arrives.
   const openStatus = () => {
-    if (editingOther && keyboardConfig !== null) switchLayout(keyboardConfig.id, { status: true });
+    if (showPutOn && keyboardConfig !== null) switchLayout(keyboardConfig.id, { status: true });
     else openKeyboardStatus();
   };
   useEffect(() => {
@@ -456,6 +456,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
     ? (configs.live.find((c) => c.onKeyboard) ?? null)
     : { id: boardSync.layoutId, name: boardSync.layoutName };
   const editingOther = keyboardConfig !== null && keyboardConfig.id !== summary.id;
+  const showPutOn = editingOther && !otherRead(boardSync, summary.id, revision.id);
   const verifiedConfig = sync.live && boardSync?.state.kind === "in_sync" && !boardSync.needsMac && (editingOther || synced)
     ? { id: boardSync.layoutId, revisionId: boardSync.headRevisionId }
     : null;
@@ -2027,7 +2028,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
           return false;
         }
         setChatOpen(false);
-        if (editingOther) {
+        if (showPutOn) {
           toasts.show({
             kind: "info",
             message: sync.live ? syncLine(boardSync, null).label : "Reconnecting to keyloom",
@@ -2619,7 +2620,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
           </button>
         )}
         sync={
-          editingOther && keyboardConfig !== null ? (
+          showPutOn && keyboardConfig !== null ? (
             <>
               <EditingStatus verified={verifiedConfig?.id === keyboardConfig.id} name={summary.name} onKeyboard={keyboardConfig.name} boardName={boardDisplayName(board.name)} onPutOn={() => setConfigDialog({ kind: "put-on", target: { id: summary.id, name: summary.name } })} />
               {/* SyncStatus isn't here to host Replace it, which a refused put-on of this config asks for. */}

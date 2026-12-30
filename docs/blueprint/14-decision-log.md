@@ -4163,3 +4163,11 @@ The Corne read reports the percentage of firmware bytes received. Waiting for th
 This amends D-750 and D-694. A login shows that a provider is available. It does not tell us where the user wants to send a layout. Step 3, Settings and chat share the same picker. Codex handles ChatGPT sign-in and lists its built-in models locally. Other providers receive a request for model IDs only when the user asks for the list or checks a key. The user can always type a model ID. See the [setup checks](../research/ui-audit/model-choice/README.md).
 
 This replaces the automatic provider changes in D-739. A new conversation or full review can send layout data to one other provider only if the user chooses it as a backup. The picker shows the destination and model before saving. A missing `agent.backup` means no backup, including after an upgrade. Launch overrides disable the backup. Existing conversations keep the provider that answered the first turn (D-753).
+
+### D-760. Saving a Corne read needs no write (2026-12-30)
+
+This amends D-757. The server keeps the latest preview and saves it by ID. The saved revision records the build code that the reader checked. Reading the same build and layout again reuses an unchanged copy. A renamed copy keeps its name. An edited or archived copy stays intact. Saving a read leaves an existing board selection alone.
+
+The editor shows **Read from keyboard** while the left marker matches and the layout is unchanged. A missing right USB connection alone does not require another write. The read cannot prove a successful flash or enable auto-sync. A conflicting marker or failed sync still needs attention.
+
+Earlier setup saves went through file import. Migration 25 recognises the original import summary and board, but leaves the build code unknown. **No edits since import** describes only the local copy. A later read can link a matching copy to its build. See the [browser checks](../research/ui-audit/corne-read/README.md).

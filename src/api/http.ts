@@ -663,9 +663,10 @@ export type OutcomeAnswer = z.infer<typeof OutcomeAnswerSchema>;
 // kanata_not_running, kanata_foreign, foreign_firmware, busy, unproven, keyboard_removed, kanata_still_running, kanata_unreadable,
 // kanata_not_foreign, kanata_not_seen, disable_failed (kanata didn't take Disable remapping, R7-08); "usage" otherwise.
 //   GET  /api/events                     -> text/event-stream of SyncEvent; the first frame is the current state
-// A state is the same word the CLI prints: in_sync, syncing, behind, needs_hand, not_connected, not_keyloom.
+const ReadSourceSchema = z.enum(["keyboard", "import"]);
 export const SyncStateSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("in_sync") }),
+  z.object({ kind: z.literal("recovered"), source: ReadSourceSchema }),
   z.object({
     kind: z.literal("syncing"),
     step: z.enum(["building", "restarting", "writing", "verifying"]),
@@ -729,6 +730,7 @@ export const BoardSyncSchema = z.object({
   headRevisionId: z.string().min(1),
   otherLayouts: z.number().int().nonnegative(),
   state: SyncStateSchema,
+  otherReads: z.array(z.object({ layoutId: z.string(), revisionId: z.string(), source: ReadSourceSchema })).optional(),
   auto: z.object({
     on: z.boolean(),
     choice: z.boolean().nullable(),

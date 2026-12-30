@@ -1,5 +1,7 @@
 # 02: Layout model
 
+Source update, 2026-12-30. [Migration 25](../../src/persistence/migrations/0025_keyboard_reads.sql) links a recovered revision to the build code read from the keyboard. Earlier setup imports have a null code (D-760).
+
 Source update, 2026-12-20. A hold copy stays readable in 0.93.0 (D-734). For each `copyHold`, save the destination’s resulting `setBinding` with the source slot in `holdFrom`. Reconstruct the operation when reading it. Check the source, destination and both timing profiles before applying a saved proposal to a newer revision.
 
 Source update, 2026-12-20. A tap swap stays readable in 0.90.1 (D-729). The editor and Ask save two consecutive `setBinding` operations in one change set. The first carries `tapSwap: "first"` and the second `tapSwap: "second"`. Readers that know the pair show one exchange. Earlier readers see the two assignments. Both check the same positions and undo the whole change.

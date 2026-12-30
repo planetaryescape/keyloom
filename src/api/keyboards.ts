@@ -28,9 +28,13 @@ export const KeyboardReadProgressSchema = z.union([
 export type KeyboardReadProgress = z.infer<typeof KeyboardReadProgressSchema>;
 export const KeyboardReadResponseSchema = z.union([
   z.object({ state: z.enum(["waiting", "manual"]) }),
-  z.object({ state: z.literal("ready"), layout: LayoutSchema }),
+  z.object({ state: z.literal("ready"), previewId: z.uuid(), layout: LayoutSchema }),
 ]);
 export type KeyboardReadResponse = z.infer<typeof KeyboardReadResponseSchema>;
+export const SaveKeyboardReadSchema = z.strictObject({ previewId: z.uuid(), activities: ReviewActivitiesSchema });
+export type SaveKeyboardRead = z.infer<typeof SaveKeyboardReadSchema>;
+export const SavedKeyboardReadSchema = z.object({ layoutId: z.string().min(1), revisionId: z.string().min(1), name: z.string().min(1) });
+export type SavedKeyboardRead = z.infer<typeof SavedKeyboardReadSchema>;
 export const KeyboardReadEventSchema = z.union([
   KeyboardReadProgressSchema, KeyboardReadResponseSchema, z.object({ state: z.literal("failed"), message: z.string() }),
 ]);

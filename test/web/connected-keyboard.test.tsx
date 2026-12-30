@@ -16,10 +16,10 @@ const left: DetectedKeyboard = {
 };
 const right = { ...left, device: { ...left.device, product: "Corne Choc BT R" } };
 
-function welcome(setupBoards: DetectedKeyboard[], live = true) {
+function welcome(setupBoards: DetectedKeyboard[], live = true, onMade: (id: string) => void = () => {}) {
   return <KeyboardWelcome token="t" sync={{ newKeyboards: [], setupBoards, live }}
     choices={[{ ...corne, id: "foostan/corne", keyCount: 42, name: "Corne", vendor: "foostan" }, corne]}
-    sources={[]} onMade={() => {}} onManage={() => {}} />;
+    sources={[]} onMade={onMade} onManage={() => {}} />;
 }
 
 test("Not now keeps the connected Corne visible and selectable in the catalogue", async () => {
@@ -82,15 +82,20 @@ test("a Corne read survives the bootloader disconnect and can be cancelled", asy
 test("a read previews the config before saving and hides the read action for the wrong half", async () => {
   const marked = { ...left, buildKey: "123456ABCDEF", device: { ...left.device, serial: "keyloom/123456ABCDEF-L:PRIVATE" } };
   const layout = { schemaVersion: 1, boardId: corne.id, firmware: "zmk", layers: [{ id: "base", name: "Everyday", bindings: Array(46).fill({ kind: "none" }) }], combos: [], macros: [], tapDances: [], holdTapProfiles: [], conditionalLayers: [], settings: [], passthrough: [] };
-  answerReads({ "/api/keyboards/collection": { keyboards: [] }, "/api/keyboards/read": { state: "ready", layout } });
+  answerReads({ "/api/keyboards/collection": { keyboards: [] }, "/api/keyboards/read": { state: "ready", previewId: crypto.randomUUID(), layout }, "/api/keyboards/read/save": { layoutId: "home", revisionId: "rev", name: "Recovered Corne" } });
   const page = await mount(welcome([{ ...marked, device: { ...right.device, serial: "keyloom/123456ABCDEF-R" } }]));
   expect(document.body.textContent).not.toContain("Read layout from keyboard");
-  await page.render(welcome([marked]));
+  const saved: string[] = [];
+  await page.render(welcome([marked], true, id => saved.push(id)));
   await press("Read layout from keyboard");
-  await page.render(welcome([]));
+  await page.render(welcome([], true, id => saved.push(id)));
   expect(document.body.textContent).toContain("Everyday");
   expect(document.body.textContent).toContain("Save layout");
   expect(document.body.textContent).toContain("46 keys per layer");
+  expect(document.body.textContent).toContain("Your keyboard stays as it is.");
+  expect(saved).toEqual([]);
+  await press("Save layout");
+  expect(saved).toEqual(["home"]);
   expect(document.body.textContent).not.toContain("Import a layout");
 });
 

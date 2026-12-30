@@ -29,6 +29,7 @@ export function describeSync(v: BoardSyncView): string {
     if (s.kind === "not_keyloom") return `kanata runs a config keyloom didn't write (${s.detail}); keyloom never replaces it by itself`;
   }
   switch (s.kind) {
+    case "recovered": return s.source === "keyboard" ? "read from keyboard, no edits" : "no edits since import";
     case "in_sync": return `on your ${v.boardName}`;
     case "syncing": return `syncing: ${s.step}`;
     case "behind": {
@@ -54,6 +55,7 @@ const boardJson = (v: BoardSyncView) => {
     board_id: v.boardId, board_name: v.boardName, layout_id: v.layoutId, layout_name: v.layoutName, config_id: v.layoutId, config_name: v.layoutName,
     head_revision_id: v.headRevisionId, other_layouts: v.otherLayouts, other_configs: v.otherLayouts,
     state: s.kind,
+    source: s.kind === "recovered" ? s.source : undefined,
     needs_mac: v.needsMac === true,
     step: s.kind === "syncing" ? s.step : null,
     changes: s.kind === "behind" ? s.changes : null,

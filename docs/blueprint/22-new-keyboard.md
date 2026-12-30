@@ -1,6 +1,6 @@
 # 22: A new keyboard: connect it and put my config on it
 
-Source update, 2026-12-30 (D-757). [Read layout from keyboard](../research/ui-audit/corne-read/README.md) appears first when a single Keebart Corne Choc Pro BT left half reports a keyloom build and the connected halves agree. The card stays open while the boot drive replaces the USB keyboard. The user reviews the layer names and counts before saving a separate config. The original computer is optional for supported builds.
+Source update, 2026-12-30 (D-757). [Read layout from keyboard](../research/ui-audit/corne-read/README.md) appears first when a single Keebart Corne Choc Pro BT left half reports a keyloom build and the connected halves agree. The card stays open while the boot drive replaces the USB keyboard. The user reviews the layer names and counts before saving. A repeat read opens the matching unchanged copy (D-760). The original computer is optional for supported builds.
 
 Steps two and three show the selected board and layout. **Change** or the completed first step returns to the keyboard picker. Previously saved layouts remain available. **More → Keyboards → Review setup** reopens the guide. Only the macOS desktop app shows the menu bar tip. The sync view includes connected devices for configured boards in `setupDevices`. It omits chip IDs and candidate lists. The picker uses these devices only when revisiting setup.
 
