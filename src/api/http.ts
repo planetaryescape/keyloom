@@ -711,6 +711,7 @@ export const SyncRunSchema = z.object({
 });
 
 export const BoardSyncSchema = z.object({
+  setupDevices: z.array(DetectedKeyboardSchema).optional(),
   boardId: z.string().min(1),
   boardName: z.string().min(1),
   // A software remapper (the MacBook's keyboard): Apply writes a config and reloads it, with no build or flash (21). Absent on older senders.

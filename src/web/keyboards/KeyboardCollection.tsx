@@ -62,9 +62,10 @@ function ExportByCode({ token }: { token: string }) {
   );
 }
 
-export function KeyboardCollection({ token, choices, active, onChanged, onClose, onAdd, onSetUp, initiallyRemoved = false }: {
+export function KeyboardCollection({ token, choices, active, onChanged, onClose, onAdd, onSetUp, onReviewSetup, initiallyRemoved = false }: {
   token: string; choices: readonly BoardChoice[]; active: string | null; onChanged: (layoutId?: string) => void; onClose: () => void; onAdd: () => void;
   /** Opens the setup card of a keyboard with no config, such as one added and left with Later (R8-06). */
+  onReviewSetup?: (id: string) => void;
   onSetUp?: ((board: { id: string; name: string }) => void) | undefined;
   initiallyRemoved?: boolean;
 }) {
@@ -162,12 +163,14 @@ export function KeyboardCollection({ token, choices, active, onChanged, onClose,
       {matches.map((keyboard) => {
         const choice = choices.find((c) => c.id === keyboard.boardId);
         const wayIn = rowWayIn(keyboard, onSetUp !== undefined);
+        const layoutId = keyboard.layoutId;
         return <section className="collection-keyboard" key={keyboard.boardId} aria-label={keyboard.name}>
           <div className="collection-identity">{choice?.keys ? <Silhouette keys={choice.keys} display={choice.display} width={42} height={24} /> : <KeyboardIcon size={24} aria-hidden="true" />}<div><h3>{keyboard.name}</h3><p>{keyboard.configCount} config{keyboard.configCount === 1 ? "" : "s"}{keyboard.boardId === active ? " · Viewing" : ""}</p>{advanced ? <small>{keyboard.boardId}</small> : null}</div></div>
           <div className="collection-actions">
             {removed ? <button type="button" className="sheet-action" disabled={busy !== null} onClick={() => void change(keyboard, "restore")}>Restore {keyboard.name}</button> : <>
               {wayIn === "open" ? <button type="button" className="sheet-action" onClick={() => { onChanged(keyboard.layoutId ?? undefined); onClose(); }}>Open</button>
                 : wayIn === "set_up" ? <button type="button" className="sheet-action" onClick={() => onSetUp?.({ id: keyboard.boardId, name: keyboard.name })}><Plus size={13} aria-hidden="true" />Set up</button> : null}
+              {onReviewSetup && layoutId !== null ? <button type="button" className="sheet-action" disabled={busy !== null} onClick={() => onReviewSetup(layoutId)}>Review setup</button> : null}
               <button type="button" className="sheet-action" disabled={busy !== null} onClick={() => setConfirm(keyboard.boardId)}>Remove from setup…</button>
             </>}
             {/* A board keyloom already ships has nothing to contribute; one derived from a keyboard on the desk does (D-671). */}

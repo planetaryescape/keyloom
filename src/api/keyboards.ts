@@ -19,6 +19,22 @@ import { CandidateSchema, DetectedKeyboardSchema } from "./detected-keyboards.ts
 
 export { CandidateSchema, DetectedKeyboardSchema, type ApiCandidate, type DetectedKeyboard } from "./detected-keyboards.ts";
 
+export const KeyboardReadRequestSchema = z.strictObject({ code: z.string().regex(/^[0-9A-Z]{12}$/), restart: z.boolean() });
+export type KeyboardReadRequest = z.infer<typeof KeyboardReadRequestSchema>;
+export const KeyboardReadProgressSchema = z.union([
+  z.object({ state: z.literal("reading"), percent: z.number().int().min(0).max(100) }),
+  z.object({ state: z.literal("checking") }),
+]);
+export type KeyboardReadProgress = z.infer<typeof KeyboardReadProgressSchema>;
+export const KeyboardReadResponseSchema = z.union([
+  z.object({ state: z.enum(["waiting", "manual"]) }),
+  z.object({ state: z.literal("ready"), layout: LayoutSchema }),
+]);
+export type KeyboardReadResponse = z.infer<typeof KeyboardReadResponseSchema>;
+export const KeyboardReadEventSchema = z.union([
+  KeyboardReadProgressSchema, KeyboardReadResponseSchema, z.object({ state: z.literal("failed"), message: z.string() }),
+]);
+
 export const DetectResponseSchema = z.object({ keyboards: z.array(DetectedKeyboardSchema), candidates: z.array(CandidateSchema) });
 export type DetectResponse = z.infer<typeof DetectResponseSchema>;
 

@@ -4143,3 +4143,17 @@ Replayed over the 210 `ci` runs before 2026-12-25, this skips `desktop` in 123 a
 On the `keyloom-builder` runner (D-483), `ci.yml`'s `desktop` job builds into `keyloom-desktop-target` in the runner's tool cache, and no longer downloads and unpacks a 491 MB cache from GitHub on every run. In the 210 `ci` runs before 2026-12-25, that cache step took a median 103 s of a 2.2-minute job. Cargo decides what to rebuild, as it does in any checkout.
 
 The job deletes the folder when it passes 10 GiB, and the next run builds from nothing. Hosted runners still use `actions/cache`. Release builds are unchanged and start clean.
+
+### D-757. Setup can read a Keebart Corne without its original computer (2026-12-30)
+
+The USB build code identifies the firmware. The left half also exposes the compiled keymap for both halves through its boot drive. A read interrupts typing, so setup waits for a click before requesting the 1200-baud restart. After that first request, the page only checks for the drive. If the serial port is unavailable, the same card explains the physical reset. Saving a preview uses the existing import path. It creates no build or flash record.
+
+The reader targets the Keebart recipe and its pinned ZMK 0.3.0 structures. It checks the UF2 blocks, bounds the live application by the initialised data region and checks both copies of the build marker. A previous firmware image can leave a second keymap beyond that region. The reader follows references inside the live image and rebuilds supported behaviours through the ZMK importer. An unknown binding, ambiguous combo table or failed validation stops the read. The app keeps the firmware bytes in memory and returns only the layout.
+
+The [hardware and browser checks](../research/ui-audit/corne-read/README.md) cover the limits. The right half carries its own colours. Firmware settings, edit history and unused definitions are outside the recovery. Export by code remains available for an exact copy of a saved revision.
+
+### D-758. Setup keeps the first choice available (2026-12-30)
+
+This amends D-750. Steps two and three show the keyboard and saved layout. Returning to step one lets the user continue with a saved layout or choose another. The picker uses the sync engine’s latest USB reading even when the keyboard already has a config. This avoids a second USB scan and keeps configured keyboards out of unsolicited setup prompts.
+
+The Corne read reports the percentage of firmware bytes received. Waiting for the drive and validating the result take an unknown time, so the progress bar shows activity without a percentage during those steps.

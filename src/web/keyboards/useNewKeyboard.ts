@@ -19,7 +19,7 @@ export type NewBoardStep =
   /** The stage card: what USB said, the candidates, and a search. */
   | { kind: "card"; keyboard: DetectedKeyboard; choice: string | null }
   /** A known board chosen from USB or the catalogue: put a config on it, import one, or start blank. */
-  | { kind: "setup"; keyboard: DetectedKeyboard | null; boardId: string; boardName: string }
+  | { kind: "setup"; reading?: string; keyboard: DetectedKeyboard | null; boardId: string; boardName: string }
   /** The home row, the controller and the QMK layout, with the board drawn. A null layout is the keyboard's default, or keyloom's guess. */
   | { kind: "confirm"; keyboard: DetectedKeyboard | null; candidate: ApiCandidate; homeRow: number | null; controller: string | null; layout: string | null }
   /** The board as keyloom would add it: hands, fingers, the flash. */
@@ -209,7 +209,7 @@ export function useNewKeyboard(token: string, keyboards: readonly DetectedKeyboa
 
   // A bare board that was set up elsewhere, or unplugged, closes its card.
   useEffect(() => {
-    if (step.kind !== "setup" || step.keyboard === null) return;
+    if (step.kind !== "setup" || step.keyboard === null || step.reading) return;
     const boardId = step.boardId;
     if (!knownWithNoConfig.some((k) => k.knownBoard?.id === boardId)) {
       shown.current = new Set([...shown.current].filter((id) => id !== boardId));
@@ -292,6 +292,11 @@ export function useNewKeyboard(token: string, keyboards: readonly DetectedKeyboa
   const candidateOf = (k: DetectedKeyboard, id: string): ApiCandidate | undefined => k.candidates.find((c) => c.id === id) ?? found.find((c) => c.id === id);
 
   return {
+    readFromKeyboard: (code: string | null) => setStep(s => {
+      if (s.kind !== "setup") return s;
+      if (code) return { ...s, reading: code };
+      return { kind: "setup", keyboard: s.keyboard, boardId: s.boardId, boardName: s.boardName };
+    }),
     chooseKnown: (board: { id: string; name: string }) => {
       setProblem(null);
       setStep({ kind: "setup", keyboard: null, boardId: board.id, boardName: board.name });

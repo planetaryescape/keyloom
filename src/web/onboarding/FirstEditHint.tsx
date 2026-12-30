@@ -26,7 +26,7 @@ export function FirstEditHint({ show }: { show: boolean }) {
 
   return (
     <div className="onboarding-hint" role="status">
-      <span>Click any key to change it, or press <kbd>⌘K</kbd> to describe what you want.</span>
+      <span>Click any key to change it, or press <kbd>{/^Mac/i.test(globalThis.navigator?.platform ?? "") ? "⌘K" : "Ctrl+K"}</kbd> to describe what you want.</span>
       <button type="button" className="onboarding-hint-close" onClick={dismiss} aria-label="Dismiss tip">
         <X size={13} aria-hidden="true" />
         Got it

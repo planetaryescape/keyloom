@@ -24,7 +24,7 @@ import {
 } from "../persistence/syncs.ts";
 import type { FlashNote, FlashState } from "../firmware/toolchain/flash-state.ts";
 import { SETUP_REVISION } from "../firmware/kanata/generate.ts";
-import { buildKey } from "../firmware/zmk/handsfree.ts";
+import { buildKey, parseSerial } from "../firmware/zmk/handsfree.ts";
 import { zmkRevision } from "../firmware/zmk/board-config.ts";
 import { showBoard } from "./boards.ts";
 import type { App } from "./context.ts";
@@ -86,6 +86,7 @@ export type SyncAutoView = {
 
 export type BoardSyncView = {
   boardId: string;
+  setupDevices?: DetectedKeyboard[];
   boardName: string;
   /** A software remapper (the MacBook's keyboard): applying writes a config and reloads it, with no build or flash. */
   remapper: boolean;
@@ -573,7 +574,12 @@ export class SyncEngine {
     const state = deriveState(b.facts);
     const bs = getBoardSync(this.app.db, b.boardId);
     const last = b.facts.latestSync;
-    return {
+    const setupDevices = this.detected.filter(k => k.knownBoard?.id === b.boardId).map(k => {
+      const marker = parseSerial(k.device.serial ?? undefined);
+      const serial = marker ? "keyloom/" + marker.key + "-" + marker.half : null;
+      return { ...k, candidates: [], device: { ...k.device, serial } };
+    });
+    const view: BoardSyncView = {
       boardId: b.boardId, boardName: b.boardName, remapper: isRemapper(b.boardId),
       ...(isRemapper(b.boardId) && this.deps.platform !== undefined && this.deps.platform !== "darwin" ? { needsMac: true as const } : {}),
       layoutId: b.layout.id, layoutName: b.layout.name, headRevisionId: b.layout.headRevisionId,
@@ -588,6 +594,8 @@ export class SyncEngine {
       },
       last: last ? this.runView(last) : null,
     };
+    if (setupDevices.length) view.setupDevices = setupDevices;
+    return view;
   }
 
   private publish(facts?: readonly BoardFacts[]): void {

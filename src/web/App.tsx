@@ -205,10 +205,19 @@ export function App({ token }: { token: string }) {
       </div>
     </div>
   );
+  const resumeSetup = (id: string) => {
+    setManaging(false);
+    setImporting(false);
+    setImportHold(false);
+    setAdding(false);
+    setOnWall(false);
+    setSelectedId(id);
+    setOnboardingLayoutId(id);
+  };
   const wrap = (page: ReactNode) => <ServerGoneContext.Provider value={connection}>{banner}{readNotice}{page}{managing ? <KeyboardCollection token={token} choices={boardChoices}
     active={layouts?.find((layout) => layout.id === selectedId)?.boardId ?? null} onChanged={reload} initiallyRemoved={manageRemoved}
     onClose={() => setManaging(false)} onAdd={controls.onAddKeyboard}
-    onSetUp={(board) => { setManaging(false); setImporting(false); setSetupBoard(board); setAdding(true); }} /> : null}</ServerGoneContext.Provider>;
+    onReviewSetup={resumeSetup} onSetUp={(board) => { setManaging(false); setImporting(false); setSetupBoard(board); setAdding(true); }} /> : null}</ServerGoneContext.Provider>;
 
   if (listError !== null && layouts === null) {
     return wrap(
@@ -225,6 +234,7 @@ export function App({ token }: { token: string }) {
     setLayouts(null);
     setView(null);
     setSelectedId(layoutId);
+    if (onboardingLayoutId !== null) setOnboardingLayoutId(layoutId);
     setCarry({ id: layoutId, layerName: null, chatOpen: false, thread: null, review });
     setImporting(false);
     setAdding(false);
@@ -242,14 +252,16 @@ export function App({ token }: { token: string }) {
   if (layouts.length === 0) startedEmpty.current = true;
   else if (!adding && !importHold) startedEmpty.current = false;
   if (layouts.length === 0 || adding || importHold) {
+    const guide = onboardingLayoutId && layouts.some(layout => layout.id === onboardingLayoutId) ? { id: onboardingLayoutId, resume: resumeSetup } : undefined;
     return wrap(
-      <Shell menu={{ ...controls, layouts, selectedId: selectedId ?? "", boardChoices, onSelect: (id) => { setSelectedId(id); setAdding(false); setImportHold(false); }, onImport: openImport }}>
-        <KeyboardWelcome token={token} collectionVersion={attempt} choices={boardChoices.filter((board) => !layouts.some((layout) => layout.boardId === board.id))} boardsRead={boardsRead} boardsFailure={boardsFailure} onRetryBoards={readBoardsAgain} onBoardAdded={readBoardsAgain}
-          setup={setupBoard} onSetupOpened={() => setSetupBoard(null)} sync={sync} sources={layouts.map((layout) => ({ id: layout.id, name: layout.name, boardId: layout.boardId,
+      <Shell menu={{ ...controls, layouts, selectedId: selectedId ?? "", boardChoices, onSelect: (id) => { if (guide) resumeSetup(id); else { setSelectedId(id); setAdding(false); setImportHold(false); } }, onImport: openImport }}>
+        <KeyboardWelcome token={token} collectionVersion={attempt} guide={guide} choices={guide ? boardChoices : boardChoices.filter((board) => !layouts.some((layout) => layout.boardId === board.id))} boardsRead={boardsRead} boardsFailure={boardsFailure} onRetryBoards={readBoardsAgain} onBoardAdded={readBoardsAgain}
+          setup={setupBoard} onSetupOpened={() => setSetupBoard(null)}
+          sync={guide ? { ...sync, setupBoards: [...sync.setupBoards, ...sync.boards.flatMap(board => board.setupDevices ?? [])] } : sync} sources={layouts.map((layout) => ({ id: layout.id, name: layout.name, boardId: layout.boardId,
           boardName: boardChoices.find((b) => b.id === layout.boardId)?.name ?? layout.boardId, note: null }))}
           onImportHold={setImportHold}
           onMade={(id, { proposals = false, review = false } = {}) => {
-            const startGuide = shouldStartOnboarding(startedEmpty.current ? 0 : layouts.length);
+            const startGuide = !!guide || shouldStartOnboarding(startedEmpty.current ? 0 : layouts.length);
             startedEmpty.current = false;
             setAdding(false);
             setImportHold(false);
@@ -275,6 +287,7 @@ export function App({ token }: { token: string }) {
     onSelect: (id: string) => {
       setImporting(false);
       setCarry(null);
+      if (onboardingLayoutId !== null) setOnboardingLayoutId(id);
       setSelectedId(id);
       setOnWall(false);
     },
@@ -328,16 +341,19 @@ export function App({ token }: { token: string }) {
     );
   };
 
-  if (onboardingLayoutId !== null && summary.id === onboardingLayoutId) {
+  if (!importing && onboardingLayoutId !== null && summary.id === onboardingLayoutId) {
     const board = boardChoices.find((choice) => choice.id === summary.boardId);
     const boardName = board?.name.replace(/ keyboard \(ANSI\)$/, "") ?? summary.boardId;
     const firmware = board?.firmware ?? (summary.boardId === "apple/macbook-ansi" ? "kanata" : "qmk");
     return wrap(
       <Shell menu={menu}>
         <OnboardingFinish
+          key={summary.id}
           token={token}
           boardId={summary.boardId}
           boardName={boardName}
+          layoutName={summary.name}
+          onBack={() => setAdding(true)}
           firmware={firmware}
           sync={sync}
           onDone={() => {

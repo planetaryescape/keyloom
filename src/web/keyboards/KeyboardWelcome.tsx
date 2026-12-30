@@ -26,8 +26,9 @@ import { OnboardingSteps } from "../onboarding/OnboardingSteps.tsx";
 import { LocalBoardImport } from "./LocalBoardImport.tsx";
 import "./collection.css";
 
-export function KeyboardWelcome({ token, choices, boardsRead = "ready", boardsFailure = null, onRetryBoards, onBoardAdded, setup = null, onSetupOpened, sync, sources, onMade, onManage, onBack, collectionVersion = 0, cardMemory, onImportHold }: {
+export function KeyboardWelcome({ token, guide, choices, boardsRead = "ready", boardsFailure = null, onRetryBoards, onBoardAdded, setup = null, onSetupOpened, sync, sources, onMade, onManage, onBack, collectionVersion = 0, cardMemory, onImportHold }: {
   token: string; choices: readonly BoardChoice[];
+  guide?: { id: string; resume: (id: string) => void } | undefined;
   /** Where the read of `choices` stands (R6-04): the list says it is reading, or that it couldn't, with Try again. */
   boardsRead?: BoardsRead; onRetryBoards?: () => void;
   /** Why the read of `choices` failed, so its code picks Restart keyloom where a second read fails the same way (R9-05). */
@@ -45,7 +46,7 @@ export function KeyboardWelcome({ token, choices, boardsRead = "ready", boardsFa
   cardMemory?: CardMemory | undefined;
 }) {
   const [importingLocalFile, setImportingLocalFile] = useState(false);
-  const flow = useNewKeyboard(token, sync.newKeyboards, sync.setupBoards, onBoardAdded, { memory: cardMemory, hold: importingLocalFile });
+  const flow = useNewKeyboard(token, sync.newKeyboards, sync.setupBoards, onBoardAdded, { memory: cardMemory, hold: importingLocalFile || !!guide });
   const chooseKnown = flow.chooseKnown;
   // The import screen, at one board's card when it opened from that board's setup (R7-13), or at every card.
   const [importing, setImporting] = useState<{ board: string | null } | null>(null);
@@ -114,8 +115,15 @@ export function KeyboardWelcome({ token, choices, boardsRead = "ready", boardsFa
   // shows, the line sits under it, and its Manage keyboards stands in for the header's on first run, where there is nothing else to manage (R1-17).
   const contribution = <p className="onboarding-contribution">No drawing of your keyboard&rsquo;s case yet? Its keys still show. To share your keyboard with keyloom, <button type="button" className="link-button" onClick={() => onManage()}>Manage keyboards</button> prepares it as a download. <a href={CONTRIBUTION_GUIDE} target="_blank" rel="noopener">The contribution guide</a> says what happens next.</p>;
   return <div className="keyboard-welcome">
-    {sources.length === 0 ? <OnboardingSteps current={1} /> : null}
-    <header><div>{onBack ? <button className="sheet-action" type="button" onClick={onBack}><ArrowLeft size={14} />Back to your keyboard</button> : null}<h1>{sources.length === 0 ? "Your first keyboard" : "Add a keyboard"}</h1><p role="status">{lead}</p></div>{sources.length === 0 ? null : <button type="button" className="sheet-action" onClick={() => onManage()}>Manage keyboards</button>}</header>
+    {sources.length === 0 || guide ? <OnboardingSteps current={1} /> : null}
+    {guide ? <>
+      <header><div><h1>Choose your keyboard</h1><p>Continue with a saved layout or choose a new one below. Your saved layouts stay in your library.</p></div></header>
+      {sources.map(source => <div className="onboarding-selection" key={source.id}>
+        <span><b>{source.boardName}</b> · {source.name}{guide.id === source.id ? " · Selected" : ""}</span>
+        <button className="sheet-action" type="button" onClick={() => guide.resume(source.id)}>Continue</button>
+      </div>)}
+    </> : (
+    <header><div>{onBack ? <button className="sheet-action" type="button" onClick={onBack}><ArrowLeft size={14} />Back to your keyboard</button> : null}<h1>{sources.length === 0 ? "Your first keyboard" : "Add a keyboard"}</h1><p role="status">{lead}</p></div>{sources.length === 0 ? null : <button type="button" className="sheet-action" onClick={() => onManage()}>Manage keyboards</button>}</header>)}
     <div className="onboarding-workbench" data-panel={panel || undefined}>
       <section className="onboarding-stage" aria-label="Keyboard setup">
         {drawn && panel ? <><NewBoardKeyboard board={drawn} display={display} mode={flow.step.kind === "review" ? "review" : flow.step.kind === "put" ? "put" : "confirm"} homeRow={flow.step.kind === "confirm" || flow.step.kind === "review" ? flow.step.homeRow ?? flow.preview?.guessedHomeRow ?? null : null} mapped={flow.putPreview} placed={placed} onPickRow={flow.setHomeRow} half={shownHalf} onSwipe={shownHalf === null ? undefined : (direction) => setHalf(direction === "left" ? "right" : "left")} />{split ? <div className="onboarding-halves"><button type="button" className="sheet-action" aria-pressed={half === "left"} onClick={() => setHalf("left")}>Left</button><button type="button" className="sheet-action" aria-pressed={half === "right"} onClick={() => setHalf("right")}>Right</button></div> : null}</> : null}

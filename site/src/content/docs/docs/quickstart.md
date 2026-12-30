@@ -21,9 +21,26 @@ On your first run, keyloom walks you through three steps: pick or import a keybo
 
 Plug in your keyboard over USB. If keyloom recognises the keyboard and this computer has no config for that model, the setup card says **Connected via USB**. If you chose **Not now**, select the keyboard marked **Connected** to reopen setup.
 
-**Already set up on another computer?** USB can tell keyloom which build is running. To edit it here, you need a copy of the layout.
+Steps 2 and 3 show your keyboard and layout. Choose **Change** to return to step 1. You can continue with a saved layout or choose another. Keyloom keeps both.
 
-1. Copy the build code from setup. If this computer already has a config for that model, run `keyloom keyboard detect` to check for a code.
+### Read a Keebart Corne Choc Pro BT
+
+If the Corne runs a supported keyloom build, connect the left half by USB. You can recover the keys for both halves without the original computer.
+
+If this computer already has a layout for the Corne, open **More → Keyboards → Review setup**. Choose **Change**, then select the connected Corne.
+
+1. Choose **Read layout from keyboard**. Typing pauses while the keyboard restarts.
+2. If prompted, press the reset button under the left half twice in quick succession. Keep the USB cable connected.
+3. Follow the progress bar. When the preview appears, press reset once on the left half to resume typing.
+4. Check the layer names and counts. Choose **Save layout** to keep a local copy.
+
+If you cancel while typing is paused, press reset once on the left half. The read leaves the firmware unchanged. The copy omits the right half’s colours, firmware settings, unused definitions and edit history. Check the layout before you flash it.
+
+### Transfer the exact saved layout
+
+If you still have the computer that built the layout, you can use its saved revision.
+
+1. In setup, expand **Get an exact copy from another computer**. Copy the build code. If this computer already has a config for that model, run `keyloom keyboard detect` to check for a code.
 2. On the computer that built the layout, open **More → Keyboards → Export by code** in keyloom. Enter the code and choose **Download layout**.
 3. Bring the JSON file to this computer. Choose **Import a layout** and drop the file on your keyboard's card.
 

@@ -2,7 +2,7 @@
 // and the engine share one look at USB; previews and adds read the pinned firmware trees as `keyloom keyboard add` does.
 import {
   BoardRefusal, KeyboardAddError, NotFoundError, StaleBaseError, UsageError, ValidationFailedError, addKeyboard, addLocalBoardFile, previewKeyboard, previewLocalBoardFile, previewPut, putConfig, searchKeyboards, type AddDeps, type App,
-  listKeyboardCollection, removeKeyboard, restoreKeyboard, prepareBoardContribution,
+  readKeyboard, listKeyboardCollection, removeKeyboard, restoreKeyboard, prepareBoardContribution,
 } from "../app/index.ts";
 import type { SyncEngine } from "../app/sync-engine.ts";
 import { KeyboardsError, type KeyboardsBackend } from "../server/keyboards-backend.ts";
@@ -28,8 +28,9 @@ async function translate<T>(fn: () => Promise<T> | T): Promise<T> {
 const defined = <T extends Record<string, unknown>>(o: T): { [K in keyof T]: Exclude<T[K], undefined> } =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as { [K in keyof T]: Exclude<T[K], undefined> };
 
-export function appKeyboardsBackend(app: App, engine: SyncEngine, deps: AddDeps = {}): KeyboardsBackend {
+export function appKeyboardsBackend(app: App, engine: Pick<SyncEngine, "newKeyboards" | "notifyApplied">, deps: AddDeps = {}): KeyboardsBackend {
   return {
+    read: ({ code, restart }, signal, progress) => translate(() => readKeyboard(code, restart, { signal, progress })),
     collection: () => translate(() => listKeyboardCollection(app)),
     remove: (board) => translate(() => { const result = removeKeyboard(app, board); engine.notifyApplied(); return result; }),
     restore: (board) => translate(() => { const result = restoreKeyboard(app, board); engine.notifyApplied(); return result; }),

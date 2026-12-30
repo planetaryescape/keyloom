@@ -1,9 +1,10 @@
 import type { AddRequest, AddResponse, DetectResponse, LocalFileAddRequest, LocalFilePreviewRequest, LocalFilePreviewResponse, PreviewRequest, PreviewResponse, PutPreviewResponse, PutRequest, PutResponse } from "../api/keyboards.ts";
-import type { CollectionKeyboard } from "../api/keyboards.ts";
+import type { CollectionKeyboard, KeyboardReadProgress, KeyboardReadRequest, KeyboardReadResponse } from "../api/keyboards.ts";
 
 // The server's new-keyboard interface (22, D-336). Like the other backends, the CLI injects the app-backed implementation, so the server
 // knows nothing about USB, the firmware trees or the database.
 export interface KeyboardsBackend {
+  read?(request: KeyboardReadRequest, signal: AbortSignal, progress?: (event: KeyboardReadProgress) => void): Promise<KeyboardReadResponse>;
   collection?(): Promise<CollectionKeyboard[]>;
   remove?(board: string): Promise<CollectionKeyboard>;
   restore?(board: string): Promise<CollectionKeyboard>;

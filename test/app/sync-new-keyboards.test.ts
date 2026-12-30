@@ -65,8 +65,12 @@ describe("new keyboards on the sync stream", () => {
       status: "known", knownBoard: { id, name }, candidates: [], ambiguous: false, next: "",
     });
     // The world's DB has a config on the Moonlander and none on the Corne.
-    const e = w.engine({}, { ...w.deps, detectedKeyboards: async () => [known("zsa/moonlander", "Moonlander"), known("foostan/corne", "Corne")] });
+    const configured = known("zsa/moonlander", "Moonlander");
+    configured.device.serial = "private-chip-id";
+    const e = w.engine({}, { ...w.deps, detectedKeyboards: async () => [configured, known("foostan/corne", "Corne")] });
     await e.start();
+    const saved = e.views().find(board => board.boardId === "zsa/moonlander");
+    expect(saved?.setupDevices?.[0]?.device).toMatchObject({ product: "Moonlander", serial: null });
     expect(e.setupBoards().map((k) => k.knownBoard?.id)).toEqual(["foostan/corne"]);
     expect(e.newKeyboards()).toEqual([]);
   });

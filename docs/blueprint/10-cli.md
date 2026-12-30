@@ -1,5 +1,7 @@
 # 10: CLI
 
+Source update, 2026-12-30 (D-757). `keyloom keyboard read <code>` previews the left Keebart Corne boot drive. Only `--restart` asks the connected half to enter its bootloader. If the result is `waiting` or `manual`, run the command again without that flag once the drive appears. A `ready` JSON response includes the layout. Press the left reset button once to resume typing. The command saves nothing.
+
 Source update, 2026-12-30. `keyboard detect` reports the build code (`build_key` in JSON) when a known keyboard reports a keyloom build over USB. On the computer that built it, [export that revision](#export-a-layout-and-import-it-as-a-new-config) with `layout export --build`.
 
 Source update, 2026-12-20. Use `copyHold` in `keyloom change check` to preview a hold and its timing on another key. `from` and `to` are slots. `keyloom change show` names both positions and says which tap stays put (D-734).
@@ -225,7 +227,7 @@ One row per option the Settings page offers for the layout's board: `key`, plain
 
 ## Export a layout and import it as a new config
 
-To recover a layout built on another computer, run `keyloom keyboard detect` on the computer with the keyboard attached. On the original computer, replace `123456ABCDEF` with the code it showed.
+To get the exact saved revision from another computer, run `keyloom keyboard detect` on the computer with the keyboard attached. On the original computer, replace `123456ABCDEF` with the code it showed.
 
 ```sh
 keyloom layout export --build 123456ABCDEF --out my-layout.json
