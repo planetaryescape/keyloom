@@ -1,6 +1,8 @@
 # 27: Board review
 
-Source update, 2026-12-21. Local checks also report missing letters and essential keys (D-737), and give three ergonomic hints from estimated letter frequencies: a shortcut that needs one finger twice, pinkies at 22% or more, and same-finger letter pairs at 9% or more (D-738). A full review can move to another ready provider after a limit (D-739).
+Source update, 2026-12-30. A full review stays on the chosen provider unless the user selects a [backup for limits](19-model-providers.md#moving-to-another-provider) (D-759).
+
+Source update, 2026-12-21. Local checks also report missing letters and essential keys (D-737), and give three ergonomic hints from estimated letter frequencies: a shortcut that needs one finger twice, pinkies at 22% or more, and same-finger letter pairs at 9% or more (D-738).
 
 Source update, 2026-12-20. A layer without a direct return key can still have a [two-key way back](#return-to-base-with-two-keys). Ask and Review use the same check (D-733).
 

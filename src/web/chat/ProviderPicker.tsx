@@ -1,17 +1,11 @@
 import { Cpu } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ChatProviderStatus } from "../../api/http.ts";
-import { ApiError } from "../api.ts";
-import { chooseProvider } from "./api-chat.ts";
+import { ProviderForm } from "./ProviderForm.tsx";
 import { ModelSetup } from "./ModelSetup.tsx";
-import { failureReloads, PROVIDER_NAMES, providerName, lockedProvider, setupProviders } from "./setup-words.ts";
+import { PROVIDER_NAMES, providerName } from "./setup-words.ts";
 import type { Pinned } from "./transcript.ts";
-import { FailureNote } from "../shell/UnexpectedWayOut.tsx";
-import { type PageFailure, pageFailure } from "../shell/unexpected.ts";
-
-type Provider = ChatProviderStatus["providers"][number];
-
 
 interface Props {
   token: string;
@@ -29,15 +23,8 @@ interface Props {
 // The choice goes to the data directory's config.json; a conversation already going keeps its own.
 export function ProviderPicker({ token, status, pinned, onChanged, onReload, menuOpened, reading = false }: Props) {
   const [open, setOpen] = useState(false);
-  const [provider, setProvider] = useState<Provider["id"]>("anthropic");
-  const [model, setModel] = useState("");
-  const [endpoint, setEndpoint] = useState("");
-  const [apiKey, setApiKey] = useState("");
-  const [forgetKey, setForgetKey] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<PageFailure | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
-  const id = useId();
   const bar = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLFormElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -45,9 +32,8 @@ export function ProviderPicker({ token, status, pinned, onChanged, onReload, men
   // Opened from the bar's menu: start from what the next conversation would use, each time it opens.
   const outsideOpen = menuOpened?.open ?? false;
   useEffect(() => {
-    if (outsideOpen) start();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [outsideOpen, status === null]);
+    if (outsideOpen) setOpen(true);
+  }, [outsideOpen]);
 
   useLayoutEffect(() => {
     const element = picker.current;
@@ -120,47 +106,7 @@ export function ProviderPicker({ token, status, pinned, onChanged, onReload, men
   if (status === null && pinned === null && menuOpened === undefined) return null;
   const shown = pinned ? { provider: pinned.provider, model: pinned.model } : (status?.active ?? null);
   const current = status?.providers.find((candidate) => candidate.id === shown?.provider);
-  const chosen = status?.providers.find((candidate) => candidate.id === provider);
-
-  function start() {
-    // Starts from what the next conversation would use, so Save without a change is a no-op rather than a surprise.
-    setProvider((status === null ? null : lockedProvider(status)) ?? status?.active?.provider ?? status?.providers[0]?.id ?? "anthropic");
-    setModel(status?.active?.model ?? "");
-    setEndpoint(status?.providers.find(p => p.id === "openai")?.endpoint ?? "");
-    setApiKey("");
-    setForgetKey(false);
-    setProblem(null);
-    setSaved(null);
-    setOpen(true);
-  }
-
-  async function save() {
-    setSaving(true);
-    setProblem(null);
-    try {
-      const typed = model.trim();
-      // The default is not written, so a later change to it applies; only a model BK typed is pinned.
-      const next = await chooseProvider(token, provider === "openai" ? {
-        provider, endpoint: endpoint.trim(), model: typed, ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}), forgetKey,
-      } : { provider, ...(typed === "" || typed === chosen?.defaultModel ? {} : { model: typed }) });
-      onChanged(next);
-      close();
-      setSaved(next.active === null ? null : `Next conversation: ${PROVIDER_NAMES[next.active.provider]}, ${next.active.model}.`);
-    } catch (error) {
-      if (provider === "openai" && error instanceof ApiError && (failureReloads(error.code) || error.code === "key_store_failed")) {
-        setApiKey("");
-        setForgetKey(false);
-        onReload();
-      }
-      setProblem(pageFailure(error, "Couldn't save the choice."));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  const locked = status?.lockedBy ?? null;
   const close = () => {
-    setApiKey("");
     setOpen(false);
     menuOpened?.onClose();
     if (returnFocus.current?.isConnected) returnFocus.current.focus({ preventScroll: true });
@@ -178,7 +124,7 @@ export function ProviderPicker({ token, status, pinned, onChanged, onReload, men
           </>
         )}
         {status === null ? null : (
-          <button type="button" className="link-button provider-change" aria-expanded={open} onClick={() => (open ? setOpen(false) : start())}>
+          <button type="button" className="link-button provider-change" aria-expanded={open} onClick={() => { setSaved(null); setOpen(!open); }}>
             {open ? "Cancel" : shown ? "Change" : "Set up"}
           </button>
         )}
@@ -187,84 +133,18 @@ export function ProviderPicker({ token, status, pinned, onChanged, onReload, men
         <p className="provider-saved" role="status">{pinned === null ? saved : `${saved} This conversation stays on ${PROVIDER_NAMES[pinned.provider]}.`}</p>
       )}
       {!shownOpen ? null : createPortal(
-        <div role="dialog" aria-label="Model for the next conversation">
-        <form
-          ref={picker}
-          className="provider-picker"
-          onKeyDown={(event) => {
-            if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); }
-          }}
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
-        >
-          <div className="provider-picker-content">
-          {status === null ? <ModelSetup token={token} status={null} reading={reading} onChanged={onChanged} onReload={onReload} /> : <>
-          <fieldset disabled={saving || locked !== null}>
-            <legend>Model for the next conversation</legend>
-            {/* A lock leaves one provider that answers, so only it is listed (R2-04); ModelSetup below says why. */}
-            {setupProviders(status).map((candidate) => (
-              <label key={candidate.id} className="provider-choice" data-ready={candidate.ready}>
-                <input
-                  type="radio"
-                  name={`${id}-provider`}
-                  checked={provider === candidate.id}
-                  onChange={() => {
-                    setProvider(candidate.id);
-                    setApiKey("");
-                    setEndpoint(candidate.endpoint ?? "");
-                    setForgetKey(false);
-                    setModel(candidate.id === "openai" ? candidate.defaultModel : candidate.id === status.active?.provider ? status.active.model : "");
-                  }}
-                />
-                <span className="provider-choice-text">
-                  <strong>{providerName(candidate)}</strong>
-                  <span className="muted">{candidate.ready ? candidate.id === "openai" ? "Configured" : "Ready" : candidate.id === "codex" ? candidate.installed ? "Sign in with ChatGPT" : "Install Codex for ChatGPT" : "Needs setup"}</span>
-                </span>
-              </label>
-            ))}
-            {provider === "openai" ? <>
-              <p className="muted">Choose a server you trust. It receives your messages, layout context and tool results.</p>
-              <label className="provider-model">
-                <span>Base URL</span>
-                <input type="url" required value={endpoint} placeholder="http://localhost:11434/v1" spellCheck={false} onChange={event => {
-                  setEndpoint(event.target.value);
-                  setForgetKey(false);
-                  setApiKey("");
-                }} />
-              </label>
-              <label className="provider-model">
-                <span>API key</span>
-                <input type="password" autoComplete="off" disabled={forgetKey || !status.keyStore || (endpoint === chosen?.endpoint && chosen?.credential?.source === "environment")} value={apiKey} onChange={e => setApiKey(e.target.value)}
-                  placeholder={endpoint === chosen?.endpoint && chosen?.credential ? "Using key ending " + chosen.credential.last4 : "Optional for local servers"} />
-              </label>
-              {!status.keyStore ? <p className="muted">For a server that needs a key, set KEYLOOM_OPENAI_BASE_URL and KEYLOOM_OPENAI_API_KEY together.</p> : null}
-              {endpoint === chosen?.endpoint && chosen?.credential && chosen.credential.source !== "environment" ? (
-                <label className="provider-choice"><input type="checkbox" checked={forgetKey} onChange={e => { setForgetKey(e.target.checked); setApiKey(""); }} />Forget this endpoint’s saved key</label>
-              ) : null}
-            </> : null}
-            <label className="provider-model">
-              <span>Model</span>
-              <input required={provider === "openai"} value={model} placeholder={chosen?.defaultModel ?? ""} spellCheck={false} onChange={(event) => setModel(event.target.value)} />
-            </label>
-          </fieldset>
-          {chosen === undefined || chosen.id === "openai" ? null : (
-            // Set it up, or replace or forget its saved key, right here; the choice below then saves a provider that works (D-496).
-            // Under a lock this is the locked provider's setup, with the reason only it is listed.
-            <ModelSetup token={token} status={status} only={[chosen.id]} onChanged={onChanged} onReload={onReload} />
-          )}
-          </>}
-          {/* Save is the Try again; an answer that fails the same way every time adds Restart keyloom (R8-03). */}
-          {problem === null ? null : <FailureNote token={token} failure={problem} className="chat-inline-error" />}
-          </div>
-          <div className="provider-actions">
-            <button type="button" className="button" onClick={close}>{locked === null ? "Cancel" : "Close"}</button>
-            {/* Nothing to choose under a lock, so no choice to save. */}
-            {status !== null && locked === null ? <button type="submit" className="button button-primary" disabled={saving}>Use for new conversations</button> : null}
-          </div>
-        </form>
-        </div>, document.body
+        status === null ? (
+          <form role="dialog" aria-label="Model for the next conversation" ref={picker} className="provider-picker">
+            <ModelSetup token={token} status={null} reading={reading} onChanged={onChanged} onReload={onReload} />
+            <button type="button" className="button" onClick={close}>Close</button>
+          </form>
+        ) : (
+          <ProviderForm token={token} status={status} saving={saving} setSaving={setSaving} onChanged={onChanged} onReload={onReload}
+            panel={{ ref: picker, close, saved: next => {
+              close();
+              setSaved(next.active === null ? null : `Next conversation: ${PROVIDER_NAMES[next.active.provider]}, ${next.active.model}.`);
+            } }} />
+        ), document.body
       )}
     </div>
   );

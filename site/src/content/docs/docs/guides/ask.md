@@ -68,4 +68,4 @@ keyloom change apply <change-set-id>
 
 ## What leaves your computer
 
-Your messages, the layouts and board descriptions it reads, and the decisions you recorded go to the provider you picked. If it reaches a limit, a new conversation can move to another provider you set up, unless you [keep every message on one](/docs/guides/connect-a-model/#keep-every-message-on-one-provider). Typing recordings never go to a model. See [Privacy](/docs/reference/privacy/).
+Your messages, the layouts and board descriptions the model reads, and the decisions you recorded go to your chosen provider. If it reaches a limit, only a [backup you choose](/docs/guides/connect-a-model/#keep-every-message-on-one-provider) can receive a new conversation. Typing recordings never go to a model. See [Privacy](/docs/reference/privacy/).

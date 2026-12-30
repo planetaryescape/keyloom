@@ -1,6 +1,6 @@
 # 19: Model providers
 
-Status: a new conversation or a full board review moves to the next ready provider when the first one is out of credits or over a usage or rate limit (D-739, v0.98.0). See [Moving to another provider](#moving-to-another-provider).
+Status: Step 3 and Settings offer a provider, model and optional backup (D-759). A new chat or full review stays on the chosen provider unless the user [selects a backup](#moving-to-another-provider).
 
 D-698 adds OpenAI-compatible Chat Completions on 2026-12-12. Choose the server, model and optional key in Settings or beside Send. The CLI equivalent is `keyloom provider use openai --base-url URL --model MODEL`. The first request tests the connection. A server must support function calls. The app shows Configured before that first request.
 
@@ -78,7 +78,7 @@ The adapters run different tool loops. They share the same checks for layout cha
 
 For a new chat, the first explicit choice wins. The order is `--provider`, `KEYLOOM_PROVIDER`, then `agent.provider` in the data directory’s `config.json`. Without a choice, keyloom checks Anthropic, OpenRouter and Codex in order. The four provider IDs are `anthropic`, `openrouter`, `codex` and `openai`.
 
-The picker in Settings and beside Send saves the next default. A launch flag or environment override locks that choice. Run `keyloom provider status --json` and inspect `locked_by` if a saved setting appears to have no effect.
+Setup, Settings and the picker beside Send share a form. Setup shows it even when a login is ready. **Skip for now** leaves the default unchanged. A launch flag or environment override locks the choice. Run `keyloom provider status --json` and inspect `locked_by` if a saved setting appears to have no effect.
 
 [Migration 7](../../src/persistence/migrations/0007_conversation_provider.sql) left the model ID empty for earlier conversations. [Migration 24](../../src/persistence/migrations/0024_openai_conversations.sql) preserves those rows. When a chat has no model ID, the [model factory](../../src/app/chat-model.ts) uses the current configured model if the config names the same provider or leaves the provider unset. Otherwise it uses the provider’s default. A change to the configured model can therefore affect the next reply in a legacy chat.
 
@@ -86,9 +86,9 @@ The [config reader](../../src/app/agent-config.ts) keeps `agent.openai.endpoint`
 
 ## Moving to another provider
 
-`defaultAgentModel` wraps the chosen model in `fallbackAgentModel` (D-739). On `usage_limit`, `rate_limit` or `no_credits` it tries the other ready providers in this order: Anthropic, OpenRouter, Codex, compatible server. Each one uses its own default model, or the server and model saved for a compatible server. The person's messages and layout go to whichever provider answers.
+Only a saved `agent.provider` with a distinct `agent.backup` enables `fallbackAgentModel` (D-759). The first message of a new chat or a full review can go to that backup once on `usage_limit`, `rate_limit` or `no_credits`. It uses the backup’s default model or the saved compatible server and model. A missing or unavailable backup leaves the limit in place.
 
-`--provider`, `KEYLOOM_PROVIDER` and a conversation's own provider prevent the move. `agent.provider` in `config.json` does not. So it applies to the first message of a new conversation and to full board reviews.
+`--provider`, `KEYLOOM_PROVIDER` and an existing conversation’s own provider prevent the move. Choosing a provider without a backup clears the previous backup.
 
 When another provider answers the first turn, keyloom updates the conversation row with the provider, model and endpoint that answered, so follow-up messages stay on that provider. See [the fixed issue](../issues/backup-model-not-kept-for-the-conversation.md).
 
@@ -102,13 +102,15 @@ Run `bun test test/cli/provider.test.ts` to check key separation and reuse acros
 
 ## Provider settings over HTTP
 
-`GET /api/chat/provider` returns the active choice, any launch override, key store availability and provider entries. The compatible entry includes the base URL when valid. `POST /api/chat/provider` accepts a new default. Pass the per-launch token in `x-keyloom-token` and use `application/json`. For example, a local server that needs no key takes this body.
+`GET /api/chat/provider` returns the active choice, optional `backup`, launch override, key store availability and provider entries. The compatible entry includes the base URL when valid. `POST /api/chat/provider` accepts a new default and an optional `backup` provider ID. Pass the per-launch token in `x-keyloom-token` and use `application/json`. A local server that needs no key takes this body.
 
 ```json
 {"provider":"openai","endpoint":"http://localhost:11434/v1","model":"fixture"}
 ```
 
 To save a key, supply `apiKey`. To remove it, supply `forgetKey: true` instead. The response contains the updated status. A malformed key returns 400, an environment override on the key returns 409, and an unavailable key store returns 503. Check the [request schema](../../src/api/http.ts) and run `bun test test/server/chat-routes.test.ts` for the route checks.
+
+`POST /api/chat/provider/models` uses the same token and JSON rules. It accepts `provider` and, for compatible servers, `endpoint`, `apiKey` or `forgetKey`. It returns `models`, an array of IDs. The [lookup](../../src/app/provider-models.ts) reads the local Codex catalog or requests a provider’s model list. A compatible server receives a GET for `/models` with no redirects. A lookup never saves settings or sends a prompt. Manual entry works if a list is unavailable.
 
 ## Evals run per provider
 

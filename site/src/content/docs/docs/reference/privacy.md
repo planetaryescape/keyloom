@@ -23,8 +23,8 @@ keyloom --data-dir ~/keyloom-test layout list
 
 | When | What happens |
 |---|---|
-| You use [Ask](/docs/guides/ask/), or a full review runs | Your messages, the layouts and board descriptions it reads, and the decisions you recorded go to the provider you chose. If it reaches a limit, a new conversation or a review can move to [another provider you set up](/docs/guides/connect-a-model/#keep-every-message-on-one-provider). |
-| You save a key, or run `doctor` | keyloom asks the provider for its list of models. This spends no tokens. |
+| You use [Ask](/docs/guides/ask/), or a full review runs | Your provider receives your messages, the layouts and board descriptions it reads, and the decisions you recorded. If it reaches a limit, only a [backup you choose](/docs/guides/connect-a-model/#keep-every-message-on-one-provider) can receive a new chat or review. Versions 0.98.0 through 0.100.1 can switch providers automatically. |
+| You list models, save an Anthropic or OpenRouter key, or run `doctor` | The provider can receive a model lookup with its key. This sends no prompt. The Codex list comes from the installed CLI. |
 | You build firmware | Docker downloads the firmware sources and build images, at fixed versions |
 | You add a board or start blank | keyloom may download that board's layout file or default keymap |
 | You install or update | The release comes from GitHub. So do Zapp and kanata, if you ask keyloom to get them. |

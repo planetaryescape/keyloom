@@ -394,6 +394,7 @@ export type PriorityCard = z.infer<typeof PriorityCardSchema>;
 //   GET  /api/chat/provider                           -> ChatProviderStatus
 export const ChatProviderIdSchema = z.enum(["anthropic", "openrouter", "codex", "openai"]);
 export const ChatProviderStatusSchema = z.object({
+  backup: ChatProviderIdSchema.optional(),
   // What the next new conversation uses; null when no provider has a credential, which is the missing-key state.
   active: z.object({ provider: ChatProviderIdSchema, model: z.string().min(1), effort: z.string().min(1) }).nullable(),
   // Set when something outranks the config file, so the picker can say why a choice would not apply: the --provider flag or KEYLOOM_PROVIDER.
@@ -432,6 +433,7 @@ export type ChatProviderStatusInput = z.input<typeof ChatProviderStatusSchema>;
 
 //   POST /api/chat/provider   ChatProviderChoice -> ChatProviderStatus   (writes <data dir>/config.json; the next conversation uses it)
 export const ChatProviderChoiceSchema = z.object({
+  backup: ChatProviderIdSchema.optional(),
   endpoint: z.string().trim().min(1).max(2048).optional(),
   apiKey: z.string().trim().min(1).max(512).optional(),
   forgetKey: z.boolean().optional(),
@@ -440,6 +442,10 @@ export const ChatProviderChoiceSchema = z.object({
   model: z.string().trim().min(1).optional(),
 });
 export type ChatProviderChoice = z.infer<typeof ChatProviderChoiceSchema>;
+
+export const ProviderModelsRequestSchema = ChatProviderChoiceSchema.pick({ provider: true, endpoint: true, apiKey: true, forgetKey: true }).strict();
+export type ProviderModelsRequest = z.infer<typeof ProviderModelsRequestSchema>;
+export const ProviderModelsResponseSchema = z.object({ models: z.array(z.string().min(1)).min(1) });
 
 // Setting up a provider from the app (D-496). Each answers with the ChatProviderStatus the next message sees.
 //   POST   /api/chat/provider/key              ChatProviderKey -> ChatProviderKeySaved  (400 key_malformed | key_rejected, 409 key_from_environment, 503 key_store_unavailable, 502 key_store_failed)

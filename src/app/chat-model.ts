@@ -62,7 +62,7 @@ export async function chooseProvider(choice: ModelChoice, config: AgentConfig, e
 
 const FAILOVER_KINDS = new Set(["usage_limit", "rate_limit", "no_credits"]);
 
-export function fallbackAgentModel(primary: AgentModel, nextProvider: (tried: ReadonlySet<ProviderId>) => Promise<AgentModel | null>): AgentModel {
+export function fallbackAgentModel(primary: AgentModel, nextProvider: () => Promise<AgentModel | null>): AgentModel {
   let active = primary;
   return {
     get provider() { return active.provider; },
@@ -71,18 +71,15 @@ export function fallbackAgentModel(primary: AgentModel, nextProvider: (tried: Re
     get effort() { return active.effort; },
     classifyError(err) { return active.classifyError(err); },
     async run(request) {
-      const tried = new Set<ProviderId>([active.provider]);
-      for (;;) {
-        try {
-          return await active.run(request);
-        } catch (err) {
-          const known = active.classifyError(err);
-          if (!known || !FAILOVER_KINDS.has(known.kind) || request.signal?.aborted) throw err;
-          const backup = await nextProvider(tried);
-          if (!backup) throw err;
-          tried.add(backup.provider);
-          active = backup;
-        }
+      try {
+        return await active.run(request);
+      } catch (err) {
+        const known = active.classifyError(err);
+        if (active !== primary || !known || !FAILOVER_KINDS.has(known.kind) || request.signal?.aborted) throw err;
+        const backup = await nextProvider();
+        if (!backup || request.signal?.aborted) throw err;
+        active = backup;
+        return active.run(request);
       }
     },
   };
@@ -132,23 +129,21 @@ export async function defaultAgentModel(dataDir: string, choice: ModelChoice = {
   const provider = await chooseProvider(choice, config, env);
   const primary = await instantiateModel(provider, config, choice, env);
   const locked = choice.provider !== undefined || envProvider(env) !== undefined || choice.model !== undefined;
-  if (locked) return primary;
-  return fallbackAgentModel(primary, async (tried) => {
-    const status = await providerStatus(dataDir, {}, baseEnv);
-    for (const candidate of status.providers) {
-      if (!candidate.ready || tried.has(candidate.id)) continue;
-      const backupEnv = await credentials().envFor(baseEnv, candidate.id);
-      try {
-        return await instantiateModel(candidate.id, config, {}, backupEnv);
-      } catch {
-        continue;
-      }
+  const backup = config.backup;
+  if (locked || !backup || !config.provider || backup === provider || (backup === "openai" && !config.openai)) return primary;
+  return fallbackAgentModel(primary, async () => {
+    const backupEnv = await credentials().envFor(baseEnv, backup);
+    try {
+      return await instantiateModel(backup, config, {}, backupEnv);
+    } catch (error) {
+      if (error instanceof ModelError || error instanceof UsageError) return null;
+      throw error;
     }
-    return null;
   });
 }
 
 export type ProviderStatus = {
+  backup?: ProviderId | undefined;
   /** What the next new conversation would use; null when nothing is set up. */
   active: { provider: ProviderId; model: string; effort: string } | null;
   /** What outranks the config file, so a choice made in the picker would not apply; null when nothing does. */
@@ -204,6 +199,7 @@ export async function providerStatus(dataDir: string, choice: ModelChoice = {}, 
   // The same PATH the Codex check read, so a test's environment decides it too.
   const brewHere = codexMissing && canInstall({ has: (bin) => Bun.which(bin, { PATH: baseEnv.PATH ?? "" }) !== null });
   return {
+    backup: lockedBy === null && config.provider && config.backup !== config.provider ? config.backup : undefined,
     active, lockedBy, keyStore, codexSignIn: codexSignIn().current(),
     providers: PROVIDERS.map((id) => ({
       id, ...(id === "openai" && endpoint ? { endpoint } : {}),
@@ -220,17 +216,25 @@ export async function providerStatus(dataDir: string, choice: ModelChoice = {}, 
 const hasEnvProvider = (env: Env): boolean => isProviderId(env.KEYLOOM_PROVIDER?.trim());
 
 /** The picker's save: validated by the caller's schema, written to the data directory's config, and applied from the next conversation (D-111). */
-export async function chooseNextProvider(dataDir: string, choice: { provider: ProviderId; model?: string | undefined; endpoint?: string | undefined; apiKey?: string | undefined; forgetKey?: boolean | undefined }, current: ModelChoice = {}, env: Env = process.env): Promise<ProviderStatus> {
+export async function chooseNextProvider(dataDir: string, choice: { provider: ProviderId; backup?: ProviderId | undefined; model?: string | undefined; endpoint?: string | undefined; apiKey?: string | undefined; forgetKey?: boolean | undefined }, current: ModelChoice = {}, env: Env = process.env): Promise<ProviderStatus> {
+  if (choice.backup === choice.provider) throw new UsageError("Choose a different provider as the backup.");
+  const backup = choice.backup && (await providerStatus(dataDir, current, env)).providers.find(p => p.id === choice.backup);
+  if (choice.backup && !backup?.ready) throw new UsageError("Connect the backup provider first or choose No backup.");
   if (choice.provider === "openai") {
     const saved = readAgentConfig(dataDir).openai;
     const endpoint = baseURL(choice.endpoint ?? saved?.endpoint ?? env.KEYLOOM_OPENAI_BASE_URL ?? OPENAI_URL);
     const model = choice.model?.trim() || (saved?.endpoint === endpoint ? saved.model : undefined) || (endpoint === OPENAI_URL ? DEFAULT_MODELS.openai : "");
     if (!model) throw new UsageError("Enter the model ID used by this endpoint.");
-    await updateEndpointKey(endpoint, choice.apiKey?.trim(), choice.forgetKey === true, env);
-    writeAgentConfig(dataDir, { provider: "openai", openai: { endpoint, model } });
+    const key = choice.apiKey?.trim();
+    if (endpoint === OPENAI_URL && !key && !choice.forgetKey && !await endpointKey(endpoint, env)) {
+      throw new UsageError("Enter an OpenAI API key or use a server that accepts requests without a key.");
+    }
+    await updateEndpointKey(endpoint, key, choice.forgetKey === true, env);
+    writeAgentConfig(dataDir, { provider: "openai", backup: choice.backup, openai: { endpoint, model } });
   } else {
     if (choice.endpoint || choice.apiKey || choice.forgetKey) throw new UsageError("Only the OpenAI compatible provider accepts endpoint options.");
-    writeAgentConfig(dataDir, choice);
+    const openai = backup?.id === "openai" && backup.endpoint ? { endpoint: backup.endpoint, model: backup.defaultModel } : undefined;
+    writeAgentConfig(dataDir, { ...choice, openai });
   }
   return providerStatus(dataDir, current, env);
 }

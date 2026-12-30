@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { Credentials, keychainStore, useCredentials } from "../../src/app/credentials.ts";
 import { providerStatus } from "../../src/app/chat-model.ts";
+import { providerModels } from "../../src/app/provider-models.ts";
 import { runCli } from "../../src/cli/main.ts";
 import type { Io } from "../../src/cli/output.ts";
 import { optionOptionApp } from "../helpers/option-option.ts";
@@ -85,6 +86,71 @@ describe("keyloom provider key (D-496)", () => {
   afterEach(() => {
     useCredentials(undefined);
     for (const c of cleanups.splice(0)) c();
+  });
+
+  test("the model list deadline starts after unlock and a cancelled lookup makes no request", async () => {
+    const { dir } = await optionOptionApp();
+    let requests = 0;
+    const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch() {
+      requests++;
+      return Response.json({ data: [{ id: "local" }] });
+    } });
+    const query = { provider: "openai" as const, endpoint: server.url.origin };
+    const controller = new AbortController();
+    const unlock = Promise.withResolvers<string>();
+    useCredentials(new Credentials(keychainStore(async () => ({ code: 0, stdout: await unlock.promise }))));
+    const timeout = spyOn(AbortSignal, "timeout");
+    try {
+      const lookup = providerModels(dir, query, {}, controller.signal);
+      expect(timeout.mock.calls.some(([ms]) => ms === 7500)).toBe(false);
+      controller.abort(new Error("cancelled while unlocking"));
+      unlock.resolve("fixture-key");
+      await expect(lookup).rejects.toThrow("cancelled while unlocking");
+      expect(requests).toBe(0);
+      expect(await providerModels(dir, query, {})).toEqual(["local"]);
+      expect(timeout.mock.calls.some(([ms]) => ms === 7500)).toBe(true);
+      expect(requests).toBe(1);
+    } finally {
+      timeout.mockRestore();
+      server.stop(true);
+    }
+  });
+
+  test("listing uses the supplied key only for this request and leaves the default alone", async () => {
+    const w = world(200);
+    const { dir } = await optionOptionApp();
+    const seen: string[] = [];
+    const server = Bun.serve({
+      hostname: "127.0.0.1", port: 0, fetch(request) {
+        seen.push([request.method, new URL(request.url).pathname, request.headers.get("authorization")].join(" "));
+        return Response.json({ data: [{ id: "one" }, { id: "two" }, { id: "one" }] });
+      },
+    });
+    try {
+      const args = ["provider", "models", "openai", "--data-dir", dir, "--key-stdin", "--format", "json"];
+      expect((await cli(args, piped(KEY))).code).toBe(2);
+      const result = await cli([...args, "--base-url", server.url.origin + "/v1/"], piped(KEY));
+      expect(result.code).toBe(0);
+      expect(JSON.parse(result.out).models).toEqual(["one", "two"]);
+      expect(seen).toEqual(["GET /v1/models Bearer " + KEY]);
+      expect(result.out + result.err).not.toContain(KEY);
+      expect(w.items.size).toBe(0);
+      expect(await Bun.file(dir + "/config.json").exists()).toBe(false);
+    } finally {
+      server.stop(true);
+    }
+  });
+
+  test("only --backup enables a backup and the next choice can clear it", async () => {
+    const w = world(200);
+    w.items.set("anthropic", KEY);
+    const { dir } = await optionOptionApp();
+    const args = ["provider", "use", "openai", "--base-url", "http://localhost:11434/v1", "--model", "local", "--data-dir", dir, "--json"];
+    expect((await cli([...args, "--backup", "invalid"])).code).toBe(2);
+    expect(JSON.parse((await cli([...args, "--backup", "anthropic"])).out).backup).toBe("anthropic");
+    expect((await providerStatus(dir)).backup).toBe("anthropic");
+    expect(JSON.parse((await cli(args)).out).backup).toBeNull();
+    expect((await providerStatus(dir)).backup).toBeUndefined();
   });
 
   test("short local keys work across data directories without exposing the key", async () => {

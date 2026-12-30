@@ -4157,3 +4157,9 @@ The [hardware and browser checks](../research/ui-audit/corne-read/README.md) cov
 This amends D-750. Steps two and three show the keyboard and saved layout. Returning to step one lets the user continue with a saved layout or choose another. The picker uses the sync engine’s latest USB reading even when the keyboard already has a config. This avoids a second USB scan and keeps configured keyboards out of unsolicited setup prompts.
 
 The Corne read reports the percentage of firmware bytes received. Waiting for the drive and validating the result take an unknown time, so the progress bar shows activity without a percentage during those steps.
+
+### D-759. Setup offers a provider and model even when a login is ready (2026-12-30)
+
+This amends D-750 and D-694. A login shows that a provider is available. It does not tell us where the user wants to send a layout. Step 3, Settings and chat share the same picker. Codex handles ChatGPT sign-in and lists its built-in models locally. Other providers receive a request for model IDs only when the user asks for the list or checks a key. The user can always type a model ID. See the [setup checks](../research/ui-audit/model-choice/README.md).
+
+This replaces the automatic provider changes in D-739. A new conversation or full review can send layout data to one other provider only if the user chooses it as a backup. The picker shows the destination and model before saving. A missing `agent.backup` means no backup, including after an upgrade. Launch overrides disable the backup. Existing conversations keep the provider that answered the first turn (D-753).

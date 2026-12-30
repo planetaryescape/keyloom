@@ -17,7 +17,9 @@ Open keyloom:
 keyloom web
 ```
 
-On your first run, keyloom walks you through three steps: pick or import a keyboard, then optionally ready Docker or MacBook kanata inline and connect a model. In an interactive terminal, `keyloom setup` covers the same three areas (creating a blank layout if you pick a keyboard, or printing `keyloom import --board <id> <file>` to import one). Outside an interactive terminal, `keyloom setup` prints status and next steps.
+On your first run, choose your keyboard and layout. Step 2 helps you set up Docker or kanata. In step 3, [choose a provider and model](/docs/guides/connect-a-model/) even if you already signed in. To edit by hand, choose **Skip for now**. You can return through **More → Keyboards → Review setup**.
+
+In a terminal, `keyloom setup` guides you through the same three steps. Outside an interactive terminal, it prints status and next steps.
 
 Plug in your keyboard over USB. If keyloom recognises the keyboard and this computer has no config for that model, the setup card says **Connected via USB**. If you chose **Not now**, select the keyboard marked **Connected** to reopen setup.
 

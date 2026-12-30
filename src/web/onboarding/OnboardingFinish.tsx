@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, CircleCheck, LoaderCircle, MessageSquare, Termin
 import { useEffect, useState } from "react";
 import type { BoardChoice } from "../../api/http.ts";
 import type { DockerReadinessResponse } from "../../api/system.ts";
-import { ProviderPicker } from "../chat/ProviderPicker.tsx";
+import { ProviderForm } from "../chat/ProviderForm.tsx";
 import { useProviderStatus } from "../chat/useProviderStatus.ts";
 import { inDesktopApp } from "../shell/server-gone.ts";
 import { RemapperSetup } from "../sync/RemapperSetup.tsx";
@@ -48,14 +48,8 @@ export function OnboardingFinish({ token, boardId, boardName, layoutName, firmwa
   const [startingDocker, setStartingDocker] = useState(false);
   const [dockerMessage, setDockerMessage] = useState<string | null>(null);
   const provider = useProviderStatus(token);
+  const [saving, setSaving] = useState(false);
   const mac = /^Mac/i.test(globalThis.navigator?.platform ?? "");
-  const active = provider.status?.active;
-  const modelReady = active != null && provider.status?.providers.some((p) => p.id === active.provider && p.ready) === true;
-  const [choosing, setChoosing] = useState(false);
-  useEffect(() => {
-    if (provider.status !== null && !modelReady) setChoosing(true);
-  }, [provider.status, modelReady]);
-
   useEffect(() => {
     if (firmware === "kanata") return;
     const controller = new AbortController();
@@ -174,52 +168,32 @@ export function OnboardingFinish({ token, boardId, boardName, layoutName, firmwa
                 <p className="onboarding-finish-eyebrow"><MessageSquare size={13} aria-hidden="true" />Step 3 of 3 · Optional</p>
                 <h1>Connect a model</h1>
                 <p className="onboarding-finish-lead">
-                  Describe layout frustrations in plain words and preview validated changes on the keys. You can skip this and edit every key by hand.
+                  Choose how Keyloom answers layout questions when you press {mac ? "⌘K" : "Ctrl+K"}. You can also edit keys by hand.
                 </p>
               </div>
             </header>
 
-            <div className="onboarding-finish-section">
-              {provider.status && !provider.failed ? (
-                <>
-                  {active != null && modelReady ? (
-                    <div className="onboarding-status-row">
-                      <CircleCheck size={16} className="onboarding-status-ok" aria-hidden="true" />
-                      <div className="onboarding-status-body">
-                        <p>Model ready: {active.provider} ({active.model}).</p>
-                        <p>Press {mac ? "⌘K" : "Ctrl+K"} anywhere in the editor to ask for layout changes, or switch models in Settings.</p>
-                      </div>
-                    </div>
-                  ) : null}
-                  {choosing || !modelReady ? (
-                    <ProviderPicker token={token} status={provider.status} pinned={null} onChanged={provider.replace} onReload={provider.reload} />
-                  ) : null}
-                </>
-              ) : provider.failed ? (
-                <button type="button" className="link-button" onClick={() => provider.reload()}>Could not check available models. Try again</button>
-              ) : (
-                <p className="onboarding-status-row" role="status">
-                  <LoaderCircle size={15} className="spin" aria-hidden="true" />
-                  <span>Checking available models…</span>
-                </p>
-              )}
-            </div>
-
-            <footer className="onboarding-finish-foot">
-              <button type="button" className="sheet-action" onClick={() => setStep(2)}>
-                <ArrowLeft size={14} aria-hidden="true" />
-                Back
-              </button>
-              <div className="onboarding-finish-foot-actions">
-                {modelReady ? null : (
-                  <button type="button" className="sheet-action" onClick={finish}>Skip for now</button>
-                )}
-                <button type="button" className="bar-apply" onClick={finish}>
-                  Open your keyboard
-                  <ArrowRight size={14} aria-hidden="true" />
-                </button>
-              </div>
-            </footer>
+            {provider.status && !provider.failed ? (
+              <ProviderForm token={token} status={provider.status} saving={saving} setSaving={setSaving} onChanged={provider.replace} onReload={provider.reload}
+                guide={{ back: () => setStep(2), finish }} />
+            ) : (
+              <>
+                <div className="onboarding-finish-section">
+                  {provider.failed ? (
+                    <button type="button" className="link-button" onClick={() => provider.reload()}>Could not check available models. Try again</button>
+                  ) : (
+                    <p className="onboarding-status-row" role="status">
+                      <LoaderCircle size={15} className="spin" aria-hidden="true" />
+                      <span>Checking available models…</span>
+                    </p>
+                  )}
+                </div>
+                <footer className="onboarding-finish-foot">
+                  <button type="button" className="sheet-action" onClick={() => setStep(2)}><ArrowLeft size={14} aria-hidden="true" />Back</button>
+                  <button type="button" className="bar-apply" onClick={finish}>Skip for now<ArrowRight size={14} aria-hidden="true" /></button>
+                </footer>
+              </>
+            )}
           </>
         )}
       </section>

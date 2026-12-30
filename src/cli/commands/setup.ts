@@ -135,8 +135,12 @@ export function registerSetupCommand(program: Command, deps: SetupCommandDeps): 
           io.out(`     Anthropic:   ${paste} | keyloom provider key set anthropic\n`);
           io.out(`     OpenRouter:  ${paste} | keyloom provider key set openrouter\n`);
           io.out("     ChatGPT:     codex login\n");
-          io.out("   Or configure any provider in the app under Settings.\n\n");
         }
+        io.out("   Choose a provider and model in Settings or run these commands with your model ID.\n");
+        io.out("     keyloom provider models codex\n");
+        io.out("     keyloom provider use codex --model MODEL\n");
+        io.out("     keyloom provider use openai --base-url http://localhost:11434/v1 --model MODEL\n");
+        io.out("   Add --backup PROVIDER only if you want another provider to answer after a limit.\n\n");
 
         io.out("Setup complete. Run `keyloom web` to open the editor.\n");
         return;

@@ -1,6 +1,6 @@
 // The chat panel's routes (rung 3). startServer calls `handleChatRoute` for every /api request
 // after its Host check and before its own routing, and serves the Response when one comes back.
-import { ChatKeyProviderSchema, ChatProviderChoiceSchema, ChatProviderKeySavedSchema, ChatProviderKeySchema, ChatProviderStatusSchema, ChatRequestSchema, ConversationDetailSchema, ConversationListResponseSchema, type ApiErrorBody, type ObservedChatEvent } from "../api/http.ts";
+import { ProviderModelsRequestSchema, ProviderModelsResponseSchema, ChatKeyProviderSchema, ChatProviderChoiceSchema, ChatProviderKeySavedSchema, ChatProviderKeySchema, ChatProviderStatusSchema, ChatRequestSchema, ConversationDetailSchema, ConversationListResponseSchema, type ApiErrorBody, type ObservedChatEvent } from "../api/http.ts";
 import { type ChatBackend, ChatError } from "./chat-backend.ts";
 import { checkToken } from "./guard.ts";
 import { agentRunRoute } from "./agent-run-routes.ts";
@@ -12,7 +12,7 @@ const PRIORITIES = "/api/priorities/";
 const PROVIDER = "/api/chat/provider";
 const HEARTBEAT_MS = 5_000;
 
-type Match = { kind: "provider" } | { kind: "choose-provider" } | { kind: "save-key" } | { kind: "forget-key"; provider: string } | { kind: "codex-login"; action: "start" | "cancel" } | { kind: "send"; ref: string } | { kind: "list"; ref: string } | { kind: "get"; id: string } | { kind: "retire"; id: string };
+type Match = { kind: "models" } | { kind: "provider" } | { kind: "choose-provider" } | { kind: "save-key" } | { kind: "forget-key"; provider: string } | { kind: "codex-login"; action: "start" | "cancel" } | { kind: "send"; ref: string } | { kind: "list"; ref: string } | { kind: "get"; id: string } | { kind: "retire"; id: string };
 
 function decode(raw: string): string | null {
   if (raw.length === 0 || raw.includes("/")) return null;
@@ -24,6 +24,7 @@ function decode(raw: string): string | null {
 }
 
 function match(method: string, pathname: string): Match | "wrong-method" | null {
+  if (pathname === `${PROVIDER}/models`) return method === "POST" ? { kind: "models" } : "wrong-method";
   if (pathname === PROVIDER) return method === "GET" ? { kind: "provider" } : method === "POST" ? { kind: "choose-provider" } : "wrong-method";
   if (pathname === `${PROVIDER}/key`) return method === "POST" ? { kind: "save-key" } : "wrong-method";
   if (pathname.startsWith(`${PROVIDER}/key/`)) {
@@ -85,6 +86,15 @@ export async function handleChatRoute(request: Request, pathname: string, backen
   if (found === "wrong-method") return new Response("method not allowed", { status: 405 });
 
   try {
+    if (found.kind === "models") {
+      const body = await readJson(request);
+      if (body instanceof Response) return body;
+      const parsed = ProviderModelsRequestSchema.safeParse(body.json);
+      if (!parsed.success) return errorResponse(400, "usage", "Check the provider and connection details.");
+      if (!backend.models) return errorResponse(503, "unavailable", "Enter a model ID. This server cannot list models.");
+      const models = await backend.models(parsed.data, request.signal);
+      return Response.json(ProviderModelsResponseSchema.parse({ models }), { headers: { "cache-control": "no-store" } });
+    }
     if (found.kind === "provider") return Response.json(ChatProviderStatusSchema.parse(await backend.provider()));
     if (found.kind === "choose-provider") return await chooseProvider(request, backend);
     if (found.kind === "save-key") return await saveKey(request, backend);
