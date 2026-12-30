@@ -49,6 +49,14 @@ describe("menuBar", () => {
     expect(menuBar([failed], [syncing]).notices).toEqual([{ title: "Couldn't put the change on your Moonlander", body: "no device" }]);
   });
 
+  test("a connected keyboard without a config is visible before the first sync", () => {
+    const corne = { id: "keebart/corne-choc-pro-bt", name: "Corne Choc Pro BT" };
+    expect(menuBar([], undefined, [corne]).summary).toBe("Corne Choc Pro BT connected");
+    expect(menuBar([], undefined, [null]).summary).toBe("Keyboard connected");
+    expect(menuBar([], undefined, [corne, null]).summary).toBe("Keyboards connected");
+    expect(menuBar([glove], undefined, [corne]).summary).toBe("On your Glove80");
+  });
+
   test("no boards", () => {
     expect(menuBar([], undefined).summary).toBe("No keyboards");
   });

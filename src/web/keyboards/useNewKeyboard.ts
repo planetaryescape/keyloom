@@ -215,8 +215,11 @@ export function useNewKeyboard(token: string, keyboards: readonly DetectedKeyboa
   useEffect(() => {
     if (step.kind !== "setup" || step.keyboard === null) return;
     const boardId = step.boardId;
-    if (!knownWithNoConfig.some((k) => k.knownBoard?.id === boardId)) setStep({ kind: "idle" });
-  }, [knownWithNoConfig, step]);
+    if (!knownWithNoConfig.some((k) => k.knownBoard?.id === boardId)) {
+      shown.current = new Set([...shown.current].filter((id) => id !== boardId));
+      setStep({ kind: "idle" });
+    }
+  }, [knownWithNoConfig, step, shown]);
 
   // The board as it would be added, drawn from the pinned firmware tree; again whenever the home row or the controller changes.
   const confirmKey = step.kind === "confirm" || step.kind === "review" ? `${step.candidate.id}|${step.homeRow ?? ""}|${step.controller ?? ""}|${step.layout ?? ""}` : null;

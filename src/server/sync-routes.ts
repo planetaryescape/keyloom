@@ -44,8 +44,10 @@ async function readJson(request: Request): Promise<unknown | Response> {
 }
 
 // `before` is the previous frame on this stream, so the menu-bar notices are what changed on this connection; the first frame has none.
-const frame = (boards: BoardSync[], newKeyboards: DetectedKeyboard[], setupBoards: DetectedKeyboard[], before?: BoardSync[]): string =>
-  `event: sync\ndata: ${JSON.stringify(SyncEventSchema.parse({ type: "sync", boards, newKeyboards, setupBoards, menuBar: menuBar(boards, before) }))}\n\n`;
+const frame = (boards: BoardSync[], newKeyboards: DetectedKeyboard[], setupBoards: DetectedKeyboard[], before?: BoardSync[]): string => {
+  const pending = [...newKeyboards, ...setupBoards].map((keyboard) => keyboard.knownBoard);
+  return `event: sync\ndata: ${JSON.stringify(SyncEventSchema.parse({ type: "sync", boards, newKeyboards, setupBoards, menuBar: menuBar(boards, before, pending) }))}\n\n`;
+};
 
 const reviewFrame = (event: ReviewEvent): string => `event: review\ndata: ${JSON.stringify(ReviewEventSchema.parse(event))}\n\n`;
 

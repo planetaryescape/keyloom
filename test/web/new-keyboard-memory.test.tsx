@@ -29,6 +29,21 @@ function App({ config, shared }: { config: string; shared: boolean }) {
 const step = () => document.querySelector("#step")?.textContent;
 
 describe("Not now on a known board's setup card (D-336)", () => {
+  test("a known keyboard plugged in after startup reopens setup after a disconnect", async () => {
+    const page = await mount(<Page plugged={false} />);
+    expect(step()).toBe("idle");
+    await page.render(<Page />);
+    expect(step()).toBe("setup");
+    await page.render(<Page plugged={false} />);
+    expect(step()).toBe("idle");
+    await page.render(<Page />);
+    expect(step()).toBe("setup");
+    await press("Not now");
+    await page.render(<Page plugged={false} />);
+    await page.render(<Page />);
+    expect(step()).toBe("idle");
+  });
+
   test("puts the card off but keeps the board one click away in the board switch", async () => {
     await mount(<App config="daily" shared />);
     expect(step()).toBe("setup");
