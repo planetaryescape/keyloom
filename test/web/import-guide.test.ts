@@ -5,7 +5,13 @@ import { acceptsFile, firstFreeName, guideFor, importCommand, importIntro, impor
 const board = (id: string, importers: string[]): BoardChoice => ({ id, name: id, vendor: "v", firmware: "zmk", keyCount: 42, importers });
 
 describe("the import cards", () => {
-  test("each importer says which file to export, and only that kind is taken", () => {
+  test("each importer accepts its native format and portable keyloom exports", () => {
+    for (const id of ["oryx-source", "zmk-keymap", "zmk-layout-editor-keymap", "karabiner-json", "qmk-keymap", "unknown"]) {
+      const guide = guideFor(board("x/y", [id]));
+      expect(acceptsFile(guide, "keyloom-123456ABCDEF.JSON")).toBe(true);
+      expect(guide.extensions.filter((ext) => ext === ".json")).toHaveLength(1);
+      expect(acceptsFile(guide, "firmware.uf2")).toBe(false);
+    }
     const oryx = guideFor(board("zsa/moonlander", ["oryx-source"]));
     expect(oryx.steps).toContain("Oryx");
     expect(acceptsFile(oryx, "synchronized_source.zip")).toBe(true);

@@ -13,6 +13,7 @@ import type { ChangeOp } from "../../src/layout/change.ts";
 import { deepEqual } from "../../src/layout/equal.ts";
 import { bindingFunctions } from "../../src/layout/functions.ts";
 import type { Layout } from "../../src/layout/schema.ts";
+import { createBuild, finishBuild } from "../../src/persistence/builds.ts";
 import { createLayout } from "../../src/persistence/layouts.ts";
 import { FIXTURE_DIR } from "../helpers/board.ts";
 import { tempDir } from "../helpers/tmp.ts";
@@ -171,6 +172,41 @@ describe("keyloom layout export", () => {
       expect(refused.err).toContain("keyloom layout document");
       expect(listLayouts(dest)).toHaveLength(0);
     }
+  });
+
+  test("an unrelated JSON file on a Corne points to both supported files without creating a layout", async () => {
+    const app = open();
+    const file = join(tempDir(), "other.json");
+    await Bun.write(file, "{}");
+    const refused = await cli(["import", "--board", "keebart/corne-choc-pro-bt", file], app.dataDir);
+    expect(refused.code).toBe(2);
+    expect(refused.err).toContain("keyloom export");
+    expect(refused.err).toContain(".keymap");
+    expect(listLayouts(app)).toHaveLength(0);
+  });
+
+  test("--build exports the revision that was built and refuses missing, failed or ambiguous builds", async () => {
+    const { app, id, first, head } = await rich();
+    const file = join(tempDir(), "transfer.json");
+    const code = "123456ABCDEF";
+    const run = (key: string, ...other: string[]) => cli(["layout", "export", ...other, "--build", key, "--out", file], app.dataDir);
+    const build = (prefix: string, revisionId: string) => createBuild(app.db, { id: `bld_${prefix}${code}`, layoutId: id, revisionId, logPath: "log", boardRevision: "reva" });
+    expect((await run("invalid")).code).toBe(2);
+    expect((await run(code)).code).toBe(3);
+    expect((await run(code, id)).code).toBe(2);
+    expect((await run(code, "--rev", head)).code).toBe(2);
+    const failed = createBuild(app.db, { id: "bld_00000000000000ABCDEF123456", revisionId: first, layoutId: id, boardRevision: "reva", logPath: "log" });
+    finishBuild(app.db, failed.id, { error: "failed" });
+    expect((await run("ABCDEF123456")).code).toBe(3);
+    const old = build("00000000000000", first);
+    expect((await run(code)).code).toBe(3);
+    finishBuild(app.db, old.id, { artifactPath: "firmware" });
+    expect((await run(code.toLowerCase())).code).toBe(0);
+    expect(await Bun.file(file).json()).toMatchObject({ revision_id: first, layout: getLayout(app, id, first).document });
+    const other = build("11111111111111", head);
+    finishBuild(app.db, other.id, { artifactPath: "newer" });
+    expect((await run(code)).code).toBe(3);
+    expect((await Bun.file(file).json()).revision_id).toBe(first);
   });
 
   test("--rev exports that revision; a missing layout or revision is exit 3, and --out is required", async () => {

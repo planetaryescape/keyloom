@@ -1,5 +1,7 @@
 # 10: CLI
 
+Source update, 2026-12-30. `keyboard detect` reports the build code (`build_key` in JSON) when a known keyboard reports a keyloom build over USB. On the computer that built it, [export that revision](#export-a-layout-and-import-it-as-a-new-config) with `layout export --build`.
+
 Source update, 2026-12-20. Use `copyHold` in `keyloom change check` to preview a hold and its timing on another key. `from` and `to` are slots. `keyloom change show` names both positions and says which tap stays put (D-734).
 
 Source update, 2026-12-20. `keyloom review show` can name the keys to hold and tap when a ZMK layer lacks a direct return key (D-733).
@@ -97,6 +99,7 @@ keyloom
   layout show <layout> [--layer L] [--rev R]   grid per layer, or the IR with --format json; L is the layer's number from 1, its ID or its name (D-683)
   layout settings <layout> [--rev R]       the firmware settings the Settings page offers: value in force, default, stored or not, why forced (read only, D-459)
   layout export <layout> [--rev R] --out <file.json>
+  layout export --build <code> --out <file.json>
   layout upgrade <layout>                 read recognised kept Oryx colours and tap dances into the model
 
   change check <layout> --ops <file|-> [--base <revision>]   validate ops against head; prints the ValidationResult (07)
@@ -221,6 +224,16 @@ keyloom --data-dir <scratch> layout settings <layout> [--rev <revision>]
 One row per option the Settings page offers for the layout's board: `key`, plain `name`, the `value` the firmware gets (a forced value included; null, shown as `expression`, when the layout stores text such as `(TAPPING_TERM + 10)`, with the text in `source_text`), the `default` with no setting from keyloom, whether the layout `stores` it, and `forced_by` when something forces it, such as a Caps Word key turning on `CAPS_WORD_ENABLE`. `--format json` carries `layout_id`, `name`, `board_id`, `revision_id` and `settings`; jsonl prints one option per line; ids prints the keys. The command only reads. To change a value, send a `setFirmwareSetting` op through `change check` and `change propose` ([D-459](14-decision-log.md)).
 
 ## Export a layout and import it as a new config
+
+To recover a layout built on another computer, run `keyloom keyboard detect` on the computer with the keyboard attached. On the original computer, replace `123456ABCDEF` with the code it showed.
+
+```sh
+keyloom layout export --build 123456ABCDEF --out my-layout.json
+```
+
+The code must match exactly one stored build and that build must have succeeded. The export uses the revision recorded for that build, even after later edits. Omit the layout name and `--rev` when using `--build`. Copy the file to the other computer and choose **Import a layout**, or import it with `config new`.
+
+To choose a layout by name or ID instead, run the following in a scratch directory.
 
 ```sh
 keyloom --data-dir <scratch> layout export <layout> --out <unused-file.json>

@@ -22,12 +22,7 @@ export function welcomeLead(chosen: Firmware | null, listed: boolean = chosen ==
   return "Setup never flashes your keyboard.";
 }
 
-/** The end of the setup card's lead: when a change first reaches the keyboard. */
-export const setupWrites = (firmware: Firmware | undefined): string =>
-  firmware === "kanata" ? "Nothing changes on your MacBook until you apply a change." : "Nothing is written to the keyboard until you apply a change.";
-
-/** The setup card's footer. `plugged`: the card opened because the keyboard was plugged in, so keyloom read it over USB. */
 export function setupFoot(firmware: Firmware | undefined, plugged: boolean): string {
   if (firmware === "kanata") return "Nothing changes on your MacBook from here. Your changes reach it through kanata, which keyloom helps you set up.";
-  return plugged ? "keyloom only reads the keyboard. Nothing is written to it." : "Nothing is written to the keyboard from here.";
+  return plugged ? "Setup leaves your current layout on the keyboard." : "Nothing is written to the keyboard from here.";
 }

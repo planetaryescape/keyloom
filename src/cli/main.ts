@@ -4,7 +4,7 @@ import { resolve as resolvePath } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { Command, CommanderError, Option } from "commander";
 import {
-  requireCommandSupport, type App, type ImportOutcome, type WorkloadDeps, dataDir as dataDirOf, PROVIDERS, boardDevView, closeApp, shutdownDeviceConnections, checkBoard, exportLayout, getLayout, importLayout, layoutSettings, listBoardDefinitions, listLayouts, openApp, readServerPort, upgradeLayout, backfillLayerRefs, backfillConditionalLayers,
+  requireCommandSupport, type App, type ImportOutcome, type WorkloadDeps, dataDir as dataDirOf, PROVIDERS, boardDevView, closeApp, shutdownDeviceConnections, checkBoard, exportLayout, layoutForBuild, getLayout, importLayout, layoutSettings, listBoardDefinitions, listLayouts, openApp, readServerPort, upgradeLayout, backfillLayerRefs, backfillConditionalLayers,
   loadUserBoards, regenerateGeometry, renderLayoutText, renderPositionGrid, runCredentialChecks, runDeviceHelperCheck, runDoctor, runKeyboardChecks, runRemapperChecks, runToolchainChecks, reasonWithHint, restartDocker, startDocker, type HandsFreeOverrides, type SyncDeps, selectLayers, showBoard, UsageError, IncompatibleError, ValidationFailedError,
 } from "../app/index.ts";
 import { registerLiveCommands } from "./commands/live.ts";
@@ -202,11 +202,20 @@ export function buildProgram(io: Io, state: { exitCode: number; dataDir: string;
   layout
     .command("export")
     .description("write a layout as a keyloom layout document, which `config new --from import` reads back")
-    .argument("<layout>", "layout ID or name")
+    .argument("[layout]", "layout ID or name, unless you use --build")
+    .option("--build <code>", "export the exact revision for the build code shown in keyboard setup")
     .requiredOption("--out <file>", "the JSON file to write")
     .option("--rev <revision>", "a revision ID instead of the head")
-    .action(async (ref: string, opts: { out: string; rev?: string }) => {
-      const out = await withApp((app) => exportLayout(app, ref, { out: opts.out, ...(opts.rev === undefined ? {} : { revisionId: opts.rev }) }));
+    .action(async (ref: string | undefined, opts: { out: string; rev?: string; build?: string }) => {
+      const out = await withApp((app) => {
+        if (opts.build !== undefined) {
+          if (ref !== undefined || opts.rev !== undefined) throw new UsageError("Use --build without a layout or --rev.");
+          const { layoutId, revisionId } = layoutForBuild(app, opts.build);
+          return exportLayout(app, layoutId, { out: opts.out, revisionId });
+        }
+        if (ref === undefined) throw new UsageError("Give a layout ID, a name or --build <code>.");
+        return exportLayout(app, ref, opts.rev === undefined ? { out: opts.out } : { out: opts.out, revisionId: opts.rev });
+      });
       print(io, format(), {
         json: { layout_id: out.layoutId, name: out.name, board_id: out.boardId, revision_id: out.revisionId, path: out.path },
         ids: [out.path],

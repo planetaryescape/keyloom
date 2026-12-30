@@ -188,7 +188,7 @@ export function BoardCard({ board, boards, token, onImported, onStartedBlank, ac
     if (file === undefined || busy || saved || imported !== null) return;
     // A file keyloom already read as its own export goes to the board it names, whatever that board's own editor exports.
     if (as === board && !acceptsFile(guide, file.name)) {
-      fail({ message: `${file.name} isn't a ${guide.accepts} file. ${guide.steps}` }, "file");
+      fail({ message: `Choose a keyloom JSON export or a file from ${guide.tool}. ${guide.steps}` }, "file");
       return;
     }
     setBusy(true);

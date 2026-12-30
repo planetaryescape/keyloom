@@ -19,9 +19,15 @@ keyloom web
 
 On your first run, keyloom walks you through three steps: pick or import a keyboard, then optionally ready Docker or MacBook kanata inline and connect a model. In an interactive terminal, `keyloom setup` covers the same three areas (creating a blank layout if you pick a keyboard, or printing `keyloom import --board <id> <file>` to import one). Outside an interactive terminal, `keyloom setup` prints status and next steps.
 
-Plug in your keyboard over USB. If keyloom recognises it and has no config for it, the setup card says **Connected via USB**. If you chose **Not now**, select the keyboard marked **Connected** to reopen setup.
+Plug in your keyboard over USB. If keyloom recognises it and has no local copy of its layout, the setup card says **Connected via USB**. If you chose **Not now**, select the keyboard marked **Connected** to reopen setup.
 
-Choose **Import a layout**, then drop your file on your board's card. You can also start blank or copy a config you already use.
+**Already set up on another computer?** USB can tell keyloom which build is running. To edit it here, you need a copy of the layout.
+
+1. If setup shows a build code, copy it.
+2. On the computer that built the layout, open **More → Keyboards → Export by code** in keyloom. Enter the code and choose **Download layout**.
+3. Bring the JSON file to this computer. Choose **Import a layout** and drop the file on your keyboard's card.
+
+If there's no code or the original computer no longer has that build, use a saved keyloom export or the original file for your board.
 
 | Keyboard | File to bring |
 |---|---|
@@ -31,9 +37,9 @@ Choose **Import a layout**, then drop your file on your board's card. You can al
 | Ploopy A+ and other QMK boards | `keymap.json`, or a `.zip` of the keymap folder with `keymap.c` in it |
 | MacBook | **Read it from this Mac** reads `~/.config/karabiner/karabiner.json`. keyloom doesn't change that file. |
 
-No layout yet? Choose **Start blank**. keyloom starts from your keyboard's default keymap when it can get one.
+No layout yet? Open **Start a new layout** and choose **Start blank**. keyloom starts from your keyboard's default keymap when it can get one.
 
-If your ZMK config has a `.conf` file with settings in it, import from the terminal. `keyloom import` reads the `.conf` with the same name in the same folder. The browser takes only the `.keymap`.
+If your ZMK config has a `.conf` file with settings in it, import from the terminal. `keyloom import` reads the `.conf` with the same name in the same folder. The browser takes the `.keymap` without the separate `.conf` file.
 
 The same import from the terminal:
 

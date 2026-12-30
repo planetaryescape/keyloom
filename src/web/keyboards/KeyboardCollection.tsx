@@ -1,16 +1,66 @@
 import { Download, Keyboard as KeyboardIcon, LoaderCircle, Plus, Search, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CollectionResponseSchema, CollectionKeyboardSchema, type CollectionKeyboard } from "../../api/keyboards.ts";
-import { SyncStatusResponseSchema, type BoardChoice } from "../../api/http.ts";
+import { LayoutExportDocumentSchema, SyncStatusResponseSchema, type BoardChoice } from "../../api/http.ts";
 import { isGone, request, failure } from "../api-write.ts";
 import { Silhouette } from "../keyboard/Silhouette.tsx";
-import { RetryOrRestart } from "../shell/UnexpectedWayOut.tsx";
-import { type PageFailure, pageFailure } from "../shell/unexpected.ts";
+import { FailureNote, RetryOrRestart } from "../shell/UnexpectedWayOut.tsx";
+import { type PageFailure, failsAgain, pageFailure } from "../shell/unexpected.ts";
 import { ADVANCED_KEY, readStored } from "../shell/storage.ts";
 import "./collection.css";
 
 const GUIDE = "https://github.com/planetaryescape/keyloom/blob/main/CONTRIBUTING.md";
 const CONTRIBUTION_FILE = "keyloom-board-contribution.zip";
+
+function downloadFile(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function ExportByCode({ token }: { token: string }) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<PageFailure | null>(null);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
+  const download = async () => {
+    if (pending.current) return;
+    const key = code.trim().toUpperCase();
+    if (!/^[0-9A-Z]{12}$/.test(key)) {
+      setProblem({ message: "Enter the 12 letters and numbers shown in keyboard setup." });
+      return;
+    }
+    const controller = new AbortController();
+    pending.current = controller;
+    setProblem(null);
+    setBusy(true);
+    try {
+      const layout = await request("GET", `/api/builds/${key}/layout`, token, LayoutExportDocumentSchema, controller.signal);
+      if (controller.signal.aborted) return;
+      downloadFile(new Blob([JSON.stringify(layout, null, 2)], { type: "application/json" }), `keyloom-${key}.json`);
+    } catch (error) {
+      if (!controller.signal.aborted) setProblem(pageFailure(error, "Couldn't download this layout. Try again."));
+    } finally {
+      pending.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  };
+  return (
+    <details className="collection-export">
+      <summary>Export by code</summary>
+      <p>Enter the code from keyboard setup on the other computer. You’ll get the exact layout you built here.</p>
+      <form onSubmit={(event) => { event.preventDefault(); void download(); }}>
+        <input aria-label="Build code" placeholder="Build code" autoComplete="off" spellCheck={false} value={code} disabled={busy} onChange={(event) => { setCode(event.target.value); setProblem(null); }} />
+        <button type="submit" className="sheet-action" disabled={busy || failsAgain(problem)}><Download size={14} aria-hidden="true" />Download layout</button>
+      </form>
+      {problem ? <FailureNote token={token} failure={problem} className="collection-export-error" primary={failsAgain(problem)} /> : null}
+    </details>
+  );
+}
 
 export function KeyboardCollection({ token, choices, active, onChanged, onClose, onAdd, onSetUp, initiallyRemoved = false }: {
   token: string; choices: readonly BoardChoice[]; active: string | null; onChanged: (layoutId?: string) => void; onClose: () => void; onAdd: () => void;
@@ -88,9 +138,7 @@ export function KeyboardCollection({ token, choices, active, onChanged, onClose,
     try {
       const response = await fetch("/api/keyboards/contribute", { method: "POST", headers: { "x-keyloom-token": token, "content-type": "application/json" }, body: JSON.stringify({ board: keyboard.boardId }) });
       if (!response.ok) throw await failure(response);
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement("a"); link.href = url; link.download = CONTRIBUTION_FILE; link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadFile(await response.blob(), CONTRIBUTION_FILE);
       // The desktop app saves it to Downloads and shows it in Finder (desktop/tauri/src-tauri/src/external.rs), so the name finds it.
       setNote(`Downloaded ${CONTRIBUTION_FILE}: board data and CONTRIBUTION.md. No personal layouts are included. Nothing was published.`);
     } catch (error) { setProblem(error instanceof Error ? error.message : "Couldn't prepare the contribution.", () => void download(keyboard), error); }
@@ -129,6 +177,7 @@ export function KeyboardCollection({ token, choices, active, onChanged, onClose,
         </section>;
       })}
     </div>
+    <ExportByCode token={token} />
     <footer className="collection-foot"><div><a href={GUIDE} target="_blank" rel="noopener">Share a keyboard with keyloom</a></div><button className="bar-apply" type="button" onClick={onAdd}><Plus size={14} aria-hidden="true" />Add keyboard</button></footer>
   </dialog>;
 }

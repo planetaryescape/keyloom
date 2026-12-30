@@ -198,6 +198,12 @@ export class FakeEditor implements EditorBackend {
     return [...this.history].reverse().map((r) => ({ id: r.id, parentId: r.parentId, origin: r.origin, summary: r.summary, createdAt: r.createdAt, isHead: r.id === this.head.id }));
   }
 
+  async exportBuildLayout(code: string): Promise<LayoutExportDocument> {
+    const [built] = this.history;
+    if (code !== "123456ABCDEF" || !built) throw new EditorError(404, "not_found", "No matching build.");
+    return this.exportLayout("moonlander-daily", built.id);
+  }
+
   async exportLayout(_ref: string, revisionId?: string): Promise<LayoutExportDocument> {
     const revision = revisionId === undefined ? this.head : this.history.find((r) => r.id === revisionId);
     if (revision === undefined) throw new EditorError(404, "not_found", "No such revision.");

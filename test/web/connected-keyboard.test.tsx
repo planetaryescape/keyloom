@@ -8,7 +8,7 @@ import { act, answerReads, mount, press, setUpDom } from "../helpers/dom.tsx";
 await setUpDom();
 
 const corne: BoardChoice = {
-  id: "keebart/corne-choc-pro-bt", name: "Corne Choc Pro BT", vendor: "Keebart", firmware: "zmk", keyCount: 42, importers: ["zmk-keymap"],
+  id: "keebart/corne-choc-pro-bt", name: "Corne Choc Pro BT", vendor: "Keebart", firmware: "zmk", keyCount: 46, importers: ["zmk-keymap"],
 };
 const left: DetectedKeyboard = {
   device: { vendorId: "0x1d50", productId: "0x615e", product: "Corne Choc BT L", maker: "ZMK Project", bcdDevice: null, serial: null },
@@ -18,7 +18,7 @@ const right = { ...left, device: { ...left.device, product: "Corne Choc BT R" } 
 
 function welcome(setupBoards: DetectedKeyboard[], live = true) {
   return <KeyboardWelcome token="t" sync={{ newKeyboards: [], setupBoards, live }}
-    choices={[{ ...corne, id: "foostan/corne", name: "Corne", vendor: "foostan" }, corne]}
+    choices={[{ ...corne, id: "foostan/corne", keyCount: 42, name: "Corne", vendor: "foostan" }, corne]}
     sources={[]} onMade={() => {}} onManage={() => {}} />;
 }
 
@@ -33,7 +33,7 @@ test("Not now keeps the connected Corne visible and selectable in the catalogue"
   expect(row?.textContent).toContain("Keebart Connected");
   await act(async () => row?.click());
   expect(document.body.textContent).toContain("Connected via USB");
-  expect(document.body.textContent).toContain("Your Corne Choc Pro BT has no config yet");
+  expect(document.body.textContent).toContain("Set up your Corne Choc Pro BT");
   await press("Not now");
   await page.render(welcome([left, right]));
   expect(document.body.textContent).toContain("Corne Choc Pro BT is connected via USB");
@@ -44,14 +44,14 @@ test("Not now keeps the connected Corne visible and selectable in the catalogue"
   expect(document.body.textContent).toContain("Connect a keyboard or choose");
   await page.render(welcome([left]));
   expect(document.body.textContent).toContain("Corne Choc Pro BT is connected via USB");
-  expect(document.body.textContent).not.toContain("has no config yet");
+  expect(document.body.textContent).not.toContain("Set up your Corne Choc Pro BT");
 });
 
 test("setup follows live USB status even when opened from the catalogue before plugging in", async () => {
   answerReads({ "/api/keyboards/collection": { keyboards: [] } });
   const page = await mount(welcome([]));
   await act(async () => document.querySelector<HTMLButtonElement>(".onboarding-catalogue button:last-child")?.click());
-  expect(document.body.textContent).toContain("Your Corne Choc Pro BT has no config yet");
+  expect(document.body.textContent).toContain("Set up your Corne Choc Pro BT");
   expect(document.body.textContent).toContain("Set up a keyboard");
   await page.render(welcome([left]));
   expect(document.body.textContent).toContain("Connected via USB");
@@ -61,6 +61,26 @@ test("setup follows live USB status even when opened from the catalogue before p
   expect(document.body.textContent).toContain("Connected via USB");
   await page.render(welcome([]));
   expect(document.body.textContent).toContain("Set up a keyboard");
+});
+
+test("a live build offers the exact layout from the original computer without showing the device serial", async () => {
+  answerReads({ "/api/keyboards/collection": { keyboards: [] } });
+  const marked = { ...left, buildKey: "123456ABCDEF", device: { ...left.device, serial: "keyloom/123456ABCDEF-L:PRIVATE" } };
+  const page = await mount(welcome([marked, { ...right, buildKey: marked.buildKey }]));
+  expect(document.body.textContent).toContain("Your Corne Choc Pro BT is running a keyloom layout");
+  expect(document.body.textContent).toContain("123456ABCDEF");
+  expect(document.body.textContent).toContain("More → Keyboards → Export by code");
+  expect(document.body.textContent).not.toContain("PRIVATE");
+  expect(document.body.textContent).not.toContain("has no config");
+  await page.render(welcome([marked, { ...right, buildKey: "ABCDEF123456" }]));
+  expect(document.body.textContent).not.toContain("123456ABCDEF");
+  await page.render(welcome([marked, right]));
+  expect(document.body.textContent).not.toContain("123456ABCDEF");
+  await page.render(welcome([marked], false));
+  expect(document.body.textContent).not.toContain("123456ABCDEF");
+  await page.render(welcome([left]));
+  expect(document.body.textContent).toContain("on this computer");
+  expect(document.body.textContent).not.toContain("running a keyloom layout");
 });
 
 test("the USB message never guesses one name for an unknown board or several boards", () => {

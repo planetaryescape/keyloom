@@ -64,6 +64,7 @@ const detectedJson = (k: DetectedKeyboard) => ({
   device: { vendor_id: k.device.vendorId, product_id: k.device.productId, product: k.device.product, maker: k.device.maker, bcd_device: k.device.bcdDevice },
   status: k.status,
   known_board: k.knownBoard,
+  build_key: k.buildKey,
   candidates: k.candidates.map(candidateJson),
   ambiguous: k.ambiguous,
   next: k.next,
@@ -72,7 +73,7 @@ const detectedJson = (k: DetectedKeyboard) => ({
 function detectedText(k: DetectedKeyboard): string {
   const d = k.device;
   const head = `${d.product || "(no product string)"}  ${d.vendorId}:${d.productId}${d.bcdDevice ? `  v${d.bcdDevice}` : ""}${d.maker ? `  ${d.maker}` : ""}`;
-  if (k.status === "known") return `${head}\n  your ${k.knownBoard?.name} (${k.knownBoard?.id})`;
+  if (k.status === "known") return `${head}\n  your ${k.knownBoard?.name} (${k.knownBoard?.id})${k.buildKey ? ` · build code ${k.buildKey}` : ""}`;
   if (k.status === "unknown") return `${head}\n  looks like a ZMK keyboard, but its product string names nothing in ZMK's tree\n  next: ${k.next}`;
   const list = k.candidates.map((c) => `  ${c.id}  ${c.name}  ${pct(c.confidence)}  ${c.detail}\n    ${c.reasons.join("; ")}`).join("\n");
   return `${head}\n${k.ambiguous ? "  not sure which of these it is; choose one:\n" : ""}${list}\n  next: ${k.next}`;

@@ -18,6 +18,7 @@ export interface EditorBackend {
   upgrade(ref: string): Promise<UpgradeResponse>;
   /** The layout's revisions, newest first. */
   revisions(ref: string): Promise<RevisionEntry[]>;
+  exportBuildLayout(code: string): Promise<LayoutExportDocument>;
   /** The layout as the portable document `keyloom layout export` writes; the head unless a revision is named. */
   exportLayout(ref: string, revisionId?: string): Promise<LayoutExportDocument>;
   /** Records that the editor opened the layout, for the home wall's order (D-476). */

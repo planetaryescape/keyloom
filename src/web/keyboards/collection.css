@@ -12,6 +12,11 @@
 .keyboard-collection::backdrop { background: rgb(0 0 0 / 0.36); }
 .collection-head, .collection-foot, .collection-tools { display: flex; gap: var(--space-4); align-items: center; justify-content: space-between; padding: var(--space-4); }
 .collection-head { align-items: start; }
+.collection-export { padding: var(--space-4); }
+.collection-export summary { cursor: pointer; font-weight: var(--weight-medium); }
+.collection-export p { margin: var(--space-2) 0 0; color: var(--ink-2); }
+.collection-export form { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.collection-export input { min-width: 0; padding: var(--space-2); color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); font: inherit; }
 .collection-head h2 { margin: 0; font-size: var(--text-xl); }
 .collection-head p, .collection-foot p { margin: var(--space-1) 0 0; color: var(--ink-2); }
 .collection-tools { padding-top: 0; flex-wrap: wrap; }
@@ -89,7 +94,7 @@
   .onboarding-stage .keyboard-well { height: 300px; min-height: 240px; padding: var(--space-3); }
   .keyboard-welcome > header { flex-direction: column; }
   .keyboard-collection { max-height: calc(100dvh - 24px); }
-  .collection-head, .collection-tools, .collection-foot { padding: var(--space-3); }
+  .collection-head, .collection-tools, .collection-foot, .collection-export { padding: var(--space-3); }
   .collection-list { padding: 0 var(--space-3); max-height: 44dvh; }
   .collection-foot { align-items: start; flex-direction: column; }
   .collection-actions .sheet-action { min-height: 44px; }

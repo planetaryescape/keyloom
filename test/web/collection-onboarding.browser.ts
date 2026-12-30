@@ -59,7 +59,8 @@ try {
   } else if (mode === "first") {
     browser("wait", ".keyboard-welcome");
     browser("fill", "input[aria-label='Find a keyboard to add']", "macbook");
-    click("button", "MacBook keyboard (ANSI) Apple"); click("button", "Start blank");
+    click("button", "MacBook keyboard (ANSI) Apple");
+    browser("click", ".nb-blank summary"); click("button", "Start blank");
     browser("wait", "--load", "networkidle");
     check("!!document.querySelector('[aria-label=\"Choose a config\"]')&&!document.querySelector('.pegboard')", "First config returned to Home rather than opening the editor");
     shot("editor");

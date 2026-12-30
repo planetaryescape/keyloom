@@ -2,6 +2,8 @@
 
 Source update, 2026-12-30. When keyloom recognises a USB keyboard without a local config, setup shows “Connected via USB”. After “Not now”, the [keyboard list](../research/ui-audit/connected-keyboard/README.md) still marks the model as connected. Select it to reopen setup.
 
+A known keyboard can already be running a layout that another computer built. [Setup shows its build code](../research/ui-audit/layout-transfer/README.md) only when the live USB readings for that board agree. A missing or conflicting code tells us nothing about whether the keyboard has a layout. On the original computer, **More → Keyboards → Export by code** retrieves the [matching revision](10-cli.md#export-a-layout-and-import-it-as-a-new-config). Each import card accepts the portable JSON file alongside its usual formats.
+
 Source update, 2026-12-22 (D-751). `KeyboardWelcome` searches built-in and indexed QMK/ZMK boards together once two characters are typed. Unlisted boards outside the index can be added from a local QMK `info.json`/`keyboard.json` or ZMK physical layout file (`.dtsi`, `.overlay`, `.keymap`) in the app or with `keyloom keyboard add-file <file>`. File-imported boards carry `layoutOnly: true`: keyloom draws, edits and exports them with `keyloom generate`, never matches them on USB against firmware candidates, and refuses to build, flash or emulate them. Procedural cases use key-hugging sculpted contours with edge-safe curved thumb bands.
 
 Source update, 2026-12-13. Setup waits while the person edits, reviews or practises. Its button keeps the board name for screen readers on small screens (D-705).
@@ -25,6 +27,7 @@ The authenticated HTTP routes use the normal `x-keyloom-token` header:
 | Route | Request | Success |
 |---|---|---|
 | `GET /api/keyboards/collection` | None | `{ keyboards: CollectionKeyboard[] }` |
+| `GET /api/builds/:code/layout` | 12-character build code in the path | `LayoutExportDocument` |
 | `POST /api/keyboards/remove` | `{ board: "vendor/keyboard" }` | `CollectionKeyboard` |
 | `POST /api/keyboards/restore` | Same | `CollectionKeyboard` |
 | `POST /api/keyboards/contribute` | Same | ZIP download |
@@ -81,7 +84,7 @@ Two corrections were found while researching this (D-237):
 
 Part 2 is the screens (D-336). They follow the sync engine's USB reads, which now publish unknown keyboards on the event stream. A stage card names the keyboard, and the column beside its drawn board asks for the home row and the controller. It then shows the board as read, with each finger and the flash. Putting a config on it ends in the new config's open proposals. The routes are `/api/keyboards/…` and `/api/configs/:ref/proposals`. Nothing in the flow writes to a device.
 
-A board keyloom already knows but that has no config now opens a setup card too. The engine publishes those boards as `setupBoards` beside the unknown ones, because the board switch lists only boards that have a config and the board would otherwise be invisible. `src/web/keyboards/SetupCard.tsx` offers putting one of BK's configs on it, importing the board's own export, or starting blank; a chip in the board switch keeps it one click away after "Not now". The put is one transaction: when the validator refuses the mapping, no config is left behind, `previewPut` returns the refusal as `problems` and the page disables Make with the key and reason, and the server maps the failure to a 400 instead of an internal error. The source list leaves out archived configs and puts the ones on a keyboard first. That closes the first-run gap found while setting up BK's Corne and Moonlander on 2026-10-29.
+A known board without a local config opens a setup card too. The engine publishes those boards as `setupBoards` beside the unknown ones, because the board switch lists only boards that have a config and the board would otherwise be invisible. `src/web/keyboards/SetupCard.tsx` offers putting one of BK's configs on it, importing the board's own export, or starting blank; a chip in the board switch keeps it one click away after "Not now". The put is one transaction: when the validator refuses the mapping, no config is left behind, `previewPut` returns the refusal as `problems` and the page disables Make with the key and reason, and the server maps the failure to a 400 instead of an internal error. The source list leaves out archived configs and puts the ones on a keyboard first. That closes the first-run gap found while setting up BK's Corne and Moonlander on 2026-10-29.
 
 A keyboard keyloom can't add yet says why in words (D-525). Each refusal has a code: a shield with no controller keyloom can flash, a controller whose boot drive it doesn't know, or a firmware tree with no key positions. The Confirm step offers the contribution guide and another keyboard, never a CLI flag or a Try again that fails the same way. A QMK keyboard with several layouts and no default is drawn on the one with most keys, and the Confirm step asks which layout is yours. keyloom never adds a guessed layout: the CLI asks for `--layout`, and the page waits for a pick. The Put step also offers Start a config when there are configs to copy.
 

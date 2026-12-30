@@ -54,6 +54,12 @@ const FALLBACK: ExportGuide = { tool: "your editor", steps: "Drop the file the i
 
 /** The first importer the board lists that has a guide; a board with only unknown importers still gets a card, with a plain fallback. */
 export function guideFor(board: BoardChoice): ExportGuide {
+  const guide = nativeGuide(board);
+  if (guide.extensions.includes(".json")) return guide;
+  return { ...guide, accepts: `${guide.accepts} or keyloom JSON`, extensions: [...guide.extensions, ".json"] };
+}
+
+function nativeGuide(board: BoardChoice): ExportGuide {
   for (const id of board.importers) {
     const guide = GUIDES[id];
     if (guide === undefined) continue;
@@ -88,7 +94,7 @@ export function importIntro(shown: readonly BoardChoice[]): string {
     : guide.readFromMac === true ? `Read your ${guide.tool} settings from this Mac with the button on its card, or drop a copy of the file.`
     : `Drop the file from ${guide.tool} on its card.`;
   const reaches = one.firmware === "kanata" ? "nothing changes on your MacBook" : "nothing reaches the keyboard";
-  return `${how} Every layer shows up here, and ${reaches} until you apply a change.`;
+  return `${how} You can also import a keyloom JSON file. Every layer shows up here, and ${reaches} until you apply a change.`;
 }
 
 export const importCommand = (board: BoardChoice, activities: readonly ReviewActivity[] = []): string => `keyloom import --board ${board.id}${activities.length ? ` --activities ${activities.join(",")}` : ""} <file>`;

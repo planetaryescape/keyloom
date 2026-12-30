@@ -351,7 +351,7 @@ export function App({ token }: { token: string }) {
   }
   if (onWall) {
     return wrap(
-      <Shell fill>
+      <Shell fill menu={menu}>
         <Pegboard token={token} layouts={layouts} sync={sync} flying={flyingId} onOpen={openBoardFromWall} onOpenById={(target) => {
           // The wall's tile failed to read this layout, and the failure was cleared here: read it again, or an unchanged `selectedId`
           // would leave the page on "Loading layout" with no read on its way (R7-01).

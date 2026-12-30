@@ -2,7 +2,7 @@
 // storage, Docker and Zapp; this adapter is the one place that knows both sides.
 import {
   type App, type BuildView, type FlashOptions, type FlashView, type RevealDeps, BoardRefusal, BoardRevisionNeededError, BuildFileGoneError, BuildNotCancellableError, FlashNotCancellableError, FlashToolMissingError, NotFoundError, NotOpenError, cancelBuild, cancelFlash, checkFlashAgain, lastFittingRevision, buildArtifact, revealBuildArtifact, StaleBaseError, UsageError, ValidationFailedError, applyChange, applyOps, checkChange, parseBindingExpression,
-  ValidationResultSchema, getBuild, getFlash, importUpload, layoutExportDocument, listBoardDefinitions, listRevisions, startBuild, startFlash, undo, upgradeLayout,
+  ValidationResultSchema, getBuild, getFlash, importUpload, layoutExportDocument, layoutForBuild, listBoardDefinitions, listRevisions, startBuild, startFlash, undo, upgradeLayout,
   markOpened,
 } from "../app/index.ts";
 import { karabinerAppInstalled } from "../app/remapper-setup.ts";
@@ -90,6 +90,10 @@ export function appEditorBackend(app: App, flash: Pick<FlashOptions, "volumesRoo
     revisions: async (ref) => translate(() => {
       const rows = listRevisions(app, ref);
       return rows.map((r, index) => ({ id: r.id, parentId: r.parentId, origin: r.origin, summary: r.summary, createdAt: r.createdAt, isHead: index === 0 }));
+    }),
+    exportBuildLayout: (code) => translate(() => {
+      const { layoutId, revisionId } = layoutForBuild(app, code);
+      return layoutExportDocument(app, layoutId, revisionId);
     }),
     exportLayout: (ref, revisionId) => translate(() => layoutExportDocument(app, ref, revisionId)),
     boards: async () => listBoardDefinitions().map((b) => ({

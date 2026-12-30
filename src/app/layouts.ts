@@ -15,6 +15,7 @@ import type { Binding, Layout } from "../layout/schema.ts";
 import { ReviewActivitiesSchema, type ReviewActivity } from "../layout/review-workload.ts";
 import { setReviewActivities } from "../persistence/review-workloads.ts";
 import { transact } from "../persistence/transaction.ts";
+import { findBuildByKey } from "../persistence/builds.ts";
 import { keyboardRemoved } from "../persistence/keyboard-collection.ts";
 import {
   NameTakenError, type LayoutRow, type RevisionRow, createLayout, findLayoutRow, findRevision, listLayoutRows, markLayoutOpened,
@@ -146,6 +147,9 @@ export async function importLayout(app: App, input: ImportInput): Promise<Import
   const exported = await readLayoutExport(input.source);
   if (exported.kind === "malformed") throw new UsageError(`${input.source} looks like a keyloom layout document, but ${exported.reason}`);
   if (exported.kind === "keyloom") return importExportedLayout(app, input, board, explicit, exported.document);
+  if (board.definition.firmware === "zmk" && input.source.toLowerCase().endsWith(".json")) {
+    throw new UsageError("This JSON file isn’t a keyloom layout. Choose a keyloom export or your keyboard’s .keymap file.");
+  }
 
   const importer = board.definition.importers.map((id) => IMPORTERS.get(id)).find((f) => f !== undefined);
   if (!importer) throw new UsageError(`board ${board.definition.id} has no importer keyloom can run (${board.definition.importers.join(", ")})`);
@@ -202,6 +206,16 @@ export function getLayout(app: App, ref: string, revisionId?: string): LayoutVie
   const found = findRevision(app.db, layout.id, revisionId ?? layout.headRevisionId);
   if (!found) throw new NotFoundError(`layout ${layout.name} has no revision "${revisionId}"`);
   return { layout, revision: found.revision, document: found.layout, board: showBoard(layout.boardId) };
+}
+
+export function layoutForBuild(app: App, code: string) {
+  const key = code.trim().toUpperCase();
+  if (!/^[0-9A-Z]{12}$/.test(key)) throw new UsageError("Enter the 12 letters and numbers shown in keyboard setup.");
+  const build = findBuildByKey(app.db, key);
+  if (build?.status !== "succeeded") {
+    throw new NotFoundError("Couldn’t match this code to a single build. Check the code and use the computer that built the layout.");
+  }
+  return { layoutId: build.layoutId, revisionId: build.revisionId };
 }
 
 export type ExportOutcome = {
