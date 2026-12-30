@@ -29,10 +29,13 @@ The authenticated HTTP routes use the normal `x-keyloom-token` header:
 | Route | Request | Success |
 |---|---|---|
 | `GET /api/keyboards/collection` | None | `{ keyboards: CollectionKeyboard[] }` |
+| `POST /api/keyboards/read` | `{ code: string, restart: boolean }` | `{ state: "waiting" }`, `{ state: "manual" }` or `{ state: "ready", layout: Layout }` |
 | `GET /api/builds/:code/layout` | 12-character build code in the path | `LayoutExportDocument` |
 | `POST /api/keyboards/remove` | `{ board: "vendor/keyboard" }` | `CollectionKeyboard` |
 | `POST /api/keyboards/restore` | Same | `CollectionKeyboard` |
 | `POST /api/keyboards/contribute` | Same | ZIP download |
+
+To read a supported Keebart Corne, send its 12-character build code. Set `restart` to `true` only when the user chooses to pause typing. Use `false` for every subsequent check. If the state is `manual`, ask the user to press reset twice on the left half. When `ready` arrives, show the preview and ask the user to press reset once to resume typing. A mismatched or unsupported image returns 400. The route never saves a layout or writes firmware.
 
 The collection row has `boardId`, `name`, nullable `removedAt` and `layoutId`, `configCount`, `paused` and `modelled`. POST bodies require JSON and reject extra fields. Malformed JSON, schema failures and busy operations return 400; wrong content types return 415 and oversized bodies return 413. An unknown collection board returns 404, and a missing or wrong token returns 401. Export can also package a known catalogue board without configs. Neither removal, restore nor export writes to a keyboard.
 
