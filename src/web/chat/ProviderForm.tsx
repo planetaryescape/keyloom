@@ -13,6 +13,8 @@ type Provider = ChatProviderStatus["providers"][number];
 type Props = {
   token: string;
   status: ChatProviderStatus;
+  saving: boolean;
+  setSaving: (saving: boolean) => void;
   onChanged: (status: ChatProviderStatus) => void;
   onReload: () => void;
 } & (
@@ -103,7 +105,7 @@ function BackupChoice({ providers, choice, onChange }: {
   </>;
 }
 
-function useProviderChoice({ token, status, onChanged, onReload, guide, panel }: Props) {
+function useProviderChoice({ token, status, saving, setSaving, onChanged, onReload, guide, panel }: Props) {
   const providers = setupProviders(status);
   if (guide) providers.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   const [choice, setChoice] = useState<ChatProviderChoice>(() => {
@@ -111,7 +113,6 @@ function useProviderChoice({ token, status, onChanged, onReload, guide, panel }:
     return initial ? { ...connection(initial, status), backup: status.backup } : { provider: "codex" };
   });
   const [revision, setRevision] = useState(0);
-  const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<PageFailure | null>(null);
   const chosen = providers.find(p => p.id === choice.provider);
   const locked = status.lockedBy !== null;
@@ -200,8 +201,8 @@ export function ProviderForm(props: Props) {
         <GuideActions guide={guide} saving={saving} locked={locked} disabled={!ready || !model} />
       ) : (
         <div className="provider-actions">
-          <button type="button" className="button" onClick={panel.close}>{locked ? "Close" : "Cancel"}</button>
-          {!locked ? <button type="submit" className="button button-primary" disabled={saving || !model}>Use for new conversations</button> : null}
+          <button type="button" className="button" disabled={saving} onClick={panel.close}>{locked ? "Close" : "Cancel"}</button>
+          {!locked ? <button type="submit" className="button button-primary" disabled={saving || !model}>{saving ? "Saving…" : "Use for new conversations"}</button> : null}
         </div>
       )}
     </form>

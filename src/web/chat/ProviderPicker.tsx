@@ -23,6 +23,7 @@ interface Props {
 // The choice goes to the data directory's config.json; a conversation already going keeps its own.
 export function ProviderPicker({ token, status, pinned, onChanged, onReload, menuOpened, reading = false }: Props) {
   const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
   const bar = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLFormElement>(null);
@@ -138,7 +139,7 @@ export function ProviderPicker({ token, status, pinned, onChanged, onReload, men
             <button type="button" className="button" onClick={close}>Close</button>
           </form>
         ) : (
-          <ProviderForm token={token} status={status} onChanged={onChanged} onReload={onReload}
+          <ProviderForm token={token} status={status} saving={saving} setSaving={setSaving} onChanged={onChanged} onReload={onReload}
             panel={{ ref: picker, close, saved: next => {
               close();
               setSaved(next.active === null ? null : `Next conversation: ${PROVIDER_NAMES[next.active.provider]}, ${next.active.model}.`);

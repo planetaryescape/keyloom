@@ -24,6 +24,7 @@ export function toChatError(err: unknown): unknown {
 
 /** `model` and `verifyKey` are for tests; in use they are omitted and the app picks the provider on each message (19). */
 export function appChatBackend(app: App, opts: { model?: AgentModel; provider?: ProviderId; verifyKey?: SaveKeyOptions["verify"] } = {}): ChatBackend {
+  let choosing = false;
   return {
     runs: {
       async acknowledgeView(id, ack) { try { return acknowledgeAgentView(app, id, ack); } catch (err) { throw toChatError(err); } },
@@ -65,10 +66,14 @@ export function appChatBackend(app: App, opts: { model?: AgentModel; provider?: 
       }
     },
     async chooseProvider(choice) {
+      if (choosing) throw new ChatError(409, "busy", "Keyloom is saving a provider choice. Wait for it to finish and try again.");
+      choosing = true;
       try {
         return await chooseNextProvider(app.dataDir, choice, opts.provider ? { provider: opts.provider } : {});
       } catch (err) {
         throw toChatError(err);
+      } finally {
+        choosing = false;
       }
     },
     async saveKey({ provider, key }) {

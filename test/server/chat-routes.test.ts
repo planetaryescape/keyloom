@@ -139,9 +139,20 @@ describe("chat routes", () => {
     }
   });
 
+  test("reopening the picker cannot replace a pending provider save", async () => {
+    const { app } = await optionOptionApp();
+    const backend = appChatBackend(app);
+    const first = backend.chooseProvider({ provider: "anthropic", model: "first" });
+    await expect(backend.chooseProvider({ provider: "openrouter" })).rejects.toMatchObject({ status: 409, code: "busy" });
+    expect((await first).active?.model).toBe("first");
+    await expect(backend.chooseProvider({ provider: "openrouter", backup: "openrouter" })).rejects.toThrow("different");
+    expect((await backend.chooseProvider({ provider: "openrouter" })).active?.provider).toBe("openrouter");
+  });
+
   test("POST /api/chat/provider needs the token and JSON, and saves the choice for the next conversation", async () => {
     const { call } = await serve([], false);
-    const post = (body: unknown, headers: Record<string, string> = { "content-type": "application/json" }) => ({ method: "POST", headers, body: JSON.stringify(body) });
+    const post = (body: { provider: string; model?: string; endpoint?: string }, headers: Record<string, string> = { "content-type": "application/json" }) =>
+      ({ method: "POST", headers, body: JSON.stringify(body) });
     expect((await call("/api/chat/provider", post({ provider: "anthropic" }), null)).status).toBe(401);
     expect((await call("/api/chat/provider", post({ provider: "anthropic" }, { "content-type": "text/plain" }))).status).toBe(415);
     expect((await call("/api/chat/provider", post({ provider: "nope" }))).status).toBe(400);

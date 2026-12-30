@@ -48,6 +48,7 @@ export function OnboardingFinish({ token, boardId, boardName, layoutName, firmwa
   const [startingDocker, setStartingDocker] = useState(false);
   const [dockerMessage, setDockerMessage] = useState<string | null>(null);
   const provider = useProviderStatus(token);
+  const [saving, setSaving] = useState(false);
   const mac = /^Mac/i.test(globalThis.navigator?.platform ?? "");
   useEffect(() => {
     if (firmware === "kanata") return;
@@ -173,7 +174,7 @@ export function OnboardingFinish({ token, boardId, boardName, layoutName, firmwa
             </header>
 
             {provider.status && !provider.failed ? (
-              <ProviderForm token={token} status={provider.status} onChanged={provider.replace} onReload={provider.reload}
+              <ProviderForm token={token} status={provider.status} saving={saving} setSaving={setSaving} onChanged={provider.replace} onReload={provider.reload}
                 guide={{ back: () => setStep(2), finish }} />
             ) : (
               <>
