@@ -207,12 +207,19 @@ export function ProviderForm(props: Props) {
       {guide ? (
         <GuideActions guide={guide} saving={saving} locked={locked} disabled={!ready || !model} />
       ) : (
-        <div className="provider-actions">
-          <button type="button" className="button" disabled={saving} onClick={panel.close}>{locked ? "Close" : "Cancel"}</button>
-          {!locked ? <button type="submit" className="button button-primary" disabled={saving || !model}>{saving ? "Saving…" : "Use for new conversations"}</button> : null}
-        </div>
+        <PanelActions state={state} close={panel.close} />
       )}
     </form>
+  );
+}
+
+function PanelActions({ state, close }: { state: ReturnType<typeof useProviderChoice>; close: () => void }) {
+  const { locked, saving, model } = state;
+  return (
+    <div className="provider-actions">
+      <button type="button" className="button" disabled={saving} onClick={close}>{locked ? "Close" : "Cancel"}</button>
+      {!locked ? <button type="submit" className="button button-primary" disabled={saving || !model}>{saving ? "Saving…" : "Use for new conversations"}</button> : null}
+    </div>
   );
 }
 

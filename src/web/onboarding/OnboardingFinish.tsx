@@ -68,6 +68,11 @@ export function OnboardingFinish({ token, boardId, boardName, layoutName, firmwa
     return () => controller.abort();
   }, [token, firmware, layoutOnly, attempt]);
 
+  const checkDocker = () => {
+    title.current?.focus();
+    setAttempt(n => n + 1);
+  };
+
   const finish = () => {
     markOnboardingDone();
     onDone();
@@ -124,7 +129,7 @@ export function OnboardingFinish({ token, boardId, boardName, layoutName, firmwa
               ) : docker === null ? (
                 <p className="onboarding-status-row">
                   <span role="alert">Keyloom couldn’t check Docker.</span>
-                  <button type="button" className="sheet-action" onClick={() => setAttempt(n => n + 1)}>Try again</button>
+                  <button type="button" className="sheet-action" onClick={checkDocker}>Try again</button>
                 </p>
               ) : docker.ok ? (
                 <div className="onboarding-status-row">
@@ -146,7 +151,7 @@ export function OnboardingFinish({ token, boardId, boardName, layoutName, firmwa
                           Start Docker
                         </button>
                       ) : null}
-                      <button type="button" className="sheet-action" disabled={startingDocker} onClick={() => setAttempt(n => n + 1)}>Check again</button>
+                      <button type="button" className="sheet-action" disabled={startingDocker} onClick={checkDocker}>Check again</button>
                     </div>
                   </div>
                 </div>
@@ -191,7 +196,7 @@ export function OnboardingFinish({ token, boardId, boardName, layoutName, firmwa
               <>
                 <div className="onboarding-finish-section">
                   {provider.failed ? (
-                    <p role="alert">Keyloom couldn’t check available models. <button type="button" className="link-button" disabled={provider.reading} onClick={() => provider.reload()}>Try again</button></p>
+                    <p role="alert">Keyloom couldn’t check available models. <button type="button" className="link-button" disabled={provider.reading} onClick={() => { title.current?.focus(); provider.reload(); }}>Try again</button></p>
                   ) : (
                     <p className="onboarding-status-row" role="status">
                       <LoaderCircle size={15} className="spin" aria-hidden="true" />

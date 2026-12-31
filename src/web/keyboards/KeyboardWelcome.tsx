@@ -1,5 +1,5 @@
 import { ArrowLeft, Keyboard, RefreshCw, Search, Upload, Usb } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BoardChoice } from "../../api/http.ts";
 import type { DetectedKeyboard } from "../../api/detected-keyboards.ts";
 import { CollectionResponseSchema, type CollectionKeyboard } from "../../api/keyboards.ts";
@@ -82,6 +82,7 @@ export function KeyboardWelcome({ token, guide, choices, boardsRead = "ready", b
     // Opened once per Set up: the callbacks are rebuilt each render and say nothing new.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setup]);
+  const searchBox = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [half, setHalf] = useState<"left" | "right">("left");
   const [firmwareSearch, setFirmwareSearch] = useState(false);
@@ -98,6 +99,10 @@ export function KeyboardWelcome({ token, guide, choices, boardsRead = "ready", b
     );
     return () => controller.abort();
   }, [token, collectionVersion, collectionAttempt]);
+  const retry = (run: () => void) => {
+    searchBox.current?.focus();
+    run();
+  };
   const phone = useMediaQuery(PHONE);
   const search = flow.search;
   const activeFirmwareSearch = firmwareSearch || query.trim().length >= 2;
@@ -170,13 +175,13 @@ export function KeyboardWelcome({ token, guide, choices, boardsRead = "ready", b
             }}
           />
         ) : flow.step.kind === "idle" ? <div className="onboarding-choices">
-          <label className="keyboard-picker-search"><Search size={16} /><input type="search" aria-label="Find a keyboard to add" placeholder="Search by name or maker" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+          <label className="keyboard-picker-search"><Search size={16} /><input ref={searchBox} type="search" aria-label="Find a keyboard to add" placeholder="Search by name or maker" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
           {/* A plugged-in keyboard put off with Not now stays one press away, as the editor's chip keeps it (R8-15). */}
           <PluggedIn waiting={flow.waiting} onReopen={flow.reopen} />
           <div className="onboarding-catalogue">
-            {note === "boards_failed" ? <ReadFailed token={token} words="keyloom couldn't read its keyboard list." failure={boardsFailure} onRetry={onRetryBoards} />
+            {note === "boards_failed" ? <ReadFailed token={token} words="keyloom couldn't read its keyboard list." failure={boardsFailure} onRetry={onRetryBoards && (() => retry(onRetryBoards))} />
               : note === "boards_loading" ? <p role="status">Reading keyloom's keyboard list…</p>
-              : note === "collection_failed" ? <ReadFailed token={token} words="Couldn't check your keyboard collection." failure={collectionProblem} onRetry={() => setCollectionAttempt((n) => n + 1)} />
+              : note === "collection_failed" ? <ReadFailed token={token} words="Couldn't check your keyboard collection." failure={collectionProblem} onRetry={() => retry(() => setCollectionAttempt(n => n + 1))} />
               : collection === null ? <p role="status">Checking your keyboard collection…</p> : rows.map((board) => {
               const removed = removedIds.has(board.id);
               const plugged = connected.has(board.id);

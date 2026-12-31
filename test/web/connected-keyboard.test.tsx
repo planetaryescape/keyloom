@@ -25,6 +25,14 @@ function welcome(setupBoards: DetectedKeyboard[], live = true, onMade: (id: stri
 
 const removed = { boardId: corne.id, name: corne.name, removedAt: 123, layoutId: "home", configCount: 2, paused: true, modelled: true, builtIn: true };
 
+test("retrying a missing collection puts keyboard focus back in the picker", async () => {
+  await mount(welcome([]));
+  answerReads({ "/api/keyboards/collection": { keyboards: [] } });
+  await press("Try again");
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Find a keyboard to add");
+  expect(document.querySelectorAll(".onboarding-catalogue button")).toHaveLength(2);
+});
+
 test("a connected removed Corne opens Removed and never starts setup", async () => {
   answerReads({ "/api/keyboards/collection": { keyboards: [removed] } });
   const manage: (boolean | undefined)[] = [];
