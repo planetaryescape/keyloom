@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { SyncNowResponseSchema, SyncStatusResponseSchema, type BoardSync, type LayoutUpdatedEvent } from "../../api/http.ts";
 import { ApiError } from "../api.ts";
 import { request } from "../api-write.ts";
-import type { DetectedKeyboard } from "../../api/detected-keyboards.ts";
+import type { ConnectedBoard, DetectedKeyboard } from "../../api/detected-keyboards.ts";
 import type { ReviewEvent } from "../../api/review.ts";
 import { createEventParser } from "./events.ts";
 import { retryWhileBusy } from "./busy-retry.ts";
@@ -16,6 +16,7 @@ export interface SyncApi {
   newKeyboards: readonly DetectedKeyboard[];
   /** Known boards on USB with no config yet, so the page can offer to put one on (D-336). */
   setupBoards: readonly DetectedKeyboard[];
+  connectedBoards: readonly ConnectedBoard[];
   /** The last board review frame (D-340): a review was made or its agent part moved; the page reads that config's review again. */
   lastReview: ReviewEvent | null;
   /** The last layout.updated event received from the server (e.g. CLI write). */
@@ -75,6 +76,7 @@ export function useSync(token: string): SyncApi {
   const [boards, setBoards] = useState<readonly BoardSync[]>([]);
   const [newKeyboards, setNewKeyboards] = useState<readonly DetectedKeyboard[]>([]);
   const [setupBoards, setSetupBoards] = useState<readonly DetectedKeyboard[]>([]);
+  const [connectedBoards, setConnectedBoards] = useState<readonly ConnectedBoard[]>([]);
   const [lastReview, setLastReview] = useState<ReviewEvent | null>(null);
   const [lastLayoutUpdated, setLastLayoutUpdated] = useState<LayoutUpdatedEvent | null>(null);
   const [live, setLive] = useState(false);
@@ -98,10 +100,11 @@ export function useSync(token: string): SyncApi {
         if (response.status === 404 || response.body === null) return;
         if (!response.ok) throw new Error(String(response.status));
         const decoder = new TextDecoder();
-        const parser = createEventParser((next, keyboards, setup) => {
+        const parser = createEventParser((next, keyboards, setup, connected) => {
           delay = RETRY_MIN_MS;
           setLive(true);
           setBoards(next);
+          setConnectedBoards(connected);
           // A new array each frame; keep the old one while nothing changed, so the card doesn't reset under a choice being made.
           setNewKeyboards((old) => (JSON.stringify(old) === JSON.stringify(keyboards) ? old : keyboards));
           setSetupBoards((old) => (JSON.stringify(old) === JSON.stringify(setup) ? old : setup));
@@ -172,7 +175,7 @@ export function useSync(token: string): SyncApi {
   }, []);
 
   return {
-    token, boards, newKeyboards, setupBoards, lastReview, lastLayoutUpdated, live, tokenRejected, error, replaceAsk, setReplaceAsk,
+    token, boards, newKeyboards, setupBoards, connectedBoards, lastReview, lastLayoutUpdated, live, tokenRejected, error, replaceAsk, setReplaceAsk,
     syncNow, requestingLayout,
     stopWaiting: () => {
       if (!waiting.current) return;

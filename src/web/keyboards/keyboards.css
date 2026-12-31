@@ -126,25 +126,20 @@
   cursor: pointer;
 }
 
-.nb-cand[aria-checked="true"] {
+.nb-cand:has(:checked) {
   background: var(--surface);
   box-shadow: 0 0 0 1.5px var(--ink-2);
 }
 
-.nb-cand > i,
-.nb-list button > i {
-  width: 14px;
-  height: 14px;
-  box-sizing: border-box;
-  margin-top: 3px;
-  border: 1.5px solid var(--ink-3);
-  border-radius: 50%;
+.nb-cand input,
+.nb-list input,
+.nb-chips input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--ink);
 }
 
-.nb-cand[aria-checked="true"] > i,
-.nb-list button[aria-checked="true"] > i {
-  border: 4px solid var(--ink);
-}
+.nb-chips input { margin-right: var(--space-2); }
 
 .nb-cand-body b {
   font-size: var(--text-md);
@@ -316,7 +311,7 @@
 }
 
 .nb-seg button,
-.nb-chips button {
+.nb-chips label {
   padding: var(--space-1) var(--space-3);
   border: 0;
   border-radius: var(--radius-sm);
@@ -328,7 +323,7 @@
 }
 
 .nb-seg button[aria-checked="true"],
-.nb-chips button[aria-checked="true"] {
+.nb-chips label:has(:checked) {
   background: var(--ink);
   color: var(--surface);
 }
@@ -344,7 +339,7 @@
   margin-top: var(--space-2);
 }
 
-.nb-list button {
+.nb-list :is(button, label) {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -359,12 +354,7 @@
   cursor: pointer;
 }
 
-.nb-list button > i {
-  flex: none;
-  margin-top: 0;
-}
-
-.nb-list button[aria-checked="true"] {
+.nb-list label:has(:checked) {
   background: var(--surface-2);
   box-shadow: inset 0 0 0 1.5px var(--ink-2);
 }
@@ -418,7 +408,7 @@
 }
 
 .nb-transfer summary { cursor: pointer; font-weight: var(--weight-medium); }
-.nb-transfer h3 { margin: 0; font-size: inherit; }
+.nb-transfer :is(h2, h3) { margin: 0; font-size: inherit; }
 .nb-transfer p { margin: var(--space-2) 0 0; color: var(--ink-2); }
 .nb-transfer b { color: var(--ink); font-weight: var(--weight-medium); }
 .nb-transfer .command { margin-top: var(--space-2); justify-content: space-between; }
@@ -538,12 +528,12 @@
   margin-top: var(--space-2);
 }
 
-.nb-chips button {
+.nb-chips label {
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line-2);
 }
 
-.nb-chips button[aria-checked="true"] {
+.nb-chips label:has(:checked) {
   box-shadow: none;
 }
 

@@ -68,7 +68,26 @@ const board = { keys: [], thumbs: [], hands: { left: [], right: [] }, homeRow: 3
 const atomicGuess = preview({ candidate: { id: "qmk:atomic", name: "Atomic", firmware: "qmk" }, displayName: "Atomic", layout: "LAYOUT_ortho_5x15", needs: ["--home-row", "--layout"],
   layouts: atomicLayouts, guessedLayout: "LAYOUT_ortho_5x15", board });
 const atomicPicked = { ...atomicGuess, layout: "LAYOUT_semi_standard", keyCount: 66, needs: ["--home-row"] };
-const confirm = (layout: string | null): NewBoardStep => ({ kind: "confirm", keyboard: null, candidate: { id: "qmk:atomic", name: "Atomic", firmware: "qmk" } as ApiCandidate, homeRow: null, controller: null, layout });
+const confirm = (layout: string | null): Extract<NewBoardStep, { kind: "confirm" }> => ({ kind: "confirm", keyboard: null, candidate: { ...atomicGuess.candidate, displayName: "Atomic", vendor: "", detail: "", confidence: 1, reasons: [] }, homeRow: null, controller: null, layout });
+
+test("updating a QMK layout keeps the choices and waits for its new rows before review", () => {
+  const html = render(flow(null, { step: confirm("LAYOUT_semi_standard"), previewChoices: atomicGuess }));
+  expect(html).toContain("Updating the board…");
+  expect(html).toContain('checked="" value="LAYOUT_semi_standard"');
+  expect(html).not.toContain("Where do your fingers rest?");
+  expect(html).not.toContain("75 keys from the firmware");
+  expect(html).toContain('class="bar-apply" disabled=""');
+});
+
+test("changing a controller keeps the radio group while the new board is pending", () => {
+  const step = { ...confirm(null), candidate, controller: "nano" };
+  const choices = preview({ controllers: [{ id: "nano", name: "nice!nano" }], board });
+  const html = render(flow(null, { step, previewChoices: choices }));
+  expect(html).toContain('checked="" value="nano"');
+  expect(html).toContain("Where do your fingers rest?");
+  expect(html).toContain('class="bar-apply" disabled=""');
+  expect(reviewStep(step, null)).toBeNull();
+});
 
 // #293 review: the CLI refuses to store a guessed layout, so the page can't either. Review is the only way to Add, and it carries no guess.
 test("a layout that is only keyloom's guess can't be carried to Add: nothing is preselected and the next step asks for the layout", () => {

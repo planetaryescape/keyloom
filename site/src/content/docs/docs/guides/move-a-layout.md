@@ -10,7 +10,7 @@ Copy your layout from one keyboard to another and keep your habits. keyloom matc
 ## Copy it
 
 1. Add the new keyboard. Plug it in, or open **Keyboards…** in the **…** menu.
-2. Choose **Put one of my configs on it** and pick the config.
+2. Choose **Copy from another keyboard** and pick the config.
 3. Read the report, then **Apply**.
 
 From the terminal:

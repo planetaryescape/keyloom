@@ -37,7 +37,7 @@ try {
     click("menuitem", "Add a keyboard…");
     browser("wait", "--text", "Couldn't check your keyboard collection.");
     check("document.querySelectorAll('.onboarding-catalogue > button').length===0", "Catalogue offered setup without checking removed membership");
-    check("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Not listed? Search QMK and ZMK'))?.disabled", "Firmware search stayed enabled without checked membership");
+    check("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Not listed? Search 3,700+ QMK and ZMK'))?.disabled", "Firmware search stayed enabled without checked membership");
     check("document.querySelectorAll('.onboarding-choices > .nb-list button').length===0", "Firmware search advertised unchecked candidates");
     browser("network", "unroute", "**/api/keyboards/collection"); click("button", "Try again");
     browser("wait", "--load", "networkidle");
@@ -52,7 +52,7 @@ try {
     browser("wait", "--text", "Corne restored."); shot("restored");
     browser("fill", "input[aria-label='Find in your keyboards']", "corne");
     click("button", "Open");
-    browser("wait", "button[aria-label='Choose a config']");
+    browser("wait", "--fn", "document.querySelector('[aria-label=\"Choose a config\"]')?.textContent.includes('Archived synthetic Corne')");
     check("document.querySelector('[aria-label=\"Choose a board\"]')?.textContent.includes('Corne')", "Restore did not open the retained config");
     check("document.querySelector('[aria-label=\"Choose a config\"]')?.textContent.includes('Archived synthetic Corne')", "Restore did not retain and open the archived config");
     console.log("PASS removed catalogue choice opens Restore; restore keeps the old config and opens it");
@@ -62,13 +62,18 @@ try {
     click("button", "MacBook keyboard (ANSI) Apple");
     browser("click", ".nb-blank summary"); click("button", "Start blank");
     browser("wait", "--load", "networkidle");
+    browser("wait", "--text", "Open editor"); click("button", "Open editor");
+    browser("wait", "button[aria-label='Choose a config']");
     check("!!document.querySelector('[aria-label=\"Choose a config\"]')&&!document.querySelector('.pegboard')", "First config returned to Home rather than opening the editor");
     shot("editor");
-    console.log("PASS first manual config opens directly in the editor");
+    console.log("PASS first manual config opens in the editor after skipping optional setup");
   } else {
     browser("wait", ".keyboard-welcome"); click("button", "It's a Corne");
     browser("wait", ".onboarding-panel");
-    click("radio", "nice!nano"); browser("press", "ArrowDown");
+    click("radio", "nice!nano");
+    browser("wait", "--fn", "document.querySelector('.nb-panel-foot .bar-apply')?.disabled === false");
+    check("document.activeElement?.closest('label')?.textContent.includes('nice!nano')", "Refreshing the board lost the focused controller");
+    browser("press", "ArrowDown");
     check("document.activeElement?.closest('label')?.textContent.includes('SparkFun Pro Micro RP2040')&&document.activeElement.matches(':checked')", "ArrowDown did not select and focus the next controller");
     browser("press", "ArrowUp");
     check("document.activeElement?.closest('label')?.textContent.includes('nice!nano')&&document.activeElement.matches(':checked')", "ArrowUp did not return to nice!nano");
@@ -88,9 +93,11 @@ try {
     click("button", "Show me the board"); click("button", "Add the Corne (new)");
     browser("wait", "--text", "Start a config"); click("button", "Start a config");
     browser("wait", "--load", "networkidle");
+    browser("wait", "--text", "Open editor"); click("button", "Open editor");
+    browser("wait", "button[aria-label='Choose a config']");
     check("!!document.querySelector('[aria-label=\"Choose a config\"]')&&!document.querySelector('.pegboard')", "First USB config returned to Home rather than opening the editor");
     shot("editor");
-    console.log("PASS native controller/home-row arrows, single tab stop, and first USB config opens directly");
+    console.log("PASS native controller/home-row arrows, single tab stop, and first USB config opens after optional setup");
   }
   browser("wait", "--fn", "document.getAnimations().every(a=>a.playState!=='running')");
   for (const theme of ["light", "dark"]) for (const [width, height] of [[1440, 900], [390, 844]]) {

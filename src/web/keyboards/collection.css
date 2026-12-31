@@ -99,3 +99,142 @@
   .collection-foot { align-items: start; flex-direction: column; }
   .collection-actions .sheet-action { min-height: 44px; }
 }
+
+.keyboard-welcome { width: min(100%, 720px); }
+.keyboard-welcome:has([data-panel]) { width: min(100%, 1160px); }
+
+.keyboard-welcome[data-setup]:has(.setup-preview) {
+  width: min(100%, 1100px);
+}
+
+.onboarding-selection select,
+.setup-preview select {
+  min-width: 0;
+  padding: var(--space-2);
+  min-height: 40px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font: inherit;
+}
+
+.onboarding-selection select {
+  flex: 1;
+}
+
+.onboarding-contribution summary {
+  cursor: pointer;
+  padding-block: var(--space-2);
+}
+
+.keyboard-welcome[data-setup] .onboarding-workbench,
+.onboarding-stage .nb-setup {
+  margin-block: 0;
+}
+
+.keyboard-welcome[data-setup] .onboarding-stage {
+  min-height: 0;
+}
+
+.nb-setup h1 {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 32px);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.nb-setup .nb-eyebrow:not(.nb-eyebrow-ok) {
+  color: var(--ink-2);
+}
+
+.nb-setup .nb-read-actions .button {
+  min-height: 44px;
+  justify-content: center;
+  flex: 1;
+}
+
+.nb-setup .nb-lead {
+  font-size: var(--text-md);
+}
+
+.nb-setup summary {
+  padding-block: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.nb-setup details.nb-transfer {
+  padding-block: var(--space-1);
+}
+
+.setup-preview {
+  min-width: 0;
+  margin: 0;
+  align-self: center;
+}
+
+.setup-preview figcaption,
+.setup-preview label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.setup-preview label {
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.onboarding-stage .setup-preview .keyboard-well {
+  min-height: 0;
+  height: clamp(144px, 39vw, 232px);
+  padding: 0;
+}
+
+@media (min-width: 860px) {
+  .onboarding-stage .nb-setup:has(.setup-preview) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(350px, 42%);
+    column-gap: var(--space-6);
+    width: 100%;
+    padding: var(--space-6);
+    align-content: center;
+    min-height: 420px;
+  }
+
+  .nb-setup:has(.setup-preview) > :not(.setup-preview) {
+    grid-column: 2;
+    min-width: 0;
+  }
+
+  .nb-setup .setup-preview {
+    grid-column: 1;
+    grid-row: 1 / span 12;
+  }
+
+  .onboarding-stage .setup-preview .keyboard-well {
+    height: clamp(230px, 22vw, 300px);
+  }
+}
+
+@media (max-width: 859px) {
+  .keyboard-welcome[data-setup]:has(.setup-preview) { max-width: 620px; }
+  .setup-preview { margin-bottom: var(--space-4); }
+  .onboarding-stage .nb-setup { padding: var(--space-4); }
+  .keyboard-welcome h1 { font-size: 26px; }
+  .keyboard-welcome .sheet-action { min-height: 44px; height: auto; white-space: normal; }
+  .onboarding-secondary-actions { gap: 0; }
+}
+
+.onboarding-catalogue > button[data-connected] {
+  grid-column: 1 / -1;
+}
+
+.onboarding-catalogue > button > span,
+.onboarding-firmware-list > button > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

@@ -80,7 +80,7 @@ describe("R6-05: a Put step map that failed", () => {
 describe("R6-07: a keyboard keyloom already has", () => {
   test("offers Put a config on it and Pick another keyboard, and no Show me the board", () => {
     const html = render(flow({ previewProblem: "Corne is already a board", previewProblemCode: "board_known", previewProblemBoard: { id: "foostan/corne", name: "Corne" } }));
-    expect(html).toContain("<h2>keyloom already has the Corne</h2>");
+    expect(html).toContain("<h2 tabindex=\"-1\">keyloom already has the Corne</h2>");
     expect(html).toContain("keyloom knows this keyboard, so there is nothing to add.");
     expect(html).not.toContain("as ZMK draws it");
     expect(html).toMatch(/Put a config on it<\/button>/);
@@ -97,7 +97,7 @@ describe("R6-07: a keyboard keyloom already has", () => {
     expect(knownBoardOf(new ApiError(500, "x", { code: "internal" }), "Moonlander Mark I")).toBeNull();
     const step = { kind: "confirm" as const, keyboard: null, candidate: { id: "qmk:zsa/moonlander", name: "Moonlander Mark I", firmware: "qmk" } as ApiCandidate, homeRow: null, controller: null, layout: null };
     const html = render(flow({ step, previewProblem: "x", previewProblemCode: "board_known", previewProblemBoard: { id: "zsa/moonlander", name: "Moonlander" } }));
-    expect(html).toContain("<h2>keyloom already has the Moonlander</h2>");
+    expect(html).toContain("<h2 tabindex=\"-1\">keyloom already has the Moonlander</h2>");
     expect(html).not.toContain("Mark I");
   });
 });

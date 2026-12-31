@@ -1,18 +1,24 @@
-import { Laptop, LoaderCircle, Plus, Usb, X } from "lucide-react";
+import { Laptop, LoaderCircle, Plus, Usb } from "lucide-react";
 import { useState } from "react";
 import type { BoardChoice } from "../../api/http.ts";
 import { importLine } from "../import/export-steps.ts";
 import type { NewKeyboard } from "./useNewKeyboard.ts";
 import { RestoreKeyboard } from "./RestoreKeyboard.tsx";
+import { SetupPreview } from "./SetupPreview.tsx";
 import { ReadCorne } from "./ReadCorne.tsx";
 import { CopyCommand } from "../shell/CopyCommand.tsx";
 import { setupFoot } from "./onboarding-words.ts";
 import { FlowProblem } from "./FlowProblem.tsx";
 import "./keyboards.css";
 
+function focusTitle(title: HTMLHeadingElement | null) {
+  if (title && document.activeElement === document.body) title.focus({ preventScroll: true });
+}
+
 type SetupProps = {
   flow: NewKeyboard;
   live?: boolean;
+  welcome?: boolean;
   /** The boards keyloom has, for where the layout of the one being set up comes from (R6-11). */
   boards?: readonly BoardChoice[];
   /** False on a first run: with no config to put on it, that choice is not offered (R1-25). */
@@ -22,7 +28,7 @@ type SetupProps = {
   onMade: (configId: string) => void;
 };
 
-export function SetupCard({ flow, live = false, boards = [], hasConfigs, onImport, onMade }: SetupProps) {
+export function SetupCard({ flow, live = false, welcome = false, boards = [], hasConfigs, onImport, onMade }: SetupProps) {
   const { step } = flow;
   if (step.kind !== "setup") return null;
   const board = boards.find((b) => b.id === step.boardId);
@@ -32,18 +38,19 @@ export function SetupCard({ flow, live = false, boards = [], hasConfigs, onImpor
   const corne = step.boardId === "keebart/corne-choc-pro-bt";
   const left = devices.filter(k => k.device.serial?.startsWith("keyloom/" + code + "-L"));
   const readCode = step.reading ?? (corne && left.length === 1 ? code : undefined);
-  const title = step.reading ? "Read your Corne layout" : code ? `Your ${step.boardName} is running a keyloom layout` : `Set up your ${step.boardName}`;
+  const title = step.boardName;
+  const Heading = welcome ? "h1" : "h2";
+  const preview = welcome ? board : undefined;
   const firmware = board?.firmware;
   return (
-    <section className="nb-card" aria-label={title}>
+    <section className="nb-card nb-setup" aria-label={title}>
       <header className="nb-card-head">
         <div>
-          <p className={connected ? "nb-eyebrow nb-eyebrow-ok" : "nb-eyebrow"}>{firmware === "kanata" ? <Laptop size={13} aria-hidden="true" /> : <Usb size={13} aria-hidden="true" />}{step.reading ? "Corne Choc Pro BT" : connected ? "Connected via USB" : "Set up a keyboard"}</p>
-          <h2>{title}</h2>
+          <p role="status" className={connected && !step.reading ? "nb-eyebrow nb-eyebrow-ok" : "nb-eyebrow"}>{firmware === "kanata" ? <Laptop size={13} aria-hidden="true" /> : <Usb size={13} aria-hidden="true" />}{step.reading ? "Read from keyboard" : connected ? "Connected via USB" : "Set up a keyboard"}</p>
+          <Heading tabIndex={-1} ref={focusTitle}>{title}</Heading>
         </div>
-        <button type="button" className="sheet-close" aria-label="Not now" onClick={flow.notNow}><X size={16} aria-hidden="true" /></button>
       </header>
-      {readCode ? <ReadCorne key={readCode} flow={flow} code={readCode} onMade={onMade} /> : null}
+      {readCode ? <ReadCorne key={readCode} flow={flow} code={readCode} board={preview} onMade={onMade} /> : preview ? <SetupPreview board={preview} /> : null}
       {step.reading ? null : <SetupOptions flow={flow} board={board} connected={connected} code={code} canRead={!!readCode} hasConfigs={hasConfigs} onImport={onImport} onMade={onMade} />}
     </section>
   );
@@ -80,7 +87,7 @@ function SetupOptions({ flow, board, connected, code, canRead, hasConfigs, onImp
         </button>
         {hasConfigs ? (
           <button type="button" onClick={flow.startPut}>
-            <span className="nb-setup-body"><b>Put one of my configs on it</b><small>Map a config you already use onto this keyboard, as a new config.</small></span>
+            <span className="nb-setup-body"><b>Copy from another keyboard</b><small>Make a new layout from a config in your library.</small></span>
           </button>
         ) : null}
       </div>
@@ -100,7 +107,7 @@ function SetupOptions({ flow, board, connected, code, canRead, hasConfigs, onImp
       <FlowProblem flow={flow} />
       <footer className="nb-foot">
         <span className="nb-note">{setupFoot(firmware, connected)}</span>
-        <button type="button" className="sheet-action" onClick={flow.notNow}>Not now</button>
+        <button type="button" className="sheet-action" disabled={flow.busy} onClick={flow.notNow}>Not now</button>
       </footer>
     </>
   );

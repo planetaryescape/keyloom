@@ -79,7 +79,9 @@ describe("the guard", () => {
     const body = { previewId: await preview(), activities: ["shell"] };
     expect((await call(save, { method: "POST", body: JSON.stringify(body) }, null)).status).toBe(401);
     expect((await post(save, { ...body, layout })).status).toBe(400);
-    expect((await post(save, { ...body, previewId: old })).status).toBe(400);
+    const expired = await post(save, { ...body, previewId: old });
+    expect(expired.status).toBe(409);
+    expect(ApiErrorBodySchema.parse(await expired.json()).error).toMatchObject({ code: "preview_expired" });
     expect(listLayouts(app)).toHaveLength(0);
     const saved = await (await post(save, body)).json();
     expect(saved.name).toBe("Recovered Corne");

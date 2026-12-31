@@ -1,5 +1,5 @@
 import { ArrowLeft, BookOpen, FilePlus2, FileUp, LoaderCircle, RefreshCw, Search, Zap } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ActivityChoices } from "../review/WorkloadTests.tsx";
 import "../review/review.css";
 import type { PreviewResponse, PutPreviewResponse } from "../../api/keyboards.ts";
@@ -73,7 +73,7 @@ export function NewBoardPanel({ flow, sources, onMade, onImport }: {
   flow: NewKeyboard; sources: readonly PutSource[]; onMade: (configId: string) => void; onImport?: ((boardId: string | null) => void) | undefined;
 }) {
   const { step, preview } = flow;
-  if (step.kind === "confirm") return <Confirm flow={flow} preview={preview} known={{ sources, onMade, onImport }} />;
+  if (step.kind === "confirm") return <Confirm flow={flow} preview={preview ?? flow.previewChoices ?? null} known={{ sources, onMade, onImport }} />;
   if (step.kind === "review") return <Review flow={flow} preview={preview} known={{ sources, onMade, onImport }} />;
   if (step.kind === "put") return <Put flow={flow} sources={sources.filter((s) => s.boardId !== step.boardId)} preview={flow.putPreview} onMade={onMade} />;
   return null;
@@ -155,18 +155,23 @@ function Reading({ flow, name, known: ways }: { flow: NewKeyboard; name: string;
   );
 }
 
+function focusPanel(title: HTMLHeadingElement | null) {
+  if (title && document.activeElement === document.body) title.focus();
+}
+
 function Confirm({ flow, preview, known: ways }: { flow: NewKeyboard; preview: PreviewResponse | null; known: KnownWays }) {
   const step = flow.step;
   if (step.kind !== "confirm") return null;
+  const refreshing = flow.preview === null && preview !== null;
   const rows = preview?.rows.length ?? 0;
   const homeRow = step.homeRow ?? preview?.guessedHomeRow ?? null;
   const needsController = (preview?.controllers.length ?? 0) > 0;
   const layouts = preview?.layouts ?? [];
   const asked = 1 + (layouts.length > 1 ? 1 : 0) + (needsController ? 1 : 0);
   const name = preview?.displayName ?? step.candidate.name;
-  const problem = preview === null ? null : deriveProblem(preview.boardProblemCode, name);
+  const problem = refreshing || preview === null ? null : deriveProblem(preview.boardProblemCode, name);
   // The board is drawn on keyloom's guess until the person picks a layout, and a guess is never added (D-525).
-  const layoutPending = preview !== null && layoutUnpicked(step, preview);
+  const layoutPending = preview !== null && (layoutUnpicked(step, preview) || (refreshing && step.layout !== null && step.layout !== preview.layout));
   const cantAdd = problem?.blocked === true || (preview === null && (knownBoard(flow) || deriveProblem(flow.previewProblemCode, name)?.blocked === true));
   let number = 0;
   // Nothing is drawn for a keyboard keyloom has, so the heading says that instead of how its firmware draws it (R6-07).
@@ -175,8 +180,8 @@ function Confirm({ flow, preview, known: ways }: { flow: NewKeyboard; preview: P
     <section className="nb-panel" aria-label="Confirm the keyboard">
       <header className="nb-panel-head">
         <button type="button" className="sheet-action nb-back" onClick={flow.backToCard}><ArrowLeft size={13} aria-hidden="true" />Candidates</button>
-        <h2>{known ? `keyloom already has the ${flow.previewProblemBoard?.name ?? name}` : `Your ${name}, as ${step.candidate.firmware === "zmk" ? "ZMK" : "QMK"} draws it`}</h2>
-        {known ? null : <p className="nb-lead">{preview === null ? (flow.previewProblem === null ? "Reading its layout from the firmware's own tree…" : "keyloom reads its layout from the firmware's own tree.") : cantAdd ? `${preview.keyCount} keys from the firmware's own layout.` : `${preview.keyCount} keys from the firmware's own layout. ${["One thing", "Two things", "Three things"][asked - 1]} can't be read over USB; tell keyloom once.`}</p>}
+        <h2 tabIndex={-1} ref={focusPanel}>{known ? `keyloom already has the ${flow.previewProblemBoard?.name ?? name}` : `Your ${name}, as ${step.candidate.firmware === "zmk" ? "ZMK" : "QMK"} draws it`}</h2>
+        {known ? null : <p className="nb-lead" role="status">{refreshing ? "Updating the board…" : preview === null ? (flow.previewProblem === null ? "Reading its layout from the firmware's own tree…" : "keyloom reads its layout from the firmware's own tree.") : cantAdd ? `${preview.keyCount} keys from the firmware's own layout.` : `${preview.keyCount} keys from the firmware's own layout. ${["One thing", "Two things", "Three things"][asked - 1]} can't be read over USB; tell keyloom once.`}</p>}
       </header>
       <div className="nb-panel-body">
         {preview === null ? <Reading flow={flow} name={name} known={ways} /> : cantAdd && problem !== null ? (
@@ -212,7 +217,7 @@ function Confirm({ flow, preview, known: ways }: { flow: NewKeyboard; preview: P
                   choices={preview.controllers.map((c) => ({ value: c.id, label: c.name }))} onChange={flow.setController} />
               </div>
             ) : null}
-            {preview.boardProblem === null ? null : <p className="nb-problem" role="alert">{problem?.text ?? preview.boardProblem}</p>}
+            {refreshing || preview.boardProblem === null ? null : <p className="nb-problem" role="alert">{problem?.text ?? preview.boardProblem}</p>}
           </>
         )}
         <FlowProblem flow={flow} />
@@ -221,7 +226,7 @@ function Confirm({ flow, preview, known: ways }: { flow: NewKeyboard; preview: P
         <button type="button" className="sheet-action" onClick={flow.notNow}>Not now</button>
         {/* A keyboard keyloom can't add yet has no next step; the problem above offers the guide and another keyboard (R5-06). */}
         {cantAdd ? null : (
-          <button type="button" className="bar-apply" disabled={preview === null || preview.board === null || layoutPending || (needsController && step.controller === null)} onClick={flow.review}>
+          <button type="button" className="bar-apply" disabled={refreshing || preview === null || preview.board === null || layoutPending || (needsController && step.controller === null)} onClick={flow.review}>
             {layoutPending ? "Pick your layout" : needsController && step.controller === null ? "Pick the controller" : "Show me the board"}
           </button>
         )}
@@ -242,7 +247,7 @@ function Review({ flow, preview, known }: { flow: NewKeyboard; preview: PreviewR
     <section className="nb-panel" aria-label={`How keyloom reads your ${name}`}>
       <header className="nb-panel-head">
         <button type="button" className="sheet-action nb-back" onClick={flow.backToConfirm}><ArrowLeft size={13} aria-hidden="true" />{reviewBackLabel((preview?.layouts.length ?? 0) > 1, controller !== null)}</button>
-        <h2>How keyloom reads your {name}</h2>
+        <h2 tabIndex={-1} ref={focusPanel}>How keyloom reads your {name}</h2>
         <p className="nb-lead">Each key shows the finger keyloom expects to press it. {FINGER_LETTERS} If one is wrong, go back and pick another row or keyboard; it's cheaper now than after a flash.</p>
       </header>
       <div className="nb-panel-body">
@@ -281,6 +286,7 @@ function Review({ flow, preview, known }: { flow: NewKeyboard; preview: PreviewR
 
 function Put({ flow, sources, preview, onMade }: { flow: NewKeyboard; sources: readonly PutSource[]; preview: PutPreviewResponse | null; onMade: (configId: string) => void }) {
   const step = flow.step;
+  const group = useId();
   const [filter, setFilter] = useState("");
   if (step.kind !== "put") return null;
   const behind = preview?.notCarried ?? [];
@@ -302,22 +308,23 @@ function Put({ flow, sources, preview, onMade }: { flow: NewKeyboard; sources: r
       <header className="nb-panel-head">
         <p className="nb-eyebrow nb-eyebrow-ok">{step.origin === "new" ? `Added: ${step.boardName}` : step.origin === "matched" ? `keyloom already has the ${step.boardName}` : "No config on it yet"}</p>
         {/* With no config to put on it, as on a first run, the step is starting one (R7-10). */}
-        <h2>{sources.length === 0 ? `Start a config for the ${step.boardName}` : `Put a config on the ${step.boardName}`}</h2>
+        <h2 tabIndex={-1} ref={focusPanel}>{sources.length === 0 ? `Start a config for the ${step.boardName}` : `Put a config on the ${step.boardName}`}</h2>
         {sources.length === 0 ? null : <p className="nb-lead">keyloom maps it key by key onto the {step.boardName}, as a new config. Your original stays as it is.</p>}
       </header>
       <div className="nb-panel-body">
         {sources.length > 5 ? (
           <label className="nb-search">
             <Search size={14} aria-hidden="true" />
-            <input type="search" value={filter} placeholder="Find a config" onChange={(e) => setFilter(e.target.value)} />
+            <input type="search" aria-label="Find a config" value={filter} placeholder="Find a config" onChange={(e) => setFilter(e.target.value)} />
           </label>
         ) : null}
         {sources.length === 0 ? null : (
           <div className="nb-list" role="radiogroup" aria-label="Which config">
             {shown.map((s) => (
-              <button key={s.id} type="button" role="radio" aria-checked={step.source === s.id} onClick={() => flow.chooseSource(s.id)}>
-                <i aria-hidden="true" />{s.name}<small>{s.boardName}{s.note === null ? "" : ` · ${s.note}`}</small>
-              </button>
+              <label key={s.id}>
+                <input type="radio" name={group} checked={step.source === s.id} onChange={() => flow.chooseSource(s.id)} />
+                {s.name}<small>{s.boardName}{s.note === null ? "" : ` · ${s.note}`}</small>
+              </label>
             ))}
           </div>
         )}
@@ -375,9 +382,10 @@ function Put({ flow, sources, preview, onMade }: { flow: NewKeyboard; sources: r
                   <p>On the old board it's the {p.sourceName.match(/\((.*)\)$/)?.[1] ?? "key it was"}. Put it on:</p>
                   <div className="nb-chips" role="radiogroup" aria-label={`Where ${p.sourceName} goes`}>
                     {p.candidates.map((c) => (
-                      <button key={c.target} type="button" role="radio" aria-checked={chosenFor(p.source, first) === c.target} onClick={() => flow.choosePlacement(p.source, c.target)}>
+                      <label key={c.target}>
+                        <input type="radio" name={group + p.source} checked={chosenFor(p.source, first) === c.target} onChange={() => flow.choosePlacement(p.source, c.target)} />
                         {c.name.charAt(0).toUpperCase() + c.name.slice(1)}{c.replaces === undefined ? "" : ` · replaces ${c.replaces.replace(/ \(.*\)$/, "")}`}
-                      </button>
+                      </label>
                     ))}
                   </div>
                 </div>

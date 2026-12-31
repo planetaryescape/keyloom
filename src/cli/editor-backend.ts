@@ -99,6 +99,7 @@ export function appEditorBackend(app: App, flash: Pick<FlashOptions, "volumesRoo
     boards: async () => listBoardDefinitions().map((b) => ({
       id: b.definition.id, name: b.definition.name, vendor: b.definition.vendor, firmware: b.definition.firmware, keyCount: b.definition.keyCount, importers: b.definition.importers,
       ...keymapFileOf(b.definition),
+      layoutOnly: b.definition.revisions.length > 0 && b.definition.revisions.every(r => r.layoutOnly),
       keys: b.geometry.keys, display: b.definition.display, hands: b.definition.hands, fingers: b.definition.fingers, rows: b.definition.rows,
       ...(b.definition.firmware === "kanata" && platform !== "darwin" ? { needsMac: true } : {}),
     })),

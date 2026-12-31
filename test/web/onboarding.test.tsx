@@ -25,9 +25,9 @@ describe("onboarding state", () => {
 
   test("renders three-step indicator with current step marked", () => {
     const html = renderToStaticMarkup(<OnboardingSteps current={2} onBack={() => {}} />);
-    expect(html).toContain("Choose your keyboard");
-    expect(html).toContain("Ready your setup");
-    expect(html).toContain("Connect a model");
+    expect(html).toContain("Keyboard");
+    expect(html).toContain("Tools");
+    expect(html).toContain("Model");
     expect(html).toContain('aria-current="step"');
   });
 });
@@ -105,18 +105,35 @@ describe("OnboardingFinish", () => {
       expect(document.body.textContent).toContain("Corne Choc Pro BT · Travel");
       await press("Change");
       await press("Back");
-      await press("Choose your keyboard");
-      await press("Continue to model setup");
+      await press("Keyboard");
+      await press("Set up a model");
       expect(document.body.textContent).toContain("Ctrl+K");
       expect(document.body.textContent).toContain("Corne Choc Pro BT · Travel");
-      await press("Choose your keyboard");
+      await press("Keyboard");
       expect(back).toBe(4);
-      await press("Ready your setup");
-      expect(document.body.textContent).toContain("Step 2 of 3");
+      await press("Tools");
+      expect(document.body.textContent).toContain("Your layout is ready");
     } finally {
       Reflect.deleteProperty(globalThis, "__TAURI_INTERNALS__");
       if (previous) Object.defineProperty(navigator, "platform", previous);
       else Reflect.deleteProperty(navigator, "platform");
+    }
+  });
+
+  test("a layout-only keyboard skips build checks and opens the editor without a model", async () => {
+    answerReads({ "/api/chat/provider": providerResponse(false) });
+    const requests = spyOn(globalThis, "fetch");
+    let finished = false;
+    try {
+      await mount(<OnboardingFinish token="t" boardId="custom/pad" boardName="Pad" layoutName="Daily" layoutOnly firmware="qmk"
+        sync={fakeSync} onDone={() => { finished = true; }} onBack={() => {}} />);
+      expect(document.body.textContent).toContain("edit and export");
+      expect(document.body.textContent).not.toContain("Docker");
+      await press("Open editor");
+      expect(finished).toBe(true);
+      expect(requests.mock.calls.some(([url, init]) => url === "/api/system/docker" || init?.method === "POST")).toBe(false);
+    } finally {
+      requests.mockRestore();
     }
   });
 
@@ -138,7 +155,7 @@ describe("OnboardingFinish", () => {
     const text = document.body.textContent ?? "";
     expect(text).toContain("MacBook · Typing");
     expect(text).toContain("Update driver to 8.9.0");
-    await press("Continue to model setup");
+    await press("Set up a model");
     expect(document.body.textContent ?? "").toContain("Connect a model");
     expect(document.querySelector<HTMLInputElement>(".provider-choice input:checked")?.value).toBe("anthropic");
     expect(document.querySelector<HTMLInputElement>(".provider-model input")?.value).toBe("claude-sonnet-4-6");
@@ -150,7 +167,7 @@ describe("OnboardingFinish", () => {
   test("a chosen provider with no key is not called ready, renders the picker, and Skip stays", async () => {
     answerReads({ "/api/chat/provider": providerResponse(false) });
     await mount(<OnboardingFinish token="t" boardId="apple/macbook-ansi" boardName="MacBook" layoutName="Typing" onBack={() => {}} firmware="kanata" sync={fakeSync} onDone={() => undefined} />);
-    await press("Continue to model setup");
+    await press("Set up a model");
     const text = document.body.textContent ?? "";
     expect(text).not.toContain("Could not check available models");
     expect(text).not.toContain("Model ready");
@@ -168,7 +185,7 @@ describe("OnboardingFinish", () => {
     answerReads({ "/api/chat/provider": status, "/api/chat/provider/models": { models: ["codex-model", "another-model"] } });
     let finished = false;
     await mount(<OnboardingFinish token="t" boardId="apple/macbook-ansi" boardName="MacBook" layoutName="Typing" onBack={() => {}} firmware="kanata" sync={fakeSync} onDone={() => { finished = true; }} />);
-    await press("Continue to model setup");
+    await press("Set up a model");
     expect(document.body.textContent).toContain("ChatGPT via Codex");
     expect(document.body.textContent).toContain("Signed in");
     expect(document.body.textContent).toContain("another-model");
@@ -186,6 +203,12 @@ describe("OnboardingFinish", () => {
     });
     await type(".model-label + input", "my-model");
     expect(button("Save and open")?.disabled).toBe(false);
+    await press("Back");
+    expect(document.activeElement?.textContent).toBe("Your layout is ready");
+    await press("Set up a model");
+    expect(document.querySelector<HTMLInputElement>("input[type=url]")!.value).toBe("http://localhost:11434/v1");
+    expect(document.querySelector<HTMLInputElement>(".model-label + input")!.value).toBe("my-model");
+    expect(document.querySelector<HTMLSelectElement>("select")!.value).toBe("codex");
     answerReads({ "/api/chat/provider": { ...status, active: { ...status.active, provider: "openai", model: "my-model" }, providers: [codex, { ...openai, ready: true }] } });
     const requests = spyOn(globalThis, "fetch");
     try {
@@ -205,7 +228,7 @@ describe("OnboardingFinish", () => {
     answerReads({ "/api/chat/provider": { ...sample, active: null, providers: [...sample.providers, codex] } });
     let finished = false;
     await mount(<OnboardingFinish token="t" boardId="apple/macbook-ansi" boardName="MacBook" layoutName="Typing" onBack={() => {}} firmware="kanata" sync={fakeSync} onDone={() => { finished = true; }} />);
-    await press("Continue to model setup");
+    await press("Set up a model");
     expect(button("Sign in with ChatGPT")).toBeDefined();
     await press("Skip for now");
     expect(finished).toBe(true);

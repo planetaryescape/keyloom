@@ -1,6 +1,6 @@
 import { type Dispatch, type MutableRefObject, type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
 import type { ApiCandidate, DetectedKeyboard } from "../../api/detected-keyboards.ts";
-import type { PreviewResponse, PutPreviewResponse, PutResponse } from "../../api/keyboards.ts";
+import type { PreviewRequest, PreviewResponse, PutPreviewResponse, PutResponse } from "../../api/keyboards.ts";
 import type { ReviewActivity } from "../../api/review.ts";
 import { ApiError } from "../api.ts";
 import { firstFreeName } from "../import/export-steps.ts";
@@ -142,7 +142,7 @@ export function useNewKeyboard(token: string, keyboards: readonly DetectedKeyboa
   const [step, setStep] = useState<NewBoardStep>({ kind: "idle" });
   const ownMemory = useCardMemory();
   const { dismissed, setDismissed, shown } = memory ?? ownMemory;
-  const [preview, setPreview] = useState<PreviewResponse | null>(null);
+  const [answer, setPreview] = useState<{ key: string; data: PreviewResponse } | null>(null);
   const [putPreview, setPutPreview] = useState<PutPreviewResponse | null>(null);
   const [searchText, setSearchText] = useState("");
   const [found, setFound] = useState<ApiCandidate[]>([]);
@@ -218,25 +218,25 @@ export function useNewKeyboard(token: string, keyboards: readonly DetectedKeyboa
   }, [knownWithNoConfig, step, shown]);
 
   // The board as it would be added, drawn from the pinned firmware tree; again whenever the home row or the controller changes.
-  const confirmKey = step.kind === "confirm" || step.kind === "review" ? `${step.candidate.id}|${step.homeRow ?? ""}|${step.controller ?? ""}|${step.layout ?? ""}` : null;
+  const confirmKey = step.kind === "confirm" || step.kind === "review" ? JSON.stringify([step.candidate.id, step.homeRow, step.controller, step.layout]) : null;
+  const preview = answer && (answer.key === confirmKey || step.kind === "put") ? answer.data : null;
+  const previewChoices = step.kind === "confirm" && answer?.data.candidate.id === step.candidate.id ? answer.data : null;
   const addBlocked = addRefusal !== null && addRefusal.key === confirmKey ? addRefusal.problem : null;
   useEffect(() => {
-    if (step.kind !== "confirm" && step.kind !== "review") return;
+    if (confirmKey === null || (step.kind !== "confirm" && step.kind !== "review")) return;
     const controller = new AbortController();
     setProblem(null);
     setPreviewProblem(null);
     setPreviewProblemCode(null);
     setPreviewProblemBoard(null);
     setPreviewFailure(null);
-    // The drawing of the old home row or controller must not stay up while the new one is read, or a failed read would hide behind it.
-    setPreview(null);
-    api.previewKeyboard(token, {
-      candidate: step.candidate.id,
-      ...(step.homeRow === null ? {} : { homeRow: step.homeRow }),
-      ...(step.controller === null ? {} : { controller: step.controller }),
-      ...(step.layout === null ? {} : { layout: step.layout }),
-    }, controller.signal).then((p) => { if (!controller.signal.aborted) setPreview(p); }, (e) => {
+    const request: PreviewRequest = { candidate: step.candidate.id };
+    if (step.homeRow !== null) request.homeRow = step.homeRow;
+    if (step.controller !== null) request.controller = step.controller;
+    if (step.layout !== null) request.layout = step.layout;
+    api.previewKeyboard(token, request, controller.signal).then((p) => { if (!controller.signal.aborted) setPreview({ key: confirmKey, data: p }); }, (e) => {
       if (controller.signal.aborted) return;
+      setPreview(null);
       setPreviewProblem(message(e));
       setPreviewProblemCode(e instanceof ApiError ? (e.code ?? null) : null);
       setPreviewProblemBoard(knownBoardOf(e, step.candidate.name));
@@ -309,7 +309,7 @@ export function useNewKeyboard(token: string, keyboards: readonly DetectedKeyboa
     token,
     /** The last Add, Start blank or Make failed in a way that sending it again meets the same way (R9-05): its button is off. */
     stuck: failsAgain(problem),
-    step, preview, addBlocked, previewProblem, previewFailure, previewProblemCode, previewProblemBoard, putPreview, putFailure, busy, problem, searchProblem, removed, waiting,
+    step, preview, previewChoices, addBlocked, previewProblem, previewFailure, previewProblemCode, previewProblemBoard, putPreview, putFailure, busy, problem, searchProblem, removed, waiting,
     /** Reads the board preview again after it failed. */
     retryPreview: () => setPreviewAttempt((n) => n + 1), setupWaiting, searchText, found, foundFor, activities, setActivities,
     /** Restores a removed keyboard, for a config refused because of it (R6-08). */
@@ -405,7 +405,6 @@ export function useNewKeyboard(token: string, keyboards: readonly DetectedKeyboa
         setBusy(false);
       }
     },
-    /** "Put one of my configs on it": the put step for a board keyloom already knows. */
     startPut: () => {
       if (step.kind !== "setup") return;
       setPreview(null);

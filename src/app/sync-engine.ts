@@ -169,6 +169,9 @@ const remapperFailure = (step: string): SyncFailure =>
 /** What the engine knows about one board when it decides. */
 type BoardFacts = { boardId: string; boardName: string; layout: LayoutRow; layouts: LayoutRow[]; reading: KeyboardReading; facts: SyncFacts };
 
+type ConnectedBoard = NonNullable<DetectedKeyboard["knownBoard"]>;
+type SyncListener = (boards: BoardSyncView[], newKeyboards: DetectedKeyboard[], setupBoards: DetectedKeyboard[], connectedBoards: ConnectedBoard[]) => void;
+
 export class SyncEngine {
   readonly id = crypto.randomUUID();
   private readonly quietMs: number;
@@ -190,7 +193,7 @@ export class SyncEngine {
   private lastTickStamp = "";
   private nextDueAt: number | null = null;
   private readonly pendingManual = new Map<string, string>();
-  private readonly listeners = new Set<(boards: BoardSyncView[], newKeyboards: DetectedKeyboard[], setupBoards: DetectedKeyboard[]) => void>();
+  private readonly listeners = new Set<SyncListener>();
   private detected: DetectedKeyboard[] = [];
   private lastPublished = "";
   private readonly sameDocument = new Map<string, boolean>();
@@ -283,7 +286,15 @@ export class SyncEngine {
     return this.detected.filter((k) => k.status === "known" && k.knownBoard !== null && !configured.has(k.knownBoard.id) && !keyboardRemoved(this.app.db, k.knownBoard.id));
   }
 
-  subscribe(listener: (boards: BoardSyncView[], newKeyboards: DetectedKeyboard[], setupBoards: DetectedKeyboard[]) => void): () => void {
+  connectedBoards(): ConnectedBoard[] {
+    const connected = new Map<string, ConnectedBoard>();
+    for (const { status, knownBoard } of this.detected) {
+      if (status === "known" && knownBoard) connected.set(knownBoard.id, knownBoard);
+    }
+    return [...connected.values()];
+  }
+
+  subscribe(listener: SyncListener): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
@@ -627,10 +638,11 @@ export class SyncEngine {
     const boards = facts ? facts.map((b) => this.viewOf(b)) : this.views();
     const newKeyboards = this.newKeyboards();
     const setupBoards = this.setupBoards();
-    const text = JSON.stringify([boards, newKeyboards, setupBoards]);
+    const connectedBoards = this.connectedBoards();
+    const text = JSON.stringify([boards, newKeyboards, setupBoards, connectedBoards]);
     if (text === this.lastPublished) return;
     this.lastPublished = text;
-    for (const l of this.listeners) l(boards, newKeyboards, setupBoards);
+    for (const l of this.listeners) l(boards, newKeyboards, setupBoards, connectedBoards);
   }
 
   /** The current views after a fresh read of the keyboards. */

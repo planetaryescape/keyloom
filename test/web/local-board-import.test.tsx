@@ -42,6 +42,30 @@ async function choose(file: { name: string; text: () => Promise<string> }): Prom
 const file = (name: string, content: string) => ({ name, text: async () => content });
 
 describe("adding a keyboard from a layout file", () => {
+  test("a failed variant change keeps the previous keyboard and a working selector", async () => {
+    const layouts = { small: JSON.parse(board("Pad", 18)).layouts.LAYOUT, large: JSON.parse(board("Pad", 24)).layouts.LAYOUT };
+    let fail = true;
+    serve(one => {
+      if (one.body.layout === "large" && fail) return json({ error: { code: "usage", message: "Could not read this variant." } }, 400);
+      return previewOf(one);
+    });
+    await mount(<LocalBoardImport token="t" onBack={() => undefined} onAdded={() => {}} />);
+    await choose(file("info.json", JSON.stringify({ keyboard_name: "Pad", layouts })));
+    const selector = document.querySelector<HTMLSelectElement>(".local-board-fields select")!;
+    const change = async (value: string) => {
+      await act(() => { selector.value = value; selector.dispatchEvent(new Event("change", { bubbles: true })); });
+      await settle();
+    };
+    await change("small");
+    await change("large");
+    expect(text()).toContain("Could not read this variant.");
+    expect(selector.isConnected).toBe(true);
+    expect(selector.value).toBe("small");
+    fail = false;
+    await change("large");
+    expect(text()).toContain("24 keys · QMK");
+  });
+
   test("Replace sends the board that was refused, and typing another name takes Replace away", async () => {
     const sent = serve((one) => {
       if (isPreview(one)) return previewOf(one);

@@ -1,4 +1,5 @@
-import { Search, Usb, X } from "lucide-react";
+import { useId } from "react";
+import { Search, Usb } from "lucide-react";
 import type { ApiCandidate } from "../../api/detected-keyboards.ts";
 import type { NewKeyboard } from "./useNewKeyboard.ts";
 import { CONTRIBUTION_GUIDE, searchNote } from "./search-words.ts";
@@ -18,6 +19,7 @@ const detailWords = (c: ApiCandidate): string => `${c.firmware.toUpperCase()} ${
 // The stage card (n1, D-336): a keyboard keyloom has no board for was plugged in. It says what USB said, lists what it could be with
 // keyloom's reasons, and asks once; an ambiguous one has nothing chosen. Every choice is on screen: the candidates, the search, the buttons.
 export function NewKeyboardCard({ flow }: { flow: NewKeyboard }) {
+  const group = useId();
   const { step } = flow;
   if (step.kind !== "card") return null;
   const k = step.keyboard;
@@ -30,7 +32,6 @@ export function NewKeyboardCard({ flow }: { flow: NewKeyboard }) {
           <p className="nb-eyebrow"><Usb size={13} aria-hidden="true" />Just plugged in</p>
           <h2>A keyboard keyloom hasn't met</h2>
         </div>
-        <button type="button" className="sheet-close" aria-label="Not now" onClick={flow.notNow}><X size={16} aria-hidden="true" /></button>
       </header>
       <p className="nb-lead">
         It calls itself <b>“{k.device.product}”</b> ({k.device.maker}, {k.device.vendorId}:{k.device.productId}).{" "}
@@ -44,21 +45,21 @@ export function NewKeyboardCard({ flow }: { flow: NewKeyboard }) {
         {candidates.map((c) => {
           const word = confidenceWord(c, k.ambiguous, k.candidates.length);
           return (
-            <button key={c.id} type="button" role="radio" aria-checked={step.choice === c.id} className="nb-cand" onClick={() => flow.choose(c.id)}>
-              <i aria-hidden="true" />
+            <label key={c.id} className="nb-cand">
+              <input type="radio" name={group} checked={step.choice === c.id} onChange={() => flow.choose(c.id)} />
               <span className="nb-cand-body">
                 <b>{c.displayName}</b>
                 <small>{detailWords(c)}</small>
                 {c.reasons.length === 0 ? null : <ul>{c.reasons.map((r) => <li key={r}>{r.charAt(0).toUpperCase() + r.slice(1)}.</li>)}</ul>}
               </span>
               {k.candidates.includes(c) ? <span className="nb-pill" data-tone={word.tone}>{word.text}</span> : <span className="nb-pill" data-tone="maybe">From search</span>}
-            </button>
+            </label>
           );
         })}
       </div>
       <label className="nb-search">
         <Search size={14} aria-hidden="true" />
-        <input type="search" value={flow.searchText} placeholder={k.candidates.length === 0 ? "Search QMK's and ZMK's keyboards by name" : "Not on the list? Search by name"} onChange={(e) => void flow.search(e.target.value)} />
+        <input type="search" aria-label="Search QMK and ZMK keyboards" value={flow.searchText} placeholder={k.candidates.length === 0 ? "Search QMK's and ZMK's keyboards by name" : "Not on the list? Search by name"} onChange={(e) => void flow.search(e.target.value)} />
       </label>
       {/* Always mounted, so a screen reader hears each new answer (#290 review). */}
       <div aria-live="polite">

@@ -1,5 +1,5 @@
 import { ArrowLeft, LoaderCircle, Upload } from "lucide-react";
-import { useId, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import type { LocalFilePreviewResponse } from "../../api/keyboards.ts";
 import { isOnePiece } from "../../boards/one-piece.ts";
 import { ApiError } from "../api.ts";
@@ -16,7 +16,7 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
   onBack: () => void;
   onAdded: (board: { id: string; name: string }) => void;
 }) {
-  const fileId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
   const nameId = useId();
   const layoutId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -33,6 +33,8 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
   const [half, setHalf] = useState<"left" | "right">("left");
   const [dragging, setDragging] = useState(false);
   const phone = useMediaQuery(PHONE);
+  const reviewing = preview !== null;
+  useEffect(() => { heading.current?.focus(); }, [reviewing]);
 
   const loadPreview = async (nextFile: { filename: string; content: string }, opts: { name?: string; homeRow?: number; layout?: string } = {}, seq = ++requestSeq.current) => {
     setBusy(true);
@@ -54,7 +56,7 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
       setLayout(res.layout);
     } catch (err) {
       if (seq !== requestSeq.current) return;
-      setPreview(null);
+      if (nextFile !== file) setPreview(null);
       setProblem(err instanceof ApiError ? err.message : err instanceof Error ? err.message : "Could not read this layout file.");
     } finally {
       if (seq === requestSeq.current) setBusy(false);
@@ -134,11 +136,11 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
           <header className="nb-card-head">
             <div>
               <p className="nb-eyebrow"><Upload size={13} aria-hidden="true" />Custom keyboard</p>
-              <h2>Add from a QMK or ZMK layout file</h2>
+              <h2 tabIndex={-1} ref={heading}>Add from a QMK or ZMK layout file</h2>
             </div>
           </header>
           <p className="nb-lead">
-            Drop a QMK <code>info.json</code> or <code>keyboard.json</code>, or a ZMK physical layout file (<code>.dtsi</code>, <code>.overlay</code>, or <code>.keymap</code>). keyloom reads the key coordinates and builds a clean, sculpted keyboard graphic automatically.
+            Drop a QMK <code>info.json</code> or <code>keyboard.json</code>, or a ZMK physical layout file (<code>.dtsi</code>, <code>.overlay</code>, or <code>.keymap</code>). Keyloom shows the key positions so you can check them before adding the keyboard.
           </p>
           <div
             className="local-board-drop"
@@ -147,7 +149,7 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
           >
-            <input ref={fileInputRef} id={fileId} className="sr-only" type="file" accept=".json,.dtsi,.dts,.overlay,.keymap" onChange={onFileChange} />
+            <input ref={fileInputRef} hidden aria-label="Keyboard layout file" type="file" accept=".json,.dtsi,.dts,.overlay,.keymap" onChange={onFileChange} />
             {busy ? <LoaderCircle size={18} className="spin" aria-hidden="true" /> : <Upload size={18} aria-hidden="true" />}
             <span>{busy ? "Reading key layout…" : "Drop a layout file here"}</span>
             <button type="button" className="sheet-action" disabled={busy} onClick={() => fileInputRef.current?.click()}>
@@ -167,8 +169,7 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
               mapped={null}
               placed={NONE}
               onPickRow={(row) => {
-                if (saving) return;
-                setHomeRow(row);
+                if (saving || busy) return;
                 if (file) void loadPreview(file, { name, homeRow: row, ...(layout ? { layout } : {}) });
               }}
               half={shownHalf}
@@ -181,10 +182,10 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
               </div>
             ) : null}
           </section>
-          <aside className="onboarding-panel">
+          <div className="onboarding-panel">
             <section className="nb-panel" aria-label="Confirm custom keyboard">
-              <h2>{name || preview.name}</h2>
-              <p className="nb-lead">{preview.keyCount} keys · {preview.firmware.toUpperCase()} · Click any key on the preview to pick its row as the home row.</p>
+              <h2 tabIndex={-1} ref={heading}>{name || preview.name}</h2>
+              <p className="nb-lead">{preview.keyCount} keys · {preview.firmware.toUpperCase()} · Select a key to make its row the home row.</p>
               <div className="local-board-fields">
                 <label htmlFor={nameId}>Keyboard name</label>
                 <input id={nameId} className="nb-blank-input" value={name} disabled={saving} onChange={(e) => { setName(e.target.value); setCollision(null); }} />
@@ -194,11 +195,10 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
                     <select
                       id={layoutId}
                       className="nb-blank-input"
-                      disabled={saving}
+                      disabled={saving || busy}
                       value={layout ?? ""}
                       onChange={(e) => {
                         const nextLayout = e.target.value;
-                        setLayout(nextLayout);
                         if (file) void loadPreview(file, { name, layout: nextLayout });
                       }}
                     >
@@ -230,7 +230,7 @@ export function LocalBoardImport({ token, onBack, onAdded }: {
                 </button>
               </div>
             </section>
-          </aside>
+          </div>
         </div>
       )}
     </div>

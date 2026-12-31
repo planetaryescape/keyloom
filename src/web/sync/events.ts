@@ -1,7 +1,7 @@
 // Reads the events stream (`GET /api/events`): Server-Sent Events frames (`event: sync` and `data: <SyncEvent JSON>`) separated by a blank
 // line, with comment lines for keep-alive. The chunks can split a frame anywhere; a frame the page can't read is dropped and reported,
 // because the next one is a whole snapshot and nothing is lost by skipping.
-import type { DetectedKeyboard } from "../../api/detected-keyboards.ts";
+import type { ConnectedBoard, DetectedKeyboard } from "../../api/detected-keyboards.ts";
 import { LayoutUpdatedEventSchema, SyncEventSchema, type BoardSync, type LayoutUpdatedEvent } from "../../api/http.ts";
 import { type ReviewEvent, ReviewEventSchema } from "../../api/review.ts";
 
@@ -10,7 +10,7 @@ import { type ReviewEvent, ReviewEventSchema } from "../../api/review.ts";
  * `onReview`, and ignored when the caller has none. `onLayoutUpdated` is called when a layout's head revision moved (e.g. from CLI).
  */
 export function createEventParser(
-  onBoards: (boards: BoardSync[], newKeyboards: DetectedKeyboard[], setupBoards: DetectedKeyboard[]) => void,
+  onBoards: (boards: BoardSync[], newKeyboards: DetectedKeyboard[], setupBoards: DetectedKeyboard[], connectedBoards: ConnectedBoard[]) => void,
   onUnreadable: () => void,
   onReview?: (event: ReviewEvent) => void,
   onLayoutUpdated?: (event: LayoutUpdatedEvent) => void,
@@ -44,7 +44,7 @@ export function createEventParser(
       onUnreadable();
       return;
     }
-    onBoards(parsed.data.boards, parsed.data.newKeyboards ?? [], parsed.data.setupBoards ?? []);
+    onBoards(parsed.data.boards, parsed.data.newKeyboards ?? [], parsed.data.setupBoards ?? [], parsed.data.connectedBoards ?? []);
   };
   return {
     push(chunk) {

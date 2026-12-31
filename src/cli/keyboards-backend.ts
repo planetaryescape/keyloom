@@ -39,7 +39,7 @@ export function appKeyboardsBackend(app: App, engine: Pick<SyncEngine, "newKeybo
       return { ...result, previewId };
     }),
     saveRead: ({ previewId, activities }) => translate(() => {
-      if (preview?.previewId !== previewId) throw new UsageError("This preview expired. Read the layout again before saving.");
+      if (preview?.previewId !== previewId) throw new KeyboardsError(409, "preview_expired", "This preview expired. Read the layout again before saving.");
       const saved = saveKeyboardRead(app, preview.code, preview.layout, activities);
       engine.notifyApplied();
       return saved;

@@ -40,10 +40,12 @@ export const FINGER_LETTERS = "A key too small for the word shows its first lett
 // Confirming, its caps are blank and the home row is lit; reviewing, each cap's front says the finger keyloom expects; putting, the caps
 // carry the mapped config. Clicking a key while confirming picks its row as the home row. The board fits the stage's width, phone included
 // (R8-02): nothing on it is edited, and Review exists to show every key's finger.
-export function NewBoardKeyboard({ board, display, mode, homeRow, mapped, placed, onPickRow, half = null, onSwipe }: {
+export function NewBoardKeyboard({ board, display, mode, layout, layer = 0, homeRow, mapped, placed, onPickRow, half = null, onSwipe }: {
   board: Pick<PreviewBoard, "keys" | "hands" | "fingers" | "rows">;
   display?: BoardChoice["display"];
-  mode: "confirm" | "review" | "put";
+  mode: "confirm" | "review" | "put" | "preview";
+  layout?: Layout | undefined;
+  layer?: number;
   /** The row to light, 1-based from the top: the one given, or keyloom's guess. */
   homeRow: number | null;
   mapped: PutPreviewResponse | null;
@@ -71,11 +73,11 @@ export function NewBoardKeyboard({ board, display, mode, homeRow, mapped, placed
   }), [board.keys]);
   const descriptions = useMemo(
     () => board.keys.map((_, i) => {
-      const description = describeKey(mode === "put" && mapped !== null ? mapped.after : blank, 0, i);
+      const description = describeKey(layout ?? mapped?.after ?? blank, layer, i);
       // A blank key hides its print (keyboard.css), so on Review its finger is printed as a key's legend is, or every cap is blank (R8-02).
       return mode === "review" && description !== null ? { ...description, kind: "key" as const } : description;
     }),
-    [board.keys, mode, mapped, blank],
+    [board.keys, mode, mapped, blank, layout, layer],
   );
   const overrides = useMemo(
     // An empty key has no front to print on, so the finger is the cap's one word.
@@ -90,7 +92,7 @@ export function NewBoardKeyboard({ board, display, mode, homeRow, mapped, placed
       display={display}
       descriptions={descriptions}
       fingers={board.fingers}
-      layerName={mode === "put" ? niceLayerName(mapped?.after.layers[0]?.name ?? "Base") : "Base"}
+      layerName={niceLayerName(layout?.layers[layer]?.name ?? mapped?.after.layers[0]?.name ?? "Base")}
       selected={null}
       partners={NONE}
       comboKeys={NONE}

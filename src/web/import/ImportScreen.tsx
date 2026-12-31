@@ -47,6 +47,8 @@ interface Props {
 // saying which file to export and taking it by drop, so no terminal is needed. The CLI command stays underneath.
 export function ImportScreen({ token, onImported, onStartedBlank, onBack, backLabel = "Back to your layouts", first = onBack === undefined, only = null, onHold }: Props) {
   const [boards, setBoards] = useState<Boards>({ status: "loading" });
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, []);
   const [showAll, setShowAll] = useState(false);
   const shown = boards.status === "ready" ? cardsFor(boards.boards, showAll ? null : only) : [];
   const [attempt, setAttempt] = useState(0);
@@ -72,7 +74,7 @@ export function ImportScreen({ token, onImported, onStartedBlank, onBack, backLa
   }, [token, attempt]);
 
   return (
-    <section className="import-screen" aria-labelledby="import-title">
+    <section className="import-screen" data-single={shown.length === 1 || undefined} aria-labelledby="import-title">
       {onBack === undefined ? null : (
         <button type="button" className="sheet-action import-back" onClick={onBack}>
           <ArrowLeft size={14} aria-hidden="true" />
@@ -80,7 +82,7 @@ export function ImportScreen({ token, onImported, onStartedBlank, onBack, backLa
         </button>
       )}
       <header className="import-intro">
-        <h1 id="import-title">{first ? "Bring in your first layout" : "Import a layout"}</h1>
+        <h1 id="import-title" tabIndex={-1} ref={heading}>{first ? "Bring in your first layout" : "Import a layout"}</h1>
         {boards.status === "ready" ? <p>{importIntro(shown)}</p> : null}
       </header>
       {/* What the board is for is asked after the layout is in, by the board review (D-672): before a board is chosen it only competes

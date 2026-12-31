@@ -17,11 +17,13 @@ Open keyloom:
 keyloom web
 ```
 
-On your first run, choose your keyboard and layout. Step 2 helps you set up Docker or kanata. In step 3, [choose a provider and model](/docs/guides/connect-a-model/) even if you already signed in. To edit by hand, choose **Skip for now**. You can return through **More → Keyboards → Review setup**.
+Choose your keyboard and layout, then **Open editor**. You can edit without setting up build tools or signing in. For layout questions, choose **Set up a model** and [pick a provider and model](/docs/guides/connect-a-model/). Return any time through **More → Keyboards → Review setup**.
 
 In a terminal, `keyloom setup` guides you through the same three steps. Outside an interactive terminal, it prints status and next steps.
 
 Plug in your keyboard over USB. If keyloom recognises the keyboard and this computer has no config for that model, the setup card says **Connected via USB**. If you chose **Not now**, select the keyboard marked **Connected** to reopen setup.
+
+If you remove a keyboard from setup and leave it plugged in, the list still shows **Connected**. Choose **Restore in Keyloom**, then confirm which keyboard to restore. Your saved configs return with sync paused. You can open one without resuming sync.
 
 Steps 2 and 3 show your keyboard and layout. Choose **Change** to return to step 1. You can continue with a saved layout or choose another. Keyloom keeps both.
 
@@ -34,7 +36,7 @@ If this computer already has a layout for the Corne, open **More → Keyboards �
 1. Choose **Read layout from keyboard**. Typing pauses while the keyboard restarts.
 2. If prompted, press the reset button under the left half twice in quick succession. Keep the USB cable connected.
 3. Follow the progress bar. When the preview appears, press reset once on the left half to resume typing.
-4. Check the layer names and counts. Choose **Save layout** to keep a local copy.
+4. Use **Preview layer** to check the keys on each layer. Choose **Save layout** to keep a local copy, then **Open editor**.
 
 The editor shows **Read from keyboard**. You can keep typing without flashing. If you read the same layout again, Keyloom opens your unchanged copy. If you edited that copy, Keyloom keeps your edits and saves the read separately.
 

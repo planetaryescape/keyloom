@@ -78,7 +78,7 @@ function PasteKey({ token, id, note, onSaved, onReload, onCancel }: {
         />
         <button type="button" className="button button-primary" disabled={saving || key.trim() === ""} onClick={() => void save()}>
           {saving ? <LoaderCircle size={14} className="spin" aria-hidden="true" /> : <KeyRound size={14} aria-hidden="true" />}
-          {saving ? "Checking" : "Save and use it"}
+          {saving ? "Checking" : "Save API key"}
         </button>
       </div>
       {problem === null ? null : <p className="chat-inline-error" role="alert">{problem}</p>}
@@ -102,8 +102,8 @@ function StoreFallback({ id }: { id: KeyProvider }) {
   );
 }
 
-function ProviderSetup({ token, provider, selected, status, onChanged, onReload, replacing }: {
-  token: string; provider: Provider; selected: boolean; status: ChatProviderStatus; onChanged: (status: ChatProviderStatus) => void; onReload: () => void; replacing: boolean;
+function ProviderSetup({ token, provider, guide, selected, status, onChanged, onReload, replacing }: {
+  token: string; provider: Provider; guide: boolean; selected: boolean; status: ChatProviderStatus; onChanged: (status: ChatProviderStatus) => void; onReload: () => void; replacing: boolean;
 }) {
   const view = setupView(provider, status, replacing, inDesktopApp(), selected);
   const [busy, setBusy] = useState(false);
@@ -144,12 +144,13 @@ function ProviderSetup({ token, provider, selected, status, onChanged, onReload,
         onCancel={view.kind === "ready" ? () => setReplace(false) : undefined}
         onSaved={(next, checked) => {
           setReplace(false);
-          setSaved(checked ? "Saved. Chat uses it from the next message." : `Saved. keyloom couldn't reach ${name} to check it, so the first message will tell.`);
+          setSaved(checked ? "API key saved and checked." : `API key saved. Keyloom couldn’t reach ${name} to check it.`);
           onChanged(next);
         }}
       />
     );
   } else if (view.kind === "ready") {
+    if (guide) return saved ? <li className="setup-provider"><span role="status">{saved}</span></li> : null;
     body = (
       <>
         <p className="setup-ready"><CircleCheck size={14} aria-hidden="true" />{view.text}</p>
@@ -216,6 +217,7 @@ function ProviderSetup({ token, provider, selected, status, onChanged, onReload,
 }
 
 interface Props {
+  guide?: boolean;
   token: string;
   status: ChatProviderStatus | null;
   onChanged: (status: ChatProviderStatus) => void;
@@ -238,7 +240,7 @@ export const SETUP_UNREAD_WORDS = "keyloom couldn't read which models are set up
  * keyring, or sign in with ChatGPT. Chat, the picker, the review and the account failures all lead here. A saved key is used from
  * the next message, with no restart. While Codex sign-in waits, `useProviderStatus` polls, so this stays a view.
  */
-export function ModelSetup({ token, status, onChanged, onReload, only, replacing = null, reading = false }: Props) {
+export function ModelSetup({ token, guide = false, status, onChanged, onReload, only, replacing = null, reading = false }: Props) {
   if (status === null && reading) {
     return (
       <div className="setup-unread" role="status">
@@ -265,7 +267,7 @@ export function ModelSetup({ token, status, onChanged, onReload, only, replacing
       {locked === null ? null : <p className="muted setup-locked">{locked}</p>}
       <ul className="setup-providers" aria-label="Ways to set up a model">
         {shown.map((provider) => (
-          <ProviderSetup selected={only?.length === 1} key={provider.id} token={token} provider={provider} status={status} onChanged={onChanged} onReload={onReload} replacing={replacing === provider.id} />
+          <ProviderSetup guide={guide} selected={only?.length === 1} key={provider.id} token={token} provider={provider} status={status} onChanged={onChanged} onReload={onReload} replacing={replacing === provider.id} />
         ))}
       </ul>
     </>

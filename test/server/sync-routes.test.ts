@@ -1,7 +1,9 @@
 // The sync routes and the events stream, over a real engine with fake build and flash: the stream opens with the current state and carries
 // every change after it, writes need the token and a JSON body, and a request the engine refuses comes back as a usage error with its reason.
 import { afterAll, afterEach, describe, expect, test, setDefaultTimeout } from "bun:test";
-import { SyncEventSchema, SyncNowResponseSchema, SyncStatusResponseSchema, type BoardSync } from "../../src/api/http.ts";
+import { SyncEventSchema, SyncNowResponseSchema, SyncStatusResponseSchema, type BoardSync, type SyncEvent } from "../../src/api/http.ts";
+import { detectKeyboards, newConfig } from "../../src/app/index.ts";
+import { removeKeyboard } from "../../src/app/keyboard-collection.ts";
 import { appSyncBackend } from "../../src/cli/sync-backend.ts";
 import { handleSyncRoute } from "../../src/server/sync-routes.ts";
 import { BOARD, type SyncWorld, gate, skewedClock, syncWorld, waitFor } from "../helpers/fake-sync.ts";
@@ -41,6 +43,7 @@ function frames(res: Response) {
   const reader = (res.body as ReadableStream<Uint8Array>).getReader();
   const decoder = new TextDecoder();
   const got: BoardSync[][] = [];
+  const events: SyncEvent[] = [];
   let comments = 0;
   let pending = "";
   void (async () => {
@@ -53,11 +56,15 @@ function frames(res: Response) {
         const raw = pending.slice(0, end);
         pending = pending.slice(end + 2);
         if (raw.startsWith(":")) comments++;
-        else got.push(SyncEventSchema.parse(JSON.parse(raw.split("\n").find((l) => l.startsWith("data:"))?.slice(5) ?? "null")).boards);
+        else {
+          const event = SyncEventSchema.parse(JSON.parse(raw.split("\n").find((l) => l.startsWith("data:"))?.slice(5) ?? "null"));
+          events.push(event);
+          got.push(event.boards);
+        }
       }
     }
   })();
-  return { got, comments: () => comments, cancel: () => reader.cancel() };
+  return { got, events, comments: () => comments, cancel: () => reader.cancel() };
 }
 
 describe("GET /api/sync", () => {
@@ -82,6 +89,38 @@ describe("GET /api/events", () => {
   test("needs the token", async () => {
     const { call } = await serve();
     expect((await call("/api/events", {}, null)).status).toBe(401);
+  });
+
+  test("a removed board reports its USB connection without offering setup or resuming sync", async () => {
+    const { w, engine, call } = await serve({ engine: { tickMs: 600_000, pollMs: 0 } });
+    removeKeyboard(w.app, BOARD);
+    const knownBoard = { id: "keebart/corne-choc-pro-bt", name: "Corne Choc Pro BT" };
+    newConfig(w.app, { name: "Daily", from: "blank", board: knownBoard.id });
+    removeKeyboard(w.app, knownBoard.id);
+    let plugged = true;
+    const halves = ["L", "R"].map(half => ({
+      vendorId: "0x1d50", productId: "0x615e", name: `Corne Choc BT ${half}`, maker: "ZMK Project", serial: `keyloom/123456ABCDEF-${half}:PRIVATE`,
+    }));
+    w.deps.detectedKeyboards = () => detectKeyboards({ usb: async () => plugged ? halves : [] });
+    await engine.tick();
+    const stream = frames(await call("/api/events"));
+    await waitFor(() => stream.events.length > 0, "initial USB status");
+    const connected = { boards: [], newKeyboards: [], setupBoards: [], connectedBoards: [knownBoard], menuBar: { summary: "Corne Choc Pro BT connected" } };
+    expect(stream.events[0]).toMatchObject(connected);
+    expect(JSON.stringify(stream.events[0])).not.toContain("PRIVATE");
+    expect(JSON.stringify(stream.events[0])).not.toContain("123456ABCDEF");
+    plugged = false;
+    await engine.tick();
+    await waitFor(() => stream.events.at(-1)?.connectedBoards?.length === 0, "unplug");
+    expect(stream.events.at(-1)?.menuBar?.summary).toBe("No keyboards");
+    plugged = true;
+    await engine.tick();
+    await waitFor(() => stream.events.at(-1)?.connectedBoards?.length === 1, "reconnect");
+    expect(stream.events.at(-1)).toMatchObject(connected);
+    expect(engine.settings(knownBoard.id).paused).toBe(true);
+    expect(w.calls.builds).toEqual([]);
+    expect(w.calls.flashes).toEqual([]);
+    await stream.cancel();
   });
 
   test("opens with the current state, then carries syncing steps to in sync as an Apply is synced", async () => {
@@ -197,6 +236,7 @@ describe("writes", () => {
       subscribe: () => () => {},
       newKeyboards: () => [],
       setupBoards: () => [],
+      connectedBoards: () => [],
       subscribeLayoutUpdated: (listener: (event: { type: "layout.updated"; layoutId: string; revisionId?: string }) => void) => {
         notifyUpdated = listener;
         return () => { notifyUpdated = undefined; };
