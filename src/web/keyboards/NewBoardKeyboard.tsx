@@ -5,6 +5,7 @@ import { isOnePiece } from "../../boards/one-piece.ts";
 import { describeKey } from "../../layout/describe.ts";
 import { niceLayerName } from "../../layout/layer-ops.ts";
 import type { Layout } from "../../layout/schema.ts";
+import { applyDisplayRotation } from "../keyboard/geometry.ts";
 import { Keyboard } from "../keyboard/Keyboard.tsx";
 import { MIN_UNIT } from "../keyboard/useFitUnit.ts";
 import "./keyboards.css";
@@ -57,6 +58,7 @@ export function NewBoardKeyboard({ board, display, mode, layout, layer = 0, home
   /** A sideways swipe on a phone's half, to show the other one. */
   onSwipe?: ((direction: "left" | "right") => void) | undefined;
 }) {
+  const keys = useMemo(() => applyDisplayRotation(board.keys, display), [board.keys, display]);
   const rowOf = useMemo(() => {
     const at = new Map<number, number>();
     board.rows.forEach((r, i) => {
@@ -87,7 +89,7 @@ export function NewBoardKeyboard({ board, display, mode, layout, layer = 0, home
   const marks = useMemo(() => new Map([...placed].map((p) => [p, "changed" as const])), [placed]);
   return (
     <Keyboard
-      keys={board.keys}
+      keys={keys}
       hands={board.hands}
       display={display}
       descriptions={descriptions}
@@ -107,7 +109,7 @@ export function NewBoardKeyboard({ board, display, mode, layout, layer = 0, home
       marks={marks}
       half={half}
       {...(onSwipe === undefined ? {} : { onSwipe })}
-      fitMin={MIN_UNIT.preview}
+      fitMin={mode === "preview" ? 10 : MIN_UNIT.preview}
     />
   );
 }

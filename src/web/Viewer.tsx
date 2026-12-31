@@ -530,7 +530,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
       ? { name: readyForSetup.knownBoard?.name ?? "Set up", label: `Set up ${readyForSetup.knownBoard?.name ?? "keyboard"}`, open: () => newBoard.reopenSetup(readyForSetup) }
       : null;
   const newBoardDrawn = (newBoard.step.kind === "confirm" || newBoard.step.kind === "review" || newBoard.step.kind === "put") && newBoard.preview?.board != null ? newBoard.preview.board : null;
-  const newBoardShownHalf = newBoardHalf(phone, newBoardDrawn, undefined, half);
+  const newBoardShownHalf = newBoardHalf(phone, newBoardDrawn, newBoardDrawn?.display, half);
   const newBoardPanel = newBoard.step.kind === "confirm" || newBoard.step.kind === "review" || newBoard.step.kind === "put";
   const putSources = useMemo<PutSource[]>(() => {
     const target = newBoard.step.kind === "put" || newBoard.step.kind === "setup" ? newBoard.step.boardId : null;
@@ -2742,6 +2742,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
           {newBoardDrawn !== null ? (
             <NewBoardKeyboard
               board={newBoardDrawn}
+              display={newBoardDrawn.display}
               mode={newBoard.step.kind === "put" ? "put" : newBoard.step.kind === "review" ? "review" : "confirm"}
               homeRow={newBoard.step.kind === "confirm" ? (newBoard.step.homeRow ?? newBoard.preview?.guessedHomeRow ?? null) : newBoard.step.kind === "review" ? newBoard.step.homeRow : null}
               mapped={newBoard.putPreview}

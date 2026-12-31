@@ -9,7 +9,7 @@ The result is one folder, `boards/<vendor>/<board>/`, in a pull request that tou
 
 Run `bun install` once in the clone. For repo changes, wherever this says `keyloom`, run `bun src/cli/main.ts`. The installed app also loads locally derived boards from its data directory; a new repo folder is only visible to a checkout that contains it. Pass a scratch `--data-dir` before the command name so contributor testing stays separate from real layouts.
 
-If the person already added the board in the app, use **Manage keyboards → Prepare contribution** or `keyloom keyboard contribute <board> --as <maker>/<keyboard> --out <new-directory>`. Read the exported `CONTRIBUTION.md`, copy only its `boards/<maker>/<keyboard>/` folder into the clone, and continue at step 2. The export publishes nothing and excludes personal configs and recordings; keep the handoff file outside the PR.
+If the person already added the board in the app, use **Manage keyboards → Contribute this design → Download design (ZIP)** or `keyloom keyboard contribute <board> --as <maker>/<keyboard> --out <new-directory>`. Read the exported `CONTRIBUTION.md`, copy only its `boards/<maker>/<keyboard>/` folder into the clone, and continue at step 2. The export publishes nothing and excludes personal configs and recordings; keep the handoff file outside the PR.
 
 ## 0. Ask what you need, once
 

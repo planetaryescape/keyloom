@@ -1,5 +1,7 @@
 # 22: A new keyboard: connect it and put my config on it
 
+Source update, 2026-12-31 (D-762). The picker compares seven [keyboard designs](../research/keyboard-designs.md). A custom keyboard in Manage keyboards offers **Download design (ZIP)** and explains how to submit it on GitHub.
+
 Source update, 2026-12-31 (D-761). The picker and collection show live USB status separately from setup membership. The read preview shows the keys on each layer. **Open editor** skips optional tools and model setup. [Onboarding checks](../research/ui-audit/onboarding/README.md).
 
 Source update, 2026-12-30 (D-757). [Read layout from keyboard](../research/ui-audit/corne-read/README.md) appears first when a single Keebart Corne Choc Pro BT left half reports a keyloom build and the connected halves agree. The card stays open while the boot drive replaces the USB keyboard. The user reviews the layers before saving. A repeat read opens the matching unchanged copy (D-760). The original computer is optional for supported builds.

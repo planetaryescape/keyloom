@@ -11,7 +11,7 @@
 //   POST /api/keyboards/remove|restore CollectionAction -> CollectionKeyboard (configs kept; restore leaves sync paused)
 //   POST /api/keyboards/contribute CollectionAction -> ZIP (board-only definition, geometry and CONTRIBUTION.md)
 import { z } from "zod";
-import { GeometryKeySchema } from "../boards/schema.ts";
+import { BoardDefinitionSchema, GeometryKeySchema } from "../boards/schema.ts";
 import { LayoutSchema } from "../layout/schema.ts";
 import { ReviewActivitiesSchema } from "../layout/review-workload.ts";
 import { ConfigSchema } from "./configs.ts";
@@ -60,7 +60,7 @@ export const PreviewRequestSchema = z.object({
 });
 export type PreviewRequest = z.infer<typeof PreviewRequestSchema>;
 
-export const PreviewBoardSchema = z.object({
+export const PreviewBoardSchema = BoardDefinitionSchema.pick({ display: true }).strip().extend({
   name: z.string(),
   keys: z.array(GeometryKeySchema),
   hands: z.object({ left: z.array(z.number().int()), right: z.array(z.number().int()) }),

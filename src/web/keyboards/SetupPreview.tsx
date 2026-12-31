@@ -2,7 +2,6 @@ import { useState } from "react";
 import type { BoardChoice } from "../../api/http.ts";
 import { describeKey } from "../../layout/describe.ts";
 import type { Layout } from "../../layout/schema.ts";
-import { applyDisplayRotation } from "../keyboard/geometry.ts";
 import { NewBoardKeyboard } from "./NewBoardKeyboard.tsx";
 
 const NONE: ReadonlySet<number> = new Set();
@@ -15,7 +14,7 @@ export function SetupPreview({ board, layout }: { board: BoardChoice; layout?: L
     <figure className="setup-preview">
       <div inert>
         <NewBoardKeyboard
-          board={{ keys: applyDisplayRotation(board.keys, board.display), hands: board.hands, fingers: board.fingers, rows: [] }}
+          board={{ keys: board.keys, hands: board.hands, fingers: board.fingers, rows: [] }}
           display={board.display} mode="preview" layout={layout} layer={index}
           homeRow={null} mapped={null} placed={NONE} onPickRow={() => {}}
         />

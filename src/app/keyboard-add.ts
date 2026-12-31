@@ -16,7 +16,7 @@ import { checkBoardDir } from "../boards/check.ts";
 import { type GeometryOptions, GeometryError, type TextFetcher, defaultFetcher, fetchPinned } from "../boards/geometry.ts";
 import type { Board } from "../boards/load.ts";
 import { listBoards, setUserBoards } from "../boards/registry.ts";
-import type { GeometryKey } from "../boards/schema.ts";
+import type { BoardDefinition, GeometryKey } from "../boards/schema.ts";
 import { readUserBoards, userBoardDir, writeUserBoard } from "../boards/user-boards.ts";
 import { parsePhysicalLayout } from "../boards/zmk-geometry.ts";
 import { listLayoutRows } from "../persistence/layouts.ts";
@@ -91,6 +91,7 @@ export type KeyboardPreview = {
 export type PreviewBoard = {
   name: string;
   keys: GeometryKey[];
+  display?: BoardDefinition["display"];
   hands: { left: number[]; right: number[] };
   fingers: Record<string, string>;
   thumbs: number[];
@@ -246,7 +247,7 @@ export async function previewKeyboard(input: AddInput, opts: AddDeps = {}): Prom
     const rev = derived.definition.revisions[0];
     const flash = rev?.flash;
     board = {
-      name: derived.definition.name, keys: geometry.keys, hands: derived.definition.hands, fingers: derived.definition.fingers,
+      name: derived.definition.name, keys: geometry.keys, display: derived.definition.display, hands: derived.definition.hands, fingers: derived.definition.fingers,
       thumbs: derived.summary.thumbs, rows: derived.summary.rows, homeRow: derived.summary.homeRow,
       flash: { kind: flash?.kind ?? "manual", manualReason: derived.summary.manualFlashReason, steps: flash?.kind === "uf2-drives" ? flash.steps.map((st) => st.enter) : flash?.kind === "dfu-tool" ? [flash.enter] : [] },
       assumedController: assumed,

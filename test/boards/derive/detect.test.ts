@@ -98,6 +98,16 @@ describe("ZMK keyboards", () => {
 });
 
 describe("candidates named by id", () => {
+  test("the pictured model comes first even when the query includes the maker", () => {
+    for (const text of ["Voyager", "ZSA Voyager"]) {
+      expect(searchIndex(index, text)[0]?.id).toBe("qmk:zsa/voyager");
+    }
+    expect(searchIndex(index, "Voyager").map(item => item.id)).toContain("qmk:ai03/voyager60_alps");
+    expect(searchIndex(index, "ZSA ErgoDox EZ")[0]?.id).toBe("qmk:ergodox_ez/base");
+    expect(searchIndex(index, "Charybdis 4x6")).toHaveLength(2);
+    expect(searchIndex(index, "Charybdis 3x5").some(item => item.id.includes("4x6"))).toBe(false);
+  });
+
   test("any index entry can be chosen, plugged in or not", () => {
     expect(candidateById(index, "qmk:crkbd/rev1")?.name).toBe("Corne");
     expect(candidateById(index, "zmk:corne")?.entry.kind).toBe("zmk");

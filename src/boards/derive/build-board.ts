@@ -3,6 +3,7 @@
 // (flash-recipe.ts); the home row is the one thing the person has to say. The result goes through the same checks as a
 // contributed board (`keyloom boards check`), which the caller runs. Pure.
 import type { BoardDefinition, BoardRevision, Geometry, GeometryKey } from "../schema.ts";
+import { matchingDisplay } from "../designs.ts";
 import { keyCentre } from "../key-slots.ts";
 import { isOnePiece } from "../one-piece.ts";
 import { positionHalves } from "../position-halves.ts";
@@ -193,7 +194,7 @@ export function deriveBoard(input: DeriveInput): DerivedBoard {
   if (found.thumbs.length > 0) rows.thumb = found.thumbs;
 
   const name = c.name;
-  const display = inferDerivedDisplay(keys, hands);
+  const display = matchingDisplay(c.id, keys) ?? inferDerivedDisplay(keys, hands);
   const definition: BoardDefinition = {
     schemaVersion: 1,
     id: localBoardId(c),

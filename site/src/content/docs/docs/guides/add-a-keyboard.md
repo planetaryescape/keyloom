@@ -1,6 +1,6 @@
 ---
 title: Add a keyboard keyloom doesn't know
-description: Find your QMK or ZMK board in the index, build a definition from it, and share it.
+description: Find your QMK or ZMK board in the index, build a definition from it, and submit its design for review.
 sidebar:
   label: Add a keyboard
 ---
@@ -14,7 +14,11 @@ Six keyboards come with keyloom, and that list is a starting point. keyloom carr
 3. Confirm the keyboard, its home row and, for a ZMK shield, its controller.
 4. Put one of your configs on it, import a keymap, or start blank.
 
-keyloom draws the keys from the firmware and guesses the case. To make it look like the real thing, [give your agent this prompt and some photos](/docs/guides/draw-your-keyboard/).
+Open **Identify your keyboard by its shape** in the keyboard picker to compare designs. For the ZSA Voyager, 76-key ErgoDox EZ or Charybdis 4×6, check the model and controller in the QMK results. Choose `LAYOUT_ergodox` for the pictured ErgoDox EZ.
+
+**Preview only** means you can compare the keys, but Keyloom cannot configure that model. This applies to MacBook ISO and JIS, Dygma Defy and Dygma Raise 2 (ANSI).
+
+Keyloom draws the keys from the firmware and estimates the case when it has no matching design. To make it look like the real thing, [give your agent this prompt and some photos](/docs/guides/draw-your-keyboard/).
 
 ## Add it from the terminal
 
@@ -84,9 +88,11 @@ keyloom generate "My layout" --out ./keymap
 
 Keep the firmware you have now before the first flash.
 
-## Share the board
+## Contribute a keyboard design so other people can choose it in Keyloom
 
-A board is one folder of data. Add it to keyloom and the next owner can plug in and start:
+If you added a custom keyboard, open **Manage keyboards**. Expand **Contribute this design** under the keyboard. Choose **Download design (ZIP)**. Unzip the file and follow `CONTRIBUTION.md` to submit the design on GitHub. The ZIP includes key positions and excludes your personal layouts. Keyloom uploads nothing.
+
+To prepare the same files from the terminal, run this command for your board. This example uses a Ferris Sweep.
 
 ```sh
 keyloom keyboard contribute local/ferris-sweep --as david/sweep --out ./sweep-contribution
@@ -94,7 +100,7 @@ keyloom keyboard contribute local/ferris-sweep --as david/sweep --out ./sweep-co
 
 This writes the board folder and a `CONTRIBUTION.md` with the next steps. It leaves out your configs and recordings, and publishes nothing.
 
-Then:
+To submit the design for review, follow these steps.
 
 1. Clone the [repository](https://github.com/planetaryescape/keyloom) and run `bun install`.
 2. Copy the board folder to `boards/<maker>/<keyboard>/`.
