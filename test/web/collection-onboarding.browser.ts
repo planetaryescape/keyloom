@@ -52,7 +52,7 @@ try {
     browser("wait", "--text", "Corne restored."); shot("restored");
     browser("fill", "input[aria-label='Find in your keyboards']", "corne");
     click("button", "Open");
-    browser("wait", "button[aria-label='Choose a config']");
+    browser("wait", "--fn", "document.querySelector('[aria-label=\"Choose a config\"]')?.textContent.includes('Archived synthetic Corne')");
     check("document.querySelector('[aria-label=\"Choose a board\"]')?.textContent.includes('Corne')", "Restore did not open the retained config");
     check("document.querySelector('[aria-label=\"Choose a config\"]')?.textContent.includes('Archived synthetic Corne')", "Restore did not retain and open the archived config");
     console.log("PASS removed catalogue choice opens Restore; restore keeps the old config and opens it");
@@ -70,7 +70,10 @@ try {
   } else {
     browser("wait", ".keyboard-welcome"); click("button", "It's a Corne");
     browser("wait", ".onboarding-panel");
-    click("radio", "nice!nano"); browser("press", "ArrowDown");
+    click("radio", "nice!nano");
+    browser("wait", "--fn", "document.querySelector('.nb-panel-foot .bar-apply')?.disabled === false");
+    check("document.activeElement?.closest('label')?.textContent.includes('nice!nano')", "Refreshing the board lost the focused controller");
+    browser("press", "ArrowDown");
     check("document.activeElement?.closest('label')?.textContent.includes('SparkFun Pro Micro RP2040')&&document.activeElement.matches(':checked')", "ArrowDown did not select and focus the next controller");
     browser("press", "ArrowUp");
     check("document.activeElement?.closest('label')?.textContent.includes('nice!nano')&&document.activeElement.matches(':checked')", "ArrowUp did not return to nice!nano");

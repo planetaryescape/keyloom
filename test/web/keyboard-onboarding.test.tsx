@@ -60,12 +60,12 @@ describe("R7-10: a keyboard keyloom has, on a first run", () => {
   test("the Put step with no config to pick is Start a config, with no disabled Pick a config", () => {
     const put = flow({ step: { kind: "put", boardId: "local/atomic", boardName: "Atomic", source: null, choices: {}, origin: "new" } });
     const none = render(put, []);
-    expect(none).toContain("<h2>Start a config for the Atomic</h2>");
+    expect(none).toContain("<h2 tabindex=\"-1\">Start a config for the Atomic</h2>");
     expect(none).toMatch(/<button[^>]*class="bar-apply"[^>]*>Start a config<\/button>/);
     expect(none).not.toContain("Pick a config");
     expect(none).not.toContain("keyloom maps it key by key");
     const some = render(put, [daily]);
-    expect(some).toContain("<h2>Put a config on the Atomic</h2>");
+    expect(some).toContain("<h2 tabindex=\"-1\">Put a config on the Atomic</h2>");
     expect(some).toMatch(/disabled="">Pick a config<\/button>/);
   });
 });

@@ -1,6 +1,6 @@
 # A connected keyboard stays visible after removal
 
-We tested the compiled Linux app with synthetic layouts and a simulated Keebart Corne Choc Pro BT. The baseline was [v0.101.0](https://github.com/planetaryescape/keyloom/tree/a903d97fc8af3ec519ae262a148cbcd955b50a29). The revised UI was built from `4041af73`. Each walkthrough ran in light and dark themes at 1440 × 900 and 390 × 844.
+We tested the compiled Linux app with synthetic layouts and a simulated Keebart Corne Choc Pro BT. The baseline was [v0.101.0](https://github.com/planetaryescape/keyloom/tree/a903d97fc8af3ec519ae262a148cbcd955b50a29). The main walkthrough used `4041af73`. A separate fixture exercised controller selection, board review and the first config for a custom keyboard. Each walkthrough ran in light and dark themes at 1440 × 900 and 390 × 844.
 
 | Screen | Desktop | Phone |
 | --- | --- | --- |
@@ -26,8 +26,10 @@ Each check earns one point. A partial pass earns half. A misleading core action 
 | Restore | 1 | 1 | Cancel removal, confirm removal and restore. Config count and layout ID stay the same. Sync stays paused. |
 | Keyboard access | ½ | 1 | Follow focus through setup, the dialog, retries and the first key. |
 | Layout | 0 | 1 | Check both themes and widths. The first tip leaves the layer controls clear. |
-| Total | 4 | 10 | 37 states in four modes. |
+| Total | 4 | 10 | 37 states and three custom keyboard screens in four modes. |
 
-The first revision scored 8. It skipped a heading level and lost focus on import. The next scored 8.5. Closing the dialog after removal and retrying the collection could still leave focus on the page body. The final 148 captures had no horizontal page overflow or axe findings. The six failure cases per mode produced the expected HTTP errors. No account, real device write or live provider request was needed.
+The first revision scored 8. It skipped a heading level and lost focus on import. The next scored 8.5. Closing the dialog after removal and retrying the collection could still leave focus on the page body. All 148 main captures passed the width and axe checks. A separate Corne test then found that changing the controller removed the focused radio button during the next preview. That kept the score at 8.5. We kept the choices in place and disabled review until the matching preview arrived. Arrow keys now change the controller and home row without leaving the group. The three extra screens passed all 12 width and axe checks.
+
+The six failure cases per mode produced the expected HTTP errors. No account, real device write or live provider request was needed.
 
 We used [Nielsen’s usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/) for visibility and recovery, [GOV.UK question pages](https://design-system.service.gov.uk/patterns/question-pages/) for single decisions and Back, and [WCAG 2.2](https://www.w3.org/TR/WCAG22/) and [WAI dialog guidance](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/) for focus, reflow and keyboard checks.
