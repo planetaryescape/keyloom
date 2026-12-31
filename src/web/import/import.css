@@ -325,3 +325,11 @@
   white-space: normal;
   text-align: left;
 }
+
+.import-screen[data-single] {
+  --import-measure: 580px;
+  margin-block: auto;
+}
+.import-screen[data-single] .board-cards {
+  grid-template-columns: minmax(0, 1fr);
+}

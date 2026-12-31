@@ -46,8 +46,8 @@ export function useFitUnit({ width, height }: FitInput, min?: number): {
     if (element === null) return;
     const measure = () => {
       const style = getComputedStyle(element);
-      const padX = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
-      const padY = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
+      const padX = Number.parseFloat(style.paddingLeft || "0") + Number.parseFloat(style.paddingRight || "0");
+      const padY = Number.parseFloat(style.paddingTop || "0") + Number.parseFloat(style.paddingBottom || "0");
       setAvailable({ width: element.clientWidth - padX, height: element.clientHeight - padY });
     };
     measure();

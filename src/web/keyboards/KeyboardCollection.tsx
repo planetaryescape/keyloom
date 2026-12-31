@@ -83,6 +83,10 @@ export function KeyboardCollection({ token, choices, connectedBoards, active, on
   // for Restart keyloom (R8-03).
   const [problem, setProblemState] = useState<{ text: string; retry: () => void; failure: PageFailure } | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const message = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (note && document.activeElement === document.body) message.current?.focus();
+  }, [note]);
   // A restored keyboard stays paused until the person resumes it (restoreKeyboard): the note offers that here (R4-13).
   // Kept with the note it belongs to, so a later note (a download) doesn't carry the button.
   const [resumable, setResumable] = useState<{ keyboard: CollectionKeyboard; note: string } | null>(null);
@@ -160,7 +164,7 @@ export function KeyboardCollection({ token, choices, connectedBoards, active, on
       </div>
     </div>
     {problem ? <CollectionProblem token={token} problem={problem} busy={busy !== null} /> : null}
-    {note ? <p role="status" className="collection-message">{note}{resumable === null || resumable.note !== note ? null : <button type="button" className="sheet-action" disabled={busy !== null} onClick={() => void resume(resumable.keyboard)}>Resume syncing</button>}</p> : null}
+    {note ? <p role="status" className="collection-message" ref={message} tabIndex={-1}>{note}{resumable === null || resumable.note !== note ? null : <button type="button" className="sheet-action" disabled={busy !== null} onClick={() => void resume(resumable.keyboard)}>Resume syncing</button>}</p> : null}
     <div className="collection-list">
       {items === null && !problem ? <p><LoaderCircle size={16} className="spin" /> Loading your keyboards…</p> : null}
       {items !== null && matches.length === 0 ? <p className="collection-empty">{query ? "No keyboards match your search." : removed ? "No removed keyboards. Removed keyboards stay here with their configs and history." : "No keyboards in your setup yet. Add one below, or restore one from Removed."}</p> : null}

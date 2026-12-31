@@ -22,9 +22,32 @@ import { catalogueNote, type BoardsRead } from "./catalogue-words.ts";
 import { welcomeLead } from "./onboarding-words.ts";
 import { RetryOrRestart } from "../shell/UnexpectedWayOut.tsx";
 import { type PageFailure, pageFailure, wayOutFor } from "../shell/unexpected.ts";
+import { shouldStartOnboarding } from "../onboarding/OnboardingFinish.tsx";
 import { OnboardingSteps } from "../onboarding/OnboardingSteps.tsx";
 import { LocalBoardImport } from "./LocalBoardImport.tsx";
 import "./collection.css";
+
+function focusWelcome(title: HTMLHeadingElement | null) {
+  if (title && document.activeElement === document.body) title.focus({ preventScroll: true });
+}
+
+function SavedLayout({ sources, selected, resume }: {
+  sources: readonly PutSource[]; selected: string; resume: (id: string) => void;
+}) {
+  const [choice, setChoice] = useState<string | null>(null);
+  const current = sources.find(source => source.id === (choice ?? selected)) ?? sources[0];
+  if (!current) return null;
+  return (
+    <div className="onboarding-selection">
+      {sources.length === 1 ? <span><b>{current.boardName}</b> · {current.name} · Selected</span> : (
+        <select aria-label="Saved layout" value={current.id} onChange={event => setChoice(event.target.value)}>
+          {sources.map(source => <option key={source.id} value={source.id}>{source.boardName} · {source.name}</option>)}
+        </select>
+      )}
+      <button className="button" type="button" onClick={() => resume(current.id)}>Continue</button>
+    </div>
+  );
+}
 
 export function KeyboardWelcome({ token, guide, choices, boardsRead = "ready", boardsFailure = null, onRetryBoards, onBoardAdded, setup = null, onSetupOpened, sync, sources, onMade, onManage, onBack, collectionVersion = 0, cardMemory, onImportHold }: {
   token: string; choices: readonly BoardChoice[];
@@ -110,29 +133,32 @@ export function KeyboardWelcome({ token, guide, choices, boardsRead = "ready", b
   }
   const rows = choices.filter((board) => `${board.name} ${board.vendor} ${board.id}`.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => Number(connected.has(b.id)) - Number(connected.has(a.id)));
-  const title = sources.length > 0 ? "Add a keyboard" : removedIds.size > 0 ? "Choose your keyboard" : "Your first keyboard";
   const lead = welcomeLead(chosen, flow.step.kind === "idle", sync.live ? [
     ...choices.filter(board => connected.has(board.id)), ...flow.waiting.map(keyboard => keyboard.knownBoard),
   ] : [], removedIds);
   const note = catalogueNote(boardsRead, collection !== null ? "ready" : collectionProblem !== null ? "failed" : "loading", rows.length, activeFirmwareSearch);
-  // Words for someone who isn't a developer (R1-30): the app prepares the folder; the guide is for whoever takes it further. While the list
-  // shows, the line sits under it, and its Manage keyboards stands in for the header's on first run, where there is nothing else to manage (R1-17).
-  const contribution = <p className="onboarding-contribution">No drawing of your keyboard&rsquo;s case yet? Its keys still show. To share your keyboard with keyloom, <button type="button" className="link-button" onClick={() => onManage()}>Manage keyboards</button> prepares it as a download. <a href={CONTRIBUTION_GUIDE} target="_blank" rel="noopener">The contribution guide</a> says what happens next.</p>;
-  return <div className="keyboard-welcome">
-    {sources.length === 0 || guide ? <OnboardingSteps current={1} /> : null}
-    {guide ? <>
-      <header><div><h1>Choose your keyboard</h1><p>Continue with a saved layout or choose a new one below. Your saved layouts stay in your library.</p></div></header>
-      {sources.map(source => <div className="onboarding-selection" key={source.id}>
-        <span><b>{source.boardName}</b> · {source.name}{guide.id === source.id ? " · Selected" : ""}</span>
-        <button className="sheet-action" type="button" onClick={() => guide.resume(source.id)}>Continue</button>
-      </div>)}
+  const settingUp = flow.step.kind === "setup";
+  const first = shouldStartOnboarding(sources.length) && (settingUp || removedIds.size === 0);
+  const title = importingLocalFile ? "Add a custom keyboard" : sources.length ? "Add a keyboard" : first ? "Your first keyboard" : "Choose your keyboard";
+  return <div className="keyboard-welcome" data-setup={settingUp || undefined}>
+    {first || guide ? <OnboardingSteps current={1} /> : null}
+    {settingUp ? null : guide && !importingLocalFile && flow.step.kind === "idle" ? <>
+      <header><div><h1 tabIndex={-1} ref={focusWelcome}>Choose your keyboard</h1><p>Continue with a saved layout or choose a keyboard below to start another.</p></div></header>
+      <SavedLayout key={guide.id} sources={sources} selected={guide.id} resume={guide.resume} />
     </> : (
-    <header><div>{onBack ? <button className="sheet-action" type="button" onClick={onBack}><ArrowLeft size={14} />Back to your keyboard</button> : null}<h1>{title}</h1><p role="status">{lead}</p></div>{sources.length === 0 ? null : <button type="button" className="sheet-action" onClick={() => onManage()}>Manage keyboards</button>}</header>)}
+      <header>
+        <div>
+          {onBack ? <button className="sheet-action" type="button" onClick={onBack}><ArrowLeft size={14} />Back to your keyboard</button> : null}
+          <h1 tabIndex={-1} ref={focusWelcome}>{title}</h1>
+          {importingLocalFile ? null : <p role="status">{lead}</p>}
+        </div>
+        {sources.length === 0 ? null : <button type="button" className="sheet-action" onClick={() => onManage()}>Manage keyboards</button>}
+      </header>)}
     <div className="onboarding-workbench" data-panel={panel || undefined}>
       <section className="onboarding-stage" aria-label="Keyboard setup">
         {drawn && panel ? <><NewBoardKeyboard board={drawn} display={display} mode={flow.step.kind === "review" ? "review" : flow.step.kind === "put" ? "put" : "confirm"} homeRow={flow.step.kind === "confirm" || flow.step.kind === "review" ? flow.step.homeRow ?? flow.preview?.guessedHomeRow ?? null : null} mapped={flow.putPreview} placed={placed} onPickRow={flow.setHomeRow} half={shownHalf} onSwipe={shownHalf === null ? undefined : (direction) => setHalf(direction === "left" ? "right" : "left")} />{split ? <div className="onboarding-halves"><button type="button" className="sheet-action" aria-pressed={half === "left"} onClick={() => setHalf("left")}>Left</button><button type="button" className="sheet-action" aria-pressed={half === "right"} onClick={() => setHalf("right")}>Right</button></div> : null}</> : null}
         <NewKeyboardCard flow={flow} />
-        <SetupCard flow={flow} live={sync.live} boards={choices} hasConfigs={sources.length > 0} onImport={(board) => setImporting({ board })} onMade={onMade} />
+        <SetupCard welcome flow={flow} live={sync.live} boards={choices} hasConfigs={sources.some(source => source.boardId !== chosenId)} onImport={(board) => setImporting({ board })} onMade={onMade} />
         {flow.step.kind === "idle" && importingLocalFile ? (
           <LocalBoardImport
             token={token}
@@ -144,7 +170,7 @@ export function KeyboardWelcome({ token, guide, choices, boardsRead = "ready", b
             }}
           />
         ) : flow.step.kind === "idle" ? <div className="onboarding-choices">
-          <label className="keyboard-picker-search"><Search size={16} /><input type="search" aria-label="Find a keyboard to add" placeholder="Search built-in, QMK, or ZMK keyboards (for example, Sofle, Lily58, Moonlander)" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+          <label className="keyboard-picker-search"><Search size={16} /><input type="search" aria-label="Find a keyboard to add" placeholder="Search by name or maker" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
           {/* A plugged-in keyboard put off with Not now stays one press away, as the editor's chip keeps it (R8-15). */}
           <PluggedIn waiting={flow.waiting} onReopen={flow.reopen} />
           <div className="onboarding-catalogue">
@@ -163,7 +189,9 @@ export function KeyboardWelcome({ token, guide, choices, boardsRead = "ready", b
               };
               return <button key={board.id} type="button" onClick={select} data-connected={plugged || undefined}>
                 {board.keys ? <Silhouette keys={board.keys} display={board.display} width={48} height={24} /> : <Keyboard size={22} aria-hidden="true" />}
-                <span>{board.name}<small>{detail}{plugged && <> <span className="onboarding-connected"><Usb size={13} aria-hidden="true" />Connected</span></>}</small></span>
+                <span>{board.name}<small>{detail}{plugged && <> <span className="onboarding-connected"><Usb size={13} aria-hidden="true" />Connected</span></>}</small>
+                  {removed && plugged ? <small>Restore keeps your saved configs and leaves sync paused.</small> : null}
+                </span>
               </button>;
             })}
             {/* Once the QMK and ZMK search runs, its own answer below says what to do next. */}
@@ -172,7 +200,7 @@ export function KeyboardWelcome({ token, guide, choices, boardsRead = "ready", b
           {activeFirmwareSearch && collection !== null ? (
             <div className="onboarding-firmware-group">
               <p className="onboarding-group-label">From QMK and ZMK (3,700+ keyboards)</p>
-              <FirmwareResults query={query} flow={flow} onLocalFile={() => setImportingLocalFile(true)} />
+              <FirmwareResults query={query} flow={flow} />
             </div>
           ) : null}
           <div className="onboarding-secondary-actions">
@@ -187,12 +215,14 @@ export function KeyboardWelcome({ token, guide, choices, boardsRead = "ready", b
           <FlowProblem flow={flow} />
           {activeFirmwareSearch && flow.searchProblem !== null ? <SearchFailed flow={flow} /> : null}
           <p className="nb-note">Already have a keymap? <button type="button" className="sheet-action" onClick={() => setImporting({ board: null })}>Import a layout</button></p>
-          {contribution}
+          <details className="onboarding-contribution">
+            <summary>Share a keyboard with Keyloom</summary>
+            <p><button type="button" className="link-button" onClick={() => onManage()}>Manage keyboards</button> lets you download the keyboard definition. See the <a href={CONTRIBUTION_GUIDE} target="_blank" rel="noopener">contribution guide</a> for how to share it.</p>
+          </details>
         </div> : null}
       </section>
-      {panel ? <aside className="onboarding-panel"><NewBoardPanel flow={flow} sources={sources} onMade={(id) => onMade(id, { proposals: flow.step.kind === "put" && flow.step.source !== null })} onImport={(board) => setImporting({ board })} /><button type="button" className="sheet-action" onClick={() => setImporting({ board: targetId })}>Import an existing keymap instead</button></aside> : null}
+      {panel ? <div className="onboarding-panel"><NewBoardPanel flow={flow} sources={sources} onMade={(id) => onMade(id, { proposals: flow.step.kind === "put" && flow.step.source !== null })} onImport={(board) => setImporting({ board })} /><button type="button" className="sheet-action" onClick={() => setImporting({ board: targetId })}>Import an existing keymap instead</button></div> : null}
     </div>
-    {flow.step.kind === "idle" ? null : contribution}
   </div>;
 }
 
@@ -226,13 +256,13 @@ export function PluggedIn({ waiting, onReopen }: { waiting: readonly DetectedKey
   );
 }
 
-function FirmwareResults({ query, flow, onLocalFile }: { query: string; flow: ReturnType<typeof useNewKeyboard>; onLocalFile: () => void }) {
+function FirmwareResults({ query, flow }: { query: string; flow: ReturnType<typeof useNewKeyboard> }) {
   const note = searchNote(query, flow.foundFor, flow.found.length, flow.searchProblem !== null);
   return (
     <div className="nb-list onboarding-firmware-list" aria-live="polite">
       {note === "too_short" ? <p>Type at least two letters in the search above.</p>
         : note === "searching" ? <p role="status">Searching QMK and ZMK…</p>
-        : note === "none" ? <p>QMK and ZMK have no keyboard called “{query.trim()}”. Try its maker, <button type="button" className="link-button" onClick={onLocalFile}>load its QMK or ZMK layout file</button>, or read <a href={CONTRIBUTION_GUIDE} target="_blank" rel="noopener">the contribution guide</a>.</p>
+        : note === "none" ? <p>No match for “{query.trim()}”. Try the maker’s name or use a keyboard file below.</p>
         : flow.searchProblem !== null || flow.foundFor !== query.trim() ? null
         : flow.found.map((candidate) => (
           <button key={candidate.id} type="button" onClick={() => flow.chooseCandidate(candidate)}>

@@ -1,5 +1,5 @@
 import { ArrowLeft, BookOpen, FilePlus2, FileUp, LoaderCircle, RefreshCw, Search, Zap } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ActivityChoices } from "../review/WorkloadTests.tsx";
 import "../review/review.css";
 import type { PreviewResponse, PutPreviewResponse } from "../../api/keyboards.ts";
@@ -281,6 +281,7 @@ function Review({ flow, preview, known }: { flow: NewKeyboard; preview: PreviewR
 
 function Put({ flow, sources, preview, onMade }: { flow: NewKeyboard; sources: readonly PutSource[]; preview: PutPreviewResponse | null; onMade: (configId: string) => void }) {
   const step = flow.step;
+  const group = useId();
   const [filter, setFilter] = useState("");
   if (step.kind !== "put") return null;
   const behind = preview?.notCarried ?? [];
@@ -309,15 +310,16 @@ function Put({ flow, sources, preview, onMade }: { flow: NewKeyboard; sources: r
         {sources.length > 5 ? (
           <label className="nb-search">
             <Search size={14} aria-hidden="true" />
-            <input type="search" value={filter} placeholder="Find a config" onChange={(e) => setFilter(e.target.value)} />
+            <input type="search" aria-label="Find a config" value={filter} placeholder="Find a config" onChange={(e) => setFilter(e.target.value)} />
           </label>
         ) : null}
         {sources.length === 0 ? null : (
           <div className="nb-list" role="radiogroup" aria-label="Which config">
             {shown.map((s) => (
-              <button key={s.id} type="button" role="radio" aria-checked={step.source === s.id} onClick={() => flow.chooseSource(s.id)}>
-                <i aria-hidden="true" />{s.name}<small>{s.boardName}{s.note === null ? "" : ` · ${s.note}`}</small>
-              </button>
+              <label key={s.id}>
+                <input type="radio" name={group} checked={step.source === s.id} onChange={() => flow.chooseSource(s.id)} />
+                {s.name}<small>{s.boardName}{s.note === null ? "" : ` · ${s.note}`}</small>
+              </label>
             ))}
           </div>
         )}
@@ -375,9 +377,10 @@ function Put({ flow, sources, preview, onMade }: { flow: NewKeyboard; sources: r
                   <p>On the old board it's the {p.sourceName.match(/\((.*)\)$/)?.[1] ?? "key it was"}. Put it on:</p>
                   <div className="nb-chips" role="radiogroup" aria-label={`Where ${p.sourceName} goes`}>
                     {p.candidates.map((c) => (
-                      <button key={c.target} type="button" role="radio" aria-checked={chosenFor(p.source, first) === c.target} onClick={() => flow.choosePlacement(p.source, c.target)}>
+                      <label key={c.target}>
+                        <input type="radio" name={group + p.source} checked={chosenFor(p.source, first) === c.target} onChange={() => flow.choosePlacement(p.source, c.target)} />
                         {c.name.charAt(0).toUpperCase() + c.name.slice(1)}{c.replaces === undefined ? "" : ` · replaces ${c.replaces.replace(/ \(.*\)$/, "")}`}
-                      </button>
+                      </label>
                     ))}
                   </div>
                 </div>

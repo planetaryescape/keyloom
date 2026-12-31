@@ -37,7 +37,7 @@ try {
     click("menuitem", "Add a keyboard…");
     browser("wait", "--text", "Couldn't check your keyboard collection.");
     check("document.querySelectorAll('.onboarding-catalogue > button').length===0", "Catalogue offered setup without checking removed membership");
-    check("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Not listed? Search QMK and ZMK'))?.disabled", "Firmware search stayed enabled without checked membership");
+    check("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Not listed? Search 3,700+ QMK and ZMK'))?.disabled", "Firmware search stayed enabled without checked membership");
     check("document.querySelectorAll('.onboarding-choices > .nb-list button').length===0", "Firmware search advertised unchecked candidates");
     browser("network", "unroute", "**/api/keyboards/collection"); click("button", "Try again");
     browser("wait", "--load", "networkidle");
@@ -62,9 +62,11 @@ try {
     click("button", "MacBook keyboard (ANSI) Apple");
     browser("click", ".nb-blank summary"); click("button", "Start blank");
     browser("wait", "--load", "networkidle");
+    browser("wait", "--text", "Open editor"); click("button", "Open editor");
+    browser("wait", "button[aria-label='Choose a config']");
     check("!!document.querySelector('[aria-label=\"Choose a config\"]')&&!document.querySelector('.pegboard')", "First config returned to Home rather than opening the editor");
     shot("editor");
-    console.log("PASS first manual config opens directly in the editor");
+    console.log("PASS first manual config opens in the editor after skipping optional setup");
   } else {
     browser("wait", ".keyboard-welcome"); click("button", "It's a Corne");
     browser("wait", ".onboarding-panel");
@@ -88,9 +90,11 @@ try {
     click("button", "Show me the board"); click("button", "Add the Corne (new)");
     browser("wait", "--text", "Start a config"); click("button", "Start a config");
     browser("wait", "--load", "networkidle");
+    browser("wait", "--text", "Open editor"); click("button", "Open editor");
+    browser("wait", "button[aria-label='Choose a config']");
     check("!!document.querySelector('[aria-label=\"Choose a config\"]')&&!document.querySelector('.pegboard')", "First USB config returned to Home rather than opening the editor");
     shot("editor");
-    console.log("PASS native controller/home-row arrows, single tab stop, and first USB config opens directly");
+    console.log("PASS native controller/home-row arrows, single tab stop, and first USB config opens after optional setup");
   }
   browser("wait", "--fn", "document.getAnimations().every(a=>a.playState!=='running')");
   for (const theme of ["light", "dark"]) for (const [width, height] of [[1440, 900], [390, 844]]) {

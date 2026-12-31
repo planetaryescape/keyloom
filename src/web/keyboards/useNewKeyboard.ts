@@ -405,7 +405,6 @@ export function useNewKeyboard(token: string, keyboards: readonly DetectedKeyboa
         setBusy(false);
       }
     },
-    /** "Put one of my configs on it": the put step for a board keyloom already knows. */
     startPut: () => {
       if (step.kind !== "setup") return;
       setPreview(null);

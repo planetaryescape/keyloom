@@ -19,7 +19,7 @@ type Props = {
   onReload: () => void;
 } & (
   | { panel: { ref: Ref<HTMLFormElement>; close: () => void; saved: (status: ChatProviderStatus) => void }; guide?: never }
-  | { guide: { back: () => void; finish: () => void }; panel?: never }
+  | { guide: { back: () => void; finish: () => void; draft: ChatProviderChoice | null; onDraft: (choice: ChatProviderChoice) => void }; panel?: never }
 );
 
 const order = ["codex", "openai", "anthropic", "openrouter"];
@@ -108,7 +108,9 @@ function BackupChoice({ providers, choice, onChange }: {
 function useProviderChoice({ token, status, saving, setSaving, onChanged, onReload, guide, panel }: Props) {
   const providers = setupProviders(status);
   if (guide) providers.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-  const [choice, setChoice] = useState<ChatProviderChoice>(() => {
+  const [choice, setCurrent] = useState<ChatProviderChoice>(() => {
+    const draft = guide?.draft;
+    if (!status.lockedBy && draft && providers.some(p => p.id === draft.provider)) return draft;
     const initial = providers.find(p => p.id === status.active?.provider) ?? providers[0];
     return initial ? { ...connection(initial, status), backup: status.backup } : { provider: "codex" };
   });
@@ -122,6 +124,11 @@ function useProviderChoice({ token, status, saving, setSaving, onChanged, onRelo
   const compatible = choice.provider === "openai";
   const query = { provider: choice.provider, endpoint, apiKey, forgetKey: choice.forgetKey };
   const ready = compatible && !locked ? !!endpoint : chosen?.ready;
+
+  function setChoice(next: ChatProviderChoice) {
+    setCurrent(next);
+    guide?.onDraft({ provider: next.provider, endpoint: next.endpoint, model: next.model, backup: next.backup });
+  }
 
   function reset(next: ChatProviderChoice) {
     setProblem(null);
@@ -178,8 +185,7 @@ function ProviderFields({ token, status, guide, state }: Pick<Props, "token" | "
 function ProviderLogin({ token, status, onChanged, onReload, guide, chosen }: Props & { chosen: Provider | undefined }) {
   if (!chosen) return null;
   if (chosen.id === "openai") return status.lockedBy ? <p className="muted">{lockWords(status)}</p> : null;
-  if (guide && chosen.ready && !status.lockedBy && status.codexSignIn.state !== "waiting") return null;
-  return <ModelSetup token={token} status={status} only={[chosen.id]} onChanged={onChanged} onReload={onReload} />;
+  return <ModelSetup guide={!!guide} token={token} status={status} only={[chosen.id]} onChanged={onChanged} onReload={onReload} />;
 }
 
 export function ProviderForm(props: Props) {
@@ -195,6 +201,7 @@ export function ProviderForm(props: Props) {
       <div className={guide ? "onboarding-finish-section" : "provider-picker-content"}>
         <ProviderFields token={token} status={status} guide={guide} state={state} />
         <ProviderLogin {...props} chosen={chosen} />
+        {guide ? <GuideRequirement state={state} /> : null}
         {problem ? <FailureNote token={token} failure={problem} className="chat-inline-error" /> : null}
       </div>
       {guide ? (
@@ -209,6 +216,13 @@ export function ProviderForm(props: Props) {
   );
 }
 
+function GuideRequirement({ state }: { state: ReturnType<typeof useProviderChoice> }) {
+  if (state.locked) return null;
+  if (state.ready && !state.model) return <p className="muted">Choose a model or enter its ID to save.</p>;
+  if (state.compatible && !state.ready) return <p className="muted">Enter the server’s base URL and model ID to save.</p>;
+  return null;
+}
+
 function GuideActions({ guide, saving, locked, disabled }: {
   guide: NonNullable<Props["guide"]>; saving: boolean; locked: boolean; disabled: boolean;
 }) {
@@ -216,7 +230,6 @@ function GuideActions({ guide, saving, locked, disabled }: {
     <footer className="onboarding-finish-foot">
       <button type="button" className="sheet-action" disabled={saving} onClick={guide.back}><ArrowLeft size={14} aria-hidden="true" />Back</button>
       <div className="onboarding-finish-foot-actions">
-        <button type="button" className="sheet-action" disabled={saving} onClick={guide.finish}>Skip for now</button>
         <button type="submit" className="bar-apply" disabled={saving || disabled}>
           {saving ? "Saving…" : locked ? "Open your keyboard" : "Save and open"}
           <ArrowRight size={14} aria-hidden="true" />

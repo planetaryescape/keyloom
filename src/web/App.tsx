@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import type { BoardChoice, FittingRevisionResponse, ImportResponse, LayoutDetail, LayoutSummary } from "../api/http.ts";
+import type { ChatProviderChoice, BoardChoice, FittingRevisionResponse, ImportResponse, LayoutDetail, LayoutSummary } from "../api/http.ts";
 import { ApiError, TOKEN_REJECTED, fetchLayout, fetchLayouts } from "./api.ts";
 import { applyDisplayRotation } from "./keyboard/geometry.ts";
 import { Header } from "./shell/Header.tsx";
@@ -33,7 +33,6 @@ import { ConfirmDialog } from "./configs/ConfigDialogs.tsx";
 import { type GoBackRefusal, type MismatchAction, goBackRefusal, lookupFailedWords, mismatchActionOff, mismatchUnexpected } from "./shell/mismatch-words.ts";
 import { refusalProblem } from "./sync/useSyncToasts.ts";
 import { PutOnKanataSetup } from "./sync/RemapperSetup.tsx";
-import { FirstEditHint } from "./onboarding/FirstEditHint.tsx";
 import { OnboardingFinish, shouldStartOnboarding } from "./onboarding/OnboardingFinish.tsx";
 import type { FindingRepairDraft } from "../api/review.ts";
 
@@ -89,7 +88,7 @@ export function App({ token }: { token: string }) {
   const [importHold, setImportHold] = useState(false);
   const startedEmpty = useRef(false);
   const [onboardingLayoutId, setOnboardingLayoutId] = useState<string | null>(null);
-  const [showFirstHint, setShowFirstHint] = useState(false);
+  const [modelDraft, setModelDraft] = useState<ChatProviderChoice | null>(null);
   // Bumping this refetches the list; it backs the "Check again" and "Try again" buttons.
   const [attempt, setAttempt] = useState(0);
   // Where each keyboard stands against its layout's head; the server's engine does the work and this follows it (17).
@@ -353,12 +352,19 @@ export function App({ token }: { token: string }) {
           boardId={summary.boardId}
           boardName={boardName}
           layoutName={summary.name}
+          layoutOnly={board?.layoutOnly === true}
+          draft={modelDraft}
+          onDraft={setModelDraft}
           onBack={() => setAdding(true)}
           firmware={firmware}
           sync={sync}
           onDone={() => {
             setOnboardingLayoutId(null);
-            setShowFirstHint(true);
+            setModelDraft(null);
+            setCarry(previous => ({
+              ...(previous?.id === summary.id ? previous : { id: summary.id, layerName: null, chatOpen: false, thread: null }),
+              firstEdit: true,
+            }));
             setOnWall(false);
           }}
         />
@@ -445,7 +451,6 @@ export function App({ token }: { token: string }) {
           setOnWall(false);
         }}
       />
-      <FirstEditHint show={showFirstHint} />
     </>
   );
 }

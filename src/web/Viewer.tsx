@@ -35,6 +35,7 @@ import { ChatStopButton } from "./chat/Composer.tsx";
 import { sidebarAfterUpdate, type Sidebar } from "./shell/sidebars.ts";
 import { type CardMemory, useNewKeyboard } from "./keyboards/useNewKeyboard.ts";
 import { NewKeyboardCard } from "./keyboards/NewKeyboardCard.tsx";
+import { FirstEditHint } from "./onboarding/FirstEditHint.tsx";
 import { SetupCard } from "./keyboards/SetupCard.tsx";
 import { NewBoardPanel, type PutSource } from "./keyboards/NewBoardPanel.tsx";
 import { NewBoardKeyboard, newBoardHalf } from "./keyboards/NewBoardKeyboard.tsx";
@@ -180,7 +181,7 @@ interface ViewerProps {
 }
 
 /** What a board or config switch carries to the next layout (D-317). */
-export type Arrival = { layerName: string | null; chatOpen: boolean; thread: CarriedThread | null; /** Open the config's waiting proposals (D-336). */ proposals?: boolean; review?: boolean; conversationId?: string; continueCopy?: boolean; /** Open the keyboard's status popover. */ status?: boolean };
+export type Arrival = { firstEdit?: boolean; layerName: string | null; chatOpen: boolean; thread: CarriedThread | null; /** Open the config's waiting proposals (D-336). */ proposals?: boolean; review?: boolean; conversationId?: string; continueCopy?: boolean; /** Open the keyboard's status popover. */ status?: boolean };
 
 // `resume` is a draft kept from an earlier visit to this key (D-317); the card opens on it.
 type AppliedKeys = KeyTravel & { layerId: string };
@@ -415,6 +416,12 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const [changing, setChanging] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const keyboard = useRef<KeyboardHandle>(null);
+  const firstEdit = chrome.arrival?.firstEdit === true;
+  useEffect(() => {
+    if (firstEdit && document.activeElement === document.body && !chrome.arrival?.review && !chrome.arrival?.proposals) {
+      keyboard.current?.focusKey(0);
+    }
+  }, [firstEdit, chrome.arrival?.review, chrome.arrival?.proposals]);
   const stageRef = useRef<HTMLElement>(null);
   const workbenchRef = useRef<HTMLDivElement>(null);
   const captureKey = useKeyLift(workbenchRef, editing?.position ?? null);
@@ -526,7 +533,7 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
   const newBoardShownHalf = newBoardHalf(phone, newBoardDrawn, undefined, half);
   const newBoardPanel = newBoard.step.kind === "confirm" || newBoard.step.kind === "review" || newBoard.step.kind === "put";
   const putSources = useMemo<PutSource[]>(() => {
-    const target = newBoard.step.kind === "put" ? newBoard.step.boardId : null;
+    const target = newBoard.step.kind === "put" || newBoard.step.kind === "setup" ? newBoard.step.boardId : null;
     const names = new Map(boardEntries(chrome.layouts, chrome.boardChoices).map((e) => [e.id, e.name]));
     const onKeyboard = new Set(sync.boards.map((b) => b.layoutId));
     return chrome.layouts
@@ -2826,7 +2833,9 @@ export function Viewer({ detail, summary, keys, token, layoutRef, onChanged, onO
             {/* Toasts rise from the top of the floor, so they never sit over the strip or the hint. */}
             <Toasts toasts={toasts.toasts} onDismiss={toasts.dismiss} />
             {quick ? selectionBar : narrow && boardNote !== null ? boardNote : (
-              <p className="stage-hint">{boardHint}</p>
+              <p className="stage-hint">
+                <FirstEditHint show={firstEdit && !phone && !touch && !narrow && !chatOpen && !inspect && !selectMode && !repeating && !comboPicking}>{boardHint}</FirstEditHint>
+              </p>
             )}
             {/* The strip and the view controls share one row, so the strip is centred where it fits and moves aside where it doesn't. */}
             <div className="stage-floor-row">

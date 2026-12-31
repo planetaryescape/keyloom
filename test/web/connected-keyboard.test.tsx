@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import type { DetectedKeyboard } from "../../src/api/detected-keyboards.ts";
 import type { BoardChoice } from "../../src/api/http.ts";
 import { welcomeLead } from "../../src/web/keyboards/onboarding-words.ts";
@@ -87,7 +87,7 @@ test("Not now keeps the connected Corne visible and selectable in the catalogue"
   expect(row?.textContent).toContain("Keebart Connected");
   await act(async () => row?.click());
   expect(document.body.textContent).toContain("Connected via USB");
-  expect(document.body.textContent).toContain("Set up your Corne Choc Pro BT");
+  expect(document.querySelector(".nb-setup h1")?.textContent).toBe("Corne Choc Pro BT");
   await press("Not now");
   await page.render(welcome([left, right]));
   expect(document.body.textContent).toContain("Corne Choc Pro BT is connected via USB");
@@ -98,14 +98,14 @@ test("Not now keeps the connected Corne visible and selectable in the catalogue"
   expect(document.body.textContent).toContain("Connect a keyboard or choose");
   await page.render(welcome([left]));
   expect(document.body.textContent).toContain("Corne Choc Pro BT is connected via USB");
-  expect(document.body.textContent).not.toContain("Set up your Corne Choc Pro BT");
+  expect(document.querySelector(".nb-setup")).toBeNull();
 });
 
 test("setup follows live USB status even when opened from the catalogue before plugging in", async () => {
   answerReads({ "/api/keyboards/collection": { keyboards: [] } });
   const page = await mount(welcome([]));
   await act(async () => document.querySelector<HTMLButtonElement>(".onboarding-catalogue button:last-child")?.click());
-  expect(document.body.textContent).toContain("Set up your Corne Choc Pro BT");
+  expect(document.querySelector(".nb-setup h1")?.textContent).toBe("Corne Choc Pro BT");
   expect(document.body.textContent).toContain("Set up a keyboard");
   await page.render(welcome([left]));
   expect(document.body.textContent).toContain("Connected via USB");
@@ -148,6 +148,18 @@ test("a read previews the config before saving and hides the read action for the
   expect(document.body.textContent).toContain("46 keys per layer");
   expect(document.body.textContent).toContain("Your keyboard stays as it is.");
   expect(saved).toEqual([]);
+  const expired = spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(JSON.stringify({
+    error: { code: "preview_expired", message: "This preview expired." },
+  }), { status: 409 }));
+  try {
+    await press("Save layout");
+    expect(document.body.textContent).not.toContain("Save layout");
+    expect(document.body.textContent).toContain("This preview expired.");
+    expect(saved).toEqual([]);
+  } finally {
+    expired.mockRestore();
+  }
+  await press("Read again");
   await press("Save layout");
   expect(saved).toEqual(["home"]);
   expect(document.body.textContent).not.toContain("Import a layout");
@@ -166,6 +178,7 @@ test("step one resumes the saved selection or starts another layout for the same
   expect(resumed).toEqual(["home"]);
   await act(async () => document.querySelector<HTMLButtonElement>(".onboarding-catalogue button")?.click());
   expect(document.body.textContent).toContain("Import a layout");
+  expect(document.body.textContent).not.toContain("Copy from another keyboard");
   expect(document.body.textContent).toContain("Read layout from keyboard");
 });
 
@@ -173,7 +186,8 @@ test("a live build offers the exact layout from the original computer without sh
   answerReads({ "/api/keyboards/collection": { keyboards: [] } });
   const marked = { ...left, buildKey: "123456ABCDEF", device: { ...left.device, serial: "keyloom/123456ABCDEF-L:PRIVATE" } };
   const page = await mount(welcome([marked, { ...right, buildKey: marked.buildKey }]));
-  expect(document.body.textContent).toContain("Your Corne Choc Pro BT is running a keyloom layout");
+  expect(document.querySelector(".nb-setup h1")?.textContent).toBe("Corne Choc Pro BT");
+  expect(document.body.textContent).toContain("Read layout from keyboard");
   expect(document.body.textContent).toContain("123456ABCDEF");
   expect(document.body.textContent).toContain("More → Keyboards → Export by code");
   expect(document.body.textContent).not.toContain("PRIVATE");
@@ -186,7 +200,7 @@ test("a live build offers the exact layout from the original computer without sh
   expect(document.body.textContent).not.toContain("123456ABCDEF");
   await page.render(welcome([left]));
   expect(document.body.textContent).toContain("on this computer");
-  expect(document.body.textContent).not.toContain("running a keyloom layout");
+  expect(document.body.textContent).not.toContain("Read layout from keyboard");
 });
 
 test("the USB message never guesses one name for an unknown board or several boards", () => {

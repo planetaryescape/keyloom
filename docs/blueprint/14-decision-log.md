@@ -4171,3 +4171,9 @@ This amends D-757. The server keeps the latest preview and saves it by ID. The s
 The editor shows **Read from keyboard** while the left marker matches and the layout is unchanged. A missing right USB connection alone does not require another write. The read cannot prove a successful flash or enable auto-sync. A conflicting marker or failed sync still needs attention.
 
 Earlier setup saves went through file import. Migration 25 recognises the original import summary and board, but leaves the build code unknown. **No edits since import** describes only the local copy. A later read can link a matching copy to its build. See the [browser checks](../research/ui-audit/corne-read/README.md).
+
+### D-761. USB presence survives removal from setup (2026-12-31)
+
+The same USB scan supplies a list of connected board IDs and names for the picker and collection. Each model appears once even when both halves are connected. Presence, eligibility for setup and permission to sync are separate facts. Hide the connection label when the stream goes away. A removed board opens Removed for an explicit restore. Sync stays paused.
+
+Show the physical board before reading, then use the editor renderer to preview the actual layers. An expired read offers another read. Saving keeps a local copy under D-760. Open editor is the primary way forward. Tools and model setup are optional. Back retains the model choices in memory and omits credentials. The editor uses its own hint area so the first tip leaves the layer controls clear.
