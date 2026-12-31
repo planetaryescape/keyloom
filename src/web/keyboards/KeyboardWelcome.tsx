@@ -37,7 +37,7 @@ export function KeyboardWelcome({ token, guide, choices, boardsRead = "ready", b
   onBoardAdded?: () => void;
   /** A keyboard whose Set up was pressed in Your keyboards: its setup card opens, and `onSetupOpened` says so (R8-06). */
   setup?: { id: string; name: string } | null; onSetupOpened?: () => void;
-  sync: Pick<SyncApi, "newKeyboards" | "setupBoards" | "live">; sources: readonly PutSource[];
+  sync: Pick<SyncApi, "newKeyboards" | "setupBoards" | "connectedBoards" | "live">; sources: readonly PutSource[];
   /** `review`: an import, which opens its board review, where the person says what the board is for (D-672). */
   onMade: (id: string, arrival?: { proposals?: boolean; review?: boolean }) => void; onManage: (removed?: boolean) => void; onBack?: (() => void) | undefined; collectionVersion?: number;
   /** The import screen's hold (R11-01): App keeps this screen up while an import's note is still to show. */
@@ -101,15 +101,19 @@ export function KeyboardWelcome({ token, guide, choices, boardsRead = "ready", b
     return [flow.step.choices[String(placement.source)] ?? placement.candidates[0].target];
   }) ?? []);
   const panel = flow.step.kind === "confirm" || flow.step.kind === "review" || flow.step.kind === "put";
-  const connected = new Map<string, DetectedKeyboard>();
+  const removedIds = new Set(collection?.filter(board => board.removedAt !== null).map(board => board.boardId));
+  const connected = new Set(sync.live ? sync.connectedBoards.map(board => board.id) : []);
   if (sync.live) {
     for (const keyboard of flow.setupWaiting) {
-      if (keyboard.knownBoard) connected.set(keyboard.knownBoard.id, keyboard);
+      if (keyboard.knownBoard) connected.add(keyboard.knownBoard.id);
     }
   }
   const rows = choices.filter((board) => `${board.name} ${board.vendor} ${board.id}`.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => Number(connected.has(b.id)) - Number(connected.has(a.id)));
-  const lead = welcomeLead(chosen, flow.step.kind === "idle", sync.live ? [...connected.values(), ...flow.waiting] : []);
+  const title = sources.length > 0 ? "Add a keyboard" : removedIds.size > 0 ? "Choose your keyboard" : "Your first keyboard";
+  const lead = welcomeLead(chosen, flow.step.kind === "idle", sync.live ? [
+    ...choices.filter(board => connected.has(board.id)), ...flow.waiting.map(keyboard => keyboard.knownBoard),
+  ] : [], removedIds);
   const note = catalogueNote(boardsRead, collection !== null ? "ready" : collectionProblem !== null ? "failed" : "loading", rows.length, activeFirmwareSearch);
   // Words for someone who isn't a developer (R1-30): the app prepares the folder; the guide is for whoever takes it further. While the list
   // shows, the line sits under it, and its Manage keyboards stands in for the header's on first run, where there is nothing else to manage (R1-17).
@@ -123,7 +127,7 @@ export function KeyboardWelcome({ token, guide, choices, boardsRead = "ready", b
         <button className="sheet-action" type="button" onClick={() => guide.resume(source.id)}>Continue</button>
       </div>)}
     </> : (
-    <header><div>{onBack ? <button className="sheet-action" type="button" onClick={onBack}><ArrowLeft size={14} />Back to your keyboard</button> : null}<h1>{sources.length === 0 ? "Your first keyboard" : "Add a keyboard"}</h1><p role="status">{lead}</p></div>{sources.length === 0 ? null : <button type="button" className="sheet-action" onClick={() => onManage()}>Manage keyboards</button>}</header>)}
+    <header><div>{onBack ? <button className="sheet-action" type="button" onClick={onBack}><ArrowLeft size={14} />Back to your keyboard</button> : null}<h1>{title}</h1><p role="status">{lead}</p></div>{sources.length === 0 ? null : <button type="button" className="sheet-action" onClick={() => onManage()}>Manage keyboards</button>}</header>)}
     <div className="onboarding-workbench" data-panel={panel || undefined}>
       <section className="onboarding-stage" aria-label="Keyboard setup">
         {drawn && panel ? <><NewBoardKeyboard board={drawn} display={display} mode={flow.step.kind === "review" ? "review" : flow.step.kind === "put" ? "put" : "confirm"} homeRow={flow.step.kind === "confirm" || flow.step.kind === "review" ? flow.step.homeRow ?? flow.preview?.guessedHomeRow ?? null : null} mapped={flow.putPreview} placed={placed} onPickRow={flow.setHomeRow} half={shownHalf} onSwipe={shownHalf === null ? undefined : (direction) => setHalf(direction === "left" ? "right" : "left")} />{split ? <div className="onboarding-halves"><button type="button" className="sheet-action" aria-pressed={half === "left"} onClick={() => setHalf("left")}>Left</button><button type="button" className="sheet-action" aria-pressed={half === "right"} onClick={() => setHalf("right")}>Right</button></div> : null}</> : null}
@@ -148,16 +152,18 @@ export function KeyboardWelcome({ token, guide, choices, boardsRead = "ready", b
               : note === "boards_loading" ? <p role="status">Reading keyloom's keyboard list…</p>
               : note === "collection_failed" ? <ReadFailed token={token} words="Couldn't check your keyboard collection." failure={collectionProblem} onRetry={() => setCollectionAttempt((n) => n + 1)} />
               : collection === null ? <p role="status">Checking your keyboard collection…</p> : rows.map((board) => {
-              const removed = collection.some((keyboard) => keyboard.boardId === board.id && keyboard.removedAt !== null);
-              const device = removed ? undefined : connected.get(board.id);
+              const removed = removedIds.has(board.id);
+              const plugged = connected.has(board.id);
+              const detail = removed ? plugged ? "Restore in Keyloom" : "Removed · restore" : board.vendor;
               const select = () => {
-                if (removed) onManage(true);
-                else if (device) flow.reopenSetup(device);
+                if (removed) return onManage(true);
+                const device = plugged && flow.setupWaiting.find(keyboard => keyboard.knownBoard?.id === board.id);
+                if (device) flow.reopenSetup(device);
                 else flow.chooseKnown(board);
               };
-              return <button key={board.id} type="button" onClick={select} data-connected={device ? true : undefined}>
+              return <button key={board.id} type="button" onClick={select} data-connected={plugged || undefined}>
                 {board.keys ? <Silhouette keys={board.keys} display={board.display} width={48} height={24} /> : <Keyboard size={22} aria-hidden="true" />}
-                <span>{board.name}<small>{removed ? "Removed · restore" : board.vendor}{device && <> <span className="onboarding-connected"><Usb size={13} aria-hidden="true" />Connected</span></>}</small></span>
+                <span>{board.name}<small>{detail}{plugged && <> <span className="onboarding-connected"><Usb size={13} aria-hidden="true" />Connected</span></>}</small></span>
               </button>;
             })}
             {/* Once the QMK and ZMK search runs, its own answer below says what to do next. */}

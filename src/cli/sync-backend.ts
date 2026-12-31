@@ -35,6 +35,7 @@ export function appSyncBackend(engine: SyncEngine, reviews?: ReviewEngine, watch
     subscribe: (listener) => engine.subscribe(listener),
     newKeyboards: () => engine.newKeyboards(),
     setupBoards: () => engine.setupBoards(),
+    connectedBoards: () => engine.connectedBoards(),
     ...(reviews ? { subscribeReviews: (listener: Parameters<ReviewEngine["subscribe"]>[0]) => reviews.subscribe(listener) } : {}),
     ...(watcher ? { subscribeLayoutUpdated: (listener) => watcher.subscribe(listener) } : {}),
   };

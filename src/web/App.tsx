@@ -214,7 +214,7 @@ export function App({ token }: { token: string }) {
     setSelectedId(id);
     setOnboardingLayoutId(id);
   };
-  const wrap = (page: ReactNode) => <ServerGoneContext.Provider value={connection}>{banner}{readNotice}{page}{managing ? <KeyboardCollection token={token} choices={boardChoices}
+  const wrap = (page: ReactNode) => <ServerGoneContext.Provider value={connection}>{banner}{readNotice}{page}{managing ? <KeyboardCollection token={token} choices={boardChoices} connectedBoards={sync.live ? sync.connectedBoards : []}
     active={layouts?.find((layout) => layout.id === selectedId)?.boardId ?? null} onChanged={reload} initiallyRemoved={manageRemoved}
     onClose={() => setManaging(false)} onAdd={controls.onAddKeyboard}
     onReviewSetup={resumeSetup} onSetUp={(board) => { setManaging(false); setImporting(false); setSetupBoard(board); setAdding(true); }} /> : null}</ServerGoneContext.Provider>;

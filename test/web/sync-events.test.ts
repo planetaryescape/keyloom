@@ -19,6 +19,14 @@ describe("the events parser", () => {
     expect(seen.map((b) => b.length)).toEqual([1, 0]);
   });
 
+  test("passes USB status separately from setup offers and clears it for older senders", () => {
+    const seen: unknown[] = [];
+    const parser = createEventParser((_, __, setup, connected) => seen.push({ setup, connected }), () => { throw new Error("Unreadable USB status"); });
+    const connectedBoards = [{ id: "keebart/corne-choc-pro-bt", name: "Corne Choc Pro BT" }];
+    parser.push(`event: sync\ndata: ${JSON.stringify({ type: "sync", boards: [], connectedBoards })}\n\n${frame([])}`);
+    expect(seen).toEqual([{ setup: [], connected: connectedBoards }, { setup: [], connected: [] }]);
+  });
+
   test("reads CRLF frames", () => {
     const { seen, parser } = collect();
     parser.push(frame([board]).replaceAll("\n", "\r\n"));

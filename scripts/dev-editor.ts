@@ -520,7 +520,7 @@ async function fakeFlashRefusedSync(mode: (typeof STATIC_SYNC)[number]): Promise
     status, syncNow: refused, setAutoSync: refused, setPaused: refused, disableRemapping: refused, confirmExitChord: refused,
     // KEYLOOM_FAKE_REPLACE=internal makes Replace it hit a server exception, so its confirm shows Restart keyloom and the log (R10-05).
     replaceForeignRemapperConfig: process.env.KEYLOOM_FAKE_REPLACE === "internal" ? async () => { throw new Error("database is locked"); } : refused,
-    newKeyboards: () => [], setupBoards: () => [],
+    newKeyboards: () => [], setupBoards: () => [], connectedBoards: () => [],
     subscribe: (listener) => {
       if (!followed) {
         followed = true;
@@ -529,7 +529,7 @@ async function fakeFlashRefusedSync(mode: (typeof STATIC_SYNC)[number]): Promise
       let last = "";
       const tell = () => void status().then((boards) => {
         const now = JSON.stringify(boards.map((b) => b.state));
-        if (now !== last) listener(boards, [], []);
+        if (now !== last) listener(boards, [], [], []);
         last = now;
       });
       tell();
@@ -567,12 +567,12 @@ async function fakeBuildFailedSync(): Promise<SyncBackend> {
   };
   return {
     status, syncNow: refused, setAutoSync: refused, setPaused: refused, disableRemapping: refused, replaceForeignRemapperConfig: refused, confirmExitChord: refused,
-    newKeyboards: () => [], setupBoards: () => [],
+    newKeyboards: () => [], setupBoards: () => [], connectedBoards: () => [],
     subscribe: (listener) => {
       let last = "";
       const tell = () => void status().then((boards) => {
         const now = JSON.stringify(boards.map((b) => b.state));
-        if (now !== last) listener(boards, [], []);
+        if (now !== last) listener(boards, [], [], []);
         last = now;
       });
       tell();

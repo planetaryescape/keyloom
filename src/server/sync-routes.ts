@@ -3,7 +3,7 @@
 import {
   AutoSyncRequestSchema, DisableRemappingRequestSchema, LayoutUpdatedEventSchema, PauseRequestSchema, SyncEventSchema, SyncNowRequestSchema, SyncNowResponseSchema, SyncStatusResponseSchema, type ApiErrorBody, type BoardSync, type LayoutUpdatedEvent,
 } from "../api/http.ts";
-import type { DetectedKeyboard } from "../api/detected-keyboards.ts";
+import type { ConnectedBoard, DetectedKeyboard } from "../api/detected-keyboards.ts";
 import { type ReviewEvent, ReviewEventSchema } from "../api/review.ts";
 import { checkToken } from "./guard.ts";
 import { menuBar } from "./menu-bar.ts";
@@ -44,9 +44,9 @@ async function readJson(request: Request): Promise<unknown | Response> {
 }
 
 // `before` is the previous frame on this stream, so the menu-bar notices are what changed on this connection; the first frame has none.
-const frame = (boards: BoardSync[], newKeyboards: DetectedKeyboard[], setupBoards: DetectedKeyboard[], before?: BoardSync[]): string => {
-  const pending = [...newKeyboards, ...setupBoards].map((keyboard) => keyboard.knownBoard);
-  return `event: sync\ndata: ${JSON.stringify(SyncEventSchema.parse({ type: "sync", boards, newKeyboards, setupBoards, menuBar: menuBar(boards, before, pending) }))}\n\n`;
+const frame = (boards: BoardSync[], newKeyboards: DetectedKeyboard[], setupBoards: DetectedKeyboard[], connectedBoards: ConnectedBoard[], before?: BoardSync[]): string => {
+  const connected = [...newKeyboards.map((keyboard) => keyboard.knownBoard), ...connectedBoards];
+  return `event: sync\ndata: ${JSON.stringify(SyncEventSchema.parse({ type: "sync", boards, newKeyboards, setupBoards, connectedBoards, menuBar: menuBar(boards, before, connected) }))}\n\n`;
 };
 
 const reviewFrame = (event: ReviewEvent): string => `event: review\ndata: ${JSON.stringify(ReviewEventSchema.parse(event))}\n\n`;
@@ -85,8 +85,8 @@ function events(request: Request, backend: SyncBackend): Response {
         }
       };
       // Subscribed before the snapshot is read, so a change in between is not lost; the browser takes the later frame.
-      unsubscribe = backend.subscribe((boards, newKeyboards, setupBoards) => {
-        send(frame(boards, newKeyboards, setupBoards, previous));
+      unsubscribe = backend.subscribe((boards, newKeyboards, setupBoards, connectedBoards) => {
+        send(frame(boards, newKeyboards, setupBoards, connectedBoards, previous));
         previous = boards;
       });
       // A review frame carries no snapshot: the page asks for the review when it hears one, and an event missed is caught by that read.
@@ -95,7 +95,7 @@ function events(request: Request, backend: SyncBackend): Response {
       heartbeat = setInterval(() => send(": keepalive\n\n"), EVENTS_HEARTBEAT_MS);
       request.signal.addEventListener("abort", end, { once: true });
       void backend.status().then((boards) => {
-        send(frame(boards, backend.newKeyboards(), backend.setupBoards(), previous));
+        send(frame(boards, backend.newKeyboards(), backend.setupBoards(), backend.connectedBoards(), previous));
         previous = boards;
       }, () => send(": status unavailable\n\n"));
     },

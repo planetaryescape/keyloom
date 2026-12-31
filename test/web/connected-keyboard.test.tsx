@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import type { DetectedKeyboard } from "../../src/api/detected-keyboards.ts";
 import type { BoardChoice } from "../../src/api/http.ts";
 import { welcomeLead } from "../../src/web/keyboards/onboarding-words.ts";
+import { KeyboardCollection } from "../../src/web/keyboards/KeyboardCollection.tsx";
 import { KeyboardWelcome } from "../../src/web/keyboards/KeyboardWelcome.tsx";
 import { act, answerReads, mount, press, setUpDom } from "../helpers/dom.tsx";
 
@@ -17,10 +18,63 @@ const left: DetectedKeyboard = {
 const right = { ...left, device: { ...left.device, product: "Corne Choc BT R" } };
 
 function welcome(setupBoards: DetectedKeyboard[], live = true, onMade: (id: string) => void = () => {}) {
-  return <KeyboardWelcome token="t" sync={{ newKeyboards: [], setupBoards, live }}
+  return <KeyboardWelcome token="t" sync={{ newKeyboards: [], setupBoards, connectedBoards: [], live }}
     choices={[{ ...corne, id: "foostan/corne", keyCount: 42, name: "Corne", vendor: "foostan" }, corne]}
     sources={[]} onMade={onMade} onManage={() => {}} />;
 }
+
+const removed = { boardId: corne.id, name: corne.name, removedAt: 123, layoutId: "home", configCount: 2, paused: true, modelled: true, builtIn: true };
+
+test("a connected removed Corne opens Removed and never starts setup", async () => {
+  answerReads({ "/api/keyboards/collection": { keyboards: [removed] } });
+  const manage: (boolean | undefined)[] = [];
+  const picker = (connected: boolean, live = true) => <KeyboardWelcome token="t" choices={[{ ...corne, id: "foostan/corne", name: "Corne" }, corne]}
+    sync={{ newKeyboards: [], setupBoards: [], connectedBoards: connected ? [{ id: corne.id, name: corne.name }] : [], live }}
+    sources={[]} onMade={() => {}} onManage={(showRemoved) => manage.push(showRemoved)} />;
+  const page = await mount(picker(true));
+  const first = () => document.querySelector<HTMLButtonElement>(".onboarding-catalogue button");
+  expect(document.querySelector("h1")?.textContent).toBe("Choose your keyboard");
+  expect(document.body.textContent).toContain("Your Corne Choc Pro BT is connected via USB. Restore it to use it in Keyloom.");
+  expect(first()?.textContent).toContain("Corne Choc Pro BT");
+  expect(first()?.textContent).toContain("Restore in Keyloom Connected");
+  expect(manage).toEqual([]);
+  await act(async () => first()?.click());
+  expect(manage).toEqual([true]);
+  await page.render(picker(false));
+  expect(document.body.textContent).not.toContain("Connected");
+  expect(document.body.textContent).toContain("Removed · restore");
+  await page.render(picker(true, false));
+  expect(document.body.textContent).not.toContain("connected via USB");
+  expect(document.body.textContent).not.toContain("Connected");
+  await page.render(picker(true));
+  expect(first()?.dataset.connected).toBe("true");
+  expect(document.body.textContent).not.toContain("Set up your Corne");
+  expect(manage).toEqual([true]);
+});
+
+test("Add a keyboard counts only connections the picker can show", async () => {
+  answerReads({ "/api/keyboards/collection": { keyboards: [removed] } });
+  const configured = { id: "foostan/corne", name: "Corne" };
+  await mount(<KeyboardWelcome token="t" choices={[corne]}
+    sync={{ newKeyboards: [], setupBoards: [], connectedBoards: [configured, corne], live: true }}
+    sources={[{ id: "work", name: "Work", boardId: configured.id, boardName: configured.name, note: null }]} onMade={() => {}} onManage={() => {}} />);
+  expect(document.querySelector("h1")?.textContent).toBe("Add a keyboard");
+  expect(document.body.textContent).toContain("Your Corne Choc Pro BT is connected via USB. Restore it to use it in Keyloom.");
+});
+
+test("Removed shows a live USB connection beside the saved config count until unplugged", async () => {
+  answerReads({ "/api/keyboards/collection": { keyboards: [{ ...removed, boardId: "foostan/corne", name: "Corne" }, removed] } });
+  const list = (connected: boolean) => <KeyboardCollection token="t" choices={[corne]} active={null} initiallyRemoved
+    connectedBoards={connected ? [{ id: corne.id, name: corne.name }] : []} onAdd={() => {}} onChanged={() => {}} onClose={() => {}} />;
+  const page = await mount(list(true));
+  const first = () => document.querySelector(".collection-keyboard");
+  expect(first()?.textContent).toContain("2 configs · Connected via USB");
+  expect(first()?.textContent).toContain("Restore Corne Choc Pro BT");
+  expect(document.body.textContent).not.toContain("Resume syncing");
+  await page.render(list(false));
+  expect(document.body.textContent).not.toContain("Connected via USB");
+  expect(first()?.querySelector("h3")?.textContent).toBe("Corne");
+});
 
 test("Not now keeps the connected Corne visible and selectable in the catalogue", async () => {
   answerReads({ "/api/keyboards/collection": { keyboards: [] } });
@@ -103,7 +157,7 @@ test("step one resumes the saved selection or starts another layout for the same
   answerReads({ "/api/keyboards/collection": { keyboards: [] } });
   const resumed: string[] = [];
   const marked = { ...left, buildKey: "123456ABCDEF", device: { ...left.device, serial: "keyloom/123456ABCDEF-L" } };
-  await mount(<KeyboardWelcome token="t" choices={[corne]} sync={{ newKeyboards: [], setupBoards: [marked], live: true }}
+  await mount(<KeyboardWelcome token="t" choices={[corne]} sync={{ newKeyboards: [], setupBoards: [marked], connectedBoards: [corne], live: true }}
     sources={[{ id: "home", name: "Home", boardId: corne.id, boardName: corne.name, note: null }]}
     guide={{ id: "home", resume: id => resumed.push(id) }} onMade={() => {}} onManage={() => {}} />);
   expect(document.body.textContent).toContain("Corne Choc Pro BT · Home · Selected");
@@ -136,7 +190,6 @@ test("a live build offers the exact layout from the original computer without sh
 });
 
 test("the USB message never guesses one name for an unknown board or several boards", () => {
-  const unknown: DetectedKeyboard = { ...left, status: "unknown", knownBoard: null };
-  expect(welcomeLead(null, true, [unknown])).toContain("A keyboard is connected via USB");
-  expect(welcomeLead(null, true, [left, unknown])).toContain("Keyboards are connected via USB");
+  expect(welcomeLead(null, true, [null])).toContain("A keyboard is connected via USB");
+  expect(welcomeLead(null, true, [left.knownBoard, null])).toContain("Keyboards are connected via USB");
 });

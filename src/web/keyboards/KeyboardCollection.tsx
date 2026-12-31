@@ -1,5 +1,6 @@
 import { Download, Keyboard as KeyboardIcon, LoaderCircle, Plus, Search, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ConnectedBoard } from "../../api/detected-keyboards.ts";
 import { CollectionResponseSchema, CollectionKeyboardSchema, type CollectionKeyboard } from "../../api/keyboards.ts";
 import { LayoutExportDocumentSchema, SyncStatusResponseSchema, type BoardChoice } from "../../api/http.ts";
 import { isGone, request, failure } from "../api-write.ts";
@@ -62,7 +63,8 @@ function ExportByCode({ token }: { token: string }) {
   );
 }
 
-export function KeyboardCollection({ token, choices, active, onChanged, onClose, onAdd, onSetUp, onReviewSetup, initiallyRemoved = false }: {
+export function KeyboardCollection({ token, choices, connectedBoards, active, onChanged, onClose, onAdd, onSetUp, onReviewSetup, initiallyRemoved = false }: {
+  connectedBoards: readonly ConnectedBoard[];
   token: string; choices: readonly BoardChoice[]; active: string | null; onChanged: (layoutId?: string) => void; onClose: () => void; onAdd: () => void;
   /** Opens the setup card of a keyboard with no config, such as one added and left with Later (R8-06). */
   onReviewSetup?: (id: string) => void;
@@ -145,7 +147,9 @@ export function KeyboardCollection({ token, choices, active, onChanged, onClose,
     } catch (error) { setProblem(error instanceof Error ? error.message : "Couldn't prepare the contribution.", () => void download(keyboard), error); }
     finally { setBusy(null); }
   };
-  const matches = (items ?? []).filter((k) => (k.removedAt !== null) === removed && `${k.name} ${k.boardId}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const connected = new Set(connectedBoards.map(board => board.id));
+  const matches = (items ?? []).filter((k) => (k.removedAt !== null) === removed && `${k.name} ${k.boardId}`.toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a, b) => Number(connected.has(b.boardId)) - Number(connected.has(a.boardId)));
   return <dialog ref={dialog} className="keyboard-collection" aria-labelledby="keyboard-collection-title" onClose={onClose} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <header className="collection-head"><div><h2 id="keyboard-collection-title">Your keyboards</h2><p>Switch, restore or stop managing a keyboard.</p></div><button className="sheet-close" type="button" aria-label="Close keyboards" onClick={onClose}><X size={16} /></button></header>
     <div className="collection-tools">
@@ -165,7 +169,7 @@ export function KeyboardCollection({ token, choices, active, onChanged, onClose,
         const wayIn = rowWayIn(keyboard, onSetUp !== undefined);
         const layoutId = keyboard.layoutId;
         return <section className="collection-keyboard" key={keyboard.boardId} aria-label={keyboard.name}>
-          <div className="collection-identity">{choice?.keys ? <Silhouette keys={choice.keys} display={choice.display} width={42} height={24} /> : <KeyboardIcon size={24} aria-hidden="true" />}<div><h3>{keyboard.name}</h3><p>{keyboard.configCount} config{keyboard.configCount === 1 ? "" : "s"}{keyboard.boardId === active ? " · Viewing" : ""}</p>{advanced ? <small>{keyboard.boardId}</small> : null}</div></div>
+          <div className="collection-identity">{choice?.keys ? <Silhouette keys={choice.keys} display={choice.display} width={42} height={24} /> : <KeyboardIcon size={24} aria-hidden="true" />}<div><h3>{keyboard.name}</h3><p>{keyboard.configCount} config{keyboard.configCount === 1 ? "" : "s"}{connected.has(keyboard.boardId) ? " · Connected via USB" : ""}{keyboard.boardId === active ? " · Viewing" : ""}</p>{advanced ? <small>{keyboard.boardId}</small> : null}</div></div>
           <div className="collection-actions">
             {removed ? <button type="button" className="sheet-action" disabled={busy !== null} onClick={() => void change(keyboard, "restore")}>Restore {keyboard.name}</button> : <>
               {wayIn === "open" ? <button type="button" className="sheet-action" onClick={() => { onChanged(keyboard.layoutId ?? undefined); onClose(); }}>Open</button>

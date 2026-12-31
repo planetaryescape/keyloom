@@ -4,7 +4,7 @@ import { z } from "zod";
 import { BoardDefinitionSchema, GeometrySchema } from "../boards/schema.ts";
 import { ChangeOpSchema, DecisionDraftSchema, SlotSchema } from "../layout/change.ts";
 import { BindingSchema, LayerSchema, LayoutSchema } from "../layout/schema.ts";
-import { DetectedKeyboardSchema } from "./detected-keyboards.ts";
+import { ConnectedBoardSchema, DetectedKeyboardSchema } from "./detected-keyboards.ts";
 import { InstallableToolSchema } from "./tool-install.ts";
 import { ValidationResultSchema } from "../validation/result.ts";
 
@@ -782,7 +782,7 @@ export type MenuBar = z.infer<typeof MenuBarSchema>;
 export const SyncEventSchema = z.object({
   type: z.literal("sync"), boards: z.array(BoardSyncSchema), newKeyboards: z.array(DetectedKeyboardSchema).optional(),
   // Known boards on USB with no config yet: the page offers to put one on, or import one (D-336).
-  setupBoards: z.array(DetectedKeyboardSchema).optional(), menuBar: MenuBarSchema.optional(),
+  setupBoards: z.array(DetectedKeyboardSchema).optional(), connectedBoards: z.array(ConnectedBoardSchema).optional(), menuBar: MenuBarSchema.optional(),
 });
 export type SyncEvent = z.infer<typeof SyncEventSchema>;
 
