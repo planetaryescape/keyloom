@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.103.0](https://github.com/planetaryescape/keyloom/compare/v0.102.0...v0.103.0) (2026-12-31)
+
+
+### Features
+
+* compare keyboard designs in setup and explain how to contribute one ([c812aec](https://github.com/planetaryescape/keyloom/commit/c812aec626efac69ab6d08cd5d0444ff6564c4b1))
+* compare keyboard designs in setup and explain how to contribute one ([#450](https://github.com/planetaryescape/keyloom/issues/450)) ([656664f](https://github.com/planetaryescape/keyloom/commit/656664fd042bd3646024ec392c6175ebb2ed9337))
+
 ## [0.102.0](https://github.com/planetaryescape/keyloom/compare/v0.101.0...v0.102.0) (2026-12-31)
 
 
