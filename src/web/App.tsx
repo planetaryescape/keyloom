@@ -83,6 +83,11 @@ export function App({ token }: { token: string }) {
   };
   const [managing, setManaging] = useState(false);
   const [manageRemoved, setManageRemoved] = useState(false);
+  useEffect(() => {
+    if (!managing && document.activeElement === document.body) {
+      document.querySelector<HTMLElement>(".keyboard-welcome h1")?.focus({ preventScroll: true });
+    }
+  }, [managing]);
   const [adding, setAdding] = useState(false);
   // A first-run import whose card still has the Karabiner edit or warnings to show (R11-01): the welcome stays up though a layout now exists.
   const [importHold, setImportHold] = useState(false);
