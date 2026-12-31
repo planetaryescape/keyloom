@@ -215,3 +215,25 @@ test("the USB message never guesses one name for an unknown board or several boa
   expect(welcomeLead(null, true, [null])).toContain("A keyboard is connected via USB");
   expect(welcomeLead(null, true, [left.knownBoard, null])).toContain("Keyboards are connected via USB");
 });
+
+test("first run explains who a contribution helps without sending anyone to an empty collection", async () => {
+  answerReads({ "/api/keyboards/collection": { keyboards: [] } });
+  await mount(welcome([]));
+  const help = document.querySelector(".onboarding-contribution");
+  expect(help?.querySelector("summary")?.textContent).toBe("Contribute a keyboard design so other people can choose it in Keyloom");
+  expect(help?.textContent).toContain("Keyloom uploads nothing");
+  expect(help?.querySelector("button")).toBeNull();
+  expect(help?.querySelector("a")?.href).toEndWith("CONTRIBUTING.md");
+});
+
+test("a design download belongs to the custom keyboard and explains what leaves the computer", async () => {
+  const custom = { ...removed, name: "Test pad", boardId: "local/pad", builtIn: false, removedAt: null };
+  answerReads({ "/api/keyboards/collection": { keyboards: [{ ...removed, removedAt: null }, custom] } });
+  await mount(<KeyboardCollection token="t" choices={[corne]} active={null} connectedBoards={[]} onAdd={() => {}} onChanged={() => {}} onClose={() => {}} />);
+  const help = document.querySelectorAll(".collection-keyboard details");
+  expect(help).toHaveLength(1);
+  expect(help[0]?.textContent).toContain("other people can choose Test pad in Keyloom");
+  expect(help[0]?.textContent).toContain("excludes your personal layouts");
+  expect(help[0]?.querySelector("button")?.textContent).toBe("Download design (ZIP)");
+  expect(help[0]?.querySelector("a")?.textContent).toContain("GitHub");
+});

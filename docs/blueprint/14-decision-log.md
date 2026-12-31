@@ -4177,3 +4177,9 @@ Earlier setup saves went through file import. Migration 25 recognises the origin
 The same USB scan supplies a list of connected board IDs and names for the picker and collection. Each model appears once even when both halves are connected. Presence, eligibility for setup and permission to sync are separate facts. Hide the connection label when the stream goes away. A removed board opens Removed for an explicit restore. Sync stays paused.
 
 Show the physical board before reading, then use the editor renderer to preview the actual layers. An expired read offers another read. Saving keeps a local copy under D-760. Open editor is the primary way forward. Tools and model setup are optional. Back retains the model choices in memory and omits credentials. The editor uses its own hint area so the first tip leaves the layer controls clear.
+
+### D-762. A keyboard drawing helps identify the model (2026-12-31)
+
+The picker can show a [design](../research/keyboard-designs.md) without a build or flash recipe. The four designs that Keyloom cannot configure say **Preview only**. For a QMK candidate, use the case drawing only if the target and every key match in binding order. The pinned firmware still supplies the keys. Search includes the pictured model's full name and puts its variants first. USB matching stays separate.
+
+This changes the contribution wording and footer in D-671. The welcome screen says who benefits. Only a custom keyboard offers **Download design (ZIP)**. The guide and download sit together under that keyboard. Downloading the files and submitting a pull request are separate steps.

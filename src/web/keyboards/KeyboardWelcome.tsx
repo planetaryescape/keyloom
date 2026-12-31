@@ -17,7 +17,7 @@ import { NewBoardKeyboard, newBoardHalf } from "./NewBoardKeyboard.tsx";
 import { Silhouette } from "../keyboard/Silhouette.tsx";
 import { PHONE, useMediaQuery } from "../shell/useMediaQuery.ts";
 import { isOnePiece } from "../../boards/one-piece.ts";
-import { applyDisplayRotation } from "../keyboard/geometry.ts";
+import { KeyboardGuide, matchingModels } from "./KeyboardGuide.tsx";
 import { catalogueNote, type BoardsRead } from "./catalogue-words.ts";
 import { welcomeLead } from "./onboarding-words.ts";
 import { RetryOrRestart } from "../shell/UnexpectedWayOut.tsx";
@@ -117,11 +117,12 @@ export function KeyboardWelcome({ token, guide, choices, boardsRead = "ready", b
   const chosenId = flow.step.kind === "put" || flow.step.kind === "setup" ? flow.step.boardId : null;
   const chosen = choices.find((board) => board.id === chosenId)?.firmware ?? null;
   const known = choices.find((board) => board.id === targetId);
-  const drawn = flow.preview?.board ?? (known?.keys && known.hands && known.fingers && known.rows ? {
-    keys: applyDisplayRotation(known.keys, known.display), hands: known.hands, fingers: known.fingers,
+  const preview = flow.preview?.board;
+  const drawn = preview ?? (known?.keys && known.hands && known.fingers && known.rows ? {
+    keys: known.keys, hands: known.hands, fingers: known.fingers,
     rows: Object.entries(known.rows).map(([name, positions]) => ({ name, positions })),
   } : null);
-  const display = flow.preview?.board ? undefined : known?.display;
+  const display = preview ? preview.display : known?.display;
   const shownHalf = newBoardHalf(phone, drawn, display, half);
   const split = drawn !== null && !isOnePiece({ hands: drawn.hands, display }, drawn.keys);
   const placed = new Set(flow.putPreview?.placements.flatMap((placement) => {
@@ -141,7 +142,10 @@ export function KeyboardWelcome({ token, guide, choices, boardsRead = "ready", b
   const lead = welcomeLead(chosen, flow.step.kind === "idle", sync.live ? [
     ...choices.filter(board => connected.has(board.id)), ...flow.waiting.map(keyboard => keyboard.knownBoard),
   ] : [], removedIds);
+  const designs = matchingModels(query);
+  const hasResults = flow.foundFor === query.trim() && flow.found.length > 0;
   const note = catalogueNote(boardsRead, collection !== null ? "ready" : collectionProblem !== null ? "failed" : "loading", rows.length, activeFirmwareSearch);
+  const custom = collection?.find(item => item.builtIn === false && item.removedAt === null);
   const settingUp = flow.step.kind === "setup";
   const first = shouldStartOnboarding(sources.length) && (settingUp || removedIds.size === 0);
   const title = importingLocalFile ? "Add a custom keyboard" : sources.length ? "Add a keyboard" : first ? "Your first keyboard" : "Choose your keyboard";
@@ -202,7 +206,8 @@ export function KeyboardWelcome({ token, guide, choices, boardsRead = "ready", b
             {/* Once the QMK and ZMK search runs, its own answer below says what to do next. */}
             {note === "none" ? <p>No built-in keyboard matches. <button type="button" className="link-button" onClick={() => { setFirmwareSearch(true); void flow.search(query); }}>Search QMK and ZMK</button> for it, or <button type="button" className="link-button" onClick={() => setImportingLocalFile(true)}>load a QMK or ZMK layout file</button>.</p> : null}
           </div>
-          {activeFirmwareSearch && collection !== null ? (
+          {collection !== null && boardsRead === "ready" ? <KeyboardGuide query={query} results={hasResults ? flow.found : []} onFind={text => { setQuery(text); searchBox.current?.focus(); }} /> : null}
+          {activeFirmwareSearch && collection !== null && (!designs.length || hasResults || flow.foundFor !== query.trim()) ? (
             <div className="onboarding-firmware-group">
               <p className="onboarding-group-label">From QMK and ZMK (3,700+ keyboards)</p>
               <FirmwareResults query={query} flow={flow} />
@@ -221,8 +226,10 @@ export function KeyboardWelcome({ token, guide, choices, boardsRead = "ready", b
           {activeFirmwareSearch && flow.searchProblem !== null ? <SearchFailed flow={flow} /> : null}
           <p className="nb-note">Already have a keymap? <button type="button" className="sheet-action" onClick={() => setImporting({ board: null })}>Import a layout</button></p>
           <details className="onboarding-contribution">
-            <summary>Share a keyboard with Keyloom</summary>
-            <p><button type="button" className="link-button" onClick={() => onManage()}>Manage keyboards</button> lets you download the keyboard definition. See the <a href={CONTRIBUTION_GUIDE} target="_blank" rel="noopener">contribution guide</a> for how to share it.</p>
+            <summary>Contribute a keyboard design so other people can choose it in Keyloom</summary>
+            {custom ? <p>Open <button type="button" className="link-button" onClick={() => onManage()}>Manage keyboards</button>. Expand <strong>Contribute this design</strong> under your keyboard and choose <strong>Download design (ZIP)</strong>. Your personal layouts stay private.</p>
+              : <p>If your keyboard is missing, you can submit its design for review on GitHub. You can use Keyloom without contributing.</p>}
+            <p>Keyloom uploads nothing. <a href={CONTRIBUTION_GUIDE} target="_blank" rel="noopener">How to submit a keyboard design on GitHub</a></p>
           </details>
         </div> : null}
       </section>

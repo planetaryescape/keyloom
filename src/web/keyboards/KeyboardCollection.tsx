@@ -8,9 +8,10 @@ import { Silhouette } from "../keyboard/Silhouette.tsx";
 import { FailureNote, RetryOrRestart } from "../shell/UnexpectedWayOut.tsx";
 import { type PageFailure, failsAgain, pageFailure } from "../shell/unexpected.ts";
 import { ADVANCED_KEY, readStored } from "../shell/storage.ts";
+import { CONTRIBUTION_GUIDE } from "./search-words.ts";
 import "./collection.css";
 
-const GUIDE = "https://github.com/planetaryescape/keyloom/blob/main/CONTRIBUTING.md";
+
 const CONTRIBUTION_FILE = "keyloom-board-contribution.zip";
 
 function downloadFile(blob: Blob, name: string) {
@@ -147,8 +148,8 @@ export function KeyboardCollection({ token, choices, connectedBoards, active, on
       if (!response.ok) throw await failure(response);
       downloadFile(await response.blob(), CONTRIBUTION_FILE);
       // The desktop app saves it to Downloads and shows it in Finder (desktop/tauri/src-tauri/src/external.rs), so the name finds it.
-      setNote(`Downloaded ${CONTRIBUTION_FILE}: board data and CONTRIBUTION.md. No personal layouts are included. Nothing was published.`);
-    } catch (error) { setProblem(error instanceof Error ? error.message : "Couldn't prepare the contribution.", () => void download(keyboard), error); }
+      setNote(`Open ${CONTRIBUTION_FILE} and follow the instructions in CONTRIBUTION.md to submit the design on GitHub. Keyloom uploaded nothing.`);
+    } catch (error) { setProblem(error instanceof Error ? error.message : "Could not prepare the keyboard design for download.", () => void download(keyboard), error); }
     finally { setBusy(null); }
   };
   const connected = new Set(connectedBoards.map(board => board.id));
@@ -181,15 +182,23 @@ export function KeyboardCollection({ token, choices, connectedBoards, active, on
               {onReviewSetup && layoutId !== null ? <button type="button" className="sheet-action" disabled={busy !== null} onClick={() => onReviewSetup(layoutId)}>Review setup</button> : null}
               <button type="button" className="sheet-action" disabled={busy !== null} onClick={() => setConfirm(keyboard.boardId)}>Remove from setup…</button>
             </>}
-            {/* A board keyloom already ships has nothing to contribute; one derived from a keyboard on the desk does (D-671). */}
-            {keyboard.builtIn === true ? null : <button type="button" className="sheet-action" disabled={busy !== null} onClick={() => void download(keyboard)}><Download size={13} aria-hidden="true" />Prepare contribution</button>}
           </div>
+          {keyboard.builtIn === true ? null : (
+            <details className="onboarding-contribution">
+              <summary>Contribute this design so other people can choose {keyboard.name} in Keyloom</summary>
+              <p>The ZIP includes the keyboard design, key positions and instructions. It excludes your personal layouts. Keyloom uploads nothing.</p>
+              <div className="collection-actions">
+                <button type="button" className="sheet-action" disabled={busy !== null} onClick={() => void download(keyboard)}><Download size={13} aria-hidden="true" />Download design (ZIP)</button>
+                <a href={CONTRIBUTION_GUIDE} target="_blank" rel="noopener">How to submit the design on GitHub</a>
+              </div>
+            </details>
+          )}
           {confirm === keyboard.boardId ? <div className="collection-confirm"><p>Remove {keyboard.name} from your setup? Automatic syncing stops. Every config and its history stays recoverable under Removed. This does not change the keyboard's firmware or disable running software remapping.</p><div><button type="button" className="sheet-action" disabled={busy !== null} onClick={() => setConfirm(null)}>Cancel</button><button type="button" className="bar-apply" disabled={busy !== null} onClick={() => void change(keyboard, "remove")}>Remove keyboard</button></div></div> : null}
         </section>;
       })}
     </div>
     <ExportByCode token={token} />
-    <footer className="collection-foot"><div><a href={GUIDE} target="_blank" rel="noopener">Share a keyboard with keyloom</a></div><button className="bar-apply" type="button" onClick={onAdd}><Plus size={14} aria-hidden="true" />Add keyboard</button></footer>
+    <footer className="collection-foot"><button className="bar-apply" type="button" onClick={onAdd}><Plus size={14} aria-hidden="true" />Add keyboard</button></footer>
   </dialog>;
 }
 

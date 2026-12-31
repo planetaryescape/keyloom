@@ -1,6 +1,7 @@
 // Naming a keyboard from what it says over USB (22#recognising-the-keyboard): vendor ID, product ID, product string and device
 // version, matched against the generated index. The result is a ranked list with a reason for each, never a single silent guess: a
 // shared or placeholder ID, or two close scores, is reported as ambiguous so the person chooses. Pure.
+import { qmkDesigns } from "../designs.ts";
 import type { KeyboardIndex, QmkEntry, ZmkEntry } from "./index-schema.ts";
 
 export type UsbIdentity = { vendorId: string; productId: string; product: string; maker: string; bcdDevice?: string | undefined };
@@ -123,8 +124,12 @@ export function candidateById(index: KeyboardIndex, id: string): Candidate | und
 /** Index entries whose name contains `text`, for when the USB identity names nothing (a ZMK board that renamed itself). */
 export function searchIndex(index: KeyboardIndex, text: string): Candidate[] {
   const q = norm(text);
+  const designs = qmkDesigns.filter(design => q.length >= 2 && norm(design.name).replace("×", "x").includes(q.replace("×", "x")));
+  const targets = new Set(designs.flatMap(design => design.targets));
+  const matches = index.qmk.filter(e => targets.has(`qmk:${e.target}`) || norm(e.name).includes(q) || e.target.toLowerCase().includes(q));
+  matches.sort((a, b) => Number(targets.has(`qmk:${b.target}`)) - Number(targets.has(`qmk:${a.target}`)));
   const hits = [
-    ...index.qmk.filter((e) => norm(e.name).includes(q) || e.target.toLowerCase().includes(q)).map((e) => candidateById(index, `qmk:${e.target}`)),
+    ...matches.map(e => candidateById(index, `qmk:${e.target}`)),
     ...index.zmk.filter((e) => norm(e.name).includes(q) || e.id.toLowerCase().includes(q)).map((e) => candidateById(index, `zmk:${e.id}`)),
   ];
   return hits.flatMap((c) => (c === undefined ? [] : [{ ...c, confidence: 0, reasons: [`its name matches "${text}"`] }])).slice(0, 50);

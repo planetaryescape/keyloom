@@ -10,7 +10,7 @@ The folder is `boards/<vendor>/<board>/`. The board ID is the folder path, such 
 
 ## Before you start
 
-Already added the keyboard locally? Open **Manage keyboards → Prepare contribution** in the app, or run `keyloom keyboard contribute <board> --as maker/my-keyboard --out ./my-keyboard-contribution`, using the ID from `keyloom keyboard list`.
+Already added the keyboard locally? Open **Manage keyboards → Contribute this design → Download design (ZIP)** in the app, or run `keyloom keyboard contribute <board> --as maker/my-keyboard --out ./my-keyboard-contribution`, using the ID from `keyloom keyboard list`.
 
 The CLI creates a new directory containing `boards/maker/my-keyboard/` and `CONTRIBUTION.md`, refusing an existing output directory. The app downloads a ZIP that retains the board ID; for a `local/` board, rename its folder and update `board.json`'s `id` to the maker's name first. Both paths exclude layouts, conversations, credentials and typing recordings, and publish nothing. Copy only the board folder into your clone, then continue at step 4 below.
 
