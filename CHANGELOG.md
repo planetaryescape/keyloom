@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.102.0](https://github.com/planetaryescape/keyloom/compare/v0.101.0...v0.102.0) (2026-12-31)
+
+
+### Features
+
+* preview recovered layers and open the editor directly from setup ([9f89120](https://github.com/planetaryescape/keyloom/commit/9f891206fb528865fe5809ceee93bbe3c1811d63))
+* preview recovered layouts and keep connected keyboards visible during setup ([#448](https://github.com/planetaryescape/keyloom/issues/448)) ([a48b7d2](https://github.com/planetaryescape/keyloom/commit/a48b7d27c244b9717dbe0ddefe28391c35555163))
+
+
+### Bug Fixes
+
+* focus the keyboard picker when its previous opener is gone ([4041af7](https://github.com/planetaryescape/keyloom/commit/4041af7317761bfb69bf7e9e72a03d8164651aff))
+* keep keyboard focus while the controller preview refreshes ([59d3924](https://github.com/planetaryescape/keyloom/commit/59d3924a92b761e098b99285d2577088ca05af54))
+* return keyboard focus to setup when retrying a failed check ([282941e](https://github.com/planetaryescape/keyloom/commit/282941ec936140b580b25e3506c72d585cf9edb0))
+* show USB status for keyboards removed from setup ([fb06fbb](https://github.com/planetaryescape/keyloom/commit/fb06fbb808932762c34ea187bde8532c35c44b74))
+
 ## [0.101.0](https://github.com/planetaryescape/keyloom/compare/v0.100.1...v0.101.0) (2026-12-30)
 
 
