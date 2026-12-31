@@ -144,7 +144,8 @@ describe("R7-13: the MacBook's onboarding words", () => {
   test("the setup card never tells a person whose own layout runs on the keyboard that nothing of theirs is on it", () => {
     for (const b of [moonlander, glove80, corne, keebart, macbook]) {
       const html = renderToStaticMarkup(<SetupCard flow={flow({ step: { kind: "setup", keyboard: null, boardId: b.id, boardName: b.name } })} boards={[b]} hasConfigs={false} onImport={() => {}} onMade={() => {}} />);
-      expect(html).toContain(`Set up your ${b.name}`);
+      expect(html).toContain(`>${b.name}</h2>`);
+      expect(html).toContain("Set up a keyboard");
       expect(html).toContain("on this computer");
       expect(html).not.toContain("has no config");
       expect(html).not.toContain("nothing of yours");
