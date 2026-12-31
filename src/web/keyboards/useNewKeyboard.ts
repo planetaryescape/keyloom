@@ -1,6 +1,6 @@
 import { type Dispatch, type MutableRefObject, type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
 import type { ApiCandidate, DetectedKeyboard } from "../../api/detected-keyboards.ts";
-import type { PreviewResponse, PutPreviewResponse, PutResponse } from "../../api/keyboards.ts";
+import type { PreviewRequest, PreviewResponse, PutPreviewResponse, PutResponse } from "../../api/keyboards.ts";
 import type { ReviewActivity } from "../../api/review.ts";
 import { ApiError } from "../api.ts";
 import { firstFreeName } from "../import/export-steps.ts";
@@ -230,12 +230,11 @@ export function useNewKeyboard(token: string, keyboards: readonly DetectedKeyboa
     setPreviewProblemCode(null);
     setPreviewProblemBoard(null);
     setPreviewFailure(null);
-    api.previewKeyboard(token, {
-      candidate: step.candidate.id,
-      ...(step.homeRow === null ? {} : { homeRow: step.homeRow }),
-      ...(step.controller === null ? {} : { controller: step.controller }),
-      ...(step.layout === null ? {} : { layout: step.layout }),
-    }, controller.signal).then((p) => { if (!controller.signal.aborted) setPreview({ key: confirmKey, data: p }); }, (e) => {
+    const request: PreviewRequest = { candidate: step.candidate.id };
+    if (step.homeRow !== null) request.homeRow = step.homeRow;
+    if (step.controller !== null) request.controller = step.controller;
+    if (step.layout !== null) request.layout = step.layout;
+    api.previewKeyboard(token, request, controller.signal).then((p) => { if (!controller.signal.aborted) setPreview({ key: confirmKey, data: p }); }, (e) => {
       if (controller.signal.aborted) return;
       setPreview(null);
       setPreviewProblem(message(e));

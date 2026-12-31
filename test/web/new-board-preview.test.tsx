@@ -68,7 +68,7 @@ const board = { keys: [], thumbs: [], hands: { left: [], right: [] }, homeRow: 3
 const atomicGuess = preview({ candidate: { id: "qmk:atomic", name: "Atomic", firmware: "qmk" }, displayName: "Atomic", layout: "LAYOUT_ortho_5x15", needs: ["--home-row", "--layout"],
   layouts: atomicLayouts, guessedLayout: "LAYOUT_ortho_5x15", board });
 const atomicPicked = { ...atomicGuess, layout: "LAYOUT_semi_standard", keyCount: 66, needs: ["--home-row"] };
-const confirm = (layout: string | null): Extract<NewBoardStep, { kind: "confirm" }> => ({ kind: "confirm", keyboard: null, candidate: { id: "qmk:atomic", name: "Atomic", firmware: "qmk" } as ApiCandidate, homeRow: null, controller: null, layout });
+const confirm = (layout: string | null): Extract<NewBoardStep, { kind: "confirm" }> => ({ kind: "confirm", keyboard: null, candidate: { ...atomicGuess.candidate, displayName: "Atomic", vendor: "", detail: "", confidence: 1, reasons: [] }, homeRow: null, controller: null, layout });
 
 test("updating a QMK layout keeps the choices and waits for its new rows before review", () => {
   const html = render(flow(null, { step: confirm("LAYOUT_semi_standard"), previewChoices: atomicGuess }));
